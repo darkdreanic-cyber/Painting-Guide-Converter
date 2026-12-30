@@ -11,3 +11,11 @@ _Avoid_: Database, guide database
 **Library backup**:
 A saved file holding a copy of a **guide library** as it was at one moment, read only when its owner chooses to restore it.
 _Avoid_: Drive sync, library file, database JSON
+
+**Restore**:
+Filling in a **guide library** from a **library backup**: missing guides are added and older ones updated, and newer guides are left alone.
+_Avoid_: Import, load from Drive, merge, roll back
+
+**Unsynced guide**:
+A guide whose latest edit or deletion exists only on the device where it was made.
+_Avoid_: Local-only guide, dirty guide, pending guide
