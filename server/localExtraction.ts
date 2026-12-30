@@ -18,6 +18,7 @@ import {
 } from '../src/services/photoGemini.ts';
 import type { LocatedModel, PhotoInput, PhotoVerdict } from '../src/services/photoGemini.ts';
 import type { PaintingGuide } from '../src/types/paintingGuide.ts';
+import { withMaker } from '../src/utils/guideMaker.ts';
 import { askLocalModel, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
 import type { LocalMessage, LocalModel } from './localModel.ts';
 import { transcribeVideo, transcriptText } from './transcript.ts';
@@ -278,7 +279,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   onWarning?.(
     `${because} Made on this computer with ${model.name}${hasTranscript ? '' : ', from pictures only (no speech-to-text tool is installed)'}. A local model sees only some frames, so check the paints and steps carefully.`.trim()
   );
-  return buildGuideFromModelJson(rawJson, source, stills.images);
+  return withMaker(buildGuideFromModelJson(rawJson, source, stills.images), 'local');
 }
 
 /** Smallest share of the picture a miniature's box may cover before it is taken as a mistake. */

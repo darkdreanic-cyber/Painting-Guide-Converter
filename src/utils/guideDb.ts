@@ -1,3 +1,4 @@
+import { isRedoCandidate } from './guideMaker';
 import type {
   ColorFamily,
   FacetItem,
@@ -255,6 +256,7 @@ export function filterGuides(
 
   const matched = guides.filter((guide) => {
     if (query.needsReview && !needsReview(guide)) {return false;}
+    if (query.backupModel && !isRedoCandidate(guide)) {return false;}
 
     if (modelToken) {
       const modelHaystack = [

@@ -1,6 +1,7 @@
 // Pure helpers behind the Add Videos page: which videos to show, and what the current picks would do.
 import type { DriveFileItem, PaintingGuide } from '../types/paintingGuide';
 import { findExistingGuide, isLikelyVideoFile, isPdfFile } from './extractionQueue';
+import { isRedoCandidate } from './guideMaker';
 
 export type VideoTab = 'todo' | 'done' | 'all';
 
@@ -51,6 +52,23 @@ export function countWithGuides(
   return (
     videos.filter((v) => findExistingGuide(guides, { driveFileId: v.id, fileName: v.name })).length +
     files.filter((f) => findExistingGuide(guides, { fileName: f.name, sizeBytes: f.size })).length
+  );
+}
+
+const redoable = (guide: PaintingGuide | undefined) => guide !== undefined && isRedoCandidate(guide);
+
+/**
+ * How many of the picked videos have a guide that a stand-in model made and nobody has
+ * checked: these are made again by default. PDFs are left out; one PDF holds several guides.
+ */
+export function countRedoable(
+  videos: Array<DriveFileItem>,
+  files: Array<File>,
+  guides: Array<PaintingGuide>
+): number {
+  return (
+    videos.filter((v) => !isPdfFile({ type: v.mimeType, name: v.name }) && redoable(findExistingGuide(guides, { driveFileId: v.id, fileName: v.name }))).length +
+    files.filter((f) => redoable(findExistingGuide(guides, { fileName: f.name, sizeBytes: f.size }))).length
   );
 }
 

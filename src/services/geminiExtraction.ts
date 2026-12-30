@@ -16,6 +16,7 @@ import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts
 import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
 import { askFirstAvailable, extractionModels, standInNote } from './geminiModels.ts';
 import { HeldWork, isResumableFailure } from './heldWork.ts';
+import { withMaker } from '../utils/guideMaker.ts';
 import { CAREFUL, QUICK, QUICK_SCAN_FPS, withTuning } from './geminiTuning.ts';
 import type { GenerationTuning } from './geminiTuning.ts';
 
@@ -165,6 +166,7 @@ export async function extractGuideWithGemini({
 }: GeminiExtractionOptions): Promise<PaintingGuide> {
   let uploadedName: string | undefined;
   let usedModel = model;
+  let madeByStandIn = false;
   const discardUpload = (name: string) => {
     // Gemini expires uploads by itself, so a failed cleanup is harmless.
     ai.files.delete({ name }).catch(() => {});
@@ -282,6 +284,7 @@ export async function extractGuideWithGemini({
     });
     if (choice.reason === 'unavailable') {onModelReplaced(choice.model);}
     if (choice.reason === 'daily-limit' || choice.reason === 'busy') {
+      madeByStandIn = true;
       onWarning?.(standInNote(choice.model, model, choice.reason));
     }
     return choice.value;
@@ -305,7 +308,8 @@ export async function extractGuideWithGemini({
     const { finishedModelShowcase } = JSON.parse(rawJson) as GeneratedGuideJson;
     const stills = await captureStills(finishedModelShowcase);
     if (stills.problem) {onWarning?.(stills.problem);}
-    return buildGuideFromModelJson(rawJson, source, stills.images);
+    // Marked, so it can be found and made again when the main model is back.
+    return withMaker(buildGuideFromModelJson(rawJson, source, stills.images), madeByStandIn ? 'backup' : 'main');
   } catch (error) {
     const described = describeGeminiError(error, usedModel, whereToFixKey);
     if (uploadedName && resumeKey && !signal?.aborted && isResumableFailure(described)) {

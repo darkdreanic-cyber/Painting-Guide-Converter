@@ -53,6 +53,7 @@ import {
   getServerInfo,
 } from './services/analysisMode';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
+import { isRedoCandidate } from './utils/guideMaker';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDragToDismiss } from './hooks/useDragToDismiss';
 import { isActiveJob, queueFraction } from './utils/extractionQueue';
@@ -354,6 +355,8 @@ export default function App() {
       // Saved straight away so a long batch never loses work, but flagged until a person checks it.
       library.save(withReviewFlag(extracted, true));
     },
+    // A better model has made this video's guide again; the stand-in's version goes.
+    onReplaceGuide: (guideId) => library.remove(guideId),
     onDriveAuthExpired: () => handleAuthExpired(),
     onGeminiKeyMissing: () => setGeminiKeyDialogOpen(true),
     onDrained: ({ succeeded, failed, lastGuide, lastError }) => {
@@ -446,6 +449,7 @@ export default function App() {
     () => guides.filter(needsReview).length,
     [guides]
   );
+  const backupCount = useMemo(() => guides.filter(isRedoCandidate).length, [guides]);
 
   const requestDeleteGuide = (guide: PaintingGuide) => {
     setPendingConfirm({
@@ -555,6 +559,7 @@ export default function App() {
     includeExisting,
     repairGlare,
     quickScan,
+    redoBackups,
   }: GuideRequest): boolean => {
     if (videos.length > 0 && !token) {
       handleAuthExpired();
@@ -562,7 +567,7 @@ export default function App() {
     }
     if (!ensureGeminiReady()) {return false;}
     if (keepScreenAwake) {void wakeLock.requestNow();}
-    const options = { includeExisting, repairGlare, quickScan };
+    const options = { includeExisting, repairGlare, quickScan, redoBackups };
     const fromDrive = queue.enqueueDriveVideos(videos, 'Google Drive', instructorHint, options);
     const fromDevice = queue.enqueueLocalFiles(files, instructorHint, options);
     const fromPdfs = queue.enqueuePdfFiles(pdfs, instructorHint, options);
@@ -570,6 +575,41 @@ export default function App() {
       showToast('error', 'Nothing added. These already have guides or are already in the queue.');
     }
     return true;
+  };
+
+  /** Queues every unchecked guide a stand-in model made, to be made again by the main model. */
+  const handleRedoBackupGuides = () => {
+    const candidates = guides.filter(isRedoCandidate);
+    const fromDrive = candidates.filter((g) => g.sourceVideo.driveFileId);
+    const fromDevice = candidates.length - fromDrive.length;
+    if (fromDrive.length > 0) {
+      if (!token) {
+        handleAuthExpired();
+        return;
+      }
+      if (!ensureGeminiReady()) {return;}
+      if (keepScreenAwake) {void wakeLock.requestNow();}
+      queue.enqueueDriveVideos(
+        fromDrive.map((g) => ({
+          id: g.sourceVideo.driveFileId ?? '',
+          name: g.sourceVideo.fileName,
+          mimeType: g.sourceVideo.mimeType || 'video/mp4',
+          size: g.sourceVideo.sizeBytes === undefined ? undefined : String(g.sourceVideo.sizeBytes),
+          webViewLink: g.sourceVideo.webViewLink,
+          folderPath: g.sourceVideo.folderPath,
+        })),
+        'Google Drive',
+        ''
+      );
+    }
+    setActiveTab('drive');
+    const queued = fromDrive.length > 0 ? `Queued ${fromDrive.length} from Google Drive. ` : '';
+    showToast(
+      'success',
+      fromDevice > 0
+        ? `${queued}${fromDevice} ${fromDevice === 1 ? 'is' : 'are'} from this device: choose ${fromDevice === 1 ? 'the video' : 'their folder'} again here and ${fromDevice === 1 ? 'it is' : 'they are'} made again.`
+        : queued.trim()
+    );
   };
 
   const handleRestoreFromFile = async (file: File) => {
@@ -936,6 +976,8 @@ export default function App() {
               guides={filteredGuides}
               totalGuideCount={guides.length}
               reviewCount={reviewCount}
+              backupCount={backupCount}
+              onRedoBackupGuides={handleRedoBackupGuides}
               facets={facets}
               filters={filters}
               onFiltersChange={setFilters}

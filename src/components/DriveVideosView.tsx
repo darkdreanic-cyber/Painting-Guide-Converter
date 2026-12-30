@@ -21,6 +21,7 @@ import { readDroppedFiles } from '../utils/droppedFiles';
 import {
   addPdfFiles,
   addVideoFiles,
+  countRedoable,
   countWithGuides,
   newestGuideByVideo,
   searchVideos,
@@ -29,6 +30,7 @@ import {
 import { getServerInfo } from '../services/analysisMode';
 import type { LocalModelInfo } from '../services/analysisMode';
 import type { ExtractionQueue } from '../hooks/useExtractionQueue';
+import { isRedoCandidate } from '../utils/guideMaker';
 import { DriveCard } from './addVideos/DriveCard';
 import { LocalVideosCard } from './addVideos/LocalVideosCard';
 import { MakeGuidesBar } from './addVideos/MakeGuidesBar';
@@ -133,7 +135,11 @@ export function DriveVideosView({
 
   const { byTab, shownVideos } = useMemo(() => {
     const matching = searchVideos(allVideos, draft.search);
-    const hasGuide = (v: DriveFileItem) => guideByVideo.has(v.id);
+    // A stand-in's unchecked guide still leaves the video to do: it can be made again.
+    const hasGuide = (v: DriveFileItem) => {
+      const guide = guideByVideo.get(v.id);
+      return guide !== undefined && !isRedoCandidate(guide);
+    };
     const tabs = {
       todo: videosInTab(matching, 'todo', hasGuide),
       done: videosInTab(matching, 'done', hasGuide),
@@ -153,6 +159,10 @@ export function DriveVideosView({
   const withGuideCount = useMemo(
     () => countWithGuides(selectedVideos, [...draft.files, ...draft.pdfs], existingGuides),
     [selectedVideos, draft.files, draft.pdfs, existingGuides]
+  );
+  const redoCount = useMemo(
+    () => countRedoable(selectedVideos, draft.files, existingGuides),
+    [selectedVideos, draft.files, existingGuides]
   );
   const selectedCount = selectedVideos.length + draft.files.length + draft.pdfs.length;
   const drivePdfCount = scannedVideos.filter(isDrivePdf).length;
@@ -417,6 +427,7 @@ export function DriveVideosView({
       includeExisting: draft.includeExisting,
       repairGlare: draft.repairGlare,
       quickScan: draft.quickScan,
+      redoBackups: draft.redoBackups,
     });
     if (!queued) {return;}
     clearPicks();
@@ -598,6 +609,8 @@ export function DriveVideosView({
           pdfCount={draft.pdfs.length + selectedVideos.filter(isDrivePdf).length}
           hiddenCount={hiddenCount}
           withGuideCount={withGuideCount}
+          redoCount={redoCount}
+          redoBackups={draft.redoBackups}
           includeExisting={draft.includeExisting}
           repairGlare={draft.repairGlare}
           quickScan={draft.quickScan}
@@ -605,6 +618,7 @@ export function DriveVideosView({
           instructor={draft.instructor}
           needsDrive={selectedVideos.length > 0 && !accessToken}
           onIncludeExistingChange={(includeExisting) => updateDraft({ includeExisting })}
+          onRedoBackupsChange={(redoBackups) => updateDraft({ redoBackups })}
           onRepairGlareChange={(repairGlare) => updateDraft({ repairGlare })}
           onQuickScanChange={(quickScan) => updateDraft({ quickScan })}
           onInstructorChange={(instructor) => updateDraft({ instructor })}

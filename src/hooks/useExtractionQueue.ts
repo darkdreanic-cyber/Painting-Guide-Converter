@@ -17,6 +17,7 @@ import { isRetryableErrorMessage } from '../services/guideExtraction';
 import { GeminiRateLimitError, RATE_LIMIT_NOTICE } from '../services/geminiRetry';
 import { generateId } from '../utils/guideDb';
 import { buildLibraryContext } from '../utils/guideConsistency';
+import { isBetterMaker, isRedoCandidate, madeBy, makerLabel } from '../utils/guideMaker';
 import {
   enterStage,
   findExistingGuide,
@@ -59,6 +60,11 @@ export interface EnqueueOptions {
   includeExisting?: boolean;
   repairGlare?: boolean;
   quickScan?: boolean;
+  /**
+   * Make a video again when its guide came from a stand-in model and nobody has checked
+   * it; the old guide is replaced if the new one comes from a better model. On by default.
+   */
+  redoBackups?: boolean;
 }
 
 export interface EnqueueResult {
@@ -72,6 +78,8 @@ interface QueueOptions {
   getDriveToken: () => string | null;
   /** A guide was extracted; store it. */
   onGuide: (guide: PaintingGuide) => void;
+  /** A better guide has been stored in place of this one; remove it. */
+  onReplaceGuide: (guideId: string) => void;
   onDriveAuthExpired: () => void;
   onGeminiKeyMissing: () => void;
   /** The queue ran dry. Counts cover everything finished since it last ran dry. */
@@ -271,7 +279,25 @@ export function useExtractionQueue(options: QueueOptions) {
           }
           guides = polished;
           if (abort.signal.aborted) {throw new DOMException('Cancelled.', 'AbortError');}
+          // Making a stand-in's guide again: the new one counts only if a better model made it.
+          const replaced = next.replacesGuideId
+            ? opts().guides.find((g) => g.id === next.replacesGuideId)
+            : undefined;
+          if (replaced && !isBetterMaker(madeBy(guides[0]), madeBy(replaced))) {
+            rateLimitStrikesRef.current = 0;
+            tallyRef.current.succeeded += 1;
+            tallyRef.current.lastGuide = replaced;
+            patchJob(next.id, {
+              status: 'completed',
+              guideId: replaced.id,
+              guideCount: 1,
+              finishedAt: Date.now(),
+              message: `Still only ${makerLabel(madeBy(guides[0]))} available, so the guide you have was kept. Try again when the main model is back.`,
+            });
+            return;
+          }
           for (const guide of guides) {opts().onGuide(guide);}
+          if (replaced) {opts().onReplaceGuide(replaced.id);}
           rateLimitStrikesRef.current = 0;
           const [guide] = guides;
           tallyRef.current.succeeded += guides.length;
@@ -405,7 +431,8 @@ export function useExtractionQueue(options: QueueOptions) {
   const enqueue = useCallback(
     (
       entries: Array<{ job: Omit<ExtractionJob, 'id' | 'status' | 'message'>; source: JobSource }>,
-      includeExisting: boolean
+      includeExisting: boolean,
+      redoBackups = true
     ): EnqueueResult => {
       const created: Array<ExtractionJob> = [];
       let skipped = 0;
@@ -416,9 +443,11 @@ export function useExtractionQueue(options: QueueOptions) {
           sizeBytes: entry.job.sizeBytes,
         };
         const queued = isAlreadyQueued([...jobsRef.current, ...created], identity);
-        const exists =
-          !includeExisting && findExistingGuide(optionsRef.current.guides, identity);
-        if (queued || exists) {
+        const existing = findExistingGuide(optionsRef.current.guides, identity);
+        // A stand-in's unchecked guide is no reason to skip: this is the chance to replace it.
+        const redo =
+          redoBackups && entry.job.kind !== 'pdf' && existing !== undefined && isRedoCandidate(existing);
+        if (queued || (existing && !includeExisting && !redo)) {
           skipped += 1;
           continue;
         }
@@ -426,6 +455,8 @@ export function useExtractionQueue(options: QueueOptions) {
         sourcesRef.current.set(id, entry.source);
         created.push({
           ...entry.job,
+          // "Make a new one and keep the old" is a different request from "make it again".
+          replacesGuideId: redo && !includeExisting ? existing.id : undefined,
           id,
           status: 'queued',
           message: 'Waiting',
@@ -450,7 +481,7 @@ export function useExtractionQueue(options: QueueOptions) {
       videos: Array<DriveFileItem>,
       fallbackFolderPath: string,
       instructorHint: string,
-      { includeExisting = false, repairGlare = false, quickScan = false }: EnqueueOptions = {}
+      { includeExisting = false, repairGlare = false, quickScan = false, redoBackups = true }: EnqueueOptions = {}
     ) =>
       enqueue(
         videos.map((video) => ({
@@ -463,7 +494,8 @@ export function useExtractionQueue(options: QueueOptions) {
           },
           source: { kind: 'drive' as const, video, instructorHint, repairGlare, quickScan },
         })),
-        includeExisting
+        includeExisting,
+        redoBackups
       ),
     [enqueue]
   );
@@ -472,7 +504,7 @@ export function useExtractionQueue(options: QueueOptions) {
     (
       files: Array<File>,
       instructorHint: string,
-      { includeExisting = false, repairGlare = false, quickScan = false }: EnqueueOptions = {}
+      { includeExisting = false, repairGlare = false, quickScan = false, redoBackups = true }: EnqueueOptions = {}
     ) => {
       const videos = files.filter(isLikelyVideoFile).sort((x, y) =>
         (x.webkitRelativePath || x.name).localeCompare(
@@ -493,7 +525,8 @@ export function useExtractionQueue(options: QueueOptions) {
           },
           source: { kind: 'local', file, instructorHint, repairGlare, quickScan },
         })),
-        includeExisting
+        includeExisting,
+        redoBackups
       );
     },
     [enqueue]
