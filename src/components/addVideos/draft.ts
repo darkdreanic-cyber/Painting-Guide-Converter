@@ -10,6 +10,8 @@ export interface VideoDraft {
   instructor: string;
   /** Also make guides for picked videos that already have one. */
   includeExisting: boolean;
+  /** Opt-in: let AI paint over glare in the photos. Kept between batches. */
+  repairGlare: boolean;
   tab: VideoTab;
   search: string;
 }
@@ -20,6 +22,7 @@ export const EMPTY_DRAFT: VideoDraft = {
   pdfs: [],
   instructor: '',
   includeExisting: false,
+  repairGlare: false,
   tab: 'todo',
   search: '',
 };
@@ -30,4 +33,5 @@ export interface GuideRequest {
   pdfs: Array<File>;
   instructorHint: string;
   includeExisting: boolean;
+  repairGlare: boolean;
 }

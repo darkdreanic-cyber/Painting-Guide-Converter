@@ -26,10 +26,15 @@ import {
   retryDelayMs,
 } from '../utils/extractionQueue';
 
-type JobSource =
-  | { kind: 'drive'; video: DriveFileItem; instructorHint: string }
-  | { kind: 'local'; file: File; instructorHint: string }
-  | { kind: 'pdf'; file: File; instructorHint: string };
+type JobSource = (
+  | { kind: 'drive'; video: DriveFileItem }
+  | { kind: 'local'; file: File }
+  | { kind: 'pdf'; file: File }
+) & {
+  instructorHint: string;
+  /** Opt-in: let an image model paint over glare in this job's photos. */
+  repairGlare: boolean;
+};
 
 /** Why the queue has stopped picking up new jobs, if it has. */
 export type QueuePauseReason = 'drive-auth' | 'gemini-key' | null;
@@ -160,7 +165,7 @@ export function useExtractionQueue(options: QueueOptions) {
           };
           let warning: string | undefined;
           const onWarning = (message: string) => {
-            warning = message;
+            warning = warning ? `${warning} ${message}` : message;
           };
           const callbacks = { onProgress, onWarning, signal: abort.signal };
           const from = {
@@ -187,6 +192,21 @@ export function useExtractionQueue(options: QueueOptions) {
           } else {
             guides = [await analyzeLocalVideoOnServer({ ...from, ...callbacks, file: source.file })];
           }
+          // Crop each photo to the model and even out its exposure. Never fatal: a photo
+          // that cannot be improved is kept as it was captured.
+          const { polishGuidePhotos } = await import('../services/photoPolish');
+          const polished: Array<PaintingGuide> = [];
+          for (const captured of guides) {
+            const result = await polishGuidePhotos(
+              captured,
+              { repairGlare: source.repairGlare },
+              callbacks
+            );
+            if (result.problem) {onWarning(result.problem);}
+            polished.push(result.guide);
+          }
+          guides = polished;
+          if (abort.signal.aborted) {throw new DOMException('Cancelled.', 'AbortError');}
           for (const guide of guides) {opts().onGuide(guide);}
           const [guide] = guides;
           tallyRef.current.succeeded += guides.length;
@@ -331,7 +351,8 @@ export function useExtractionQueue(options: QueueOptions) {
       videos: Array<DriveFileItem>,
       fallbackFolderPath: string,
       instructorHint: string,
-      includeExisting = false
+      includeExisting = false,
+      repairGlare = false
     ) =>
       enqueue(
         videos.map((video) => ({
@@ -341,7 +362,7 @@ export function useExtractionQueue(options: QueueOptions) {
             folderPath: video.folderPath || fallbackFolderPath,
             sizeBytes: video.size ? Number(video.size) : undefined,
           },
-          source: { kind: 'drive', video, instructorHint },
+          source: { kind: 'drive', video, instructorHint, repairGlare },
         })),
         includeExisting
       ),
@@ -349,7 +370,7 @@ export function useExtractionQueue(options: QueueOptions) {
   );
 
   const enqueueLocalFiles = useCallback(
-    (files: Array<File>, instructorHint: string, includeExisting = false) => {
+    (files: Array<File>, instructorHint: string, includeExisting = false, repairGlare = false) => {
       const videos = files.filter(isLikelyVideoFile).sort((x, y) =>
         (x.webkitRelativePath || x.name).localeCompare(
           y.webkitRelativePath || y.name,
@@ -367,7 +388,7 @@ export function useExtractionQueue(options: QueueOptions) {
               : undefined,
             sizeBytes: file.size,
           },
-          source: { kind: 'local', file, instructorHint },
+          source: { kind: 'local', file, instructorHint, repairGlare },
         })),
         includeExisting
       );
@@ -376,7 +397,7 @@ export function useExtractionQueue(options: QueueOptions) {
   );
 
   const enqueuePdfFiles = useCallback(
-    (files: Array<File>, instructorHint: string, includeExisting = false) =>
+    (files: Array<File>, instructorHint: string, includeExisting = false, repairGlare = false) =>
       enqueue(
         files.flatMap((file) =>
           isPdfFile(file)
@@ -390,7 +411,7 @@ export function useExtractionQueue(options: QueueOptions) {
                       : undefined,
                     sizeBytes: file.size,
                   },
-                  source: { kind: 'pdf' as const, file, instructorHint },
+                  source: { kind: 'pdf' as const, file, instructorHint, repairGlare },
                 },
               ]
             : []

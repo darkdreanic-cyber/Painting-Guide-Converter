@@ -29,6 +29,8 @@ import type {
 } from './src/types/paintingGuide.ts';
 
 import { PDF_MIME_TYPE, scanPdfForGuides } from './src/services/pdfExtraction.ts';
+import { locateModels, repairGlare } from './src/services/photoGemini.ts';
+import type { PhotoInput } from './src/services/photoGemini.ts';
 import { compressVideoForUpload } from './server/videoCompression.ts';
 import { extractFinishedModelFrames } from './server/videoFrames.ts';
 
@@ -159,6 +161,14 @@ interface DriveVideoRequest {
   webViewLink?: unknown;
   durationLabel?: unknown;
   instructorHint?: unknown;
+}
+
+/** An image sent by the browser for photo clean-up, or null if it is not one. */
+function asPhotoInput(value: unknown): PhotoInput | null {
+  const photo = value as Partial<PhotoInput> | null;
+  return typeof photo?.data === 'string' && typeof photo.mimeType === 'string' && /^image\//.test(photo.mimeType)
+    ? { mimeType: photo.mimeType, data: photo.data }
+    : null;
 }
 
 /** Express 4 ignores returned promises, so forward rejections to its error handler. */
@@ -343,6 +353,47 @@ async function startServer() {
       }
     })
   );
+
+  // Photo clean-up for the local app: the browser does the image work and asks here
+  // for the two things that need the Gemini key.
+  const photoJson = express.json({ limit: '40mb' });
+  const whereToFixKey = 'Check GEMINI_API_KEY in your .env file and restart the app.';
+
+  app.post('/api/locate-models', photoJson, asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as { photos?: unknown; subject?: unknown };
+    const photos = Array.isArray(body.photos) ? body.photos.map(asPhotoInput) : [];
+    if (photos.length === 0 || photos.length > 8 || photos.includes(null)) {
+      res.status(400).json({ error: 'Send between one and eight photos.' });
+      return;
+    }
+    try {
+      const boxes = await locateModels({
+        ai: createGeminiClient(),
+        model: activeModel,
+        whereToFixKey,
+        photos: photos as Array<PhotoInput>,
+        subject: typeof body.subject === 'string' ? body.subject.slice(0, 300) : 'a painted miniature',
+      });
+      res.json({ boxes });
+    } catch (error) {
+      console.error('Locating models failed:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Could not locate the model.' });
+    }
+  }));
+
+  app.post('/api/repair-glare', photoJson, asyncHandler(async (req, res) => {
+    const photo = asPhotoInput((req.body as { photo?: unknown } | null)?.photo);
+    if (!photo) {
+      res.status(400).json({ error: 'Send one photo.' });
+      return;
+    }
+    try {
+      res.json({ photo: await repairGlare({ ai: createGeminiClient(), whereToFixKey, photo }) });
+    } catch (error) {
+      console.error('Glare repair failed:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Could not repair glare.' });
+    }
+  }));
 
   app.post(
     '/api/analyze-uploaded-pdf',

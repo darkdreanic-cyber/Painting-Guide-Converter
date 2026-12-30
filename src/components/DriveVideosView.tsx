@@ -404,6 +404,7 @@ export function DriveVideosView({
       pdfs: draft.pdfs,
       instructorHint: draft.instructor.trim(),
       includeExisting: draft.includeExisting,
+      repairGlare: draft.repairGlare,
     });
     if (!queued) {return;}
     clearPicks();
@@ -585,9 +586,11 @@ export function DriveVideosView({
           hiddenCount={hiddenCount}
           withGuideCount={withGuideCount}
           includeExisting={draft.includeExisting}
+          repairGlare={draft.repairGlare}
           instructor={draft.instructor}
           needsDrive={selectedVideos.length > 0 && !accessToken}
           onIncludeExistingChange={(includeExisting) => updateDraft({ includeExisting })}
+          onRepairGlareChange={(repairGlare) => updateDraft({ repairGlare })}
           onInstructorChange={(instructor) => updateDraft({ instructor })}
           onClear={clearPicks}
           onConnectDrive={() => onReconnectDrive(false)}

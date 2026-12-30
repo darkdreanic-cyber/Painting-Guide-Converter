@@ -8,8 +8,8 @@ import type { PdfGuideDraft } from './pdfExtraction';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-/** Longest side of a page photo, matching the stills taken from videos. */
-const MAX_PAGE_PIXELS = 960;
+/** Pages are drawn larger than photos are stored, so cropping to the model keeps detail. */
+const MAX_PAGE_PIXELS = 1600;
 
 export interface PagePhotoResult {
   guides: Array<PaintingGuide>;
@@ -42,13 +42,13 @@ export async function addPagePhotos(
       const page = await doc.getPage(pageNumber);
       const base = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({
-        scale: Math.min(2, MAX_PAGE_PIXELS / Math.max(base.width, base.height)),
+        scale: Math.min(3, MAX_PAGE_PIXELS / Math.max(base.width, base.height)),
       });
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
       await page.render({ canvas, viewport }).promise;
-      return canvas.toDataURL('image/jpeg', 0.78);
+      return canvas.toDataURL('image/jpeg', 0.85);
     };
 
     const guides: Array<PaintingGuide> = [];

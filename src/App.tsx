@@ -537,6 +537,7 @@ export default function App() {
     pdfs,
     instructorHint,
     includeExisting,
+    repairGlare,
   }: GuideRequest): boolean => {
     if (videos.length > 0 && !token) {
       handleAuthExpired();
@@ -544,9 +545,9 @@ export default function App() {
     }
     if (!ensureGeminiReady()) {return false;}
     if (keepScreenAwake) {void wakeLock.requestNow();}
-    const fromDrive = queue.enqueueDriveVideos(videos, 'Google Drive', instructorHint, includeExisting);
-    const fromDevice = queue.enqueueLocalFiles(files, instructorHint, includeExisting);
-    const fromPdfs = queue.enqueuePdfFiles(pdfs, instructorHint, includeExisting);
+    const fromDrive = queue.enqueueDriveVideos(videos, 'Google Drive', instructorHint, includeExisting, repairGlare);
+    const fromDevice = queue.enqueueLocalFiles(files, instructorHint, includeExisting, repairGlare);
+    const fromPdfs = queue.enqueuePdfFiles(pdfs, instructorHint, includeExisting, repairGlare);
     if (fromDrive.added + fromDevice.added + fromPdfs.added === 0) {
       showToast('error', 'Nothing added. These already have guides or are already in the queue.');
     }

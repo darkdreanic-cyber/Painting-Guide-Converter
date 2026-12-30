@@ -6,6 +6,7 @@ import type { FinishedModelImage, PaintingGuide } from '../types/paintingGuide';
 import type { GuideSourceParams } from './guideExtraction';
 import { buildShowcaseCandidates, candidateToImage } from './guideExtraction';
 import { extractGuideWithGemini, videoMimeType } from './geminiExtraction';
+import { bestFrameIndex, frameScore, toGray } from '../utils/photoQuality';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import {
   GeminiKeyMissingError,
@@ -51,21 +52,50 @@ async function captureShowcaseFrames(
 
     const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
     const candidates = buildShowcaseCandidates(showcaseList, duration);
-    const scale = Math.min(1, 960 / el.videoWidth);
+    // Captured larger than stored, so cropping to the model keeps detail.
+    const scale = Math.min(1, 1600 / el.videoWidth);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(el.videoWidth * scale);
     canvas.height = Math.round(el.videoHeight * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) {return [];}
 
+    const sample = document.createElement('canvas');
+    sample.width = 160;
+    sample.height = 90;
+    const sampleCtx = sample.getContext('2d', { willReadFrequently: true });
+
+    const seekTo = async (seconds: number) => {
+      const seeked = waitForEvent(el, 'seeked', 10_000);
+      el.currentTime = seconds;
+      return seeked;
+    };
+    /** Scores the frame now showing, or null if it cannot be read. */
+    const scoreNow = () => {
+      if (!sampleCtx) {return null;}
+      sampleCtx.drawImage(el, 0, 0, sample.width, sample.height);
+      return frameScore(
+        toGray(sampleCtx.getImageData(0, 0, sample.width, sample.height).data),
+        sample.width,
+        sample.height
+      );
+    };
+
     const images: Array<FinishedModelImage> = [];
     for (let i = 0; i < candidates.length; i += 1) {
-      const seeked = waitForEvent(el, 'seeked', 10_000);
-      el.currentTime = candidates[i].seconds;
-      if (!(await seeked)) {continue;}
+      // Glare moves as the model turns, so a frame just before or after is often cleaner.
+      const named = candidates[i].seconds;
+      const moments = [named - 0.6, named, named + 0.6].map((t) =>
+        Math.min(Math.max(0, t), duration === null ? t : Math.max(0, duration - 0.3))
+      );
+      const scores: Array<number> = [];
+      for (const moment of moments) {
+        scores.push((await seekTo(moment)) ? (scoreNow() ?? 0) : 0);
+      }
+      if (!(await seekTo(moments[bestFrameIndex(scores, 1)]))) {continue;}
       ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
       images.push(
-        candidateToImage(candidates[i], i, canvas.toDataURL('image/jpeg', 0.72))
+        candidateToImage(candidates[i], i, canvas.toDataURL('image/jpeg', 0.85))
       );
     }
     return images;

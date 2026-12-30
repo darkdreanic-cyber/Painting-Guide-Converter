@@ -8,10 +8,12 @@ interface MakeGuidesBarProps {
   hiddenCount: number;
   withGuideCount: number;
   includeExisting: boolean;
+  repairGlare: boolean;
   instructor: string;
   /** Drive videos are selected but Drive is not connected. */
   needsDrive: boolean;
   onIncludeExistingChange: (include: boolean) => void;
+  onRepairGlareChange: (repair: boolean) => void;
   onInstructorChange: (instructor: string) => void;
   onClear: () => void;
   onConnectDrive: () => void;
@@ -24,9 +26,11 @@ export function MakeGuidesBar({
   hiddenCount,
   withGuideCount,
   includeExisting,
+  repairGlare,
   instructor,
   needsDrive,
   onIncludeExistingChange,
+  onRepairGlareChange,
   onInstructorChange,
   onClear,
   onConnectDrive,
@@ -60,6 +64,21 @@ export function MakeGuidesBar({
           </span>
         </label>
       )}
+      <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={repairGlare}
+          onChange={(e) => onRepairGlareChange(e.target.checked)}
+          className={`${checkbox} mt-px`}
+        />
+        <span>
+          Repair glare with AI.{' '}
+          <span className="text-slate-600">
+            An image model paints over bright reflections, so colours there are its guess. Photos it
+            changes are marked AI-edited.
+          </span>
+        </span>
+      </label>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:items-end">
         <p aria-live="polite" className="flex min-h-11 items-center text-sm text-slate-900 tabular-nums">
           {selectedCount} selected
