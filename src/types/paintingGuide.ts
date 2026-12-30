@@ -108,10 +108,19 @@ export interface PaintingGuide {
   updatedAt: string;
 }
 
+/** This device's memory of what it last exchanged with Firestore. Never exported. */
+export interface CloudSyncState {
+  /** Per guide: the local and remote versions that matched when last synced. */
+  records: Record<string, { localUpdatedAt: string; remoteUpdatedAt: string }>;
+  /** Deleted guides: 'pending' until the cloud copy is gone too. */
+  deletions: Record<string, 'pending' | 'done'>;
+}
+
 export interface PaintingGuideDatabase {
   schemaVersion: string;
   updatedAt: string;
   driveSyncFileId?: string;
+  cloudSync?: CloudSyncState;
   guides: PaintingGuide[];
 }
 

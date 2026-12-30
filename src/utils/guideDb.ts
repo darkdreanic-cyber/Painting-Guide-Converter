@@ -10,6 +10,7 @@ import type {
   PaintingGuideDatabase,
   SchemaEntitySpec,
 } from '../types/paintingGuide';
+import { recordDeletion } from './cloudSync.ts';
 
 export const DATABASE_SCHEMA_VERSION = '1.0.0';
 export const DRIVE_DATABASE_FILENAME = 'brushwork-codex-guides.json';
@@ -145,6 +146,7 @@ export function validateGuide(guide: Partial<PaintingGuide>): GuideValidationRes
   };
 }
 
+/** Cleans a guide's fields. Not an edit, so an existing updatedAt is preserved. */
 export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
   const now = new Date().toISOString();
   const paints: PaintColor[] = (raw.paints || []).map((paint, idx) => ({
@@ -221,15 +223,16 @@ export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
     finishedImages,
     tags: Array.from(new Set((raw.tags || []).map((t) => t.trim()).filter(Boolean))),
     createdAt: raw.createdAt || now,
-    updatedAt: now,
+    updatedAt: raw.updatedAt || now,
   };
 }
 
+/** Saves an edited or new guide, stamping it as changed now. */
 export function upsertGuideInDb(
   db: PaintingGuideDatabase,
   guide: PaintingGuide
 ): PaintingGuideDatabase {
-  const clean = sanitizeGuide(guide);
+  const clean = sanitizeGuide({ ...guide, updatedAt: new Date().toISOString() });
   const existingIdx = db.guides.findIndex((g) => g.id === clean.id);
   const nextGuides = [...db.guides];
 
@@ -252,11 +255,15 @@ export function deleteGuideFromDb(
   db: PaintingGuideDatabase,
   guideId: string
 ): PaintingGuideDatabase {
-  return {
-    ...db,
-    updatedAt: new Date().toISOString(),
-    guides: db.guides.filter((g) => g.id !== guideId),
-  };
+  return recordDeletion(
+    {
+      ...db,
+      updatedAt: new Date().toISOString(),
+      guides: db.guides.filter((g) => g.id !== guideId),
+    },
+    guideId,
+    'pending'
+  );
 }
 
 export function filterGuides(

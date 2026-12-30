@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   BookOpen,
@@ -45,18 +45,7 @@ import {
   loadDatabaseFromDrive,
   saveDatabaseToDrive,
 } from './services/driveApi';
-import {
-  loadIndexedDbDatabase,
-  loadLocalDatabase,
-  mergeDatabases,
-  saveLocalDatabase,
-} from './services/storageService';
-import {
-  deleteGuideFromFirestore,
-  formatFirestoreUserMessage,
-  loadGuidesFromFirestore,
-  saveGuideToFirestore,
-} from './services/firestoreGuides';
+import { mergeDatabases } from './services/storageService';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
 import { GuideDetailView } from './components/GuideDetailView';
@@ -71,7 +60,9 @@ import {
   getStoredGeminiKey,
   hasAnalysisServer,
 } from './services/browserAnalysis';
+import { useGuideLibrary } from './hooks/useGuideLibrary';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
+import { withoutDeletedGuides } from './utils/cloudSync';
 
 type ActiveTab = 'library' | 'drive' | 'paints' | 'schema';
 
@@ -98,6 +89,17 @@ function isAutostartWorkspaceEnabled(): boolean {
   }
 }
 
+function FullPageSpinner({ message }: { message: string }) {
+  return (
+    <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
+      <div className="text-center space-y-2">
+        <div className="w-8 h-8 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-sm text-slate-600">{message}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const autostart = useMemo(() => isAutostartWorkspaceEnabled(), []);
 
@@ -110,10 +112,6 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [db, setDb] = useState<PaintingGuideDatabase>(() =>
-    loadLocalDatabase()
-  );
-  const [isIdbHydrated, setIsIdbHydrated] = useState(false);
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
   });
@@ -159,27 +157,10 @@ export default function App() {
     }, 4500);
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    loadIndexedDbDatabase()
-      .then((idbDb) => {
-        if (cancelled) return;
-        if (idbDb && idbDb.guides.length > 0) {
-          setDb((prev) => mergeDatabases(prev, idbDb));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsIdbHydrated(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isIdbHydrated) return;
-    saveLocalDatabase(db);
-  }, [db, isIdbHydrated]);
+  const { db, isReady: isLibraryReady, updateDb } = useGuideLibrary(
+    isCheckingAuth || needsAuth ? undefined : (user?.uid ?? null),
+    (message) => showToast('error', message)
+  );
 
   useEffect(() => {
     if (autostart) {
@@ -205,53 +186,6 @@ export default function App() {
     return unsubscribe;
   }, [autostart]);
 
-  useEffect(() => {
-    const uid = user?.uid;
-    if (!uid || !isIdbHydrated) return;
-    let cancelled = false;
-
-    const syncCloudGuides = async () => {
-      try {
-        const [remoteGuides, idbDb] = await Promise.all([
-          loadGuidesFromFirestore(uid),
-          loadIndexedDbDatabase(),
-        ]);
-        if (cancelled) return;
-        const localBaseline = idbDb
-          ? mergeDatabases(loadLocalDatabase(), idbDb)
-          : loadLocalDatabase();
-        const remoteIds = new Set(remoteGuides.map((g) => g.id));
-        const localOnlyGuides = localBaseline.guides.filter(
-          (g) => !remoteIds.has(g.id)
-        );
-
-        if (remoteGuides.length > 0) {
-          setDb((prev) =>
-            mergeDatabases(prev, {
-              schemaVersion: prev.schemaVersion,
-              updatedAt: new Date().toISOString(),
-              guides: remoteGuides,
-            })
-          );
-        }
-
-        for (const localGuide of localOnlyGuides) {
-          if (cancelled) break;
-          await saveGuideToFirestore(uid, localGuide);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          showToast('error', formatFirestoreUserMessage(err));
-        }
-      }
-    };
-
-    void syncCloudGuides();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.uid, isIdbHydrated]);
-
   const handleAuthExpired = () => {
     clearAccessToken();
     setToken(null);
@@ -273,7 +207,12 @@ export default function App() {
     try {
       const remote = await loadDatabaseFromDrive(accessToken);
       if (remote) {
-        setDb((prev) => mergeDatabases(prev, remote.db));
+        updateDb((prev) =>
+          mergeDatabases(
+            prev,
+            quiet ? withoutDeletedGuides(remote.db, prev) : remote.db
+          )
+        );
         if (!quiet) {
           showToast(
             'success',
@@ -306,6 +245,14 @@ export default function App() {
     }
   };
 
+  // Quietly check for a library file saved in Drive, once per Drive connection
+  const checkedDriveTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!token || !isLibraryReady || checkedDriveTokenRef.current === token) return;
+    checkedDriveTokenRef.current = token;
+    void syncFromDriveWithToken(token, true);
+  }, [token, isLibraryReady]);
+
   const handleLogin = async (forceConsent = false) => {
     setIsLoggingIn(true);
     setAuthNotice(null);
@@ -319,8 +266,6 @@ export default function App() {
       if (wasAlreadySignedIn) {
         showToast('success', 'Google Drive connected.');
       }
-      // Quietly check if an existing library file is already saved in Drive
-      syncFromDriveWithToken(result.accessToken, true);
     } catch (err) {
       const details = getGoogleAuthErrorDetails(err);
       if (!details.isUserCancellation) {
@@ -371,18 +316,9 @@ export default function App() {
     keepScreenAwake && hasActiveExtractionJobs
   );
 
-  const persistGuideToCloud = (guide: PaintingGuide) => {
-    const uid = user?.uid;
-    if (!uid) return;
-    void saveGuideToFirestore(uid, guide).catch((err) => {
-      showToast('error', formatFirestoreUserMessage(err));
-    });
-  };
-
   const handleSaveGuide = (guide: PaintingGuide) => {
     const cleanGuide = sanitizeGuide(guide);
-    setDb((prev) => upsertGuideInDb(prev, cleanGuide));
-    persistGuideToCloud(cleanGuide);
+    updateDb((prev) => upsertGuideInDb(prev, cleanGuide));
     setEditorOpen(false);
     setEditingGuide(null);
     setSelectedGuideId(cleanGuide.id);
@@ -398,8 +334,7 @@ export default function App() {
       ...guide,
       finishedImages: [...(guide.finishedImages || []), ...newImages],
     });
-    setDb((prev) => upsertGuideInDb(prev, updated));
-    persistGuideToCloud(updated);
+    updateDb((prev) => upsertGuideInDb(prev, updated));
     showToast(
       'success',
       `Added ${newImages.length} finished model ${
@@ -420,18 +355,10 @@ export default function App() {
       ],
       confirmLabel: 'Delete Guide',
       destructive: true,
-      onConfirm: async () => {
-        setDb((prev) => deleteGuideFromDb(prev, guide.id));
+      onConfirm: () => {
+        updateDb((prev) => deleteGuideFromDb(prev, guide.id));
         if (selectedGuideId === guide.id) {
           setSelectedGuideId(null);
-        }
-        if (user?.uid) {
-          try {
-            await deleteGuideFromFirestore(user.uid, guide.id);
-          } catch (err) {
-            showToast('error', formatFirestoreUserMessage(err));
-            return;
-          }
         }
         showToast('success', `Deleted "${guide.title}".`);
       },
@@ -464,7 +391,7 @@ export default function App() {
             db,
             db.driveSyncFileId
           );
-          setDb((prev) => ({ ...prev, driveSyncFileId: result.fileId }));
+          updateDb((prev) => ({ ...prev, driveSyncFileId: result.fileId }));
           showToast(
             'success',
             'Saved painting guide library to Google Drive.'
@@ -576,8 +503,7 @@ export default function App() {
           onProgress: (message) => setJobMessage(jobId, message),
         });
 
-        setDb((prev) => upsertGuideInDb(prev, extractedGuide));
-        persistGuideToCloud(extractedGuide);
+        updateDb((prev) => upsertGuideInDb(prev, extractedGuide));
 
         setJobs((prev) =>
           prev.map((j) =>
@@ -639,8 +565,7 @@ export default function App() {
         instructorHint: instructorHint || undefined,
         onProgress: (message) => setJobMessage(jobId, message),
       });
-      setDb((prev) => upsertGuideInDb(prev, extractedGuide));
-      persistGuideToCloud(extractedGuide);
+      updateDb((prev) => upsertGuideInDb(prev, extractedGuide));
       setJobs((prev) =>
         prev.map((j) =>
           j.id === jobId
@@ -675,12 +600,7 @@ export default function App() {
       if (!parsed || !Array.isArray(parsed.guides)) {
         throw new Error('JSON file does not contain a valid guides array.');
       }
-      setDb((prev) => mergeDatabases(prev, parsed));
-      if (user?.uid) {
-        for (const importedGuide of parsed.guides) {
-          persistGuideToCloud(importedGuide);
-        }
-      }
+      updateDb((prev) => mergeDatabases(prev, parsed));
       showToast(
         'success',
         `Imported ${parsed.guides.length} painting ${
@@ -709,14 +629,7 @@ export default function App() {
   };
 
   if (isCheckingAuth) {
-    return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
-        <div className="text-center space-y-2">
-          <div className="w-8 h-8 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm text-slate-600">Checking Google Drive session...</p>
-        </div>
-      </div>
-    );
+    return <FullPageSpinner message="Checking Google Drive session..." />;
   }
 
   if (needsAuth) {
@@ -727,6 +640,10 @@ export default function App() {
         notice={authNotice}
       />
     );
+  }
+
+  if (!isLibraryReady) {
+    return <FullPageSpinner message="Loading your guide library..." />;
   }
 
   const navItems: {

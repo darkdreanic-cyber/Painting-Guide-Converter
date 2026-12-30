@@ -4,6 +4,7 @@ import {
   doc,
   getDocFromServer,
   getDocs,
+  getDocsFromServer,
   getFirestore,
   limit,
   query,
@@ -18,6 +19,7 @@ import type {
   FinishedModelImage,
   PaintingGuide,
 } from '../types/paintingGuide';
+import { CLOUD_LIMITS, splitImagesForCloud } from '../utils/cloudSync';
 import { sanitizeGuide } from '../utils/guideDb';
 import { app, auth } from './googleAuth';
 
@@ -190,7 +192,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
     metadata.additionalNotes = clampStr(clean.metadata.additionalNotes, 2000);
   }
 
-  const paints = clean.paints.slice(0, 50).map((p) => {
+  const paints = clean.paints.slice(0, CLOUD_LIMITS.paints).map((p) => {
     const entry: Record<string, unknown> = {
       id: toSafeDocId(p.id, 'paint'),
       name: clampStr(p.name, 120) || 'Unspecified Paint',
@@ -219,7 +221,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
     });
   }
 
-  const steps = clean.steps.slice(0, 60).map((s, idx) => {
+  const steps = clean.steps.slice(0, CLOUD_LIMITS.steps).map((s, idx) => {
     const entry: Record<string, unknown> = {
       stepNumber: idx + 1,
       section: clampStr(s.section, 80) || 'General',
@@ -268,6 +270,10 @@ function buildMutableGuideFields(guide: PaintingGuide) {
   };
 }
 
+/**
+ * Lists every cloud guide the user owns. Sync treats a missing guide as deleted, so this
+ * must be complete: no limit, and it fails when offline instead of using a partial cache.
+ */
 export async function loadGuidesFromFirestore(
   uid: string
 ): Promise<PaintingGuide[]> {
@@ -275,10 +281,9 @@ export async function loadGuidesFromFirestore(
   try {
     const q = query(
       collection(db, collectionPath),
-      where('ownerId', '==', uid),
-      limit(100)
+      where('ownerId', '==', uid)
     );
-    const snap = await getDocs(q);
+    const snap = await getDocsFromServer(q);
     const guides: PaintingGuide[] = [];
     knownRemoteGuideIds.clear();
 
@@ -292,9 +297,9 @@ export async function loadGuidesFromFirestore(
         const imgQuery = query(
           collection(db, imagesPath),
           where('ownerId', '==', uid),
-          limit(10)
+          limit(CLOUD_LIMITS.images)
         );
-        const imgSnap = await getDocs(imgQuery);
+        const imgSnap = await getDocsFromServer(imgQuery);
         finishedImages = imgSnap.docs
           .map((imgDoc) => {
             const d = imgDoc.data();
@@ -359,10 +364,11 @@ export async function loadGuidesFromFirestore(
   }
 }
 
+/** Returns the updatedAt the server gave the saved guide. */
 export async function saveGuideToFirestore(
   uid: string,
   guide: PaintingGuide
-): Promise<void> {
+): Promise<string> {
   const safeGuideId = toSafeDocId(guide.id, 'guide');
   const guidePath = `paintingGuides/${safeGuideId}`;
   const guideRef = doc(db, 'paintingGuides', safeGuideId);
@@ -406,12 +412,11 @@ export async function saveGuideToFirestore(
       )
     );
     const existingImgIds = new Set(existingImgsSnap.docs.map((d) => d.id));
-    const incomingImages = (guide.finishedImages || []).slice(0, 10);
+    const incomingImages = splitImagesForCloud(guide.finishedImages).stored;
     const desiredIds = new Set<string>();
 
     for (let idx = 0; idx < incomingImages.length; idx += 1) {
       const img = incomingImages[idx];
-      if (!img.dataUrl || img.dataUrl.length > 450000) continue;
       const safeImgId = toSafeDocId(img.id, `img_${idx + 1}`);
       desiredIds.add(safeImgId);
       const imgRef = doc(db, imagesPath, safeImgId);
@@ -456,6 +461,13 @@ export async function saveGuideToFirestore(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, imagesPath);
+  }
+
+  try {
+    const saved = await getDocFromServer(guideRef);
+    return timestampToIso(saved.data()?.updatedAt, guide.updatedAt);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, guidePath);
   }
 }
 

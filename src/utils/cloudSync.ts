@@ -1,0 +1,208 @@
+// Pure rules for keeping the on-device library and Firestore in step.
+//
+// Each guide that has been synced has a record of the local and remote versions
+// that matched at that moment. Comparing against the record tells us which side
+// changed, so "missing in the cloud" can mean either "new here" (no record) or
+// "deleted on another device" (record present).
+import type {
+  CloudSyncState,
+  FinishedModelImage,
+  PaintingGuide,
+  PaintingGuideDatabase,
+} from '../types/paintingGuide';
+
+/** Must stay within the bounds enforced by firestore.rules. */
+export const CLOUD_LIMITS = {
+  paints: 50,
+  steps: 60,
+  images: 10,
+  imageChars: 450_000,
+};
+
+export type CloudTask =
+  | { type: 'delete'; guideId: string }
+  | { type: 'upload'; guide: PaintingGuide };
+
+function syncStateOf(db: PaintingGuideDatabase): CloudSyncState {
+  return db.cloudSync ?? { records: {}, deletions: {} };
+}
+
+function omit<T>(map: Record<string, T>, key: string): Record<string, T> {
+  const { [key]: _removed, ...rest } = map;
+  return rest;
+}
+
+function hasUnsyncedEdits(state: CloudSyncState, guide: PaintingGuide): boolean {
+  const record = state.records[guide.id];
+  return !record || record.localUpdatedAt !== guide.updatedAt;
+}
+
+export function splitImagesForCloud(images: FinishedModelImage[]): {
+  stored: FinishedModelImage[];
+  omitted: FinishedModelImage[];
+} {
+  const stored: FinishedModelImage[] = [];
+  const omitted: FinishedModelImage[] = [];
+  for (const img of images) {
+    const fits =
+      stored.length < CLOUD_LIMITS.images &&
+      img.dataUrl.length <= CLOUD_LIMITS.imageChars;
+    (fits ? stored : omitted).push(img);
+  }
+  return { stored, omitted };
+}
+
+/** What the cloud copy of this guide cannot hold, e.g. "3 paints and 1 photo"; null if it all fits. */
+export function describeCloudOmissions(guide: PaintingGuide): string | null {
+  const count = (n: number, noun: string) =>
+    n > 0 ? [`${n} ${noun}${n === 1 ? '' : 's'}`] : [];
+  const parts = [
+    ...count(guide.paints.length - CLOUD_LIMITS.paints, 'paint'),
+    ...count(guide.steps.length - CLOUD_LIMITS.steps, 'step'),
+    ...count(splitImagesForCloud(guide.finishedImages).omitted.length, 'photo'),
+  ];
+  return parts.length > 0 ? parts.join(' and ') : null;
+}
+
+/** Takes the remote version, keeping local content the cloud had no room to store. */
+function takeRemote(local: PaintingGuide, remote: PaintingGuide): PaintingGuide {
+  const remoteImageIds = new Set(remote.finishedImages.map((img) => img.id));
+  return {
+    ...remote,
+    paints: [...remote.paints, ...local.paints.slice(CLOUD_LIMITS.paints)],
+    steps: [...remote.steps, ...local.steps.slice(CLOUD_LIMITS.steps)].map(
+      (step, idx) => ({ ...step, stepNumber: idx + 1 })
+    ),
+    finishedImages: [
+      ...remote.finishedImages,
+      ...splitImagesForCloud(local.finishedImages).omitted.filter(
+        (img) => !remoteImageIds.has(img.id)
+      ),
+    ],
+  };
+}
+
+/** Folds a complete listing of the user's cloud guides into the local library. */
+export function applyRemoteGuides(
+  db: PaintingGuideDatabase,
+  remoteGuides: PaintingGuide[]
+): PaintingGuideDatabase {
+  const state = syncStateOf(db);
+  const records: CloudSyncState['records'] = {};
+  const deletions = { ...state.deletions };
+  const remoteById = new Map(remoteGuides.map((g) => [g.id, g]));
+  const guides: PaintingGuide[] = [];
+
+  const accept = (guide: PaintingGuide) => {
+    guides.push(guide);
+    records[guide.id] = {
+      localUpdatedAt: guide.updatedAt,
+      remoteUpdatedAt: guide.updatedAt,
+    };
+  };
+
+  for (const local of db.guides) {
+    const remote = remoteById.get(local.id);
+    remoteById.delete(local.id);
+    const record = state.records[local.id];
+    const edited = hasUnsyncedEdits(state, local);
+
+    if (!remote) {
+      if (record && !edited) {
+        deletions[local.id] = 'done'; // deleted on another device
+      } else {
+        guides.push(local); // new here, or edited since it was deleted elsewhere
+      }
+    } else if (record?.remoteUpdatedAt === remote.updatedAt) {
+      guides.push(local);
+      records[local.id] = record;
+    } else if (
+      !edited ||
+      Date.parse(remote.updatedAt) >= Date.parse(local.updatedAt)
+    ) {
+      accept(takeRemote(local, remote));
+    } else {
+      guides.push(local); // no record, so it is uploaded next
+    }
+  }
+
+  for (const remote of remoteById.values()) {
+    if (deletions[remote.id] === 'pending') continue;
+    delete deletions[remote.id];
+    accept(remote);
+  }
+
+  guides.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  return { ...db, guides, cloudSync: { records, deletions } };
+}
+
+/** The next change to send to the cloud, skipping any in `failed` (see cloudTaskKey). */
+export function nextCloudTask(
+  db: PaintingGuideDatabase,
+  failed: ReadonlySet<string>
+): CloudTask | null {
+  const state = syncStateOf(db);
+  const localIds = new Set(db.guides.map((g) => g.id));
+  const tasks: CloudTask[] = [
+    ...Object.keys(state.deletions)
+      .filter((id) => state.deletions[id] === 'pending' && !localIds.has(id))
+      .map((guideId) => ({ type: 'delete' as const, guideId })),
+    ...db.guides
+      .filter((guide) => hasUnsyncedEdits(state, guide))
+      .map((guide) => ({ type: 'upload' as const, guide })),
+  ];
+  return tasks.find((task) => !failed.has(cloudTaskKey(task))) ?? null;
+}
+
+export function cloudTaskKey(task: CloudTask): string {
+  return task.type === 'delete'
+    ? `delete:${task.guideId}`
+    : `upload:${task.guide.id}:${task.guide.updatedAt}`;
+}
+
+export function recordUpload(
+  db: PaintingGuideDatabase,
+  uploaded: PaintingGuide,
+  remoteUpdatedAt: string
+): PaintingGuideDatabase {
+  const state = syncStateOf(db);
+  return {
+    ...db,
+    cloudSync: {
+      records: {
+        ...state.records,
+        // If the guide was edited mid-upload its updatedAt no longer matches, so it is sent again.
+        [uploaded.id]: { localUpdatedAt: uploaded.updatedAt, remoteUpdatedAt },
+      },
+      deletions: omit(state.deletions, uploaded.id),
+    },
+  };
+}
+
+/** Marks a guide deleted: 'pending' until the cloud copy is gone, then 'done'. */
+export function recordDeletion(
+  db: PaintingGuideDatabase,
+  guideId: string,
+  status: 'pending' | 'done'
+): PaintingGuideDatabase {
+  const state = syncStateOf(db);
+  return {
+    ...db,
+    cloudSync: {
+      records: omit(state.records, guideId),
+      deletions: { ...state.deletions, [guideId]: status },
+    },
+  };
+}
+
+/** Drops guides the user has deleted, so a background restore cannot bring them back. */
+export function withoutDeletedGuides(
+  incoming: PaintingGuideDatabase,
+  db: PaintingGuideDatabase
+): PaintingGuideDatabase {
+  const { deletions } = syncStateOf(db);
+  return {
+    ...incoming,
+    guides: incoming.guides.filter((g) => !(g.id in deletions)),
+  };
+}
