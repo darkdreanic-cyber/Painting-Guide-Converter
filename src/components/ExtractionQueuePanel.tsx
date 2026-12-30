@@ -127,10 +127,10 @@ export function ExtractionQueuePanel({
           aria-valuenow={finishedCount}
         >
           <div
-            className={`h-full rounded-full transition-[width] duration-500 ${
+            className={`h-full rounded-full transition-transform duration-300 ease-out ${
               summary.failed > 0 && !hasActive ? 'bg-amber-500' : 'bg-accent'
             }`}
-            style={{ width: `${Math.round(summary.fraction * 100)}%` }}
+            style={{ transform: `translateX(${Math.round(summary.fraction * 100) - 100}%)` }}
           />
         </div>
         {hasActive && (

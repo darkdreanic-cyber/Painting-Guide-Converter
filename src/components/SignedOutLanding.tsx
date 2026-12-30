@@ -38,7 +38,7 @@ export function SignedOutLanding({
             type="button"
             onClick={onSignIn}
             disabled={isSigningIn}
-            className="px-4 py-2 text-sm font-semibold text-white bg-accent rounded-md hover:bg-accent-strong transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:opacity-60"
+            className="px-4 py-2 text-sm font-semibold text-white bg-accent rounded-md hover:bg-accent-strong press whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:opacity-60"
           >
             {isSigningIn ? 'Connecting...' : 'Sign in'}
           </button>
@@ -114,7 +114,7 @@ export function SignedOutLanding({
                     <button
                       type="button"
                       onClick={onContinueWithoutSignIn}
-                      className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+                      className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press"
                     >
                       Continue without signing in
                     </button>

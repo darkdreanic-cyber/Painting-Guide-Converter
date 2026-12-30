@@ -34,7 +34,7 @@ export function MakeGuidesBar({
   return (
     <section
       aria-label="Selected videos"
-      className="sticky bottom-3 z-10 rounded-xl border border-slate-200 bg-raised p-3 shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
+      className="dock sticky bottom-3 z-10 rounded-xl border border-slate-200 bg-raised p-3 shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
     >
       {withGuideCount > 0 && (
         <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">

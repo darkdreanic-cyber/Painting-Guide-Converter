@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { usePresenceOpen } from './Presence';
 
 interface ConfirmDialogProps {
-  open: boolean;
   title: string;
   description: string;
   details?: Array<string>;
@@ -15,7 +15,6 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({
-  open,
   title,
   description,
   details,
@@ -26,11 +25,15 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const open = usePresenceOpen();
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
+    if (open) {cancelBtnRef.current?.focus();}
+  }, [open]);
+
+  useEffect(() => {
     if (!open) {return;}
-    cancelBtnRef.current?.focus();
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isBusy) {
         onCancel();
@@ -40,17 +43,15 @@ export function ConfirmDialog({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, isBusy, onCancel]);
 
-  if (!open) {return null;}
-
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      className="fade-in-out fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-description"
     >
-      <div className="w-full max-w-md rounded-lg bg-surface border border-slate-200 shadow-lg p-6">
+      <div className="dialog-panel w-full max-w-md rounded-lg bg-surface border border-slate-200 shadow-lg p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div
@@ -82,7 +83,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={isBusy}
             aria-label="Close confirmation dialog"
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 press"
           >
             <X className="w-4 h-4" />
           </button>
@@ -104,7 +105,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={isBusy}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap shrink-0"
           >
             {cancelLabel}
           </button>
@@ -112,7 +113,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={isBusy}
-            className={`px-4 py-2 text-sm font-semibold text-white rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
+            className={`px-4 py-2 text-sm font-semibold text-white rounded-md press whitespace-nowrap shrink-0 disabled:opacity-60 ${
               destructive
                 ? 'bg-danger hover:bg-danger-strong'
                 : 'bg-accent hover:bg-accent-strong'

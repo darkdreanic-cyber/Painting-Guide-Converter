@@ -54,7 +54,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
         <button
           type="button"
           onClick={addStepRow}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           Add Step

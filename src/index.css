@@ -5,6 +5,11 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
+  /* Entrances and exits. Colour changes use plain `ease`. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --default-transition-timing-function: ease;
+
   --color-page: #f8f9fa;
   --color-surface: #ffffff;
   /* Floats above other surfaces. */
@@ -84,6 +89,113 @@
   h2,
   h3 {
     font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Buttons sink slightly under the finger. For anything that looks like a button. */
+@utility press {
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    scale 160ms var(--ease-out);
+
+  &:active:not(:disabled) {
+    scale: 0.97;
+  }
+}
+
+/*
+ * Things that come and go. Presence.tsx sets data-closing for the length of the exit,
+ * so keep its exitMs in step with the durations here.
+ */
+.fade-in-out {
+  transition: opacity 250ms var(--ease-out);
+}
+
+.dialog-panel {
+  transition: transform 250ms var(--ease-out);
+}
+
+.sheet-left,
+.sheet-right {
+  transition: transform 350ms var(--ease-drawer);
+}
+
+.toast {
+  transition:
+    opacity 250ms ease,
+    transform 250ms ease;
+}
+
+.dock {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+[data-closing] :is(.fade-in-out, .dialog-panel, .sheet-left, .sheet-right, .toast) {
+  transition-duration: 200ms;
+}
+
+[data-closing] .dock {
+  transition-duration: 150ms;
+}
+
+[data-closing] :is(.fade-in-out, .toast, .dock) {
+  opacity: 0;
+}
+
+[data-closing] .dialog-panel {
+  transform: scale(0.96);
+}
+
+[data-closing] .sheet-left {
+  transform: translateX(-100%);
+}
+
+[data-closing] .sheet-right {
+  transform: translateX(100%);
+}
+
+[data-closing] .toast {
+  transform: translateY(-12px);
+}
+
+[data-closing] .dock {
+  transform: translateY(12px);
+}
+
+@starting-style {
+  .fade-in-out,
+  .toast,
+  .dock {
+    opacity: 0;
+  }
+
+  .dialog-panel {
+    transform: scale(0.96);
+  }
+
+  .sheet-left {
+    transform: translateX(-100%);
+  }
+
+  .sheet-right {
+    transform: translateX(100%);
+  }
+
+  .toast {
+    transform: translateY(-12px);
+  }
+
+  .dock {
+    transform: translateY(12px);
   }
 }
 
@@ -114,9 +226,10 @@
   padding: 0 18px;
   position: relative;
   text-align: center;
-  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    scale 160ms var(--ease-out);
   vertical-align: middle;
   white-space: nowrap;
   display: inline-flex;
@@ -128,6 +241,10 @@
   background-color: #f8fafc;
   border-color: #334155;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.gsi-material-button:active:not(:disabled) {
+  scale: 0.97;
 }
 
 .gsi-material-button:focus-visible {
@@ -166,14 +283,44 @@
   text-overflow: ellipsis;
 }
 
+/* Nothing moves or changes size, but fades and colour changes stay. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+    scale: none !important;
+  }
+
+  .transition-transform {
+    transition: none !important;
+  }
+
+  /* Sheets have no fade of their own, so they swap their slide for one. */
+  .sheet-left,
+  .sheet-right {
+    transition: opacity 200ms ease;
+  }
+
+  .dialog-panel,
+  .sheet-left,
+  .sheet-right,
+  .toast,
+  .dock {
+    transform: none !important;
+  }
+
+  [data-closing] :is(.sheet-left, .sheet-right) {
+    opacity: 0;
+  }
+
+  @starting-style {
+    .sheet-left,
+    .sheet-right {
+      opacity: 0;
+    }
   }
 }
 

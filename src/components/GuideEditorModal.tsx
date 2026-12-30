@@ -133,12 +133,13 @@ export function GuideEditorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/50 flex justify-end"
+      className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
       aria-modal="true"
       aria-labelledby="guide-editor-title"
     >
-      <div className="w-full max-w-3xl bg-surface h-full flex flex-col border-l border-slate-200 shadow-xl">
+      <div className="fade-in-out absolute inset-0 bg-slate-950/50" aria-hidden="true" />
+      <div className="sheet-right relative w-full max-w-3xl bg-surface h-full flex flex-col border-l border-slate-200 shadow-xl">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
           <div>
             <h2
@@ -156,7 +157,7 @@ export function GuideEditorModal({
             type="button"
             onClick={onClose}
             aria-label="Close guide editor"
-            className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+            className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 press"
           >
             <X className="w-5 h-5" />
           </button>
@@ -166,7 +167,7 @@ export function GuideEditorModal({
           id="guide-editor-form"
           onSubmit={handleSubmit}
           noValidate
-          className="flex-1 overflow-y-auto px-6 py-6 space-y-8"
+          className="flex-1 overflow-y-auto overscroll-contain px-6 py-6 space-y-8"
         >
           {Object.keys(errors).length > 0 && (
             <div
@@ -644,14 +645,14 @@ export function GuideEditorModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap"
+            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap"
           >
             Cancel
           </button>
           <button
             type="submit"
             form="guide-editor-form"
-            className="px-5 py-2 text-sm font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors whitespace-nowrap"
+            className="px-5 py-2 text-sm font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
           >
             {initialGuide ? 'Save Changes' : 'Save Guide'}
           </button>
