@@ -219,7 +219,7 @@ export async function scanPdfForGuides({
   pdf,
   onProgress,
   signal,
-  pollIntervalMs = 2500,
+  pollIntervalMs = 1000,
 }: PdfScanOptions): Promise<Array<PdfGuideDraft>> {
   let uploadedName: string | undefined;
   let usedModel = model;

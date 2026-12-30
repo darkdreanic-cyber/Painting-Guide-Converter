@@ -58,9 +58,12 @@ export function parseRateLimit(error: unknown): RateLimitInfo | null {
  */
 export const SDK_RETRY_CODES = ['408', '409', '5XX'];
 
+/** How every rate-limit wait message starts, so the queue can tell one when it sees it. */
+export const RATE_LIMIT_NOTICE = 'Gemini is rate limiting this key.';
+
 /** The words shown while waiting out a rate limit. */
 export function waitMessage(waitMs: number, attempt: number): string {
-  return `Gemini is rate limiting this key. Waiting ${Math.round(waitMs / 1000)}s, then carrying on from here (wait ${attempt} of ${MAX_RATE_LIMIT_WAITS})...`;
+  return `${RATE_LIMIT_NOTICE} Waiting ${Math.round(waitMs / 1000)}s, then carrying on from here (wait ${attempt} of ${MAX_RATE_LIMIT_WAITS})...`;
 }
 
 /** How many times one request is sent again after a rate limit before giving up. */

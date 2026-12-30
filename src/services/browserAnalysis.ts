@@ -125,7 +125,7 @@ async function captureShowcaseFrames(
 export async function analyzeVideoInBrowser(
   video: Blob,
   source: Omit<GuideSourceParams, 'fileSize' | 'mimeType'> & { mimeType?: string },
-  { onProgress, onWarning, signal }: AnalysisCallbacks = {}
+  { onProgress, onWarning, signal, lowDetail }: AnalysisCallbacks = {}
 ): Promise<PaintingGuide> {
   const apiKey = getStoredGeminiKey();
   if (!apiKey) {throw new GeminiKeyMissingError();}
@@ -135,6 +135,7 @@ export async function analyzeVideoInBrowser(
     onProgress,
     onWarning,
     signal,
+    lowDetail,
     ai: new GoogleGenAI({ apiKey }),
     model: getStoredGeminiModel(),
     onModelReplaced: (model) => saveGeminiSettings(apiKey, model),

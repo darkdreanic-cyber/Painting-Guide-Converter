@@ -107,12 +107,16 @@ function createReporter(req: express.Request, res: express.Response) {
 async function analyzeVideoFileWithGemini(
   params: GuideSourceParams & AnalysisCallbacks & { filePath: string }
 ): Promise<PaintingGuide> {
-  const { filePath, signal, onProgress, onWarning, ...source } = params;
+  const { filePath, signal, onProgress, onWarning, lowDetail, ...source } = params;
   const ai = createGeminiClient();
 
   // Gemini gets the compressed copy; finished-model frames still come from the original.
-  onProgress?.('Compressing video...', 'compress');
-  const compressed = await compressVideoForUpload(filePath, source.fileSize, { signal });
+  // A video already small enough to send in one request gains nothing from the wait.
+  const alreadySmall = source.fileSize <= INLINE_VIDEO_LIMIT_BYTES;
+  if (!alreadySmall) {onProgress?.('Compressing video...', 'compress');}
+  const compressed = alreadySmall
+    ? null
+    : await compressVideoForUpload(filePath, source.fileSize, { signal });
   const mimeType = videoMimeType(source.mimeType);
   const upload = compressed
     ? { ...compressed, mimeType: 'video/mp4' }
@@ -146,6 +150,7 @@ async function analyzeVideoFileWithGemini(
       onProgress,
       onWarning,
       signal,
+      lowDetail,
     });
   } finally {
     if (compressed) {
@@ -163,6 +168,7 @@ interface DriveVideoRequest {
   webViewLink?: unknown;
   durationLabel?: unknown;
   instructorHint?: unknown;
+  lowDetail?: unknown;
 }
 
 interface FailureBody {
@@ -222,6 +228,7 @@ async function startServer() {
       webViewLink,
       durationLabel,
       instructorHint,
+      lowDetail,
     } = (req.body ?? {}) as DriveVideoRequest;
 
     if (
@@ -303,6 +310,7 @@ async function startServer() {
         signal: report.signal,
         onProgress: report.progress,
         onWarning: report.warn,
+        lowDetail: lowDetail === true,
       });
 
       report.done(guide);
@@ -351,7 +359,8 @@ async function startServer() {
           instructorHint,
           signal: report.signal,
           onProgress: report.progress,
-        onWarning: report.warn,
+          onWarning: report.warn,
+          lowDetail: req.headers['x-detail'] === 'low',
         });
         report.done(guide);
       } catch (error) {

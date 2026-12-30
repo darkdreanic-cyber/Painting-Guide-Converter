@@ -81,6 +81,11 @@ export interface AnalysisCallbacks {
   /** Something non-fatal the user should know about (e.g. photos skipped). */
   onWarning?: (message: string) => void;
   signal?: AbortSignal;
+  /**
+   * Quick scan: have Gemini watch the video at low detail from the start. Much less for
+   * it to process, so faster and lighter on rate limits, but small text can be missed.
+   */
+  lowDetail?: boolean;
 }
 
 export interface GeminiExtractionOptions extends AnalysisCallbacks {
@@ -122,7 +127,8 @@ export async function extractGuideWithGemini({
   onProgress,
   onWarning,
   signal,
-  pollIntervalMs = 2500,
+  lowDetail: startLowDetail = false,
+  pollIntervalMs = 1000,
 }: GeminiExtractionOptions): Promise<PaintingGuide> {
   let uploadedName: string | undefined;
   let usedModel = model;
@@ -161,7 +167,7 @@ export async function extractGuideWithGemini({
   };
 
   const askGemini = async (videoInput: VideoInput) => {
-    let lowDetail = false;
+    let lowDetail = startLowDetail;
     const send = async () => {
       try {
         return await ai.interactions.create(

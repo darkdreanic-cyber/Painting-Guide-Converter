@@ -524,6 +524,7 @@ export async function analyzeDriveVideoOnServer(
         ? formatDurationMillisSimple(params.video.videoMediaMetadata.durationMillis)
         : undefined,
       instructorHint: params.instructorHint,
+      lowDetail: params.lowDetail,
     }),
   });
   return guideFromAnalysisReply(
@@ -563,6 +564,7 @@ export async function analyzeLocalVideoOnServer(
       ...(params.instructorHint
         ? { 'X-Instructor-Hint': encodeURIComponent(params.instructorHint) }
         : null),
+      ...(params.lowDetail ? { 'X-Detail': 'low' } : null),
     },
     body: params.file,
   });

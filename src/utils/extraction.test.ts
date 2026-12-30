@@ -233,3 +233,18 @@ test('shopping list covers the chosen guides and leaves out owned paints', () =>
   assert.deepEqual(buildShoppingList(catalog, [], own).needed, []);
   assert.match(formatShoppingList([], []), /already own every paint/);
 });
+
+const queued = (id: string): ExtractionJob => ({ id, fileName: id, status: 'queued', message: '' });
+
+test('the time estimate shares the clock between jobs running side by side', () => {
+  const now = 1_000_000;
+  const done: ExtractionJob = { id: '1', fileName: 'a', status: 'completed', message: '', startedAt: now - 400_000, finishedAt: now - 280_000 };
+  const running = (id: string): ExtractionJob => ({ id, fileName: id, status: 'analyzing', message: '', startedAt: now - 60_000 });
+  // One at a time: 60s left of the running job, then two whole jobs of 120s.
+  assert.equal(summarizeQueue([done, running('2'), queued('3'), queued('4')], now).etaMs, 60_000 + 240_000);
+  // Two at a time: the same work, in half the time.
+  assert.equal(
+    summarizeQueue([done, running('2'), running('3'), queued('4'), queued('5')], now).etaMs,
+    (60_000 + 60_000 + 240_000) / 2
+  );
+});
