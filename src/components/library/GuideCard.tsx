@@ -111,7 +111,10 @@ export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
 /** The same guide as one compact row, for scanning by name. */
 export function GuideRow({ guide, onOpen, menu }: GuideCardProps) {
   return (
-    <article className="relative flex items-center gap-3.5 pl-3.5 pr-1.5 py-2.5 hover:bg-slate-50/70 transition-colors">
+    <article
+      data-guide={guide.id}
+      className="relative flex items-center gap-3.5 pl-3.5 pr-1.5 py-2.5 hover:bg-slate-50/70 transition-colors"
+    >
       <div className="w-20 aspect-4/3 shrink-0 overflow-hidden rounded-md bg-slate-100 border border-slate-200">
         <GuideThumb guide={guide} swatches={4} />
       </div>

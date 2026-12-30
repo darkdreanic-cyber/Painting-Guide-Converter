@@ -28,6 +28,7 @@ import {
   parseGoogleApiError,
 } from './src/services/googleApiError.ts';
 import type {
+  ExtractionReader,
   ExtractionStage,
   PaintingGuide,
 } from './src/types/paintingGuide.ts';
@@ -90,9 +91,9 @@ function createReporter(req: express.Request, res: express.Response) {
   }
   return {
     signal: abort.signal,
-    progress: (message: string, stage?: ExtractionStage) => {
+    progress: (message: string, stage?: ExtractionStage, reader?: ExtractionReader) => {
       if (streaming && !res.writableEnded) {
-        res.write(`${JSON.stringify({ progress: message, stage })}\n`);
+        res.write(`${JSON.stringify({ progress: message, stage, reader })}\n`);
       }
     },
     warn: (message: string) => {
@@ -241,7 +242,9 @@ async function captureGuidePhotos(filePath: string, showcaseList: unknown, steps
 /** Makes the guide with Gemini, or with the model on this computer when Gemini cannot be used today. */
 async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGuide> {
   const readLocally = (model: LocalModel, because: string) => {
-    const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
+    const { filePath, signal, onProgress: report, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
+    // From here on the progress bar should name the local model, not Gemini.
+    const onProgress: typeof report = (message, stage) => report?.(message, stage, 'local');
     if (localTurnBusy()) {onProgress?.('Waiting for the local model to finish another video...', 'extract');}
     return inLocalTurn(async () =>
       extractGuideWithLocalModel({
@@ -825,7 +828,7 @@ async function startServer() {
               fileSize: Number(fileSize) || 0,
             },
             signal: report.signal,
-            onProgress: report.progress,
+            onProgress: (message, stage) => report.progress(message, stage, 'local'),
             onWarning: (message) => warnings.push(message),
           })
         );

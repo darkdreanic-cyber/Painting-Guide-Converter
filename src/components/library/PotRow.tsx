@@ -26,10 +26,10 @@ export function PotRow({ paints, label }: PotRowProps) {
               aria-label={paint.name}
               aria-pressed={paint.id === shownId}
               onClick={() => setShownId((was) => (was === paint.id ? null : paint.id))}
-              className="flex size-9 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+              className="flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
             >
               <span
-                className={`dab size-6 transition-[scale] duration-200 ease-out ${
+                className={`dab size-7 transition-[scale] duration-200 ease-out ${
                   paint.id === shownId ? 'scale-125' : ''
                 }`}
                 style={{ backgroundColor: paint.hexColor }}

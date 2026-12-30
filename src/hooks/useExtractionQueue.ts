@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   DriveFileItem,
   ExtractionJob,
+  ExtractionReader,
   ExtractionStage,
   PaintingGuide,
 } from '../types/paintingGuide';
@@ -236,12 +237,15 @@ export function useExtractionQueue(options: QueueOptions) {
           message: 'Starting...',
           stages,
           stage: undefined,
+          reader: undefined,
         });
         try {
-          const onProgress = (message: string, stage?: ExtractionStage) => {
+          const onProgress = (message: string, stage?: ExtractionStage, reader?: ExtractionReader) => {
             if (message.startsWith(RATE_LIMIT_NOTICE)) {parallelRef.current = 1;}
             const job = jobsRef.current.find((j) => j.id === next.id);
-            if (job) {patchJob(next.id, { message, ...enterStage(job, stage) });}
+            if (job) {
+              patchJob(next.id, { message, ...enterStage(job, stage), reader: reader ?? job.reader });
+            }
           };
           let warning: string | undefined;
           const onWarning = (message: string) => {

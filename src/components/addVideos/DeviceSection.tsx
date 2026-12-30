@@ -201,7 +201,7 @@ export function DeviceSection({
                   {folder.handle && removing !== folder.id && (
                     <label
                       title="While this page is open, new videos and PDFs put in this folder are made into guides without being asked for."
-                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                     >
                       <input
                         type="checkbox"

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { ExtractionJob, PaintingGuide } from '../types/paintingGuide';
+import type { ExtractionJob, ExtractionStage, PaintingGuide } from '../types/paintingGuide';
 import {
   findExistingGuide,
   formatEta,
@@ -271,4 +271,23 @@ test('safety-net frames come from the opening and the close, away from moments a
   assert.ok(!isSpareImage(alternateImage(spares[0], 'data:image/jpeg;base64,AAAA')));
   const promoted = { ...image, id: promotedSpareId(image) };
   assert.ok(!isAlternateImage(promoted), 'once chosen it is an ordinary photo');
+});
+
+test('the progress bar names whoever is reading', async () => {
+  const { shownStages, stageLabels } = await import('../components/StageBar');
+  const stages: Array<ExtractionStage> = ['fetch', 'compress', 'upload', 'process', 'extract', 'photos'];
+
+  assert.equal(stageLabels({}).process, 'Gemini processing');
+  assert.deepEqual(shownStages({ stages }), stages);
+
+  // Once the model on this computer has the job, nothing is sent to Gemini.
+  const local = { reader: 'local' as const, stages };
+  assert.deepEqual(shownStages(local), ['fetch', 'compress', 'extract', 'photos']);
+  assert.equal(stageLabels(local).extract, 'Local model reading');
+  assert.equal(Object.values(stageLabels(local)).some((label) => label.includes('Gemini')), false);
+
+  // A PDF's pages are drawn for the local model in the stage Gemini would have read it in.
+  const pdf = { kind: 'pdf' as const, reader: 'local' as const, stages };
+  assert.equal(shownStages(pdf).includes('process'), true);
+  assert.equal(Object.values(stageLabels(pdf)).some((label) => label.includes('Gemini')), false);
 });

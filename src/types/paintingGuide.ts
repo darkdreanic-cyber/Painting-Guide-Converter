@@ -253,6 +253,9 @@ export type ExtractionJobStatus =
 /** What is being done to a video, in the order it happens. Not every video needs every stage. */
 export type ExtractionStage = 'fetch' | 'compress' | 'upload' | 'process' | 'extract' | 'photos';
 
+/** What is reading the video or PDF: Gemini, or the model on this computer standing in for it. */
+export type ExtractionReader = 'gemini' | 'local';
+
 export interface ExtractionJob {
   id: string;
   /**
@@ -283,6 +286,8 @@ export interface ExtractionJob {
   stages?: Array<ExtractionStage>;
   /** The stage under way, once the first has begun. */
   stage?: ExtractionStage;
+  /** Set once the model on this computer takes the job over. Gemini when missing. */
+  reader?: ExtractionReader;
   /** How many times this job has been attempted (automatic retries included). */
   attempts?: number;
 }

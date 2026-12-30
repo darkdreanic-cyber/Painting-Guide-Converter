@@ -63,3 +63,46 @@ export function carry(
       }
     });
 }
+
+const onScreen = (el: Element) => {
+  const box = el.getBoundingClientRect();
+  return box.bottom > 0 && box.top < window.innerHeight;
+};
+
+/**
+ * Changes how the shelf is laid out, with the guides in view gliding to their new places.
+ * Guides are told apart by `data-guide`; only those on screen move, the rest change at once.
+ */
+export function rearrange(change: () => void): void {
+  const start = starter();
+  if (!start) {
+    change();
+    return;
+  }
+  const held: Array<HTMLElement> = [];
+  const names = new Map<string, string>();
+  for (const el of document.querySelectorAll<HTMLElement>('[data-guide]')) {
+    const id = el.dataset.guide;
+    if (!id || names.has(id) || names.size >= 24 || !onScreen(el)) {continue;}
+    names.set(id, `shelf-${names.size}`);
+    el.style.viewTransitionName = `shelf-${names.size - 1}`;
+    held.push(el);
+  }
+  const transition = start(() => {
+    flushSync(change);
+    for (const el of document.querySelectorAll<HTMLElement>('[data-guide]')) {
+      const name = names.get(el.dataset.guide ?? '');
+      // A guide that is no longer in view just fades; flying it in from off screen is noise.
+      if (!name || !onScreen(el)) {continue;}
+      names.delete(el.dataset.guide ?? '');
+      el.style.viewTransitionName = name;
+      held.push(el);
+    }
+    return Promise.resolve();
+  });
+  void transition.finished
+    .catch(() => undefined)
+    .then(() => {
+      for (const el of held) {el.style.viewTransitionName = '';}
+    });
+}

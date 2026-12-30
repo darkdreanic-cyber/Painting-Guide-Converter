@@ -89,7 +89,7 @@ function StepBody({
     <button
       type="button"
       onClick={onPickPhoto}
-      className="no-print inline-flex min-h-9 items-center gap-1.5 self-start rounded-md px-2 text-xs font-medium text-link hover:bg-blue-50 press"
+      className="no-print inline-flex min-h-11 items-center gap-1.5 self-start rounded-md px-2.5 text-[13px] font-medium text-link hover:bg-blue-50 press"
     >
       <Film className="size-3.5" aria-hidden="true" />
       {photo ? 'Change photo' : 'Pick a photo from the video'}
@@ -578,7 +578,7 @@ export function GuideDetailView({
               type="button"
               disabled={isUploadingPhotos}
               onClick={() => quickPhotoInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap disabled:opacity-60"
+              className="inline-flex items-center gap-2 min-h-11 px-3.5 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap disabled:opacity-60"
             >
               <Upload className="w-3.5 h-3.5" />
               {isUploadingPhotos ? 'Adding...' : 'Add Finished Photos'}
@@ -587,7 +587,7 @@ export function GuideDetailView({
               <button
                 type="button"
                 onClick={() => setFramePick({ step: null })}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap"
+                className="inline-flex items-center gap-2 min-h-11 px-3.5 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap"
               >
                 <Film className="w-3.5 h-3.5" />
                 Pick from Video
@@ -698,7 +698,7 @@ export function GuideDetailView({
             <button
               type="button"
               onClick={() => quickPhotoInputRef.current?.click()}
-              className="no-print px-3.5 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap"
+              className="inline-flex items-center no-print px-3.5 min-h-11 text-sm font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap"
             >
               Upload Photos
             </button>
@@ -805,7 +805,7 @@ export function GuideDetailView({
                             key={paintName}
                             type="button"
                             onClick={() => onFilterByPaint(paintName)}
-                            className="inline-flex items-center gap-2 min-h-9 text-sm text-slate-900 hover:text-link transition-colors"
+                            className="inline-flex items-center gap-2 min-h-11 text-sm text-slate-900 hover:text-link transition-colors"
                           >
                             <span
                               className="dab size-7"

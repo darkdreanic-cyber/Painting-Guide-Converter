@@ -60,12 +60,12 @@ async function scanWithLocalModel(
   { file, folderPath, instructorHint, libraryContext }: PdfSource,
   { onProgress, onWarning, signal }: AnalysisCallbacks
 ): Promise<Array<PdfGuideDraft>> {
-  onProgress?.('Gemini cannot be used right now. Drawing the pages for the local model...', 'process');
+  onProgress?.('Gemini cannot be used right now. Drawing the pages for the local model...', 'process', 'local');
   const { drawPdfPages } = await import('./pdfPages');
   const { pages, pageCount } = await drawPdfPages(file, {
     mostPages: MOST_PAGES_FOR_LOCAL_MODEL,
     signal,
-    onPage: (done, of) => onProgress?.(`Drawing page ${done} of ${of} for the local model...`, 'process'),
+    onPage: (done, of) => onProgress?.(`Drawing page ${done} of ${of} for the local model...`, 'process', 'local'),
   });
   const res = await fetch('/api/analyze-pdf-pages', {
     method: 'POST',
