@@ -77,7 +77,7 @@ export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
           {factionOf(guide)}
         </p>
         {guide.faction.colorSchemeSummary && (
-          <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 max-sm:hidden">
+          <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
             {guide.faction.colorSchemeSummary}
           </p>
         )}
@@ -119,7 +119,7 @@ export function GuideRow({ guide, onOpen, menu }: GuideCardProps) {
           {guide.instructor}
         </p>
         {guide.faction.colorSchemeSummary && (
-          <p className="mt-0.5 text-xs text-slate-500 truncate max-md:hidden">
+          <p className="mt-0.5 text-xs text-slate-500 truncate">
             {guide.faction.colorSchemeSummary}
           </p>
         )}

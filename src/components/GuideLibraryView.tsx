@@ -106,7 +106,7 @@ const SHEET_FILTERS = [
 ] as const;
 
 const segment = (selected: boolean) =>
-  `inline-flex items-center justify-center gap-1.5 min-h-10 px-3 text-sm rounded whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
+  `inline-flex items-center justify-center gap-1.5 min-h-11 px-3 text-sm rounded whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
     selected
       ? 'bg-raised text-slate-900 font-semibold shadow-sm'
       : 'font-medium text-slate-600 hover:text-slate-900'
@@ -349,7 +349,7 @@ export function GuideLibraryView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 text-xs text-slate-500">
           <p className="tabular-nums" aria-live="polite">
             {hasActiveFilters ? (
               <>
@@ -374,7 +374,7 @@ export function GuideLibraryView({
               type="button"
               aria-pressed={Boolean(filters.needsReview)}
               onClick={() => updateFilter('needsReview', !filters.needsReview)}
-              className={`inline-flex items-center min-h-8 px-3 rounded-full font-medium border press ${
+              className={`relative inline-flex items-center min-h-8 px-3 rounded-full font-medium border press after:absolute after:-inset-y-1.5 after:inset-x-0 ${
                 filters.needsReview
                   ? 'bg-amber-100 border-amber-300 text-amber-950'
                   : 'bg-surface border-amber-300 text-amber-900 hover:bg-amber-50'
@@ -389,7 +389,7 @@ export function GuideLibraryView({
               type="button"
               onClick={() => updateFilter(key, undefined)}
               aria-label={`Remove filter ${label}: ${filters[key]}`}
-              className="inline-flex items-center gap-1.5 min-h-8 pl-3 pr-2 rounded-full font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 press max-w-full"
+              className="relative after:absolute after:-inset-y-1.5 after:inset-x-0 inline-flex items-center gap-1.5 min-h-8 pl-3 pr-2 rounded-full font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 press max-w-full"
             >
               <span className="truncate">
                 <span className="text-slate-500">{label}:</span> {filters[key]}
@@ -401,7 +401,7 @@ export function GuideLibraryView({
             <button
               type="button"
               onClick={onResetFilters}
-              className="inline-flex items-center gap-1.5 min-h-8 px-1 font-medium text-link hover:text-link-strong transition-colors"
+              className="relative after:absolute after:-inset-y-1.5 after:-inset-x-1 inline-flex items-center gap-1.5 min-h-8 px-1 font-medium text-link hover:text-link-strong transition-colors"
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
               Reset filters

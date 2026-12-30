@@ -573,7 +573,7 @@ export function GuideDetailView({
               <article
                 key={step.stepNumber}
                 id={`guide-step-${step.stepNumber}`}
-                className="relative p-6 scroll-mt-20"
+                className="p-6 scroll-mt-20 flex items-start gap-4"
               >
                 {guide.progress && (
                   <button
@@ -590,7 +590,7 @@ export function GuideDetailView({
                         step.stepNumber === stepsDone ? stepsDone - 1 : step.stepNumber
                       )
                     }
-                    className={`no-print float-right ml-4 mb-2 -mt-1.5 -mr-1.5 inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 text-sm font-medium rounded-md border press whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
+                    className={`no-print order-last shrink-0 -mt-1.5 -mr-1.5 inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 text-sm font-medium rounded-md border press whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
                       step.stepNumber <= stepsDone
                         ? 'text-link bg-blue-50 border-blue-200'
                         : step.stepNumber === nextStep
@@ -602,6 +602,7 @@ export function GuideDetailView({
                     {step.stepNumber <= stepsDone ? 'Done' : 'Mark done'}
                   </button>
                 )}
+                <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="flex items-baseline gap-3">
                     <span className="text-xs font-mono font-semibold text-slate-400 tabular-nums">
@@ -689,6 +690,7 @@ export function GuideDetailView({
                       {step.instructorTip}
                     </div>
                   )}
+                </div>
                 </div>
               </article>
             ))}

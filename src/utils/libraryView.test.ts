@@ -90,6 +90,14 @@ describe('progress', () => {
     expect(list.map((g) => g.id)).toEqual(['new', 'old']);
   });
 
+  test('a guide with every step done never leads', () => {
+    const list = guidesInProgress([
+      guide({ id: 'done', progress: { stepNumber: 3, at: '2026-03-01T00:00:00.000Z' } }),
+      guide({ id: 'going', progress: { stepNumber: 1, at: '2026-02-01T00:00:00.000Z' } }),
+    ]);
+    expect(list.map((g) => g.id)).toEqual(['going', 'done']);
+  });
+
   test('says where a guide has got to', () => {
     const at = '2026-02-01T00:00:00.000Z';
     expect(describeProgress(guide({ id: 'a', progress: { stepNumber: 0, at } }))).toBe(

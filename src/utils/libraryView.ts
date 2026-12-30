@@ -67,11 +67,20 @@ export function listCollections(guides: Array<PaintingGuide>): Array<string> {
   return [...names.values()].sort((a, b) => a.localeCompare(b));
 }
 
-/** Guides being painted, the one touched most recently first. */
+const finished = (g: PaintingGuide) => (nextStepNumber(g) === null ? 1 : 0);
+
+/**
+ * Guides being painted, the one touched most recently first. Those with every step done
+ * come last, so a finished guide never leads over one still on the bench.
+ */
 export function guidesInProgress(guides: Array<PaintingGuide>): Array<PaintingGuide> {
   return guides
     .filter((g) => g.progress)
-    .sort((a, b) => Date.parse(b.progress?.at ?? '') - Date.parse(a.progress?.at ?? ''));
+    .sort(
+      (a, b) =>
+        finished(a) - finished(b) ||
+        Date.parse(b.progress?.at ?? '') - Date.parse(a.progress?.at ?? '')
+    );
 }
 
 /** The step to paint next, or null when every step is done. */

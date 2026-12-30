@@ -190,7 +190,8 @@ A fixed 256px sidebar beside a fluid main column, with a 64px sticky header. Bel
 - **Breakpoints:** 640px (most changes), 768px (form grids), 1024px (sidebar appears, rows go horizontal).
 - **Rhythm:** a 4px base. Controls use 12px by 8px padding, panels 20px, dialogs 24px. Stacked sections sit 24px apart; items within a row sit 8px or 12px apart.
 - **Lists over grids:** guides and paints are divided rows inside one panel, not separate cards. Stat groups are one panel split by one-pixel seams (a 1px grid gap over a seam-coloured background).
-- **Touch:** controls in the Add Videos flow hold a 44px minimum height. Inputs use 16px text on phones so the page does not zoom.
+- **Touch:** controls in the Guide Library and the Add Videos flow hold a 44px minimum target; small chips keep a 32px look with the target extended around them. Inputs use 16px text on phones so the page does not zoom.
+- **Gallery:** photo cards fill the row at a 210px minimum width (three across on a tablet, four on a desktop, two on a phone).
 
 ## Elevation & Depth
 
@@ -220,7 +221,7 @@ Small, even corners and hairline borders.
 - **Open decision:** the shared button and input set in the Add Videos flow (`src/components/addVideos/styles.ts`) uses 8px corners and a 44px minimum height, unlike the 6px controls elsewhere. Not yet unified; new controls follow 6px until this is decided.
 - **Panels and dialogs** (8px); the floating dock is 12px.
 - **Pills** (full): filter chips, progress tracks, avatars.
-- **Swatches** (2px at 12px size, 4px at 20px): nearly square, like a dab of paint on a card, always with a Seam Strong border so dark paints stay visible on charcoal.
+- **Swatches** (2px at 12px and 16px sizes, 4px at 20px): nearly square, like a dab of paint on a card, always with a Seam Strong border so dark paints stay visible on charcoal.
 - **Borders:** always 1px, always on the charcoal scale. No thick or coloured side stripes.
 
 ## Components
@@ -241,7 +242,22 @@ Slate Panel fill, Seam Strong border, 6px corners, 12px by 8px padding, 14px tex
 Sidebar items are full-width rows: 16px icon, 14px medium label, and an optional mono count at the right. Resting is Bone Muted; hover adds a faint grey fill; the current item is Pale Cobalt text on Pale Cobalt at 10%. A thin progress line can run along an item while its work is under way.
 
 ### Panels and rows
-A panel is Slate Panel with a Seam border and 8px corners. Lists live inside one panel as rows divided by faint seams, 20px padded, with a barely-there hover fill. Guide rows lead with a 144 by 112px thumbnail of the finished model, or a row of four swatches when there is no photo.
+A panel is Slate Panel with a Seam border and 8px corners. Lists live inside one panel as rows divided by faint seams, 20px padded, with a barely-there hover fill. In the compact list a guide row leads with an 80px-wide 4:3 thumbnail of the finished model, or its swatches when there is no photo.
+
+### Resume strip (signature)
+The first panel in the Guide Library: the guide being painted, with its photo, model, faction and colour scheme, the step reached, a thin Pale Cobalt progress line, and the view's one Cobalt button ("Continue at step N"). Other guides in progress follow as compact rows named by model and faction. A guide with every step done never leads. With nothing in progress the panel lists recently opened guides instead.
+
+### Photo card
+A guide as a panel led by a 4:3 photo of the finished model, then title, model and faction, colour scheme (two lines), a row of 16px swatches, and counts. The whole card opens the guide. Guides without a photo show their swatches in the photo's place.
+
+### Segmented control
+A row of choices on the page colour inside a Seam border; the chosen segment is a Raised Panel with the small shadow and semibold text. Used for grouping and for gallery or list.
+
+### Overflow menu
+A 44px icon button that opens a Raised Panel menu (208px wide, 8px corners, large shadow) holding edit, collections and delete, so nothing destructive sits on a card face. It opens towards whichever side keeps it on screen.
+
+### Group heading
+A full-width row that sticks under the header while its group scrolls: chevron, group name in semibold, mono count at the right. Tapping folds the group.
 
 ### Chips
 Pills with a 1px border and 12px medium text. The review filter is amber-bordered when off and filled with amber wash when on.
