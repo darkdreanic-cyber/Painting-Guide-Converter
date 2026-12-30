@@ -46,7 +46,7 @@ export function DriveCard({
   let status: string;
   if (!isConnected) {
     status = rootFolder
-      ? `Not connected. Your list from “${rootFolder.name}” is saved, but Drive must be connected to make guides from it.`
+      ? `Not connected. The saved list from “${rootFolder.name}” is shown.`
       : 'Connect Drive, then choose the folder where you keep your painting videos and PDF guides.';
   } else if (isChecking) {
     status = 'Checking Google Drive…';
@@ -66,26 +66,21 @@ export function DriveCard({
   return (
     <section
       aria-labelledby="drive-videos-heading"
-      className="flex flex-col rounded-xl border border-slate-200 bg-surface p-5"
+      className="flex flex-col gap-x-5 gap-y-2 px-5 py-3 sm:flex-row sm:items-center"
     >
-      <div className="flex items-start justify-between gap-3">
-        <h2 id="drive-videos-heading" className="text-lg font-medium text-slate-900">
+      <div className="min-w-0 flex-1">
+        <h2 id="drive-videos-heading" className="text-base font-medium text-slate-900">
           Google Drive
         </h2>
-        {rootFolder && (
-          <button type="button" onClick={onForgetFolder} className={`${quietButton} -my-2 -mr-3`}>
-            Remove folder
-          </button>
-        )}
+        <p aria-live="polite" className="mt-0.5 text-sm text-slate-600 break-words">
+          {(isChecking || scan) && (
+            <Loader2 className="mr-1.5 inline size-4 animate-spin text-slate-500" aria-hidden="true" />
+          )}
+          {status}
+        </p>
       </div>
-      <p aria-live="polite" className="mt-1 text-sm text-slate-600 break-words">
-        {(isChecking || scan) && (
-          <Loader2 className="mr-1.5 inline size-4 animate-spin text-slate-500" aria-hidden="true" />
-        )}
-        {status}
-      </p>
 
-      <div className="mt-auto flex flex-wrap gap-2 pt-4">
+      <div className="flex shrink-0 flex-wrap gap-1 max-sm:-ml-3">
         {!isConnected ? (
           <button type="button" onClick={onConnect} className={rootFolder ? secondaryButton : primaryButton}>
             Connect Google Drive
@@ -111,6 +106,11 @@ export function DriveCard({
         {isConnected && (
           <button type="button" onClick={onPickVideos} disabled={busy} className={quietButton}>
             Pick single videos
+          </button>
+        )}
+        {rootFolder && (
+          <button type="button" onClick={onForgetFolder} className={quietButton}>
+            Remove folder
           </button>
         )}
       </div>

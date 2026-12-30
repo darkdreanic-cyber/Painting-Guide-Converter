@@ -373,4 +373,6 @@ export async function chooseFolderWith(page: Page, fixturesUrl: string, fileName
     { url: `${fixturesUrl}/${encodeURIComponent(fileName)}`, name: fileName }
   );
   await page.getByRole('region', { name: 'This device' }).getByRole('button', { name: 'Choose a folder' }).click();
+  // The folder is listed with what is left in it; choosing does not select for you.
+  await page.getByRole('button', { name: /^Select the 1 left in Tutorials/ }).click();
 }

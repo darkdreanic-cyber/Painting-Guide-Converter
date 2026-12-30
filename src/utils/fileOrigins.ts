@@ -3,19 +3,20 @@
 // app is closed can be opened again next time without the person choosing it again.
 
 /** The parts of the File System Access API used here; not all are in TypeScript's own typings. */
-interface FileHandle {
+export interface FileHandle {
   kind: 'file';
   name: string;
   getFile: () => Promise<File>;
   queryPermission?: (options: { mode: 'read' }) => Promise<PermissionState>;
   requestPermission?: (options: { mode: 'read' }) => Promise<PermissionState>;
 }
-interface FolderHandle {
+export interface FolderHandle {
   kind: 'directory';
   name: string;
   values: () => AsyncIterable<FileHandle | FolderHandle>;
   getDirectoryHandle: (name: string) => Promise<FolderHandle>;
   getFileHandle: (name: string) => Promise<FileHandle>;
+  isSameEntry?: (other: FolderHandle) => Promise<boolean>;
   queryPermission?: (options: { mode: 'read' }) => Promise<PermissionState>;
   requestPermission?: (options: { mode: 'read' }) => Promise<PermissionState>;
 }
@@ -98,6 +99,31 @@ export async function pickFolder(): Promise<Array<File> | null> {
     if (wasDismissed(error)) {return [];}
     throw error;
   }
+}
+
+/** Whether this browser can hand out a folder it will let the app come back to. */
+export function canKeepFolders(): boolean {
+  return typeof pickers().showDirectoryPicker === 'function';
+}
+
+/**
+ * Asks for a folder and returns the lasting reference to it. Null where the browser has
+ * no such picker, and 'dismissed' when the person closes it without choosing.
+ */
+export async function pickFolderHandle(): Promise<FolderHandle | 'dismissed' | null> {
+  const { showDirectoryPicker } = pickers();
+  if (!showDirectoryPicker) {return null;}
+  try {
+    return await showDirectoryPicker.call(window, { mode: 'read' });
+  } catch (error) {
+    if (wasDismissed(error)) {return 'dismissed';}
+    throw error;
+  }
+}
+
+/** Whether the app may read a kept folder now. With `ask`, the browser may put the question. */
+export function mayRead(folder: FolderHandle, ask: boolean): Promise<boolean> {
+  return allowed(folder, ask);
 }
 
 /** Why a file could not be opened again. */

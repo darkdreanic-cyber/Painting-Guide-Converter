@@ -1,10 +1,15 @@
 import type { LocalModelInfo } from '../../services/analysisMode';
-import { checkbox, primaryButton, quietButton, textInput } from './styles';
+import { formatBytes } from '../../utils/guideDb';
+import { checkbox, primaryButton, quietButton, secondaryButton, textInput } from './styles';
 
 interface MakeGuidesBarProps {
   selectedCount: number;
   /** How many of the selected are PDFs, which can each hold several guides. */
   pdfCount: number;
+  /** The size of everything selected, where known. */
+  totalBytes: number;
+  /** Files on this device are being opened, just before they are queued. */
+  isOpeningFiles: boolean;
   /** Selected videos that the current tab or search is hiding. */
   hiddenCount: number;
   withGuideCount: number;
@@ -17,8 +22,11 @@ interface MakeGuidesBarProps {
   /** The model on this computer that stands in when Gemini's daily limit runs out, if any. */
   localModel?: LocalModelInfo | null;
   instructor: string;
-  /** Drive videos are selected but Drive is not connected. */
-  needsDrive: boolean;
+  /** How many of the selected are in Google Drive while Drive is not connected. */
+  driveBlockedCount: number;
+  /** How many folders the selected videos and PDFs come from. */
+  folderCount: number;
+  onMakeWithoutDrive: () => void;
   onIncludeExistingChange: (include: boolean) => void;
   onRedoBackupsChange: (redo: boolean) => void;
   onRepairGlareChange: (repair: boolean) => void;
@@ -29,9 +37,13 @@ interface MakeGuidesBarProps {
   onMakeGuides: () => void;
 }
 
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export function MakeGuidesBar({
   selectedCount,
   pdfCount,
+  totalBytes,
+  isOpeningFiles,
   hiddenCount,
   withGuideCount,
   redoCount,
@@ -41,7 +53,9 @@ export function MakeGuidesBar({
   quickScan,
   localModel,
   instructor,
-  needsDrive,
+  driveBlockedCount,
+  folderCount,
+  onMakeWithoutDrive,
   onIncludeExistingChange,
   onRedoBackupsChange,
   onRepairGlareChange,
@@ -55,6 +69,9 @@ export function MakeGuidesBar({
     ? selectedCount
     : selectedCount - withGuideCount + (redoBackups ? redoCount : 0);
   const noun = pdfCount === 0 ? 'video' : pdfCount === selectedCount ? 'PDF' : 'file';
+  const skipCount = selectedCount - makeCount;
+  // With Drive not connected, only what is on this device can be made now.
+  const nowCount = Math.max(0, makeCount - driveBlockedCount);
 
   return (
     <section
@@ -138,11 +155,38 @@ export function MakeGuidesBar({
           {localModel.hearsSpeech ? '' : ', from pictures only'}: slower, and worth a closer check.
         </p>
       )}
+      <p aria-live="polite" className="mb-2 text-sm leading-relaxed text-slate-700 tabular-nums">
+        <span className="font-medium text-slate-900">{selectedCount} selected</span>
+        {totalBytes > 0 && (
+          <>
+            <span aria-hidden="true"> · </span>
+            {formatBytes(totalBytes)}
+          </>
+        )}
+        {hiddenCount > 0 && <>, {hiddenCount} not shown</>}.{' '}
+        {makeCount === 0 ? (
+          <>Nothing will be made: every one of these already has a guide.</>
+        ) : nowCount === 0 ? null : (
+          <>
+            {pdfCount === 0
+              ? `${count(nowCount, 'guide')} will be made${driveBlockedCount > 0 ? ' now' : ''}`
+              : `Guides will be made from ${count(nowCount, pdfCount === selectedCount ? 'PDF' : 'file')}`}
+            {folderCount > 1 && driveBlockedCount === 0 ? `, from ${folderCount} folders` : ''}, and{' '}
+            {nowCount === 1 ? 'joins' : 'join'} the queue at the top of this page.
+            {pdfCount > 0 && ' A PDF becomes one guide for each scheme inside it.'}
+            {skipCount > 0 &&
+              ` ${skipCount} already ${skipCount === 1 ? 'has a guide and is' : 'have guides and are'} left out.`}
+          </>
+        )}
+        {driveBlockedCount > 0 && (
+          <span role="status" className="text-amber-900">
+            {driveBlockedCount === selectedCount
+              ? `${driveBlockedCount === 1 ? 'It is' : 'They are'} in Google Drive, which is not connected.`
+              : ` ${driveBlockedCount} of these ${driveBlockedCount === 1 ? 'is' : 'are'} in Google Drive, which is not connected, and ${driveBlockedCount === 1 ? 'stays' : 'stay'} selected.`}
+          </span>
+        )}
+      </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:items-end">
-        <p aria-live="polite" className="flex min-h-11 items-center text-sm text-slate-900 tabular-nums">
-          {selectedCount} selected
-          {hiddenCount > 0 && <span className="text-slate-600">, {hiddenCount} not shown</span>}
-        </p>
         <button type="button" onClick={onClear} className={`${quietButton} max-sm:ml-auto`}>
           Clear
         </button>
@@ -160,12 +204,28 @@ export function MakeGuidesBar({
               className={textInput}
             />
           </div>
-          {needsDrive ? (
-            <button type="button" onClick={onConnectDrive} className={primaryButton}>
-              Connect Drive to continue
-            </button>
+          {driveBlockedCount > 0 ? (
+            <>
+              <button
+                type="button"
+                onClick={onConnectDrive}
+                className={driveBlockedCount === selectedCount ? primaryButton : secondaryButton}
+              >
+                Connect Drive
+              </button>
+              {driveBlockedCount < selectedCount && (
+                <button type="button" onClick={onMakeWithoutDrive} disabled={isOpeningFiles} className={primaryButton}>
+                  Make the rest now
+                </button>
+              )}
+            </>
           ) : (
-            <button type="button" onClick={onMakeGuides} disabled={makeCount === 0} className={primaryButton}>
+            <button
+              type="button"
+              onClick={onMakeGuides}
+              disabled={makeCount === 0 || isOpeningFiles}
+              className={primaryButton}
+            >
               {/* A PDF can hold any number of guides, so there is no count to promise. */}
               {pdfCount > 0 ? 'Make guides' : makeCount === 1 ? 'Make 1 guide' : `Make ${makeCount} guides`}
             </button>

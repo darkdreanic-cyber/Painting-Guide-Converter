@@ -259,6 +259,12 @@ A 44px icon button that opens a Raised Panel menu (208px wide, 8px corners, larg
 ### Group heading
 A full-width row that sticks under the header while its group scrolls: chevron, group name in semibold, mono count at the right. Tapping folds the group.
 
+### Sources panel
+On Add Videos, one panel of seamed rows: each remembered folder on this device on a single line (name, what it holds, when it was checked, and its actions), then Google Drive as one row. Removing a folder takes a second, deliberate tap.
+
+### Backlog line and folder cards (signature)
+The collection is shown by folder. A backlog panel states how many videos have guides out of the total, with a thin Pale Cobalt line that turns Done Green when complete. Below it each folder is its own card (12px corners, the Add Videos flow's radius): name, source, "N of M done" with the same thin line, and one outlined "Select N left" button that selects and never starts work. A folder with selections says how many, in Pale Cobalt. Opened, it lists its videos as seamed rows, each stating its own state in words: waiting, making, failed with the reason, not checked, or backup model. Nothing about a video's state is hover-only.
+
 ### Chips
 Pills with a 1px border and 12px medium text. The review filter is amber-bordered when off and filled with amber wash when on.
 
