@@ -1,12 +1,13 @@
-import { useState, type InputHTMLAttributes } from 'react';
+import { useState } from 'react';
+import type { InputHTMLAttributes } from 'react';
 
 interface CommaListInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange'> {
-  value: string[];
-  onChange: (items: string[]) => void;
+  value: Array<string>;
+  onChange: (items: Array<string>) => void;
 }
 
-function parseList(text: string): string[] {
+function parseList(text: string): Array<string> {
   return text
     .split(',')
     .map((item) => item.trim())

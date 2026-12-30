@@ -84,6 +84,5 @@ test('a healthy library passes through unchanged, sync state included', () => {
     records: { a: { localUpdatedAt: 'l', remoteUpdatedAt: 'r' } },
     deletions: { b: 'done' },
   };
-  const saved = JSON.parse(JSON.stringify(db));
-  assert.deepEqual(JSON.parse(JSON.stringify(parseDatabase(saved)!.db)), saved);
+  assert.deepEqual(parseDatabase(structuredClone(db))?.db, db);
 });

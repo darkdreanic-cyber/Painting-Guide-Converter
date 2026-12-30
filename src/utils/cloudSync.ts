@@ -37,12 +37,12 @@ function hasUnsyncedEdits(state: CloudSyncState, guide: PaintingGuide): boolean 
   return !record || record.localUpdatedAt !== guide.updatedAt;
 }
 
-export function splitImagesForCloud(images: FinishedModelImage[]): {
-  stored: FinishedModelImage[];
-  omitted: FinishedModelImage[];
+export function splitImagesForCloud(images: Array<FinishedModelImage>): {
+  stored: Array<FinishedModelImage>;
+  omitted: Array<FinishedModelImage>;
 } {
-  const stored: FinishedModelImage[] = [];
-  const omitted: FinishedModelImage[] = [];
+  const stored: Array<FinishedModelImage> = [];
+  const omitted: Array<FinishedModelImage> = [];
   for (const img of images) {
     const fits =
       stored.length < CLOUD_LIMITS.images &&
@@ -52,14 +52,16 @@ export function splitImagesForCloud(images: FinishedModelImage[]): {
   return { stored, omitted };
 }
 
+function countLabel(n: number, noun: string): Array<string> {
+  return n > 0 ? [`${n} ${noun}${n === 1 ? '' : 's'}`] : [];
+}
+
 /** What the cloud copy of this guide cannot hold, e.g. "3 paints and 1 photo"; null if it all fits. */
 export function describeCloudOmissions(guide: PaintingGuide): string | null {
-  const count = (n: number, noun: string) =>
-    n > 0 ? [`${n} ${noun}${n === 1 ? '' : 's'}`] : [];
   const parts = [
-    ...count(guide.paints.length - CLOUD_LIMITS.paints, 'paint'),
-    ...count(guide.steps.length - CLOUD_LIMITS.steps, 'step'),
-    ...count(splitImagesForCloud(guide.finishedImages).omitted.length, 'photo'),
+    ...countLabel(guide.paints.length - CLOUD_LIMITS.paints, 'paint'),
+    ...countLabel(guide.steps.length - CLOUD_LIMITS.steps, 'step'),
+    ...countLabel(splitImagesForCloud(guide.finishedImages).omitted.length, 'photo'),
   ];
   return parts.length > 0 ? parts.join(' and ') : null;
 }
@@ -85,13 +87,13 @@ function takeRemote(local: PaintingGuide, remote: PaintingGuide): PaintingGuide 
 /** Folds a complete listing of the user's cloud guides into the local library. */
 export function applyRemoteGuides(
   db: PaintingGuideDatabase,
-  remoteGuides: PaintingGuide[]
+  remoteGuides: Array<PaintingGuide>
 ): PaintingGuideDatabase {
   const state = syncStateOf(db);
   const records: CloudSyncState['records'] = {};
   const deletions = { ...state.deletions };
   const remoteById = new Map(remoteGuides.map((g) => [g.id, g]));
-  const guides: PaintingGuide[] = [];
+  const guides: Array<PaintingGuide> = [];
 
   const accept = (guide: PaintingGuide) => {
     guides.push(guide);
@@ -127,7 +129,7 @@ export function applyRemoteGuides(
   }
 
   for (const remote of remoteById.values()) {
-    if (deletions[remote.id] === 'pending') continue;
+    if (deletions[remote.id] === 'pending') {continue;}
     delete deletions[remote.id];
     accept(remote);
   }
@@ -143,7 +145,7 @@ export function nextCloudTask(
 ): CloudTask | null {
   const state = syncStateOf(db);
   const localIds = new Set(db.guides.map((g) => g.id));
-  const tasks: CloudTask[] = [
+  const tasks: Array<CloudTask> = [
     ...Object.keys(state.deletions)
       .filter((id) => state.deletions[id] === 'pending' && !localIds.has(id))
       .map((guideId) => ({ type: 'delete' as const, guideId })),

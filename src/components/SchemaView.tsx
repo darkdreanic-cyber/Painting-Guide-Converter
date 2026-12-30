@@ -143,7 +143,7 @@ export function SchemaView({
               accept="application/json,.json"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) onImportDatabaseJson(file);
+                if (file) {onImportDatabaseJson(file);}
                 e.target.value = '';
               }}
               className="hidden"

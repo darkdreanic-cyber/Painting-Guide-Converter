@@ -1,17 +1,15 @@
 // The single entry point for guide data from outside the running app: imported files,
 // Drive, Firestore and on-device storage. Nothing here trusts the shape of its input;
 // everything it returns is safe for the rest of the app to use.
-import {
-  FINISHED_IMAGE_SOURCES,
-  GUIDE_DIFFICULTIES,
-  PAINT_FINISHES,
-  type CloudSyncState,
-  type PaintingGuide,
-  type PaintingGuideDatabase,
-} from '../types/paintingGuide';
+import { FINISHED_IMAGE_SOURCES, GUIDE_DIFFICULTIES, PAINT_FINISHES } from '../types/paintingGuide';
+import type { CloudSyncState, PaintingGuide, PaintingGuideDatabase } from '../types/paintingGuide';
 import { DATABASE_SCHEMA_VERSION, sanitizeGuide } from './guideDb';
 
-type Fields = Record<string, unknown>;
+type JsonValue = string | number | boolean | null | Array<JsonValue> | Fields;
+
+interface Fields {
+  [key: string]: JsonValue | undefined;
+}
 
 export interface ParsedDatabase {
   db: PaintingGuideDatabase;
@@ -29,16 +27,16 @@ function fields(value: unknown): Fields {
   return isObject(value) ? value : {};
 }
 
-function objects(value: unknown): Fields[] {
+function objects(value: unknown): Array<Fields> {
   return Array.isArray(value) ? value.filter(isObject) : [];
 }
 
 function text(value: unknown): string | undefined {
-  if (typeof value === 'number') return String(value);
+  if (typeof value === 'number') {return String(value);}
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-function textList(value: unknown): string[] {
+function textList(value: unknown): Array<string> {
   return Array.isArray(value)
     ? value.map(text).filter((item) => item !== undefined)
     : [];
@@ -62,7 +60,7 @@ function webLink(value: unknown): string | undefined {
 }
 
 function oneOf<T extends string>(
-  options: readonly T[],
+  options: ReadonlyArray<T>,
   value: unknown,
   fallback: T
 ): T {
@@ -71,10 +69,10 @@ function oneOf<T extends string>(
 
 /** Reads one guide, filling gaps with defaults. Null if there is nothing guide-like to keep. */
 export function parseGuide(raw: unknown): PaintingGuide | null {
-  if (!isObject(raw)) return null;
+  if (!isObject(raw)) {return null;}
   const paints = objects(raw.paints);
   const steps = objects(raw.steps);
-  if (!text(raw.title) && paints.length === 0 && steps.length === 0) return null;
+  if (!text(raw.title) && paints.length === 0 && steps.length === 0) {return null;}
 
   const video = fields(raw.sourceVideo);
   const model = fields(raw.model);
@@ -154,7 +152,7 @@ export function parseGuide(raw: unknown): PaintingGuide | null {
 }
 
 function parseCloudSync(raw: unknown): CloudSyncState | undefined {
-  if (!isObject(raw)) return undefined;
+  if (!isObject(raw)) {return undefined;}
   const state: CloudSyncState = { records: {}, deletions: {} };
   for (const [id, value] of Object.entries(fields(raw.records))) {
     const { localUpdatedAt, remoteUpdatedAt } = fields(value);
@@ -163,14 +161,14 @@ function parseCloudSync(raw: unknown): CloudSyncState | undefined {
     }
   }
   for (const [id, status] of Object.entries(fields(raw.deletions))) {
-    if (status === 'pending' || status === 'done') state.deletions[id] = status;
+    if (status === 'pending' || status === 'done') {state.deletions[id] = status;}
   }
   return state;
 }
 
 /** Reads a whole library. Null if the data is not a guide library at all. */
 export function parseDatabase(raw: unknown): ParsedDatabase | null {
-  if (!isObject(raw) || !Array.isArray(raw.guides)) return null;
+  if (!isObject(raw) || !Array.isArray(raw.guides)) {return null;}
   const guides = raw.guides.map(parseGuide).filter((guide) => guide !== null);
   return {
     db: {

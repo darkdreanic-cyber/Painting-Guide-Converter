@@ -7,7 +7,12 @@ import {
   sanitizeGuide,
 } from '../utils/guideDb.ts';
 import type {
+  FactionSpec,
   FinishedModelImage,
+  GuideMetadata,
+  GuideStep,
+  ModelSpec,
+  PaintColor,
   PaintingGuide,
 } from '../types/paintingGuide.ts';
 
@@ -285,6 +290,19 @@ export function buildContextPrompt(params: GuideSourceParams): string {
     .join('\n');
 }
 
+/** Gemini's JSON answer. The model can omit any field, so all are optional. */
+export interface GeneratedGuideJson {
+  title?: string;
+  instructor?: string;
+  model?: Partial<ModelSpec>;
+  faction?: Partial<FactionSpec>;
+  metadata?: Partial<GuideMetadata>;
+  paints?: Array<Partial<PaintColor>>;
+  steps?: Array<Partial<GuideStep>>;
+  finishedModelShowcase?: Array<Partial<Omit<ShowcaseCandidate, 'seconds'>>>;
+  tags?: Array<string>;
+}
+
 export interface ShowcaseCandidate {
   seconds: number;
   timestamp: string;
@@ -292,17 +310,23 @@ export interface ShowcaseCandidate {
   caption: string;
 }
 
+interface UncheckedShowcaseItem {
+  timestamp?: unknown;
+  angle?: unknown;
+  caption?: unknown;
+}
+
 /** Picks the moments to grab finished-model frames from, clamped to the video length. */
 export function buildShowcaseCandidates(
   showcaseList: unknown,
   duration: number | null
-): ShowcaseCandidate[] {
-  const candidates: ShowcaseCandidate[] = [];
+): Array<ShowcaseCandidate> {
+  const candidates: Array<ShowcaseCandidate> = [];
 
   if (Array.isArray(showcaseList)) {
     for (const item of showcaseList.slice(0, 4)) {
-      if (!item || typeof item !== 'object') continue;
-      const rec = item as Record<string, unknown>;
+      if (!item || typeof item !== 'object') {continue;}
+      const rec = item as UncheckedShowcaseItem;
       const tsStr = typeof rec.timestamp === 'string' ? rec.timestamp.trim() : '';
       const sec = parseTimestampToSeconds(tsStr);
       if (sec !== null) {
@@ -355,12 +379,11 @@ export function candidateToImage(
 export function buildGuideFromModelJson(
   rawJson: string,
   params: GuideSourceParams,
-  finishedImages: FinishedModelImage[]
+  finishedImages: Array<FinishedModelImage>
 ): PaintingGuide {
-  const parsed = JSON.parse(rawJson);
-  const safeMime = params.mimeType;
+  const parsed = JSON.parse(rawJson) as GeneratedGuideJson;
   const now = new Date().toISOString();
-  const guide: PaintingGuide = sanitizeGuide({
+  return sanitizeGuide({
     id: generateId('guide'),
     title: parsed.title || params.fileName.replace(/\.[^.]+$/, ''),
     instructor: parsed.instructor || params.instructorHint || 'Unknown Instructor',
@@ -368,7 +391,7 @@ export function buildGuideFromModelJson(
       driveFileId: params.driveFileId,
       fileName: params.fileName,
       folderPath: params.folderPath,
-      mimeType: safeMime,
+      mimeType: params.mimeType,
       sizeBytes: params.fileSize,
       webViewLink: params.webViewLink,
       durationLabel: params.durationLabel,
@@ -399,12 +422,12 @@ export function buildGuideFromModelJson(
       additionalNotes: parsed.metadata?.additionalNotes || undefined,
     },
     paints: Array.isArray(parsed.paints)
-      ? parsed.paints.map((p: Record<string, unknown>, idx: number) => ({
+      ? parsed.paints.map((p, idx) => ({
           id: generateId(`paint_${idx + 1}`),
           name: String(p.name || 'Unnamed Paint'),
           brand: String(p.brand || 'Other'),
           range: p.range ? String(p.range) : undefined,
-          finish: (p.finish as PaintingGuide['paints'][number]['finish']) || 'Matte',
+          finish: p.finish || 'Matte',
           hexColor: normalizeHexColor(p.hexColor ? String(p.hexColor) : undefined),
           areaApplied: String(p.areaApplied || 'General'),
           alternatives: Array.isArray(p.alternatives)
@@ -413,7 +436,7 @@ export function buildGuideFromModelJson(
         }))
       : [],
     steps: Array.isArray(parsed.steps)
-      ? parsed.steps.map((s: Record<string, unknown>, idx: number) => ({
+      ? parsed.steps.map((s, idx) => ({
           stepNumber: idx + 1,
           section: String(s.section || 'Painting'),
           title: String(s.title || `Step ${idx + 1}`),
@@ -432,5 +455,4 @@ export function buildGuideFromModelJson(
     createdAt: now,
     updatedAt: now,
   });
-  return guide;
 }

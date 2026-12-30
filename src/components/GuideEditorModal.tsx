@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowUp,
@@ -8,16 +9,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import {
-  GUIDE_DIFFICULTIES,
-  PAINT_FINISHES,
-  type FinishedModelImage,
-  type GuideDifficulty,
-  type GuideStep,
-  type PaintColor,
-  type PaintFinish,
-  type PaintingGuide,
-} from '../types/paintingGuide';
+import { GUIDE_DIFFICULTIES, PAINT_FINISHES } from '../types/paintingGuide';
+import type { FinishedModelImage, GuideDifficulty, GuideStep, PaintColor, PaintFinish, PaintingGuide } from '../types/paintingGuide';
 import { generateId, normalizeHexColor, validateGuide } from '../utils/guideDb';
 import {
   compressBlobToDataUrl,
@@ -30,7 +23,6 @@ import { CommaListInput } from './CommaListInput';
 import { pickDriveImages } from '../services/googlePicker';
 
 interface GuideEditorModalProps {
-  open: boolean;
   initialGuide?: PaintingGuide | null;
   accessToken?: string | null;
   onSave: (guide: PaintingGuide) => void;
@@ -142,7 +134,6 @@ function buildInitialState(initialGuide?: PaintingGuide | null): PaintingGuide {
 }
 
 export function GuideEditorModal({
-  open,
   initialGuide,
   accessToken,
   onSave,
@@ -156,23 +147,21 @@ export function GuideEditorModal({
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const photoUploadRef = useRef<HTMLInputElement | null>(null);
 
-  if (!open) return null;
-
   const handleUploadPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (files.length === 0) return;
+    if (files.length === 0) {return;}
 
     setIsProcessingImage(true);
     setImageError(null);
     try {
-      const added: FinishedModelImage[] = [];
+      const added: Array<FinishedModelImage> = [];
       for (const file of files) {
         const dataUrl = await compressImageFileToDataUrl(file, 960, 0.84);
         added.push({
           id: generateId('img'),
           dataUrl,
-          caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+          caption: file.name.replace(/\.[^.]+$/, '').replaceAll(/[-_]+/g, ' '),
           angle: 'Front',
           source: 'uploaded',
         });
@@ -181,9 +170,9 @@ export function GuideEditorModal({
         ...prev,
         finishedImages: [...prev.finishedImages, ...added],
       }));
-    } catch (err) {
+    } catch (error) {
       setImageError(
-        err instanceof Error ? err.message : 'Failed to process selected image.'
+        error instanceof Error ? error.message : 'Failed to process selected image.'
       );
     } finally {
       setIsProcessingImage(false);
@@ -191,21 +180,21 @@ export function GuideEditorModal({
   };
 
   const handlePickDrivePhotos = async () => {
-    if (!accessToken) return;
+    if (!accessToken) {return;}
     setIsProcessingImage(true);
     setImageError(null);
     try {
       const picked = await pickDriveImages(accessToken);
-      if (picked.length === 0) return;
+      if (picked.length === 0) {return;}
 
-      const added: FinishedModelImage[] = [];
+      const added: Array<FinishedModelImage> = [];
       for (const file of picked) {
         const blob = await downloadDriveImageAsBlob(accessToken, file.id);
         const dataUrl = await compressBlobToDataUrl(blob, 960, 0.84);
         added.push({
           id: generateId('img'),
           dataUrl,
-          caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+          caption: file.name.replace(/\.[^.]+$/, '').replaceAll(/[-_]+/g, ' '),
           angle: 'Showcase',
           source: 'drive',
           driveFileId: file.id,
@@ -215,10 +204,10 @@ export function GuideEditorModal({
         ...prev,
         finishedImages: [...prev.finishedImages, ...added],
       }));
-    } catch (err) {
+    } catch (error) {
       setImageError(
-        err instanceof Error
-          ? err.message
+        error instanceof Error
+          ? error.message
           : 'Could not import selected photo from Google Drive.'
       );
     } finally {
@@ -239,7 +228,7 @@ export function GuideEditorModal({
   };
 
   const promoteImageToPrimary = (idx: number) => {
-    if (idx <= 0) return;
+    if (idx <= 0) {return;}
     setDraft((prev) => {
       const list = [...prev.finishedImages];
       const [picked] = list.splice(idx, 1);
@@ -391,7 +380,6 @@ export function GuideEditorModal({
             </div>
           )}
 
-          {/* Section 1: Core Guide & Model/Faction */}
           <section className="space-y-4">
             <h3 className="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-200">
               01. Overview, Model & Faction
@@ -722,7 +710,6 @@ export function GuideEditorModal({
             </div>
           </section>
 
-          {/* Section 2: Paint Colours */}
           <section className="space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="text-sm font-semibold text-slate-900">
@@ -883,7 +870,6 @@ export function GuideEditorModal({
             </div>
           </section>
 
-          {/* Section 3: Instructor Steps */}
           <section className="space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="text-sm font-semibold text-slate-900">
@@ -1077,7 +1063,6 @@ export function GuideEditorModal({
             </div>
           </section>
 
-          {/* Section 4: Finished Model Photos */}
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
               <h3 className="text-sm font-semibold text-slate-900">
@@ -1227,7 +1212,6 @@ export function GuideEditorModal({
             )}
           </section>
 
-          {/* Section 5: Tools, Techniques & Notes */}
           <section className="space-y-4">
             <h3 className="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-200">
               05. Brushes, Techniques & Basing Notes

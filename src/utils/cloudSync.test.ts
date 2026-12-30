@@ -51,12 +51,12 @@ function image(id: string, chars = 5): FinishedModelImage {
   return { id, dataUrl: 'x'.repeat(chars), caption: id, source: 'uploaded' };
 }
 
-function dbWith(...guides: PaintingGuide[]): PaintingGuideDatabase {
+function dbWith(...guides: Array<PaintingGuide>): PaintingGuideDatabase {
   return { ...createEmptyDatabase(), guides };
 }
 
 /** A library whose guides all match the cloud. */
-function synced(...guides: PaintingGuide[]): PaintingGuideDatabase {
+function synced(...guides: Array<PaintingGuide>): PaintingGuideDatabase {
   return guides.reduce((db, g) => recordUpload(db, g, g.updatedAt), dbWith(...guides));
 }
 
@@ -123,7 +123,7 @@ test('a local deletion is retried until the cloud copy is gone', () => {
   assert.deepEqual(titles(db), []);
   const task = nextCloudTask(db, NONE);
   assert.deepEqual(task, { type: 'delete', guideId: 'a' });
-  assert.equal(nextCloudTask(db, new Set([cloudTaskKey(task!)])), null);
+  assert.equal(nextCloudTask(db, new Set([cloudTaskKey(task)])), null);
   assert.equal(nextCloudTask(recordDeletion(db, 'a', 'done'), NONE), null);
 });
 

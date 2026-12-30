@@ -50,7 +50,7 @@ async function readIndexedDb(
   owner: LibraryOwner
 ): Promise<PaintingGuideDatabase | null> {
   const idb = await openIdb();
-  if (!idb) return null;
+  if (!idb) {return null;}
   return new Promise((resolve) => {
     try {
       const tx = idb.transaction(IDB_STORE, 'readonly');
@@ -73,7 +73,7 @@ async function writeIndexedDb(
   owner: LibraryOwner
 ): Promise<void> {
   const idb = await openIdb();
-  if (!idb) return;
+  if (!idb) {return;}
   return new Promise((resolve) => {
     const finish = () => {
       idb.close();
@@ -82,8 +82,8 @@ async function writeIndexedDb(
     try {
       const tx = idb.transaction(IDB_STORE, 'readwrite');
       const key = ownedKey(IDB_DB_KEY, owner);
-      if (db) tx.objectStore(IDB_STORE).put(db, key);
-      else tx.objectStore(IDB_STORE).delete(key);
+      if (db) {tx.objectStore(IDB_STORE).put(db, key);}
+      else {tx.objectStore(IDB_STORE).delete(key);}
       tx.oncomplete = finish;
       tx.onerror = finish;
       tx.onabort = finish;
@@ -112,7 +112,7 @@ export function pickStoredDatabase(
   localCopy: PaintingGuideDatabase | null,
   idbCopy: PaintingGuideDatabase | null
 ): PaintingGuideDatabase | null {
-  if (!localCopy || !idbCopy) return localCopy ?? idbCopy;
+  if (!localCopy || !idbCopy) {return localCopy ?? idbCopy;}
   if (Date.parse(idbCopy.updatedAt) >= Date.parse(localCopy.updatedAt)) {
     return idbCopy;
   }
@@ -147,9 +147,9 @@ export async function loadUserDatabase(
   owner: LibraryOwner
 ): Promise<PaintingGuideDatabase> {
   const own = (await readStoredDatabase(owner)) ?? createEmptyDatabase();
-  if (!owner) return own;
+  if (!owner) {return own;}
   const shared = await readStoredDatabase(null);
-  if (!shared || shared.guides.length === 0) return own;
+  if (!shared || shared.guides.length === 0) {return own;}
 
   const merged = mergeDatabases(own, shared);
   await saveLocalDatabase(merged, owner);
@@ -195,24 +195,24 @@ export async function saveLocalDatabase(
         guides: db.guides.map((g) => ({
           ...g,
           finishedImages: g.finishedImages.filter(
-            (img) => img.dataUrl.length < 30000
+            (img) => img.dataUrl.length < 30_000
           ),
         })),
       };
       window.localStorage.setItem(key, JSON.stringify(compactDb));
-    } catch (err) {
-      console.error('Could not persist painting guide database locally:', err);
+    } catch (error) {
+      console.error('Could not persist painting guide database locally:', error);
     }
   }
   await idbWrite;
 }
 
-export function loadPickedDriveVideos(): DriveFileItem[] {
+function loadVideoList(key: string): Array<DriveFileItem> {
   try {
-    const raw = window.localStorage.getItem(PICKED_VIDEOS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as DriveFileItem[];
-    if (!Array.isArray(parsed)) return [];
+    const raw = window.localStorage.getItem(key);
+    if (!raw) {return [];}
+    const parsed = JSON.parse(raw) as Array<DriveFileItem>;
+    if (!Array.isArray(parsed)) {return [];}
     return parsed.filter(
       (item) =>
         item && typeof item.id === 'string' && typeof item.name === 'string'
@@ -222,9 +222,13 @@ export function loadPickedDriveVideos(): DriveFileItem[] {
   }
 }
 
-export function savePickedDriveVideos(videos: DriveFileItem[]): void {
+function saveVideoList(
+  key: string,
+  videos: Array<DriveFileItem>,
+  limit: number
+): void {
   try {
-    const sanitized: DriveFileItem[] = videos.slice(0, 300).map((v) => ({
+    const sanitized: Array<DriveFileItem> = videos.slice(0, limit).map((v) => ({
       id: v.id,
       name: v.name,
       mimeType: v.mimeType,
@@ -236,19 +240,24 @@ export function savePickedDriveVideos(videos: DriveFileItem[]): void {
       videoMediaMetadata: v.videoMediaMetadata,
       isAppAuthorized: v.isAppAuthorized,
     }));
-    window.localStorage.setItem(
-      PICKED_VIDEOS_STORAGE_KEY,
-      JSON.stringify(sanitized)
-    );
+    window.localStorage.setItem(key, JSON.stringify(sanitized));
   } catch {
-    // Ignore storage quota issues for cached video list
+    // Ignore storage quota issues for cached video lists
   }
+}
+
+export function loadPickedDriveVideos(): Array<DriveFileItem> {
+  return loadVideoList(PICKED_VIDEOS_STORAGE_KEY);
+}
+
+export function savePickedDriveVideos(videos: Array<DriveFileItem>): void {
+  saveVideoList(PICKED_VIDEOS_STORAGE_KEY, videos, 300);
 }
 
 export function loadRootPaintingFolder(): SavedRootFolder | null {
   try {
     const raw = window.localStorage.getItem(ROOT_FOLDER_STORAGE_KEY);
-    if (!raw) return null;
+    if (!raw) {return null;}
     const parsed = JSON.parse(raw) as SavedRootFolder;
     if (
       parsed &&
@@ -280,42 +289,12 @@ export function saveRootPaintingFolder(folder: SavedRootFolder | null): void {
   }
 }
 
-export function loadScannedFolderVideos(): DriveFileItem[] {
-  try {
-    const raw = window.localStorage.getItem(SCANNED_FOLDER_VIDEOS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as DriveFileItem[];
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item) =>
-        item && typeof item.id === 'string' && typeof item.name === 'string'
-    );
-  } catch {
-    return [];
-  }
+export function loadScannedFolderVideos(): Array<DriveFileItem> {
+  return loadVideoList(SCANNED_FOLDER_VIDEOS_KEY);
 }
 
-export function saveScannedFolderVideos(videos: DriveFileItem[]): void {
-  try {
-    const sanitized: DriveFileItem[] = videos.slice(0, 500).map((v) => ({
-      id: v.id,
-      name: v.name,
-      mimeType: v.mimeType,
-      size: v.size,
-      modifiedTime: v.modifiedTime,
-      webViewLink: v.webViewLink,
-      thumbnailLink: v.thumbnailLink,
-      folderPath: v.folderPath,
-      videoMediaMetadata: v.videoMediaMetadata,
-      isAppAuthorized: v.isAppAuthorized,
-    }));
-    window.localStorage.setItem(
-      SCANNED_FOLDER_VIDEOS_KEY,
-      JSON.stringify(sanitized)
-    );
-  } catch {
-    // Ignore storage quota issues for cached folder scan
-  }
+export function saveScannedFolderVideos(videos: Array<DriveFileItem>): void {
+  saveVideoList(SCANNED_FOLDER_VIDEOS_KEY, videos, 500);
 }
 
 export function mergeDatabases(

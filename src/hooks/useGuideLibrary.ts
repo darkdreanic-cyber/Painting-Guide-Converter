@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PaintingGuideDatabase } from '../types/paintingGuide';
 import {
   applyRemoteGuides,
@@ -50,9 +50,11 @@ export function useGuideLibrary(
   const [syncTick, setSyncTick] = useState(0);
   const sessionRef = useRef<CloudSession | null>(null);
   const ownerRef = useRef(owner);
-  ownerRef.current = owner;
   const notifyRef = useRef(notifyError);
-  notifyRef.current = notifyError;
+  useLayoutEffect(() => {
+    ownerRef.current = owner;
+    notifyRef.current = notifyError;
+  });
 
   const isReady = loaded !== null && loaded.owner === owner;
   const db = isReady ? loaded.db : EMPTY_DATABASE;
@@ -61,24 +63,25 @@ export function useGuideLibrary(
     sessionRef.current = owner
       ? { uid: owner, pulled: false, busy: false, failed: new Set() }
       : null;
-    setLoaded(null);
-    if (owner === undefined) return;
+    if (owner === undefined) {return;}
     let cancelled = false;
     void loadUserDatabase(owner).then((stored) => {
-      if (!cancelled) setLoaded({ owner, db: stored });
+      if (!cancelled) {setLoaded({ owner, db: stored });}
     });
     return () => {
       cancelled = true;
+      // Never show or save a stale copy if this owner comes back.
+      setLoaded(null);
     };
   }, [owner]);
 
   useEffect(() => {
-    if (loaded) saveLocalDatabase(loaded.db, loaded.owner);
+    if (loaded) {void saveLocalDatabase(loaded.db, loaded.owner);}
   }, [loaded]);
 
   const updateDb = useCallback(
     (update: DbUpdate) => {
-      if (owner === undefined) return;
+      if (owner === undefined) {return;}
       if (ownerRef.current !== owner) {
         // Work that outlived its account (e.g. an extraction) still belongs to that account.
         void updateStoredDatabase(owner, update);
@@ -103,10 +106,10 @@ export function useGuideLibrary(
   // Runs one cloud step at a time; each result changes `loaded`, which starts the next step.
   useEffect(() => {
     const session = sessionRef.current;
-    if (!loaded || !session || session.uid !== loaded.owner || session.busy) return;
+    if (!loaded || !session || session.uid !== loaded.owner || session.busy) {return;}
     const { uid } = session;
     const task = session.pulled ? nextCloudTask(loaded.db, session.failed) : null;
-    if (session.pulled && !task) return;
+    if (session.pulled && !task) {return;}
 
     const runStep = async () => {
       if (!task) {
@@ -129,25 +132,25 @@ export function useGuideLibrary(
             );
           }
         }
-      } catch (err) {
+      } catch (error) {
         session.failed.add(cloudTaskKey(task));
-        throw err;
+        throw error;
       }
     };
 
     session.busy = true;
     let failedStep = false;
     void runStep()
-      .catch((err) => {
+      .catch((error: unknown) => {
         failedStep = true;
         if (sessionRef.current === session) {
-          notifyRef.current(formatFirestoreUserMessage(err));
+          notifyRef.current(formatFirestoreUserMessage(error));
         }
       })
       .finally(() => {
         session.busy = false;
         // Pick up edits made during the step. A failed first load waits for the next edit instead.
-        if (!failedStep || session.pulled) setSyncTick((n) => n + 1);
+        if (!failedStep || session.pulled) {setSyncTick((n) => n + 1);}
       });
   }, [loaded, syncTick, updateDb]);
 

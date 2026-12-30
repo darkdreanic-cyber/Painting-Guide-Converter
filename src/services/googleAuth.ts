@@ -1,11 +1,6 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  type User,
-} from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const DRIVE_SCOPES = [
@@ -123,8 +118,6 @@ export const googleSignIn = async (options?: {
     isSigningIn = false;
   }
 };
-
-export const getAccessToken = (): string | null => cachedAccessToken;
 
 export const clearAccessToken = () => {
   cachedAccessToken = null;

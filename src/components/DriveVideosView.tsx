@@ -24,13 +24,10 @@ import type {
 } from '../types/paintingGuide';
 import {
   DriveAuthError,
-  DrivePermissionError,
   fetchGrantedDriveScopes,
   listVideosRecursivelyInFolder,
-  type GrantedDriveScopes,
-  type RecursiveFolderScanProgress,
 } from '../services/driveApi';
-import { isActiveJob } from '../hooks/useExtractionJobs';
+import type { GrantedDriveScopes, RecursiveFolderScanProgress } from '../services/driveApi';
 import { pickDriveFolder, pickDriveVideos } from '../services/googlePicker';
 import {
   loadPickedDriveVideos,
@@ -40,14 +37,14 @@ import {
   saveRootPaintingFolder,
   saveScannedFolderVideos,
 } from '../services/storageService';
-import { formatBytes, formatDurationMs } from '../utils/guideDb';
+import { formatBytes, formatDurationMs, isActiveJob } from '../utils/guideDb';
 
 interface DriveVideosViewProps {
   accessToken: string | null;
-  existingGuides: PaintingGuide[];
-  jobs: ExtractionJob[];
+  existingGuides: Array<PaintingGuide>;
+  jobs: Array<ExtractionJob>;
   onAnalyzeDriveVideos: (
-    videos: DriveFileItem[],
+    videos: Array<DriveFileItem>,
     folderPath: string,
     instructorHint: string
   ) => void;
@@ -82,10 +79,10 @@ export function DriveVideosView({
   const [rootFolder, setRootFolder] = useState<SavedRootFolder | null>(() =>
     loadRootPaintingFolder()
   );
-  const [scannedVideos, setScannedVideos] = useState<DriveFileItem[]>(() =>
+  const [scannedVideos, setScannedVideos] = useState<Array<DriveFileItem>>(() =>
     loadScannedFolderVideos()
   );
-  const [pickedVideos, setPickedVideos] = useState<DriveFileItem[]>(() =>
+  const [pickedVideos, setPickedVideos] = useState<Array<DriveFileItem>>(() =>
     loadPickedDriveVideos()
   );
   const [foldersScannedCount, setFoldersScannedCount] = useState<number>(0);
@@ -123,7 +120,7 @@ export function DriveVideosView({
 
   const filteredVideos = useMemo(() => {
     const q = searchInput.trim().toLowerCase();
-    if (!q) return allVideos;
+    if (!q) {return allVideos;}
     return allVideos.filter((v) => {
       const hay = `${v.name} ${v.folderPath || ''}`.toLowerCase();
       return hay.includes(q);
@@ -153,7 +150,7 @@ export function DriveVideosView({
     saveScannedFolderVideos(scannedVideos);
   }, [scannedVideos]);
 
-  // Step 1: Verify granted Drive scopes on the current token
+  // Verify granted Drive scopes on the current token
   useEffect(() => {
     let cancelled = false;
     if (!accessToken) {
@@ -168,17 +165,17 @@ export function DriveVideosView({
     setError(null);
     fetchGrantedDriveScopes(accessToken)
       .then((scopes) => {
-        if (cancelled) return;
+        if (cancelled) {return;}
         setGrantedScopes(scopes);
       })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof DriveAuthError) {
+      .catch((error_: unknown) => {
+        if (cancelled) {return;}
+        if (error_ instanceof DriveAuthError) {
           onAuthExpired();
         }
       })
       .finally(() => {
-        if (!cancelled) setCheckingScopes(false);
+        if (!cancelled) {setCheckingScopes(false);}
       });
 
     return () => {
@@ -194,12 +191,8 @@ export function DriveVideosView({
     };
   }, []);
 
-  const runRecursiveScan = async (
-    folder: SavedRootFolder,
-    tokenOverride?: string
-  ) => {
-    const activeToken = tokenOverride || accessToken;
-    if (!activeToken) {
+  const runRecursiveScan = async (folder: SavedRootFolder) => {
+    if (!accessToken) {
       onReconnectDrive(false);
       return;
     }
@@ -219,7 +212,7 @@ export function DriveVideosView({
 
     try {
       const result = await listVideosRecursivelyInFolder(
-        activeToken,
+        accessToken,
         folder.id,
         folder.name,
         {
@@ -228,7 +221,7 @@ export function DriveVideosView({
         }
       );
 
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {return;}
 
       setScannedVideos(
         result.videos.map((v) => ({
@@ -239,20 +232,16 @@ export function DriveVideosView({
       setFoldersScannedCount(result.foldersScanned);
       setScanTruncated(result.truncated);
       setSelectedIds(new Set());
-      lastScannedKeyRef.current = `${activeToken}::${folder.id}`;
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      if (err instanceof DriveAuthError) {
+      lastScannedKeyRef.current = `${accessToken}::${folder.id}`;
+    } catch (error_) {
+      if (controller.signal.aborted) {return;}
+      if (error_ instanceof DriveAuthError) {
         onAuthExpired();
         return;
       }
-      if (err instanceof DrivePermissionError) {
-        setError(err.message);
-        return;
-      }
       setError(
-        err instanceof Error
-          ? err.message
+        error_ instanceof Error
+          ? error_.message
           : 'Could not scan your painting folder in Google Drive.'
       );
     } finally {
@@ -278,7 +267,7 @@ export function DriveVideosView({
     if (lastScannedKeyRef.current === scanKey) {
       return;
     }
-    void runRecursiveScan(rootFolder, accessToken);
+    void runRecursiveScan(rootFolder);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken, checkingScopes, grantedScopes, missingReadonlyScope, rootFolder?.id]);
 
@@ -299,12 +288,12 @@ export function DriveVideosView({
       if (folder) {
         setRootFolder(folder);
         saveRootPaintingFolder(folder);
-        await runRecursiveScan(folder, accessToken);
+        await runRecursiveScan(folder);
       }
-    } catch (err) {
+    } catch (error_) {
       setError(
-        err instanceof Error
-          ? err.message
+        error_ instanceof Error
+          ? error_.message
           : 'Could not open Google Drive folder picker.'
       );
     } finally {
@@ -346,14 +335,14 @@ export function DriveVideosView({
         });
         setSelectedIds((prev) => {
           const next = new Set(prev);
-          for (const item of picked) next.add(item.id);
+          for (const item of picked) {next.add(item.id);}
           return next;
         });
       }
-    } catch (err) {
+    } catch (error_) {
       setError(
-        err instanceof Error
-          ? err.message
+        error_ instanceof Error
+          ? error_.message
           : 'Could not open Google Drive video picker.'
       );
     } finally {
@@ -364,17 +353,18 @@ export function DriveVideosView({
   const toggleSelectVideo = (videoId: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(videoId)) next.delete(videoId);
-      else next.add(videoId);
+      if (next.has(videoId)) {next.delete(videoId);}
+      else {next.add(videoId);}
       return next;
     });
   };
 
+  const allFilteredSelected =
+    filteredVideos.length > 0 &&
+    filteredVideos.every((v) => selectedIds.has(v.id));
+
   const toggleSelectAll = () => {
-    if (
-      filteredVideos.length > 0 &&
-      filteredVideos.every((v) => selectedIds.has(v.id))
-    ) {
+    if (allFilteredSelected) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(filteredVideos.map((v) => v.id)));
@@ -391,7 +381,7 @@ export function DriveVideosView({
       return;
     }
     const selectedVideos = allVideos.filter((v) => selectedIds.has(v.id));
-    if (selectedVideos.length === 0) return;
+    if (selectedVideos.length === 0) {return;}
     onAnalyzeDriveVideos(
       selectedVideos,
       rootFolder?.name || 'Google Drive',
@@ -402,14 +392,15 @@ export function DriveVideosView({
 
   const handleLocalFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {return;}
     onAnalyzeLocalVideo(file, instructorHint.trim());
     e.target.value = '';
   };
 
-  const allFilteredSelected =
-    filteredVideos.length > 0 &&
-    filteredVideos.every((v) => selectedIds.has(v.id));
+  const isDriveApiDisabled =
+    error !== null &&
+    (error.includes('drive.googleapis.com') ||
+      error.includes('accessNotConfigured'));
 
   return (
     <div className="space-y-6">
@@ -657,7 +648,9 @@ export function DriveVideosView({
                 {job.status === 'completed' && job.guideId && (
                   <button
                     type="button"
-                    onClick={() => onOpenGuideById(job.guideId!)}
+                    onClick={() => {
+                      if (job.guideId) {onOpenGuideById(job.guideId);}
+                    }}
                     className="px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-md whitespace-nowrap"
                   >
                     Open Extracted Guide
@@ -732,16 +725,14 @@ export function DriveVideosView({
             <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
             <div className="flex-1 space-y-2">
               <p className="font-semibold">
-                {error.includes('drive.googleapis.com') ||
-                error.includes('accessNotConfigured')
+                {isDriveApiDisabled
                   ? 'Google Drive API needs to be enabled in your Google Cloud project'
                   : 'Unable to scan Google Drive folder'}
               </p>
               <p className="text-xs text-red-700 leading-relaxed break-words">
                 {error}
               </p>
-              {(error.includes('drive.googleapis.com') ||
-                error.includes('accessNotConfigured')) && (
+              {isDriveApiDisabled && (
                 <div className="p-3 rounded-md bg-white border border-red-200 text-xs text-slate-700 space-y-2">
                   <p className="font-semibold text-slate-900">
                     One-time setup (takes ~1 minute):

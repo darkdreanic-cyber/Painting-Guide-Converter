@@ -7,17 +7,11 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import {
-  GUIDE_DIFFICULTIES,
-  type ColorFamily,
-  type FacetSummary,
-  type GuideDifficulty,
-  type GuideFilterQuery,
-  type PaintingGuide,
-} from '../types/paintingGuide';
+import { GUIDE_DIFFICULTIES } from '../types/paintingGuide';
+import type { ColorFamily, FacetSummary, GuideDifficulty, GuideFilterQuery, PaintingGuide } from '../types/paintingGuide';
 
 interface GuideLibraryViewProps {
-  guides: PaintingGuide[];
+  guides: Array<PaintingGuide>;
   totalGuideCount: number;
   facets: FacetSummary;
   filters: GuideFilterQuery;
@@ -30,7 +24,7 @@ interface GuideLibraryViewProps {
   onGoToDriveVideos: () => void;
 }
 
-const COLOR_FAMILIES: ColorFamily[] = [
+const COLOR_FAMILIES: Array<ColorFamily> = [
   'Red',
   'Orange',
   'Yellow',

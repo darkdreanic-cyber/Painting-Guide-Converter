@@ -13,10 +13,6 @@ import {
 
 type JobResult = { guide: PaintingGuide } | { error: unknown };
 
-export function isActiveJob(job: ExtractionJob): boolean {
-  return job.status === 'queued' || job.status === 'analyzing';
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Failed to analyze video.';
 }
@@ -30,17 +26,17 @@ function describeGuide(guide: PaintingGuide): string {
 
 /** Runs video extractions and tracks their progress for the queue display. */
 export function useExtractionJobs(onGuideExtracted: (guide: PaintingGuide) => void) {
-  const [jobs, setJobs] = useState<ExtractionJob[]>([]);
+  const [jobs, setJobs] = useState<Array<ExtractionJob>>([]);
 
-  const updateJobs = (ids: string[], patch: Partial<ExtractionJob>) =>
+  const updateJobs = (ids: Array<string>, patch: Partial<ExtractionJob>) =>
     setJobs((prev) =>
       prev.map((job) => (ids.includes(job.id) ? { ...job, ...patch } : job))
     );
 
-  const failJobs = (ids: string[], message: string) =>
+  const failJobs = (ids: Array<string>, message: string) =>
     updateJobs(ids, { status: 'error', error: message, message });
 
-  const addJobs = (files: { fileName: string; fileId?: string }[]): string[] => {
+  const addJobs = (files: Array<{ fileName: string; fileId?: string }>): Array<string> => {
     const added = files.map(
       (file): ExtractionJob => ({
         ...file,
@@ -78,7 +74,7 @@ export function useExtractionJobs(onGuideExtracted: (guide: PaintingGuide) => vo
   /** Extracts videos one at a time, stopping early if the Drive session expires. */
   const extractDriveVideos = async (params: {
     accessToken: string;
-    videos: DriveFileItem[];
+    videos: Array<DriveFileItem>;
     folderPath: string;
     instructorHint: string;
     onError: (error: unknown) => void;
@@ -99,7 +95,7 @@ export function useExtractionJobs(onGuideExtracted: (guide: PaintingGuide) => vo
             onProgress,
           })
       );
-      if ('guide' in result) continue;
+      if ('guide' in result) {continue;}
       params.onError(result.error);
       if (result.error instanceof DriveAuthError) {
         failJobs(
