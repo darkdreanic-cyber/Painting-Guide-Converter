@@ -374,7 +374,7 @@ export default function App() {
   const persistGuideToCloud = (guide: PaintingGuide) => {
     const uid = user?.uid;
     if (!uid) {return;}
-    void saveGuideToFirestore(uid, guide).catch((error) => {
+    void saveGuideToFirestore(uid, guide).catch((error: unknown) => {
       showToast('error', formatFirestoreUserMessage(error));
     });
   };

@@ -164,7 +164,7 @@ export function DriveVideosView({
         if (cancelled) {return;}
         setGrantedScopes(scopes);
       })
-      .catch((error_) => {
+      .catch((error_: unknown) => {
         if (cancelled) {return;}
         if (error_ instanceof DriveAuthError) {
           onAuthExpired();
