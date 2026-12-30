@@ -38,6 +38,11 @@ interface AnalysisResponse {
   stage?: ExtractionStage;
   /** Reply of /api/analyze-uploaded-pdf: the guides found, before photos are added. */
   pdfGuides?: Array<PdfGuideDraft>;
+  /**
+   * Reply of /api/analyze-uploaded-pdf when Gemini cannot be used and the model on
+   * this computer will read the PDF instead: it needs the pages drawn, which the browser does.
+   */
+  pdfNeedsPages?: boolean;
 }
 
 async function readAnalysisResponse(res: Response): Promise<AnalysisResponse> {

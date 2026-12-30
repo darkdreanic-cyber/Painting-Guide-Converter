@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { GuideStep, PaintingGuide } from '../types/paintingGuide';
 import { buildLibraryContext, reconcilePaints } from './guideConsistency';
-import { findKnownPaint, KNOWN_PAINT_COUNT, paintKey } from './paintCatalog';
+import { editDistance, findKnownPaint, KNOWN_PAINT_COUNT, paintKey } from './paintCatalog';
 
 const paint = (name: string, brand = 'Citadel', extra: object = {}) => ({
   name,
@@ -101,4 +101,43 @@ test('the library summary lists what is already there, most used first, and stay
     guide({ instructor: `Instructor number ${i} with a long name`, model: { name: `Model ${i} ${'x'.repeat(60)}`, gameSystem: 'G', unitType: '', scale: '' } })
   );
   assert.ok(buildLibraryContext(many).length <= 1800);
+});
+
+const near = (name: string, brand = 'Citadel') => findKnownPaint(name, brand)?.name;
+
+test('a misheard or misspelt name is taken to mean the one paint it is nearest to', () => {
+  // One letter out, as a transcript writes them.
+  assert.equal(near('Baelor Brown'), 'Balor Brown');
+  assert.equal(near('Cantor Blue'), 'Kantor Blue');
+  // The same letters, spaced differently.
+  assert.equal(near('Agrax Earth Shade'), 'Agrax Earthshade');
+  assert.equal(near('Lead Belcher'), 'Leadbelcher');
+  // Two letters out in a longer name.
+  assert.equal(near('Macrag Blue'), 'Macragge Blue');
+  assert.equal(near('Retributer Armor'), 'Retributor Armour');
+  // With no maker given it is still tried; another maker's paint is left alone.
+  assert.equal(near('Baelor Brown', 'Other'), 'Balor Brown');
+  assert.equal(near('Baelor Brown', 'Vallejo'), undefined);
+  // Too far from anything, or too short to tell: left as written.
+  assert.equal(near('Zzyzx Purple'), undefined);
+  assert.equal(near('Blue'), undefined);
+  assert.equal(near('Bold Titanium White'), undefined);
+
+  assert.equal(editDistance('baelorbrown', 'balorbrown', 2), 1);
+  assert.equal(editDistance('kitten', 'sitting', 3), 3);
+  assert.equal(editDistance('kitten', 'sitting', 2), 3, 'gives up once past the limit');
+  assert.equal(editDistance('abc', 'abcdefgh', 2), 3);
+
+  const { paints, steps, respelled } = reconcilePaints(
+    [
+      { name: 'Baelor Brown', brand: 'Citadel', finish: 'Matte', hexColor: '#000000', areaApplied: 'Leather' },
+      { name: 'Balor Brown', brand: 'Citadel', finish: 'Matte', hexColor: '#000000', areaApplied: 'Straps' },
+      { name: 'macragge blue', brand: 'Citadel', finish: 'Matte', hexColor: '#000000', areaApplied: 'Armour' },
+    ],
+    [{ stepNumber: 1, section: 'Leather', title: 'Leather', instruction: 'x', paintsUsed: ['Baelor Brown', 'Balor Brown', 'Nolan Oil'] }]
+  );
+  // The two spellings are one paint, and only the name that needed mending is noted.
+  assert.deepEqual(paints.map((p) => `${p.name}: ${p.areaApplied}`), ['Balor Brown: Leather, Straps', 'Macragge Blue: Armour', 'Nuln Oil: Leather']);
+  assert.deepEqual(steps[0].paintsUsed, ['Balor Brown', 'Nuln Oil']);
+  assert.deepEqual(respelled, ['Balor Brown']);
 });

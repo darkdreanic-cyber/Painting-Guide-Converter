@@ -66,8 +66,12 @@ import {
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { isRedoCandidate } from './utils/guideMaker';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
+import { useDeviceFolders } from './hooks/useDeviceFolders';
+import { openDeviceFile } from './services/deviceFolders';
+import type { DeviceFolder } from './services/deviceFolders';
+import type { DeviceEntry } from './utils/videoLibrary';
 import { useDragToDismiss } from './hooks/useDragToDismiss';
-import { isActiveJob, queueFraction } from './utils/extractionQueue';
+import { isActiveJob, isPdfFile, queueFraction } from './utils/extractionQueue';
 import { EMPTY_DRAFT } from './components/addVideos/draft';
 import type { GuideRequest, VideoDraft } from './components/addVideos/draft';
 
@@ -531,6 +535,11 @@ export default function App() {
     );
   };
 
+  const handleSetImages = (guide: PaintingGuide, images: Array<FinishedModelImage>, message: string) => {
+    library.save({ ...guide, finishedImages: images });
+    showToast('success', message);
+  };
+
   const handleSetProgress = (
     guide: PaintingGuide,
     stepNumber: number | null,
@@ -744,6 +753,24 @@ export default function App() {
     }
     return true;
   };
+
+  /** New files have settled in a watched folder: their guides are made without being asked for. */
+  const handleWatchedArrivals = async (folder: DeviceFolder, entries: Array<DeviceEntry>) => {
+    // Nobody is there to give a key to; the files stay in the folder's list to be chosen by hand.
+    if (needsOwnGeminiKey && !getStoredGeminiKey()) {return;}
+    const opened = (
+      await Promise.all(entries.map((entry) => openDeviceFile(folder, entry.path).catch(() => 'missing' as const)))
+    ).filter((file) => typeof file !== 'string');
+    const pdfs = opened.filter(isPdfFile);
+    const videos = opened.filter((file) => !isPdfFile(file));
+    const added =
+      queue.enqueueLocalFiles(videos, '', { redoBackups: false }).added +
+      queue.enqueuePdfFiles(pdfs, '', { redoBackups: false }).added;
+    if (added === 0) {return;}
+    if (keepScreenAwake) {void wakeLock.requestNow();}
+    showToast('success', `${added} new ${added === 1 ? 'file' : 'files'} in “${folder.name}”. Making ${added === 1 ? 'its guide' : 'their guides'}.`);
+  };
+  const device = useDeviceFolders({ onNewFiles: (folder, entries) => void handleWatchedArrivals(folder, entries) });
 
   /** Queues every unchecked guide a stand-in model made, to be made again by the main model. */
   const handleRedoBackupGuides = () => {
@@ -1160,6 +1187,7 @@ export default function App() {
               onMarkReviewed={handleMarkReviewed}
               onExportToDrive={requestExportGuideToDrive}
               onAddFinishedImages={handleAddFinishedImages}
+              onSetImages={handleSetImages}
               onFilterByPaint={(paintName) => {
                 setSelectedGuideId(null);
                 setFilters({ paintQuery: paintName, sortBy: 'updatedDesc' });
@@ -1205,6 +1233,7 @@ export default function App() {
               draft={videoDraft}
               onDraftChange={setVideoDraft}
               queue={queue}
+              device={device}
               onOpenGeminiKey={() => setGeminiKeyDialogOpen(true)}
               onMakeGuides={handleMakeGuides}
               onOpenGuideById={(guideId) => {

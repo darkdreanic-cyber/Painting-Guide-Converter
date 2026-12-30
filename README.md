@@ -15,6 +15,13 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   progress and a time estimate. Cancel or retry any job; rate limits retry on
   their own; an expired Drive session pauses the queue and resumes after you
   reconnect.
+- **Watch a folder.** Tick *Watch* on a remembered folder and, while the app
+  is open, new videos and PDFs put in it are made into guides as they arrive.
+  A file still being copied in is left until it stops growing. What was
+  already in the folder is left for you to choose.
+- **Pick a better frame yourself.** *Pick from Video* on a guide's photos, and
+  *Change photo* on any step, open the video so you can scrub to the right
+  moment and keep that frame. Videos are not kept, so you choose the file again.
 - **PDF guides.** Add painting guides saved as PDFs from the Add Videos page.
   Each PDF is scanned for every guide inside it (one PDF can hold several), and
   the pages that show the finished model become that guide's photos.
@@ -65,8 +72,10 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   Until someone has checked it, adding its video again makes the guide again,
   and replaces it only if a better model made the new one. The library has a
   chip to find these and a button to queue them.
-- **A photo for every step.** A small frame is captured for each step, just
-  before the next one starts, and shown beside it. They are stored as one or
+- **A photo for every step.** A small frame is captured for each step and
+  shown beside it, at a moment the model picks out as showing the miniature
+  with that step's paint on it (tutorials cut to the palette between steps).
+  Without one, the frame is taken part-way through the step. They are stored as one or
   two sheets (grids of up to nine frames), so they cost a guide only one or
   two of the ten images it may keep in the cloud. Up to 18 steps get one.
 - **Workbench view.** "Start painting" opens a guide one step at a time: its
@@ -257,6 +266,24 @@ plenty of memory (12 GB or more; 24 GB or more for the larger models).
 
 How it differs from Gemini:
 
+- A longer video is read a few minutes at a time, so each part is seen closely
+  and its steps are written out in full. One more request looks for the
+  finished model at the opening and close, and a last one settles what was
+  painted and by whom. `LOCAL_MODEL_DETAIL="quick"` in `.env` reads the whole
+  video in one request instead: faster, with thinner steps.
+- Names are its weak point. Each part begins by writing down every caption,
+  paint name and pot label it can read on screen, and a paint name that is
+  nearly one shown on screen is respelled the way the screen has it. The
+  transcriber is told the hobby's paint names and this video's title before
+  it listens, and a paint name one or two letters from a Citadel one is taken
+  to mean it and flagged for a glance. The model and faction are its best
+  reading of the file name, folder, transcript and on-screen text.
+- A video that carries its own subtitles is read from those instead of being
+  listened to. Either way the transcript is kept (in
+  `.local-models/transcripts`), so making a video's guide again skips the
+  listening.
+- A step told twice, which happens when a later part goes back over an
+  earlier one, is written once.
 - A local model cannot watch a video. It is shown frames spread through the
   video (up to 48, or fewer when the model has no room for more: a frame can
   cost it over a thousand tokens), each labelled with its time, and the
@@ -265,11 +292,28 @@ How it differs from Gemini:
   use a smaller model or lower `LOCAL_MODEL_CONTEXT`: it runs many times
   slower once it spills over.
 - Without speech to text it works from the frames alone, which is much weaker.
-- Photos are still scored and cropped, one at a time, but local models find
-  the miniature less precisely, so crops are looser. AI glare repair and PDFs
-  need Gemini.
+- Photos are still scored, one at a time. They are cropped to the miniature
+  only by models taught to point at things (the `qwen-vl` family); other
+  models' boxes are usually wrong. If your main model is not one of those,
+  pull one as well (`ollama pull qwen3-vl:8b-instruct`) and it is used for
+  the photos by itself, beside the main model; `OLLAMA_PHOTO_MODEL` names
+  one yourself. Each step's photo is also looked at, and one showing the
+  palette or a paint pot is swapped for a nearby frame of the miniature.
+- Photos are taken clear of the cuts between shots, and the finished model is
+  looked for inside the longest shots at the opening and close.
+- PDFs are read too: the browser draws each page and the local model reads
+  them a few at a time, up to 80 pages. AI glare repair needs Gemini.
 - Videos are read one at a time, and every guide made this way carries a note
   saying so.
+
+### A lighter way to use Gemini
+
+`GEMINI_READS="frames"` in `.env` sends Gemini a transcript made on this
+computer and a few dozen frames instead of the whole video. That is far less
+data, so per-minute limits and "overloaded" replies are much rarer; it costs
+whatever is shown between frames and never said. It needs subtitles in the
+video or the speech-to-text tool above. The app also does this by itself when
+a video is too large for your key's per-minute allowance.
 
 Set `LOCAL_MODEL="always"` in `.env` to use the local model for every video,
 or `"off"` to never use it. The settings are listed in `.env.example`.

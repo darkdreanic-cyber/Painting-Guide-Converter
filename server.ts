@@ -40,7 +40,10 @@ import { GeminiRateLimitError } from './src/services/geminiRetry.ts';
 import type { RateLimitInfo } from './src/services/geminiRetry.ts';
 import { compressVideoForUpload } from './server/videoCompression.ts';
 import { captureStepFrames, extractFinishedModelFrames } from './server/videoFrames.ts';
+import { extractGuideFromFramesWithGemini, NoTranscriptError } from './server/geminiFrames.ts';
 import { extractGuideWithLocalModel, locateModelsLocally } from './server/localExtraction.ts';
+import { scanPdfPagesLocally } from './server/localPdf.ts';
+import type { PdfPage } from './server/localPdf.ts';
 import { findLocalModel } from './server/localModel.ts';
 import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
 import { findTranscriber } from './server/transcript.ts';
@@ -149,6 +152,22 @@ function inLocalTurn<T>(work: () => Promise<T>): Promise<T> {
 let localJobs = 0;
 const localTurnBusy = () => localJobs > 0;
 
+/** What the browser sends to have a PDF's pages read by the local model. Unchecked. */
+interface PdfPagesBody {
+  pages?: unknown;
+  pageCount?: unknown;
+  fileName?: unknown;
+  folderPath?: unknown;
+  instructorHint?: unknown;
+  libraryContext?: unknown;
+  fileSize?: unknown;
+}
+
+const shortText = (value: unknown, max: number) => (typeof value === 'string' && value ? value.slice(0, max) : undefined);
+
+/** The local model that looks at photos: a second one that can point at things, where there is one. */
+const photoJudge = (status: LocalModelStatus): LocalModel | null => status.photoModel ?? status.model;
+
 const isDailyLimit = (error: unknown) =>
   error instanceof GeminiRateLimitError && error.info.daily;
 
@@ -224,9 +243,11 @@ async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGu
   const readLocally = (model: LocalModel, because: string) => {
     const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
     if (localTurnBusy()) {onProgress?.('Waiting for the local model to finish another video...', 'extract');}
-    return inLocalTurn(() =>
+    return inLocalTurn(async () =>
       extractGuideWithLocalModel({
         model,
+        // Looked up again rather than passed in: it only matters once photos are checked.
+        photoModel: (await getLocalModelStatus()).photoModel,
         filePath,
         source: { ...source, mimeType: videoMimeType(source.mimeType) },
         because,
@@ -257,7 +278,60 @@ async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGu
   }
 }
 
+/**
+ * How Gemini is given a video: "video" (default) sends the video itself; "frames" sends
+ * a transcript made here and a few dozen frames, which is far lighter on its limits.
+ */
+const GEMINI_READS_FRAMES = /^frames$/i.test(process.env.GEMINI_READS || '');
+
+/** Gemini reading a transcript and frames in place of the video. */
+function analyzeFramesWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
+  return extractGuideFromFramesWithGemini({
+    ai: createGeminiClient(),
+    model: activeModel,
+    onModelReplaced: (model) => {
+      activeModel = model;
+    },
+    whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+    filePath,
+    source: { ...source, mimeType: videoMimeType(source.mimeType) },
+    captureStills: (showcaseList, steps) => captureGuidePhotos(filePath, showcaseList, steps),
+    onProgress,
+    onWarning,
+    signal,
+  });
+}
+
+/** True when Gemini refused a video for being too much to take in within a minute. */
+const isTooLargeForTheMinute = (error: unknown) =>
+  error instanceof GeminiRateLimitError && error.info.tokens && !error.info.daily;
+
 async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  if (GEMINI_READS_FRAMES) {
+    try {
+      return await analyzeFramesWithGemini(params);
+    } catch (error) {
+      // Nothing said to send: the video itself is the only way.
+      if (!(error instanceof NoTranscriptError)) {throw error;}
+    }
+  }
+  try {
+    return await sendVideoToGemini(params);
+  } catch (error) {
+    if (!isTooLargeForTheMinute(error) || params.signal?.aborted) {throw error;}
+    // Too much video for this key's per-minute allowance, even at low detail: the
+    // lighter way round fits where the video did not.
+    params.onProgress?.('This video is too large for the key’s per-minute allowance. Sending Gemini a transcript and frames instead...', 'compress');
+    try {
+      return await analyzeFramesWithGemini(params);
+    } catch (framesError) {
+      throw framesError instanceof NoTranscriptError ? error : framesError;
+    }
+  }
+}
+
+async function sendVideoToGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
   const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, ...source } = params;
   const ai = createGeminiClient();
 
@@ -600,7 +674,7 @@ async function startServer() {
       );
     try {
       const geminiOut = !process.env.GEMINI_API_KEY || allSpent(photoModels(activeModel));
-      const local = LOCAL_MODEL_MODE === 'always' || geminiOut ? (await getLocalModelStatus()).model : null;
+      const local = LOCAL_MODEL_MODE === 'always' || geminiOut ? photoJudge(await getLocalModelStatus()) : null;
       if (local) {
         res.json({ located: await locally(local) });
         return;
@@ -616,7 +690,7 @@ async function startServer() {
           signal: abort.signal,
         });
       } catch (error) {
-        const fallback = isDailyLimit(error) ? (await getLocalModelStatus()).model : null;
+        const fallback = isDailyLimit(error) ? photoJudge(await getLocalModelStatus()) : null;
         if (!fallback) {throw error;}
         located = await locally(fallback);
       }
@@ -663,6 +737,13 @@ async function startServer() {
           report.fail(400, { error: 'No PDF data received.' });
           return;
         }
+        // Known in advance that Gemini cannot read it: the model on this computer reads
+        // the pages instead, and the browser, which can draw them, is asked for them.
+        const geminiOut = !process.env.GEMINI_API_KEY || allSpent(extractionModels(activeModel));
+        if ((LOCAL_MODEL_MODE === 'always' || geminiOut) && LOCAL_MODEL_MODE !== 'off' && (await getLocalModelStatus()).model) {
+          report.send({ pdfNeedsPages: true });
+          return;
+        }
         const pdfGuides = await scanPdfForGuides({
           ai: createGeminiClient(),
           model: activeModel,
@@ -694,15 +775,65 @@ async function startServer() {
         if (report.signal.aborted || isAbortError(error)) {return;}
         console.error('PDF scan failed:', error);
         // With a local model standing in for videos, a PDF must not hold the whole queue.
-        if (isDailyLimit(error) && (await getLocalModelStatus()).model) {
-          report.fail(500, {
-            error: 'Gemini’s daily allowance is used up, and only Gemini can read PDFs. Scan this PDF again tomorrow.',
-          });
+        if (isDailyLimit(error) && LOCAL_MODEL_MODE !== 'off' && (await getLocalModelStatus()).model) {
+          report.send({ pdfNeedsPages: true });
           return;
         }
         report.fail(500, failureBody(error, 'Could not scan this PDF.'));
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
+      }
+    })
+  );
+
+  // A PDF's pages, drawn by the browser, read by the model on this computer.
+  app.post(
+    '/api/analyze-pdf-pages',
+    express.json({ limit: '120mb' }),
+    asyncHandler(async (req, res) => {
+      const { pages, pageCount, fileName, folderPath, instructorHint, libraryContext, fileSize } = (req.body ?? {}) as PdfPagesBody;
+      const text = shortText;
+      const usable = (Array.isArray(pages) ? pages : []).flatMap((page: Partial<PdfPage> | null): Array<PdfPage> =>
+        page && Number.isInteger(page.page) && typeof page.jpeg === 'string' && page.jpeg.length > 0
+          ? [{ page: Number(page.page), jpeg: page.jpeg, text: typeof page.text === 'string' ? page.text : '' }]
+          : []
+      );
+      const report = createReporter(req, res);
+      try {
+        if (usable.length === 0) {
+          report.fail(400, { error: 'No pages were received.' });
+          return;
+        }
+        const { model, problem } = await getLocalModelStatus();
+        if (!model) {
+          report.fail(500, { error: `Gemini cannot be used today, and the local model is not ready: ${problem ?? 'none is installed.'}` });
+          return;
+        }
+        if (localTurnBusy()) {report.progress('Waiting for the local model to finish another job...', 'extract');}
+        const warnings: Array<string> = [];
+        const pdfGuides = await inLocalTurn(() =>
+          scanPdfPagesLocally({
+            model,
+            pages: usable,
+            pageCount: Number(pageCount) || undefined,
+            source: {
+              fileName: text(fileName, 200) ?? 'uploaded.pdf',
+              folderPath: text(folderPath, 300),
+              instructorHint: text(instructorHint, 120),
+              libraryContext: text(libraryContext, LIBRARY_CONTEXT_LIMIT),
+              mimeType: PDF_MIME_TYPE,
+              fileSize: Number(fileSize) || 0,
+            },
+            signal: report.signal,
+            onProgress: report.progress,
+            onWarning: (message) => warnings.push(message),
+          })
+        );
+        report.send(warnings.length > 0 ? { pdfGuides, warning: warnings.join(' ') } : { pdfGuides });
+      } catch (error) {
+        if (report.signal.aborted || isAbortError(error)) {return;}
+        console.error('Local PDF scan failed:', error);
+        report.fail(500, failureBody(error, 'The local model could not read this PDF.'));
       }
     })
   );

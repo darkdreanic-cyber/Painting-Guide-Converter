@@ -15,12 +15,34 @@ import {
   readPhotoVerdict,
 } from '../src/services/photoGemini.ts';
 import type { LocatedModel, PhotoInput, PhotoVerdict } from '../src/services/photoGemini.ts';
-import type { PaintingGuide } from '../src/types/paintingGuide.ts';
+import type { FinishedModelImage, PaintingGuide } from '../src/types/paintingGuide.ts';
+import { isStepFrame, STEP_FRAME_WIDTH, stepPhotoMoments } from '../src/utils/stepPhotos.ts';
 import { withMaker } from '../src/utils/guideMaker.ts';
-import { askLocalModel, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
+import { KNOWN_PAINT_NAMES } from '../src/utils/paintCatalog.ts';
+import { askLocalModel, canPoint, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
+
+export { canPoint } from './localModel.ts';
 import type { LocalMessage, LocalModel } from './localModel.ts';
+import {
+  IDENTITY_SCHEMA,
+  joinParts,
+  linesWithin,
+  PART_SCHEMA,
+  partBrief,
+  partCount,
+  partRanges,
+  settleIdentity,
+  shortTip,
+  SHOWCASE_BRIEF,
+  SHOWCASE_SCHEMA,
+  screenText,
+  showcaseTimes,
+  withoutRepeats,
+} from './localParts.ts';
+import type { PartAnswer, PartRange } from './localParts.ts';
 import { transcribeVideo, transcriptText } from './transcript.ts';
 import { getVideoDurationSeconds, sampleFrames } from './videoFrames.ts';
+import { cutsOf } from './videoShots.ts';
 
 export { sampleFrames } from './videoFrames.ts';
 
@@ -38,12 +60,20 @@ const numberFromEnv = (name: string, fallback: number, min: number, max: number)
  */
 const FRAME_WIDTHS = [640, 448];
 const ANSWER_TOKENS = 6000;
+/** A part is a few minutes of video: fewer steps, each written out in full. */
+const PART_ANSWER_TOKENS = 4500;
 /** Room kept for the instructions and the request's own wrapping. */
 const OVERHEAD_TOKENS = 2000;
 /** The transcript is the main source, so it is given room before the frames: up to this much. */
 const TRANSCRIPT_TOKENS = 8000;
 const CHARS_PER_TOKEN = 3.5;
 const FEWEST_FRAMES = 8;
+
+/** As many of `times` as there is room for, taken evenly from across them. */
+export function thinned(times: Array<number>, room: number): Array<number> {
+  if (times.length <= room) {return times;}
+  return Array.from({ length: room }, (_, i) => times[Math.floor((i * times.length) / room)]);
+}
 
 /** The moments to look at: the middle of each of `count` equal stretches of the video. */
 export function frameTimes(durationSeconds: number, count: number): Array<number> {
@@ -54,6 +84,41 @@ export function frameTimes(durationSeconds: number, count: number): Array<number
 export function frameCountFor(durationSeconds: number, limit: number): number {
   return Math.min(limit, Math.max(16, Math.round(durationSeconds / 12)));
 }
+
+/** A line of the library summary ("Factions: ..."), without its label. */
+const libraryLine = (context: string | undefined, label: string) =>
+  new RegExp(`^${label}: (.*)$`, 'm').exec(context ?? '')?.[1] ?? '';
+
+/**
+ * Names likely to be said in a video, for the transcriber to listen out for: what the
+ * file and its folder are called, and the factions and models the library already has.
+ */
+export function videoVocabulary(source: GuideSourceParams): string {
+  return [
+    source.fileName.replace(/\.[^.]+$/, '').replaceAll(/[_]+/g, ' '),
+    source.folderPath ?? '',
+    source.instructorHint ?? '',
+    libraryLine(source.libraryContext, 'Factions'),
+    libraryLine(source.libraryContext, 'Models'),
+  ]
+    .filter(Boolean)
+    .join('. ');
+}
+
+/**
+ * The schema as a local model is held to it. Left to itself one will hand back an empty
+ * list of photo moments; Gemini does not need telling, and its own schema is not
+ * changed in case it refuses a rule it does not know.
+ */
+const LOCAL_GUIDE_SCHEMA = {
+  ...GUIDE_EXTRACTION_SCHEMA,
+  properties: {
+    ...GUIDE_EXTRACTION_SCHEMA.properties,
+    finishedModelShowcase: { ...GUIDE_EXTRACTION_SCHEMA.properties.finishedModelShowcase, minItems: 2, maxItems: 6 },
+  },
+};
+
+const PAINT_NAMES_NOTE = `Citadel paint names, spelled correctly. When the transcript has a name that sounds like one of these, this is the paint that was meant:\n${KNOWN_PAINT_NAMES.join(', ')}`;
 
 /** What one frame costs each model at each width, measured once and remembered. */
 const frameCosts = new Map<string, number>();
@@ -97,7 +162,9 @@ export function localSystemInstruction(hasTranscript: boolean): string {
   }
   return SYSTEM_INSTRUCTION.replace(
     watch,
-    `${given}\nWrite the painting guide a hobbyist could follow at the workbench without rewatching the video.\nEvery timestamp you give must be one of the times you were shown. For the finished model photos, give the times of frames in which you can see the finished model.`
+    `${given}\nWrite the painting guide a hobbyist could follow at the workbench without rewatching the video.\nName the model, unit, game system and faction the way the video does: from what the instructor says, text in a frame, the file name or the folder. Use what you know of the hobby to give the full, correctly spelled name for what was said or written (a transcript mishears names: "storm cast" is the Stormcast Eternals, of Warhammer Age of Sigmar). The one thing not to do is decide a faction from the colours alone. Give your best reading. Write "Unknown" for a field only when none of those sources points to anything at all. The title is never "Unknown": when the subject is unclear, make it from the file name.
+instructorTip is one short sentence at most; detail belongs in the instruction.
+Every step must have a timestamp: the time of the transcript line or frame where it starts. Every step's photoTimestamp must be the time of a frame you were shown in which you can see the miniature, not the palette, a paint pot or a hand loading a brush: look at the frames between this step's start and the next step's, and take the last one that shows the miniature. Every timestamp you give must be one of the times you were shown, written the same way (for example 4:35). For the finished model photos, give the times of frames in which you can see the finished model; if no frame shows it finished, give the last few frame times.`
   );
 }
 
@@ -108,6 +175,8 @@ export interface LocalExtractionOptions extends AnalysisCallbacks {
   /** Why the local model is being used, for the note on the job. */
   because: string;
   captureStills: (showcaseList: unknown, steps?: unknown) => Promise<CapturedStills>;
+  /** The model that looks at photos, when it is not the one reading the video. */
+  photoModel?: LocalModel;
   baseUrl?: string;
   ffmpegPath?: string;
   /** Replaceable for tests. */
@@ -117,7 +186,7 @@ export interface LocalExtractionOptions extends AnalysisCallbacks {
 /** Reads a video with the local model and returns the guide. */
 export async function extractGuideWithLocalModel(options: LocalExtractionOptions): Promise<PaintingGuide> {
   const {
-    model, filePath, source, because, captureStills, baseUrl, ffmpegPath,
+    model, filePath, source, because, captureStills, photoModel, baseUrl, ffmpegPath,
     onProgress, onWarning, signal, transcribe = transcribeVideo,
   } = options;
   const contextLimit = numberFromEnv('LOCAL_MODEL_CONTEXT', defaultContextFor(model), 8192, 262_144);
@@ -142,6 +211,8 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     return { width, tokensPerFrame };
   };
 
+  // Where the shots are is wanted later, for finding the finished model: started now, ready by then.
+  void cutsOf(filePath, { ffmpegPath });
   // Speech and the measuring are worked out side by side; neither needs the other.
   const [costs, spoken] = await Promise.all([
     (async () => {
@@ -150,6 +221,8 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
       return list;
     })(),
     transcribe(filePath, {
+      aboutVideo: videoVocabulary(source),
+      cacheKey: `${source.fileName}:${source.fileSize}:${process.env.WHISPER_LANGUAGE || 'auto'}`,
       ffmpegPath,
       signal,
       onProgress: (message) => onProgress?.(message, 'extract'),
@@ -161,59 +234,202 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   ]);
   const hasTranscript = Boolean(spoken && spoken.length > 0);
   const systemInstruction = localSystemInstruction(hasTranscript);
-  const fixedTokens = ANSWER_TOKENS + OVERHEAD_TOKENS + Math.ceil(systemInstruction.length / CHARS_PER_TOKEN);
-  const transcript = hasTranscript
-    ? transcriptText(spoken ?? [], Math.min(TRANSCRIPT_TOKENS, (contextLimit - fixedTokens) / 3) * CHARS_PER_TOKEN)
-    : '';
-  const transcriptTokens = Math.ceil(transcript.length / CHARS_PER_TOKEN);
-  const plan = planFrames(
-    frameCountFor(duration, frameLimit),
-    contextLimit - fixedTokens - transcriptTokens,
-    costs
-  );
-  const frames = await sampleFrames(filePath, frameTimes(duration, plan.count), { ffmpegPath, signal, width: plan.width });
-  if (frames.length === 0) {throw new Error('No frames could be read from this video.');}
-  const contextTokens = Math.min(
-    contextLimit,
-    Math.max(8192, Math.ceil((plan.tokens + transcriptTokens + fixedTokens) / 1024) * 1024)
-  );
+  const systemTokens = Math.ceil(systemInstruction.length / CHARS_PER_TOKEN);
 
-  const messages: Array<LocalMessage> = [
-    { role: 'system', content: systemInstruction },
-    // One message per frame, so each picture sits right beside its own time.
-    ...frames.map((frame, i): LocalMessage => ({
-      role: 'user',
-      content: `Frame ${i + 1} of ${frames.length}, at ${clock(frame.seconds)}.`,
-      images: [frame.data],
-    })),
-    {
-      role: 'user',
-      content: [
-        `The video is ${clock(duration)} long.`,
-        hasTranscript ? `Transcript:\n${transcript}` : 'There is no transcript.',
-        buildContextPrompt(source),
-      ].join('\n\n'),
-    },
-  ];
+  /** One request: some frames, some transcript, a question. Sized to what the model can hold. */
+  const ask = async (request: {
+    /** Seconds of video to take frames from. */
+    range: PartRange;
+    wantedFrames: number;
+    /** The exact moments to show, in place of an even spread over the range. */
+    times?: Array<number>;
+    /** What is said, made to fit in this many characters. */
+    transcript: (maxChars: number) => string;
+    /** What goes after the frames and transcript. */
+    notes: Array<string>;
+    schema: object;
+    answerTokens: number;
+    /** What the job says while the model writes. */
+    writing: string;
+  }): Promise<string> => {
+    const fixedTokens = request.answerTokens + OVERHEAD_TOKENS + systemTokens +
+      Math.ceil(request.notes.join('\n\n').length / CHARS_PER_TOKEN);
+    const transcript = hasTranscript
+      ? request.transcript(Math.max(2000, Math.floor(Math.min(TRANSCRIPT_TOKENS, (contextLimit - fixedTokens) / 3) * CHARS_PER_TOKEN)))
+      : '';
+    const transcriptTokens = Math.ceil(transcript.length / CHARS_PER_TOKEN);
+    const plan = planFrames(request.wantedFrames, contextLimit - fixedTokens - transcriptTokens, costs);
+    const span = request.range.end - request.range.start;
+    const times = request.times
+      ? thinned(request.times, plan.count)
+      : frameTimes(span, plan.count).map((t) => request.range.start + t);
+    const frames = await sampleFrames(filePath, times, { ffmpegPath, signal, width: plan.width });
+    if (frames.length === 0) {throw new Error('No frames could be read from this video.');}
+    const messages: Array<LocalMessage> = [
+      { role: 'system', content: systemInstruction },
+      // One message per frame, so each picture sits right beside its own time.
+      ...frames.map((frame, i): LocalMessage => ({
+        role: 'user',
+        content: `Frame ${i + 1} of ${frames.length}, at ${clock(frame.seconds)}.`,
+        images: [frame.data],
+      })),
+      {
+        role: 'user',
+        content: [
+          `The video is ${clock(duration)} long.`,
+          transcript ? `Transcript:\n${transcript}` : hasTranscript ? '' : 'There is no transcript.',
+          ...request.notes,
+        ].filter(Boolean).join('\n\n'),
+      },
+    ];
+    let lastReported = 0;
+    return askLocalModel({
+      baseUrl,
+      model,
+      messages,
+      schema: request.schema,
+      contextTokens: Math.min(
+        contextLimit,
+        Math.max(8192, Math.ceil((plan.tokens + transcriptTokens + fixedTokens) / 1024) * 1024)
+      ),
+      answerTokens: request.answerTokens,
+      signal,
+      onWriting: (characters) => {
+        // Enough to show it is alive, without a message per word.
+        if (characters - lastReported >= 600) {
+          lastReported = characters;
+          onProgress?.(`${request.writing} ${Math.round(characters / 6)} words so far`, 'extract');
+        }
+      },
+    });
+  };
 
-  onProgress?.(`Writing the guide on this computer with ${model.name}...`, 'extract');
-  let lastReported = 0;
-  const rawJson = await askLocalModel({
-    baseUrl,
-    model,
-    messages,
-    schema: GUIDE_EXTRACTION_SCHEMA,
-    contextTokens,
-    answerTokens: ANSWER_TOKENS,
-    signal,
-    onWriting: (characters) => {
-      // Enough to show it is alive, without a message per word.
-      if (characters - lastReported >= 600) {
-        lastReported = characters;
-        onProgress?.(`Writing the guide on this computer with ${model.name}... ${Math.round(characters / 6)} words so far`, 'extract');
+  const whole: PartRange = { start: 0, end: duration };
+  const partSeconds = numberFromEnv('LOCAL_MODEL_PART_MINUTES', 4, 1, 60) * 60;
+  const parts = /^quick$/i.test(process.env.LOCAL_MODEL_DETAIL || '') ? 1 : partCount(duration, partSeconds);
+  let rawJson: string;
+  if (parts === 1) {
+    // Short, or asked to be quick: the whole video in one request.
+    const writing = `Writing the guide on this computer with ${model.name}...`;
+    onProgress?.(writing, 'extract');
+    rawJson = await ask({
+      range: whole,
+      wantedFrames: frameCountFor(duration, frameLimit),
+      transcript: (maxChars) => transcriptText(spoken ?? [], maxChars),
+      // A transcript mishears made-up names; this is how they are really spelled.
+      notes: [PAINT_NAMES_NOTE, buildContextPrompt(source)],
+      schema: LOCAL_GUIDE_SCHEMA,
+      answerTokens: ANSWER_TOKENS,
+      writing,
+    });
+  } else {
+    // A few minutes at a time, so each part is seen closely and written out in full.
+    const answers: Array<PartAnswer> = [];
+    const ranges = partRanges(duration, parts);
+    for (const [index, range] of ranges.entries()) {
+      const writing = `Reading part ${index + 1} of ${parts} on this computer with ${model.name}...`;
+      onProgress?.(writing, 'extract');
+      const earlier = answers.flatMap((answer) => (answer.steps ?? []).flatMap((step) => (step.title ? [step.title] : [])));
+      const request = {
+        range,
+        wantedFrames: Math.min(frameLimit, Math.max(8, Math.round((range.end - range.start) / 8))),
+        transcript: (maxChars: number) => transcriptText(linesWithin(spoken ?? [], range), maxChars),
+        notes: [
+          partBrief(index, parts, range, clock),
+          earlier.length > 0 ? `Steps written down from the earlier parts, so they are not repeated: ${earlier.join('; ')}.` : '',
+          screenText(answers).length > 0 ? `Read off the screen in the earlier parts: ${screenText(answers).slice(-30).join(' | ')}.` : '',
+          PAINT_NAMES_NOTE,
+          buildContextPrompt(source),
+        ].filter(Boolean),
+        schema: PART_SCHEMA,
+        answerTokens: PART_ANSWER_TOKENS,
+        writing,
+      };
+      const readPart = async () => JSON.parse(await ask(request)) as PartAnswer;
+      try {
+        // An answer cut short or garbled is asked for once more before the part is given up on.
+        answers.push(await readPart().catch((error: unknown) => {
+          if (signal?.aborted) {throw error;}
+          return readPart();
+        }));
+      } catch (error) {
+        if (signal?.aborted) {throw error;}
+        onWarning?.(`Part ${index + 1} of ${parts} (${clock(range.start)} to ${clock(range.end)}) could not be read, so its steps are missing.`);
       }
-    },
-  });
+    }
+    // A look for the finished model on its own: the parts are busy with the painting.
+    const looking = `Looking for the finished model, on this computer with ${model.name}...`;
+    onProgress?.(looking, 'extract');
+    const moments = showcaseTimes(duration, await cutsOf(filePath, { ffmpegPath }));
+    const found = await ask({
+      range: whole,
+      wantedFrames: moments.length,
+      times: moments,
+      transcript: () => '',
+      notes: [SHOWCASE_BRIEF],
+      schema: SHOWCASE_SCHEMA,
+      answerTokens: 800,
+      writing: looking,
+    })
+      .then((answer) => (JSON.parse(answer) as PartAnswer).finishedModelShowcase)
+      .catch((error: unknown) => {
+        if (signal?.aborted) {throw error;}
+        // The guide does not depend on it: the parts' own moments and the safety net remain.
+        return [];
+      });
+    const joined = joinParts(answers, found);
+    if ((joined.steps ?? []).length === 0) {
+      throw new Error('The local model could not read any part of this video. Try again, or use a larger model.');
+    }
+
+    // Last, with everything in hand: what was being painted, by whom, and how hard it is.
+    const writing = `Working out what was painted, on this computer with ${model.name}...`;
+    onProgress?.(writing, 'extract');
+    const identity = await ask({
+      // The opening and the close, where a video says what it is about and shows the result.
+      range: whole,
+      wantedFrames: 8,
+      transcript: (maxChars) => {
+        const said = transcriptText(spoken ?? [], 400_000);
+        const room = Math.min(maxChars, 4500);
+        return said.length > room
+          ? `${said.slice(0, Math.floor(room * 0.7))}\n[...]\n${said.slice(-Math.floor(room * 0.3))}`
+          : said;
+      },
+      notes: [
+        `The steps have been written down already: ${(joined.steps ?? []).map((step) => step.title).join('; ')}.`,
+        `Paints used: ${Array.from(new Set((joined.paints ?? []).map((paint) => paint.name))).join(', ')}.`,
+        screenText(answers).length > 0
+          ? `Writing read off the screen during the video, which often names the model and the army: ${screenText(answers).slice(0, 60).join(' | ')}.`
+          : '',
+        'Give only the title, instructor, model, faction, metadata and tags. The opening of the transcript and the file name usually say what is being painted and for which army: commit to your best reading of them.',
+        buildContextPrompt(source),
+      ].filter(Boolean),
+      schema: IDENTITY_SCHEMA,
+      answerTokens: 1500,
+      writing,
+    });
+    try {
+      rawJson = JSON.stringify({ ...(JSON.parse(identity) as object), ...joined });
+    } catch {
+      throw new Error('The local model’s answer was cut short or malformed. Try again, or use a larger model.');
+    }
+  }
+
+  // Tips kept to a sentence or two, however the model wrote them, and names it left blank filled in.
+  try {
+    const answer = JSON.parse(rawJson) as GeneratedGuideJson;
+    rawJson = JSON.stringify({
+      // Whatever it would not commit to is filled in from the file's own name where that says.
+      ...settleIdentity(answer, source),
+      // Each action once, however many times it was told.
+      steps: Array.isArray(answer.steps)
+        ? withoutRepeats(answer.steps).map((step) => ({ ...step, instructorTip: shortTip(step.instructorTip) }))
+        : answer.steps,
+    });
+  } catch {
+    throw new Error('The local model’s answer was cut short or malformed. Try again, or use a larger model.');
+  }
 
   let showcase: unknown;
   let steps: unknown;
@@ -227,6 +443,18 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   onProgress?.('Capturing finished model frames...', 'photos');
   const stills = await captureStills(showcase, steps);
   if (stills.problem) {onWarning?.(stills.problem);}
+  // Unless asked to be quick, each step's photo is looked at: a palette or a paint pot is no use beside a step.
+  if (!/^quick$/i.test(process.env.LOCAL_MODEL_DETAIL || '')) {
+    onProgress?.('Checking each step’s photo shows the miniature...', 'photos');
+    stills.images = await checkStepFrames(stills.images, steps, {
+      model: photoModel ?? model,
+      filePath,
+      duration,
+      baseUrl,
+      ffmpegPath,
+      signal,
+    });
+  }
   if ((await runsOnGraphicsCard(model, baseUrl)) === false) {
     onWarning?.(
       `${model.name} did not fit in the graphics card’s memory, so it ran slowly. Use a smaller model, or lower LOCAL_MODEL_CONTEXT in .env.`
@@ -236,6 +464,78 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     `${because} Made on this computer with ${model.name}${hasTranscript ? '' : ', from pictures only (no speech-to-text tool is installed)'}. A local model sees only some frames, so check the paints and steps carefully.`.trim()
   );
   return withMaker(buildGuideFromModelJson(rawJson, source, stills.images), 'local');
+}
+
+const STEP_PHOTO_SCHEMA = {
+  type: 'object',
+  properties: {
+    shows: {
+      type: 'string',
+      enum: ['miniature', 'palette or paint', 'paint pot', 'hands or tools only', 'title or text', 'something else'],
+      description: 'What fills the picture.',
+    },
+  },
+  required: ['shows'],
+};
+/** How far either side of the chosen moment to look for a better frame, nearest first. */
+const STEP_RETRY_OFFSETS = [-4, 4, -9];
+
+/**
+ * Looks at each step's photo and keeps it only if it shows the miniature. Otherwise
+ * frames a few seconds either side are tried; a step with nothing better goes without,
+ * which is better than a picture of the palette beside it.
+ */
+export async function checkStepFrames(
+  images: Array<FinishedModelImage>,
+  steps: unknown,
+  options: { model: LocalModel; filePath: string; duration: number; baseUrl?: string; ffmpegPath?: string; signal?: AbortSignal }
+): Promise<Array<FinishedModelImage>> {
+  const { model, filePath, duration, baseUrl, ffmpegPath, signal } = options;
+  const chosen = new Map(stepPhotoMoments(steps, duration).map((moment) => [moment.timestamp, moment.seconds]));
+  const showsMiniature = async (jpeg: string): Promise<boolean> => {
+    try {
+      const answer = await askLocalModel({
+        baseUrl,
+        model,
+        messages: [
+          { role: 'system', content: 'You sort frames from a miniature painting tutorial by what fills the picture.' },
+          { role: 'user', content: 'What does this frame show? "miniature" only if a model being painted, or painted, is plainly in view.', images: [jpeg] },
+        ],
+        schema: STEP_PHOTO_SCHEMA,
+        contextTokens: 4096,
+        answerTokens: 40,
+        signal,
+      });
+      return (JSON.parse(answer) as { shows?: unknown }).shows === 'miniature';
+    } catch (error) {
+      if (signal?.aborted) {throw error;}
+      // It could not be asked: the frame is kept, as it would have been unchecked.
+      return true;
+    }
+  };
+
+  const kept: Array<FinishedModelImage> = [];
+  for (const image of images) {
+    if (!isStepFrame(image)) {
+      kept.push(image);
+      continue;
+    }
+    if (await showsMiniature(image.dataUrl.slice(image.dataUrl.indexOf(',') + 1))) {
+      kept.push(image);
+      continue;
+    }
+    const at = chosen.get(image.timestamp ?? '');
+    if (at === undefined) {continue;}
+    const times = STEP_RETRY_OFFSETS.flatMap((offset) => (at + offset >= 0 && at + offset <= duration - 0.5 ? [at + offset] : []));
+    const others = await sampleFrames(filePath, times, { ffmpegPath, signal, width: STEP_FRAME_WIDTH });
+    for (const other of others) {
+      if (await showsMiniature(other.data)) {
+        kept.push({ ...image, dataUrl: `data:image/jpeg;base64,${other.data}` });
+        break;
+      }
+    }
+  }
+  return kept;
 }
 
 /** Smallest share of the picture a miniature's box may cover before it is taken as a mistake. */
@@ -295,7 +595,9 @@ export async function locateModelsLocally(options: {
     // Local models are freer with "usable" than with the score, so a score that says
     // "not usable" (0-2) is believed over the flag.
     const usable = verdict.usable && verdict.score > 2;
-    results.push({ ...verdict, usable, score: usable ? verdict.score : 0, box: forgivingBox(verdict.box) });
+    // A box is only worth cropping to from a model taught to point at things.
+    const box = canPoint(model) ? forgivingBox(verdict.box) : null;
+    results.push({ ...verdict, usable, score: usable ? verdict.score : 0, box });
   }
   return results;
 }

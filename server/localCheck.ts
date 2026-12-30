@@ -1,7 +1,7 @@
 // bun run local-model: says whether the backup model on this computer is ready, and what is missing.
 import 'dotenv/config';
 import { spawnSync } from 'node:child_process';
-import { findLocalModel, ollamaUrl, SUGGESTED_MODEL } from './localModel.ts';
+import { canPoint, findLocalModel, ollamaUrl, SUGGESTED_MODEL } from './localModel.ts';
 import { findTranscriber, LOCAL_MODELS_DIR } from './transcript.ts';
 
 const say = (ok: boolean, text: string) => console.log(`${ok ? '  ready  ' : '  MISSING'}  ${text}`);
@@ -19,6 +19,15 @@ say(
     : `${status.problem} Install Ollama from ollama.com, then: ollama pull ${SUGGESTED_MODEL}`
 );
 
+if (status.model) {
+  console.log(
+    status.photoModel
+      ? `           Photos are judged and cropped by ${status.photoModel.name}.`
+      : canPoint(status.model)
+        ? `           ${status.model.name} also judges and crops the photos.`
+        : `           ${status.model.name} cannot locate things in a picture, so photos are kept whole. For cropping: ollama pull ${SUGGESTED_MODEL}`
+  );
+}
 if (status.model?.thinks) {
   console.log(`           ${status.model.name} thinks before it answers, which is slow and can stall. Better: ollama pull ${SUGGESTED_MODEL}`);
 }

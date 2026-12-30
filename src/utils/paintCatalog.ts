@@ -59,19 +59,55 @@ export function paintKey(name: string): string {
     .trim();
 }
 
+/**
+ * A name squeezed to its letters and digits, for telling near-misses apart: a
+ * transcript writes "Agrax Earth Shade" and "Baelor Brown" for Agrax Earthshade and
+ * Balor Brown.
+ */
+function compactKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replaceAll(/\([^)]*\)/g, ' ')
+    .replaceAll(/\b(citadel|colour|color|games workshop|gw|paint)\b/g, ' ')
+    .replaceAll(/\barmor\b/g, 'armour')
+    .replaceAll(/\bgray\b/g, 'grey')
+    .replaceAll(/[^a-z0-9]+/g, '');
+}
+
+/** How many letters must be added, dropped or swapped to turn one word into the other, or `limit + 1` if more than `limit`. */
+export function editDistance(a: string, b: string, limit: number): number {
+  if (Math.abs(a.length - b.length) > limit) {return limit + 1;}
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      row[j] = Math.min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, row[j]);
+    }
+    // Every way through this row is already too far.
+    if (best > limit) {return limit + 1;}
+    previous = row;
+  }
+  return previous[b.length];
+}
+
 const KNOWN = new Map<string, KnownPaint>();
+const KNOWN_COMPACT = new Map<string, KnownPaint>();
 for (const [range, list] of Object.entries(CITADEL)) {
   for (const entry of list.split(';')) {
     const match = /^(.*) (#[0-9A-F]{6})$/.exec(entry.trim());
     if (!match) {continue;}
     const [, name, hexColor] = match;
-    KNOWN.set(paintKey(name), {
+    const paint: KnownPaint = {
       name,
       brand: 'Citadel',
       range,
       finish: METALLIC.has(name) ? 'Metallic' : (RANGE_FINISH[range] ?? 'Matte'),
       hexColor,
-    });
+    };
+    KNOWN.set(paintKey(name), paint);
+    KNOWN_COMPACT.set(compactKey(name), paint);
   }
 }
 
@@ -83,9 +119,47 @@ export const KNOWN_PAINT_COUNT = KNOWN.size;
  * maker is left alone: other ranges reuse some of these names.
  */
 export function findKnownPaint(name: string, brand?: string): KnownPaint | undefined {
-  const known = KNOWN.get(paintKey(name));
-  if (!known) {return undefined;}
   const maker = (brand ?? '').trim().toLowerCase();
   const unstated = maker === '' || maker === 'other' || maker === 'unknown';
-  return unstated || /citadel|games workshop|\bgw\b/.test(maker) ? known : undefined;
+  if (!unstated && !/citadel|games workshop|\bgw\b/.test(maker)) {return undefined;}
+  return KNOWN.get(paintKey(name)) ?? nearestKnownPaint(name);
 }
+
+/**
+ * The catalogue paint a misheard or misspelt name most likely means: the same letters
+ * with different spacing, or two letters out (one in a short name, three in a long one). Only when
+ * exactly one paint is that close; a name near two paints is left as it is.
+ */
+function nearestKnownPaint(name: string): KnownPaint | undefined {
+  // Range words are part of some names ("Agrax Earthshade") and a label on others
+  // ("Macragge Blue Base"), so both readings are tried.
+  for (const key of new Set([compactKey(name), paintKey(name).replaceAll(' ', '')])) {
+    if (key.length < 6) {continue;}
+    const exact = KNOWN_COMPACT.get(key);
+    if (exact) {return exact;}
+    const limit = key.length <= 6 ? 1 : key.length <= 14 ? 2 : 3;
+    let best: KnownPaint | undefined;
+    let bestDistance = limit + 1;
+    let tied = false;
+    for (const [candidate, paint] of KNOWN_COMPACT) {
+      const distance = editDistance(key, candidate, limit);
+      if (distance < bestDistance) {
+        best = paint;
+        bestDistance = distance;
+        tied = false;
+      } else if (distance === bestDistance && distance <= limit && paint !== best) {
+        tied = true;
+      }
+    }
+    if (best && !tied) {return best;}
+  }
+  return undefined;
+}
+
+/** True when `name` is how the catalogue spells one of its paints, give or take case, brand and range words. */
+export function isKnownSpelling(name: string): boolean {
+  return KNOWN.has(paintKey(name));
+}
+
+/** Every paint name in the catalogue, for telling a model how they are spelled. */
+export const KNOWN_PAINT_NAMES: ReadonlyArray<string> = Array.from(KNOWN.values(), (paint) => paint.name);

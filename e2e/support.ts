@@ -245,8 +245,14 @@ export async function fakeGeminiServer(port: number): Promise<FakeGemini & { clo
 }
 
 /** A stand-in Ollama with one model that reads images. Records what it was asked. */
-export async function fakeOllama(port: number): Promise<{ asked: Array<string>; close: () => Promise<void> }> {
+export async function fakeOllama(
+  port: number,
+  /** What it says of each photo it is asked to judge. A good one, unless told otherwise. */
+  judge: () => object = () => verdict(7)
+): Promise<{ asked: Array<string>; pdfText: Array<string>; close: () => Promise<void> }> {
   const asked: Array<string> = [];
+  /** What it was told is printed on the pages of each PDF it read. */
+  const pdfText: Array<string> = [];
   const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', (chunk: Buffer) => {
@@ -261,14 +267,26 @@ export async function fakeOllama(port: number): Promise<{ asked: Array<string>; 
       // "What does a frame cost?"
       if (body.stream === false) {return sendJson(res, { prompt_eval_count: 300, message: { content: '' } });}
       const judging = body.messages?.[0].content.startsWith('You locate') ?? false;
-      asked.push(judging ? 'photo' : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
+      // A PDF's pages, drawn by the browser: one picture for each, in one message.
+      const pdfPages = body.messages?.[0].content.includes('pages of a PDF') ? (body.messages[1].images?.length ?? 0) : 0;
+      // "Does this step's photo show the miniature?"
+      const sorting = body.messages?.[0].content.startsWith('You sort frames') ?? false;
+      asked.push(judging ? 'photo' : sorting ? 'step photo' : pdfPages > 0 ? `pdf of ${pdfPages} pages` : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
+      const reply = judging
+        ? judge()
+        : sorting
+          ? { shows: 'miniature' }
+        : pdfPages > 0
+          ? { guides: [{ ...GUIDE, finishedModelPages: [{ page: 1, angle: 'Front', caption: 'The finished captain' }] }] }
+          : GUIDE;
+      pdfText.push(...(pdfPages > 0 ? [body.messages?.[1].content ?? ''] : []));
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
-      res.write(`${JSON.stringify({ message: { content: JSON.stringify(judging ? verdict(7) : GUIDE) } })}\n`);
+      res.write(`${JSON.stringify({ message: { content: JSON.stringify(reply) } })}\n`);
       return res.end(`${JSON.stringify({ done: true })}\n`);
     });
   });
   await listen(server, port);
-  return { asked, close: () => close(server) };
+  return { asked, pdfText, close: () => close(server) };
 }
 
 export interface LocalApp {
@@ -375,4 +393,29 @@ export async function chooseFolderWith(page: Page, fixturesUrl: string, fileName
   await page.getByRole('region', { name: 'This device' }).getByRole('button', { name: 'Choose a folder' }).click();
   // The folder is listed with what is left in it; choosing does not select for you.
   await page.getByRole('button', { name: /^Select the 1 left in Tutorials/ }).click();
+}
+
+/** A small PDF, one page for each text, each page's text set in Helvetica. */
+export function tinyPdf(pageTexts: Array<string>): Buffer {
+  const objects: Array<string> = [];
+  const pageIds = pageTexts.map((_, i) => 4 + i * 2);
+  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageTexts.length} >>`;
+  objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  pageTexts.forEach((text, i) => {
+    const drawing = `BT /F1 18 Tf 60 700 Td (${text.replaceAll(/[()\\]/g, '')}) Tj ET`;
+    objects[pageIds[i]] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageIds[i] + 1} 0 R >>`;
+    objects[pageIds[i] + 1] = `<< /Length ${drawing.length} >>\nstream\n${drawing}\nendstream`;
+  });
+  let pdf = '%PDF-1.4\n';
+  const offsets: Array<number> = [];
+  for (let id = 1; id < objects.length; id += 1) {
+    offsets[id] = pdf.length;
+    pdf += `${id} 0 obj\n${objects[id]}\nendobj\n`;
+  }
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+  for (let id = 1; id < objects.length; id += 1) {pdf += `${String(offsets[id]).padStart(10, '0')} 00000 n \n`;}
+  pdf += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, 'latin1');
 }

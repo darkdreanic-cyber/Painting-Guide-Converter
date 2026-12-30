@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react
 import { isAppTag, reviewPoints, unseenPaints } from '../utils/reviewNotes';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { StepPhoto } from './StepPhoto';
+import { FramePickerDialog } from './FramePickerDialog';
 import { WorkbenchView } from './WorkbenchView';
 import { flushSync } from 'react-dom';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
@@ -13,6 +14,7 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  Film,
   FolderPlus,
   Maximize2,
   Pencil,
@@ -54,6 +56,8 @@ interface GuideDetailViewProps {
   onMarkReviewed: (guide: PaintingGuide) => void;
   onExportToDrive: (guide: PaintingGuide) => void;
   onAddFinishedImages: (guide: PaintingGuide, newImages: Array<FinishedModelImage>) => void;
+  /** Replaces all the guide's images, after a frame was picked from the video by hand. */
+  onSetImages: (guide: PaintingGuide, images: Array<FinishedModelImage>, message: string) => void;
   onFilterByPaint: (paintName: string) => void;
   onFilterByFaction: (factionName: string) => void;
   /** Every collection already in the library. */
@@ -70,17 +74,39 @@ interface GuideDetailViewProps {
 }
 
 /** A step's instruction, with its photo beside it when the guide has one. */
-function StepBody({ guide, step }: { guide: PaintingGuide; step: GuideStep }) {
+function StepBody({
+  guide,
+  step,
+  onPickPhoto,
+}: {
+  guide: PaintingGuide;
+  step: GuideStep;
+  /** Opens the video to pick this step's photo by hand. Absent where that cannot be done. */
+  onPickPhoto?: () => void;
+}) {
   const photo = findStepPhoto(guide, step);
+  const pick = onPickPhoto && (
+    <button
+      type="button"
+      onClick={onPickPhoto}
+      className="no-print inline-flex min-h-9 items-center gap-1.5 self-start rounded-md px-2 text-xs font-medium text-link hover:bg-blue-50 press"
+    >
+      <Film className="size-3.5" aria-hidden="true" />
+      {photo ? 'Change photo' : 'Pick a photo from the video'}
+      <span className="sr-only"> for step {step.stepNumber}</span>
+    </button>
+  );
   return (
     <div className="mt-2.5 flex flex-col gap-3 pl-7 sm:flex-row sm:items-start">
-      <p className="min-w-0 flex-1 text-sm leading-relaxed text-slate-700">{step.instruction}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm leading-relaxed text-slate-700">{step.instruction}</p>
+        {!photo && pick && <div className="-ml-2 mt-1.5">{pick}</div>}
+      </div>
       {photo && (
-        <StepPhoto
-          photo={photo}
-          label={`The model after step ${step.stepNumber}: ${step.title}`}
-          className="w-full shrink-0 sm:w-56"
-        />
+        <div className="flex w-full shrink-0 flex-col gap-1 sm:w-56">
+          <StepPhoto photo={photo} label={`The model after step ${step.stepNumber}: ${step.title}`} className="w-full" />
+          {pick}
+        </div>
       )}
     </div>
   );
@@ -95,6 +121,7 @@ export function GuideDetailView({
   onMarkReviewed,
   onExportToDrive,
   onAddFinishedImages,
+  onSetImages,
   onFilterByPaint,
   onFilterByFaction,
   collections,
@@ -105,6 +132,10 @@ export function GuideDetailView({
   reviewLeft,
 }: GuideDetailViewProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  /** The frame picker: open for one step, or (step null) for a photo of the finished model. */
+  const [framePick, setFramePick] = useState<{ step: GuideStep | null } | null>(null);
+  // A frame can only be picked for a guide that came from a video.
+  const isFromVideo = guide.sourceVideo.mimeType !== 'application/pdf' && !/\.pdf$/i.test(guide.sourceVideo.fileName);
   const stepsDone = guide.progress?.stepNumber ?? 0;
   const nextStep = guide.progress ? nextStepNumber(guide) : null;
 
@@ -552,6 +583,16 @@ export function GuideDetailView({
               <Upload className="w-3.5 h-3.5" />
               {isUploadingPhotos ? 'Adding...' : 'Add Finished Photos'}
             </button>
+            {isFromVideo && (
+              <button
+                type="button"
+                onClick={() => setFramePick({ step: null })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap"
+              >
+                <Film className="w-3.5 h-3.5" />
+                Pick from Video
+              </button>
+            )}
           </div>
         </div>
 
@@ -745,7 +786,11 @@ export function GuideDetailView({
                   <span className="pl-3 text-[13px] text-slate-500 tabular-nums">{step.timestamp ?? ''}</span>
                 </div>
 
-                <StepBody guide={guide} step={step} />
+                <StepBody
+                  guide={guide}
+                  step={step}
+                  onPickPhoto={isFromVideo && step.timestamp?.trim() ? () => setFramePick({ step }) : undefined}
+                />
 
                 <div className="mt-3 pl-7 space-y-2">
                   {step.paintsUsed.length > 0 && (
@@ -1010,6 +1055,21 @@ export function GuideDetailView({
           </div>
         )}
       </Presence>
+      <Presence show={framePick !== null} resetOnReopen>
+        {framePick && (
+          <FramePickerDialog
+            guide={guide}
+            step={framePick.step}
+            onPick={(picked, message) => {
+              onSetImages(guide, picked, message);
+              // A new finished photo is the last one: show it.
+              if (!framePick.step) {setActiveImageIndex(images.length);}
+            }}
+            onClose={() => setFramePick(null)}
+          />
+        )}
+      </Presence>
+
       <Presence show={collectionsOpen} resetOnReopen>
         <CollectionsDialog
           guide={guide}

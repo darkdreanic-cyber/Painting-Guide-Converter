@@ -23,24 +23,36 @@ export interface StepMoment {
   seconds: number;
 }
 
+/** How far through a step to take its picture when nobody has said: past the mixing, before the next paint is picked up. */
+const PART_WAY = 0.65;
+/** A step's result may still be on screen a little after the next step is said to begin. */
+const AFTER_NEXT_SECONDS = 8;
+
 /**
- * When to photograph each step: just before the next one starts, when its result is on
- * the model. The last step is caught a little after it begins.
+ * When to photograph each step. The moment the guide's author picked out, if it gave
+ * one that falls within the step: it has seen the video, and tutorials cut to the
+ * palette between steps. Otherwise part-way through the step, which is past the paint
+ * being mixed and before the next one is picked up.
  */
 export function stepPhotoMoments(steps: unknown, duration: number | null): Array<StepMoment> {
   if (!Array.isArray(steps)) {return [];}
-  const timed: Array<{ timestamp: string; start: number }> = [];
-  for (const step of steps as Array<Partial<GuideStep> | null>) {
+  const timed: Array<{ timestamp: string; start: number; chosen: number | null }> = [];
+  for (const step of steps as Array<(Partial<GuideStep> & { photoTimestamp?: unknown }) | null>) {
     const timestamp = typeof step?.timestamp === 'string' ? step.timestamp.trim() : '';
     const start = parseTimestampToSeconds(timestamp);
     if (start === null || (duration !== null && start >= duration)) {continue;}
-    if (!timed.some((t) => t.timestamp === timestamp)) {timed.push({ timestamp, start });}
+    if (timed.some((t) => t.timestamp === timestamp)) {continue;}
+    const chosen = typeof step?.photoTimestamp === 'string' ? parseTimestampToSeconds(step.photoTimestamp) : null;
+    timed.push({ timestamp, start, chosen });
   }
   const end = duration === null ? null : Math.max(0, duration - 1);
-  const moments = timed.map(({ timestamp, start }, i): StepMoment => {
+  const moments = timed.map(({ timestamp, start, chosen }, i): StepMoment => {
     const next = timed.slice(i + 1).find((t) => t.start > start)?.start;
-    const wanted = next === undefined ? start + 12 : Math.max(start + 1, next - 2);
-    return { timestamp, seconds: end === null ? wanted : Math.min(wanted, end) };
+    // The last step runs to the end of the video, or about half a minute where that is not known.
+    const until = next ?? end ?? start + 30;
+    const withinStep = chosen !== null && chosen >= start && chosen <= until + (next === undefined ? 0 : AFTER_NEXT_SECONDS);
+    const wanted = withinStep ? chosen : Math.max(start + 1, start + (until - start) * PART_WAY);
+    return { timestamp, seconds: Math.round((end === null ? wanted : Math.min(wanted, end)) * 10) / 10 };
   });
   if (moments.length <= MAX_STEP_PHOTOS) {return moments;}
   // Too many to keep: an even spread, always with the first and the last.

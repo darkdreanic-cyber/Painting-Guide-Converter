@@ -29,7 +29,7 @@ import {
 import { isMissingKeyError } from '../utils/keyTrouble';
 import { openDeviceFile } from '../services/deviceFolders';
 import type { DeviceFolder } from '../services/deviceFolders';
-import { useDeviceFolders } from '../hooks/useDeviceFolders';
+import type { DeviceFolders } from '../hooks/useDeviceFolders';
 import { getServerInfo } from '../services/analysisMode';
 import type { LocalModelInfo } from '../services/analysisMode';
 import type { ExtractionQueue } from '../hooks/useExtractionQueue';
@@ -51,6 +51,8 @@ interface DriveVideosViewProps {
   onDraftChange: React.Dispatch<React.SetStateAction<VideoDraft>>;
   /** Returns false when the videos could not be queued yet, so the picks should stay. */
   onMakeGuides: (request: GuideRequest) => boolean;
+  /** The folders on this device. Held by the app, so a watched folder is watched from every page. */
+  device: DeviceFolders;
   queue: ExtractionQueue;
   onOpenGeminiKey: () => void;
   onOpenGuideById: (guideId: string) => void;
@@ -76,6 +78,7 @@ export function DriveVideosView({
   draft,
   onDraftChange,
   onMakeGuides,
+  device,
   queue,
   onOpenGeminiKey,
   onOpenGuideById,
@@ -118,7 +121,6 @@ export function DriveVideosView({
   const [problem, setProblem] = useState<DriveProblem | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [isOpeningFiles, setIsOpeningFiles] = useState(false);
-  const device = useDeviceFolders();
   const [isDropTarget, setIsDropTarget] = useState(false);
 
   const queueRef = useRef<HTMLDivElement | null>(null);
