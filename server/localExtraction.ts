@@ -22,6 +22,8 @@ import { KNOWN_PAINT_NAMES } from '../src/utils/paintCatalog.ts';
 import { askLocalModel, canPoint, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
 
 export { canPoint } from './localModel.ts';
+import { pictureSizeOfBase64 } from './imageSize.ts';
+import type { PictureSize } from './imageSize.ts';
 import type { LocalMessage, LocalModel } from './localModel.ts';
 import {
   IDENTITY_SCHEMA,
@@ -40,7 +42,7 @@ import {
   withoutRepeats,
 } from './localParts.ts';
 import type { PartAnswer, PartRange } from './localParts.ts';
-import { transcribeVideo, transcriptText } from './transcript.ts';
+import { transcribeVideo, transcriptText, VOCABULARY_VERSION } from './transcript.ts';
 import { getVideoDurationSeconds, sampleFrames } from './videoFrames.ts';
 import { cutsOf } from './videoShots.ts';
 
@@ -222,7 +224,8 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     })(),
     transcribe(filePath, {
       aboutVideo: videoVocabulary(source),
-      cacheKey: `${source.fileName}:${source.fileSize}:${process.env.WHISPER_LANGUAGE || 'auto'}`,
+      // What was heard depends on the words the transcriber was told to expect: a new list is a new listening.
+      cacheKey: `${source.fileName}:${source.fileSize}:${process.env.WHISPER_LANGUAGE || 'auto'}:${VOCABULARY_VERSION}`,
       ffmpegPath,
       signal,
       onProgress: (message) => onProgress?.(message, 'extract'),
@@ -403,6 +406,10 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
           ? `Writing read off the screen during the video, which often names the model and the army: ${screenText(answers).slice(0, 60).join(' | ')}.`
           : '',
         'Give only the title, instructor, model, faction, metadata and tags. The opening of the transcript and the file name usually say what is being painted and for which army: commit to your best reading of them.',
+        // A technique video paints a head or a weapon and names no kit; the nameplate still needs a name.
+        'model.name is never "Unknown". When no kit or character is named, say what is on the painting handle in the frames, as a painter would: "Space Marine head", "Chaos sorcerer\'s axe".',
+        // The transcript is a machine's, and it writes the hobby's made-up names as the nearest sounds.
+        'The transcript was typed by a machine that mishears made-up names: spell armies, characters and units the way the game does, not the way they were misheard. A name that is no word of the game is probably the army\'s own name misheard.',
         buildContextPrompt(source),
       ].filter(Boolean),
       schema: IDENTITY_SCHEMA,
@@ -550,6 +557,42 @@ export async function checkStepFrames(
 
 /** Smallest share of the picture a miniature's box may cover before it is taken as a mistake. */
 const MIN_BOX_SHARE = 0.015;
+/**
+ * The photo question as a local model is asked it. Gemini gives a box as top, left,
+ * bottom, right. Qwen's vision models, the only local ones taught to point, were trained
+ * to give it as bbox_2d: left, top, right, bottom. Asked for the other order they give
+ * their own anyway, and a box read with its corners swapped crops to the wrong part of
+ * the picture. So they are asked in their own words, and the answer is turned round here.
+ */
+export const LOCAL_VERDICT_SCHEMA = {
+  ...PHOTO_VERDICT_SCHEMA,
+  properties: {
+    ...Object.fromEntries(Object.entries(PHOTO_VERDICT_SCHEMA.properties).filter(([key]) => key !== 'box_2d')),
+    bbox_2d: {
+      type: 'array',
+      items: { type: 'integer' },
+      description: 'Bounding box of the whole miniature including its base, as [x1, y1, x2, y2]: its left, top, right and bottom edges.',
+    },
+  },
+  required: PHOTO_VERDICT_SCHEMA.required.map((key) => (key === 'box_2d' ? 'bbox_2d' : key)),
+};
+
+/**
+ * A local model's box, [x1, y1, x2, y2], as the app keeps one: [top, left, bottom, right]
+ * on a scale of 0 to 1000. Qwen3-VL answers on that scale. Qwen2.5-VL answers in pixels
+ * of the picture, which is also what any number over 1000 must be; those are scaled by
+ * the picture's size, and dropped if that is not known.
+ */
+export function boxFromLocal(given: unknown, model: Pick<LocalModel, 'name'>, size: PictureSize | null): Array<number> | null {
+  if (!Array.isArray(given) || given.length !== 4) {return null;}
+  const [x1, y1, x2, y2] = given.map(Number);
+  if (![x1, y1, x2, y2].every(Number.isFinite)) {return null;}
+  const inPixels = /qwen[-_ ]?2\.?5/i.test(model.name) || Math.max(x1, y1, x2, y2) > 1000;
+  if (!inPixels) {return [y1, x1, y2, x2];}
+  if (!size || size.width <= 0 || size.height <= 0) {return null;}
+  return [(y1 / size.height) * 1000, (x1 / size.width) * 1000, (y2 / size.height) * 1000, (x2 / size.width) * 1000].map(Math.round);
+}
+
 /** Local models box less precisely than Gemini, so each side is given this much room (of 1000). */
 const BOX_MARGIN = 40;
 
@@ -588,15 +631,16 @@ export async function locateModelsLocally(options: {
         baseUrl,
         model,
         messages: [
-          { role: 'system', content: LOCATE_INSTRUCTION },
+          { role: 'system', content: `${LOCATE_INSTRUCTION}\nGive the box as bbox_2d: [x1, y1, x2, y2].` },
           { role: 'user', content: `This image should show: ${subject}.`, images: [photo.data] },
         ],
-        schema: PHOTO_VERDICT_SCHEMA,
+        schema: LOCAL_VERDICT_SCHEMA,
         contextTokens: 4096,
         answerTokens: 300,
         signal,
       });
-      verdict = readPhotoVerdict(JSON.parse(answer) as PhotoVerdict);
+      const said = JSON.parse(answer) as PhotoVerdict & { bbox_2d?: unknown };
+      verdict = readPhotoVerdict({ ...said, box_2d: boxFromLocal(said.bbox_2d, model, pictureSizeOfBase64(photo.data)) });
     } catch (error) {
       if (signal?.aborted) {throw error;}
       // One unreadable answer leaves that photo as it is, not the whole set.

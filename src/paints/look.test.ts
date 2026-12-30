@@ -4,7 +4,7 @@ import { findKnownPaint } from '../utils/paintCatalog.ts';
 import { alternatives } from './data/alternatives.ts';
 import { PAINTS, paintNamed, rangeOf } from './data/index.ts';
 import { plateOf } from './data/plate.ts';
-import { surfaceOf } from './data/surface.ts';
+import { loadSurfaces, onSurfaces, surfaceOf, surfacesVersion } from './data/surface.ts';
 import { knownPaint, lookOf } from './look.ts';
 
 test('every paint in the catalogue is found again from the way a guide files it', () => {
@@ -33,7 +33,24 @@ function named(name: string) {
   return paint;
 }
 
-test('a paint is drawn as a plate of tiles: plain, metallic with its shine, or a wash that pools', () => {
+test('a paint is drawn as a plate of tiles: plain, metallic with its shine, or a wash that pools', async () => {
+  // Before the measured numbers arrive a paint still has its plate, in its own colour.
+  const early = paintNamed('Macragge Blue');
+  assert.ok(early);
+  assert.equal(surfaceOf(early.id), undefined);
+  assert.equal(plateOf(early).style['--f'], '#31437b');
+  const before = surfacesVersion();
+  let told = 0;
+  const stop = onSurfaces(() => {
+    told += 1;
+  });
+  await loadSurfaces();
+  stop();
+  // Swatches already drawn are told once, and worked out again from the numbers.
+  assert.equal(told, 1);
+  assert.equal(surfacesVersion(), before + 1);
+  await loadSurfaces();
+  assert.equal(surfacesVersion(), before + 1, 'fetched once');
   const plain = plateOf(named('Macragge Blue'));
   assert.equal(plain.kind, 'paint');
   assert.deepEqual(Object.keys(plain.style).slice(0, 2), ['--f', '--g']);

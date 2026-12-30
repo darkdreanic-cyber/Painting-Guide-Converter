@@ -72,10 +72,12 @@ import { useDeviceFolders } from './hooks/useDeviceFolders';
 import { openDeviceFile } from './services/deviceFolders';
 import { findGuideVideo } from './services/guideVideo';
 import { nextTimeOfDay } from './utils/schedule';
+import firebaseConfig from '../firebase-applet-config.json';
 import { useLatest } from './hooks/useLatest';
 import { nextDailyReset } from './services/geminiModels';
 import { copyGuidePhotosToDrive, ensurePhotoFolder, photosInDrive, photosToCopy, setDrivePhotoToken, setPhotosInDrive } from './services/drivePhotos';
-import { paintMismatches } from './paints/mismatch';
+import { alsoMismatchedIn, paintMismatches, withPaintFixedEverywhere, withPaintKeptEverywhere } from './paints/mismatch';
+import type { Paint } from './paints/core';
 import type { DeviceFolder } from './services/deviceFolders';
 import type { DeviceEntry } from './utils/videoLibrary';
 import { useDragToDismiss } from './hooks/useDragToDismiss';
@@ -120,6 +122,8 @@ function ViewLoading() {
 type ActiveTab = Tab;
 
 const AUTO_REDO_KEY = 'brushwork_codex_auto_redo';
+/** In the bar: a little room and a hairline above the first of a new kind of place. */
+const GROUP_LINE = 'mt-4 before:absolute before:inset-x-2 before:-top-2 before:h-px before:bg-slate-200';
 
 interface ToastBanner {
   id: string;
@@ -669,6 +673,13 @@ export default function App() {
     const timer = window.setTimeout(() => setRedoDue((n) => n + 1), nextDailyReset(Date.now()) + 2 * 60_000 - Date.now());
     return () => window.clearTimeout(timer);
   }, [autoRedo, backupCount]);
+  /** Puts a paint right, or with null keeps it as written, in every guide that writes it the same wrong way. */
+  const fixPaintEverywhere = (key: string, to: Paint | null, name: string) => {
+    const changed = to ? withPaintFixedEverywhere(guides, key, to) : withPaintKeptEverywhere(guides, key);
+    for (const guide of changed) {library.save(guide);}
+    const where = changed.length === 1 ? '' : ` in ${changed.length} guides`;
+    showToast('success', to ? `“${name}” is now ${to.name}${where}.` : `“${name}” is kept as written${where}.`);
+  };
   const mismatchCount = useMemo(() => guides.filter((guide) => paintMismatches(guide).length > 0).length, [guides]);
 
   const requestDeleteGuide = (guide: PaintingGuide) => {
@@ -1002,6 +1013,10 @@ export default function App() {
     label: string;
     icon: typeof BookOpen;
     count?: number;
+    /** Another place that belongs to this one in the bar. */
+    also?: ActiveTab;
+    /** A line is drawn above it, between two kinds of place. */
+    startsGroup?: boolean;
     /** 0..1, shown as a thin line while there is work under way. */
     progress?: number;
   }> = [
@@ -1011,28 +1026,30 @@ export default function App() {
       icon: BookOpen,
       count: guides.length,
     },
-    { id: 'recipes', label: 'Recipe Book', icon: NotebookText },
-    { id: 'steps', label: 'Find a Step', icon: Search },
+    // Looking a step up is part of the recipe book: its own address, the book's place in the bar.
+    { id: 'recipes', label: 'Recipe Book', icon: NotebookText, also: 'steps' },
     { id: 'projects', label: 'Projects', icon: ListChecks },
-    {
-      id: 'drive',
-      label: 'Add Videos',
-      icon: Film,
-      // Videos still in the queue, so progress shows from every page.
-      count: jobs.filter(isActiveJob).length || undefined,
-      progress: jobs.some(isActiveJob) ? queueFraction(jobs) : undefined,
-    },
     {
       id: 'paints',
       label: 'Paint Index',
       icon: Palette,
       count: paintCatalog.length,
     },
+    {
+      id: 'drive',
+      label: 'Add Videos',
+      icon: Film,
+      // What follows makes and keeps guides; what came before is for painting from them.
+      startsGroup: true,
+      // Videos still in the queue, so progress shows from every page.
+      count: jobs.filter(isActiveJob).length || undefined,
+      progress: jobs.some(isActiveJob) ? queueFraction(jobs) : undefined,
+    },
     { id: 'schema', label: 'Backups', icon: Database },
   ];
 
   // The guide's own title lives on its page; the bar only says which place this is.
-  const breadcrumbLabel = navItems.find((item) => item.id === activeTab)?.label || 'Guide Library';
+  const breadcrumbLabel = navItems.find((item) => item.id === activeTab || item.also === activeTab)?.label || 'Guide Library';
 
   return (
     <div className="min-h-screen bg-page text-slate-900 flex">
@@ -1053,7 +1070,7 @@ export default function App() {
         <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto p-2 xl:p-3 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id;
+            const isActive = activeTab === item.id || activeTab === item.also;
             return (
               <button
                 key={item.id}
@@ -1063,7 +1080,7 @@ export default function App() {
                   if (item.id !== 'library') {setSelectedGuideId(null);}
                 }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors lg:max-xl:flex-col lg:max-xl:justify-center lg:max-xl:gap-1.5 lg:max-xl:px-1 lg:max-xl:py-3 lg:max-xl:text-xs lg:max-xl:leading-tight xl:whitespace-nowrap ${
+                className={`${item.startsGroup ? GROUP_LINE : ''} relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors lg:max-xl:flex-col lg:max-xl:justify-center lg:max-xl:gap-1.5 lg:max-xl:px-1 lg:max-xl:py-3 lg:max-xl:text-xs lg:max-xl:leading-tight xl:whitespace-nowrap ${
                   isActive
                     ? 'bg-brass text-plinth font-semibold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-200'
@@ -1163,7 +1180,7 @@ export default function App() {
             <nav className="flex-1 overflow-y-auto p-3 space-y-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = activeTab === item.id;
+                const isActive = activeTab === item.id || activeTab === item.also;
                 return (
                   <button
                     key={item.id}
@@ -1173,7 +1190,7 @@ export default function App() {
                       if (item.id !== 'library') {setSelectedGuideId(null);}
                       setMobileNavOpen(false);
                     }}
-                    className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
+                    className={`${item.startsGroup ? GROUP_LINE : ''} relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
                       isActive
                         ? 'bg-link/10 text-link'
                         : 'text-slate-600 hover:bg-slate-100 active:bg-slate-200/60'
@@ -1309,6 +1326,13 @@ export default function App() {
                 library.save(fixed);
                 showToast('success', message);
               }}
+              otherGuidesWith={(paint) => alsoMismatchedIn(guides, selectedGuide, paint)}
+              allGuides={guides}
+              onOpenGuideStep={(guide, index) => {
+                setOpenStep({ guideId: guide.id, at: index });
+                setSelectedGuideId(guide.id);
+              }}
+              onFixPaintEverywhere={fixPaintEverywhere}
               findVideo={(guide) => findGuideVideo(guide, device.folders)}
               onFilterByPaint={(paintName) => {
                 setSelectedGuideId(null);
@@ -1339,6 +1363,7 @@ export default function App() {
                 }
               }}
               mismatchCount={mismatchCount}
+              onFixPaintEverywhere={fixPaintEverywhere}
               onRedoBackupGuides={() => void handleRedoBackupGuides()}
               facets={facets}
               filters={filters}
@@ -1381,9 +1406,23 @@ export default function App() {
               wakeLockActive={wakeLock.active}
               wakeLockBlocked={wakeLock.blocked}
             />
-          ) : activeTab === 'recipes' ? (
+          ) : activeTab === 'recipes' || activeTab === 'steps' ? (
             <RecipeBookView
               guides={guides}
+              finding={activeTab === 'steps'}
+              onFindingChange={(finding) => setActiveTab(finding ? 'steps' : 'recipes')}
+              findStep={
+    <StepSearchView
+                  guides={guides}
+                  onNeedsKey={() => setGeminiKeyDialogOpen(true)}
+                  onOpenStep={(guide, index) => {
+                    setOpenStep({ guideId: guide.id, at: index });
+                    setSelectedGuideId(guide.id);
+                    setActiveTab('library');
+                  }}
+                />
+              }
+              onSaveGuide={(guide) => library.save(guide)}
               onOpenStep={(guide, index) => {
                 setOpenStep({ guideId: guide.id, at: index });
                 setSelectedGuideId(guide.id);
@@ -1393,16 +1432,6 @@ export default function App() {
           ) : activeTab === 'projects' ? (
             <ProjectsView
               guides={guides}
-              onOpenStep={(guide, index) => {
-                setOpenStep({ guideId: guide.id, at: index });
-                setSelectedGuideId(guide.id);
-                setActiveTab('library');
-              }}
-            />
-          ) : activeTab === 'steps' ? (
-            <StepSearchView
-              guides={guides}
-              onNeedsKey={() => setGeminiKeyDialogOpen(true)}
               onOpenStep={(guide, index) => {
                 setOpenStep({ guideId: guide.id, at: index });
                 setSelectedGuideId(guide.id);
@@ -1422,6 +1451,12 @@ export default function App() {
           ) : (
             <SchemaView
               guides={guides}
+              cloud={{
+                library: libraryState,
+                project: firebaseConfig.projectId,
+                database: firebaseConfig.firestoreDatabaseId,
+                onSync: () => void library.sync(),
+              }}
               canUseDrive={Boolean(token)}
               isUsingDrive={isUsingDriveBackup}
               onRestoreFromDrive={handleRestoreFromDrive}

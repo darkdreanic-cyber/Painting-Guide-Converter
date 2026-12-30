@@ -1,5 +1,5 @@
 import type { PaintingGuide } from '../../types/paintingGuide';
-import { lookOf } from '../../paints/look';
+import { PaintSwatch } from '../PaintSwatch';
 import { finishedPhotos } from '../../utils/stepPhotos';
 
 /** The finished model, or the guide's paints when there is no photo yet. Fills its parent. */
@@ -25,7 +25,7 @@ export function GuideThumb({ guide, swatches = 8 }: { guide: PaintingGuide; swat
       </span>
     );
   }
-  // No photo yet: the scheme's own paints stand in for the model, as dabs on the backdrop.
+  // No photo yet: the scheme's own paints stand in for the model, as swatches on the backdrop.
   return (
     <span
       className={`size-full flex flex-wrap content-center justify-center bg-page ${
@@ -34,11 +34,7 @@ export function GuideThumb({ guide, swatches = 8 }: { guide: PaintingGuide; swat
       title="No model photo yet: these are the guide's paints"
     >
       {paints.map((p) => (
-        <span
-          key={p.id}
-          className={`dab ${swatches > 4 ? 'size-9' : 'size-3.5 border'}`}
-          style={{ background: lookOf(p).fill }}
-        />
+        <PaintSwatch key={p.id} paint={p} size={swatches > 4 ? 'md' : 'xs'} />
       ))}
     </span>
   );

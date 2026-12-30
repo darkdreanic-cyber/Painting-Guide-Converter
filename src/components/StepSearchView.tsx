@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { lookOf } from '../paints/look';
+import { PaintSwatch } from './PaintSwatch';
 import { Search } from 'lucide-react';
 import type { PaintingGuide } from '../types/paintingGuide';
 import { searchSteps } from '../utils/stepSearch';
@@ -101,11 +101,7 @@ export function StepSearchView({ guides, onOpenStep, onNeedsKey }: StepSearchVie
                       <span className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-slate-800">
                         {step.paintsUsed.map((name) => (
                           <span key={name} className="inline-flex items-center gap-1.5">
-                            <span
-                              aria-hidden="true"
-                              className="dab size-5"
-                              style={{ background: lookOf(paintByName.get(name.toLowerCase()) ?? { name }).fill }}
-                            />
+                            <PaintSwatch paint={paintByName.get(name.toLowerCase()) ?? { name }} size="xs" />
                             {name}
                           </span>
                         ))}

@@ -1,6 +1,6 @@
 // The cloud seam over Firestore. Must satisfy firestore.rules: listed fields
 // only, server timestamps, and photos only under a guide that already exists.
-import { collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, limit, query, runTransaction, serverTimestamp, setDoc, startAfter, Timestamp, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, limit, query, runTransaction, serverTimestamp, setDoc, writeBatch, startAfter, Timestamp, updateDoc, where } from 'firebase/firestore';
 import type { DocumentData, Firestore, QueryDocumentSnapshot } from 'firebase/firestore';
 import type { GuideStep, PaintColor, PaintingGuide } from '../types/paintingGuide';
 import { cleanGuide } from './cleanGuide';
@@ -83,18 +83,93 @@ function toFields(guide: PaintingGuide): DocumentData {
   return { ...withoutUndefined(fields), updatedAt: serverTimestamp() };
 }
 
+/**
+ * How long one request may take. The SDK itself never gives up on a write: with the
+ * connection to the cloud blocked or stalled it waits for ever, and so would the sync.
+ */
+const ANSWER_WITHIN_MS = 120_000;
+
+/** The work, or a 'slow' failure if the cloud has not answered in time. */
+export function inTime<T>(work: Promise<T>, within = ANSWER_WITHIN_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new CloudError('slow', 'The cloud did not answer in time.')), within);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+/** How many of a guide's photos are sent at the same time. */
+const PHOTOS_AT_ONCE = 4;
+/**
+ * How many documents one request deletes. Few, because the rules look up the guide for each
+ * photo deleted, and a request may make only twenty such look-ups.
+ */
+const DELETES_AT_ONCE = 8;
+
+/** Does the work for every item, at most `atOnce` of them at a time. The first failure stops the rest from starting. */
+export async function inTurns<T>(items: Array<T>, atOnce: number, work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < items.length) {
+      const item = items[next];
+      next += 1;
+      try {
+        await work(item);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, worker));
+}
+
+const hasNewer = (guide: PaintingGuide) => guide.progress !== undefined || Boolean(guide.collections?.length);
+
 export function createFirestoreCloud(db: Firestore): CloudStore {
   const guideRef = (id: string) => doc(db, GUIDES, id);
   const photosOf = (accountId: string, guideId: string) =>
-    getDocsFromServer(
-      query(collection(db, GUIDES, guideId, 'images'), where('ownerId', '==', accountId))
+    inTime(
+      getDocsFromServer(
+        query(collection(db, GUIDES, guideId, 'images'), where('ownerId', '==', accountId))
+      )
     );
+  /**
+   * True once the cloud has refused a guide with its newer fields and taken it without
+   * them: its rules were published before the app had painting progress and collections,
+   * and nothing publishes rules again but the owner. Those fields then stay on the device.
+   */
+  let olderRules = false;
+  const fieldsOf = (guide: PaintingGuide): DocumentData => {
+    const fields = toFields(guide);
+    if (olderRules) {
+      for (const key of OPTIONAL) {delete fields[key];}
+    }
+    return fields;
+  };
+  /** Runs a write; if it is refused and the guide has newer fields, once more without them. */
+  async function withOlderRules(guide: PaintingGuide, write: () => Promise<void>): Promise<void> {
+    try {
+      await write();
+    } catch (error) {
+      if (olderRules || !hasNewer(guide) || translate(error).kind !== 'refused') {throw error;}
+      olderRules = true;
+      try {
+        await write();
+      } catch {
+        // Refused either way: it was something else, and the first refusal is the one to report.
+        olderRules = false;
+        throw error;
+      }
+    }
+  }
 
   /** Reads the current revision, or reports a conflict if the guide isn't at `expected`. */
   async function checkRevision(id: string, expected: string) {
     let found = '';
     try {
-      found = isoOf((await getDocFromServer(guideRef(id))).data()?.updatedAt);
+      found = isoOf((await inTime(getDocFromServer(guideRef(id)))).data()?.updatedAt);
     } catch (error) {
       // The rules refuse to read a guide that doesn't exist.
       if (translate(error).kind !== 'refused') {throw error;}
@@ -103,17 +178,16 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
   }
 
   async function revisionOf(id: string): Promise<string> {
-    return isoOf((await getDocFromServer(guideRef(id))).data()?.updatedAt);
+    return isoOf((await inTime(getDocFromServer(guideRef(id)))).data()?.updatedAt);
   }
 
   async function savePhotos(accountId: string, guide: PaintingGuide) {
     const existing = new Map(
       (await photosOf(accountId, guide.id)).docs.map((d) => [d.id, d])
     );
-    for (const [sortOrder, img] of guide.finishedImages.entries()) {
+    // Several at a time: a guide can have thirty, and one after another they take most of a minute.
+    await inTurns(guide.finishedImages.map((img, sortOrder) => ({ img, sortOrder, old: existing.get(img.id) })), PHOTOS_AT_ONCE, async ({ img, sortOrder, old }) => {
       const ref = doc(db, GUIDES, guide.id, 'images', img.id);
-      const old = existing.get(img.id);
-      existing.delete(img.id);
       if (old && old.data().dataUrl === img.dataUrl) {
         const data = old.data();
         const changed =
@@ -122,25 +196,30 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
           data.timestamp !== img.timestamp ||
           data.sortOrder !== sortOrder;
         if (changed) {
-          await updateDoc(ref, {
-            caption: img.caption,
-            angle: img.angle ?? deleteField(),
-            timestamp: img.timestamp ?? deleteField(),
-            sortOrder,
-          });
+          await inTime(
+            updateDoc(ref, {
+              caption: img.caption,
+              angle: img.angle ?? deleteField(),
+              timestamp: img.timestamp ?? deleteField(),
+              sortOrder,
+            })
+          );
         }
-        continue;
+        return;
       }
-      if (old) {await deleteDoc(ref);}
-      await setDoc(ref, {
-        ...withoutUndefined({ ...img, id: undefined }),
-        ownerId: accountId,
-        guideId: guide.id,
-        sortOrder,
-        createdAt: serverTimestamp(),
-      });
-    }
-    for (const gone of existing.values()) {await deleteDoc(gone.ref);}
+      if (old) {await inTime(deleteDoc(ref));}
+      await inTime(
+        setDoc(ref, {
+          ...withoutUndefined({ ...img, id: undefined }),
+          ownerId: accountId,
+          guideId: guide.id,
+          sortOrder,
+          createdAt: serverTimestamp(),
+        })
+      );
+    });
+    const kept = new Set(guide.finishedImages.map((img) => img.id));
+    await inTurns([...existing.values()].filter((photo) => !kept.has(photo.id)), PHOTOS_AT_ONCE, (gone) => inTime(deleteDoc(gone.ref)));
   }
 
   async function load(accountId: string, snap: QueryDocumentSnapshot): Promise<PaintingGuide> {
@@ -172,12 +251,14 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
         for (;;) {
           // Always from the server: a cached list would look like deleted guides.
           const page: Array<QueryDocumentSnapshot> = (
-            await getDocsFromServer(
-              query(
-                collection(db, GUIDES),
-                where('ownerId', '==', accountId),
-                ...(last ? [startAfter(last)] : []),
-                limit(PAGE_SIZE)
+            await inTime(
+              getDocsFromServer(
+                query(
+                  collection(db, GUIDES),
+                  where('ownerId', '==', accountId),
+                  ...(last ? [startAfter(last)] : []),
+                  limit(PAGE_SIZE)
+                )
               )
             )
           ).docs;
@@ -196,15 +277,19 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
     create: (accountId, guide) =>
       translated(async () => {
         try {
-          await setDoc(guideRef(guide.id), {
-            ...toFields(guide),
-            ownerId: accountId,
-            createdAt: serverTimestamp(),
-          });
+          await withOlderRules(guide, () =>
+            inTime(
+              setDoc(guideRef(guide.id), {
+                ...fieldsOf(guide),
+                ownerId: accountId,
+                createdAt: serverTimestamp(),
+              })
+            )
+          );
         } catch (error) {
           if (translate(error).kind !== 'refused') {throw error;}
           // Readable means it is already in this account; otherwise the refusal stands.
-          await getDocFromServer(guideRef(guide.id));
+          await inTime(getDocFromServer(guideRef(guide.id)));
           throw new CloudError('conflict');
         }
         return revisionOf(guide.id);
@@ -215,26 +300,35 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
         await checkRevision(guide.id, expected);
         // Photos first: the guide's new revision then tells other devices everything is there.
         await savePhotos(accountId, guide);
-        await runTransaction(db, async (tx) => {
-          const snap = await tx.get(guideRef(guide.id));
-          if (isoOf(snap.data()?.updatedAt) !== expected) {throw new CloudError('conflict');}
-          const fields = toFields(guide);
-          // An update keeps whatever it doesn't mention, so a cleared field must be removed.
-          for (const key of OPTIONAL) {
-            if (!(key in fields) && snap.data()?.[key] !== undefined) {fields[key] = deleteField();}
-          }
-          tx.update(guideRef(guide.id), fields);
-        });
+        await withOlderRules(guide, () =>
+          inTime(
+            runTransaction(db, async (tx) => {
+              const snap = await tx.get(guideRef(guide.id));
+              if (isoOf(snap.data()?.updatedAt) !== expected) {throw new CloudError('conflict');}
+              const fields = fieldsOf(guide);
+              // An update keeps whatever it doesn't mention, so a cleared field must be removed.
+              for (const key of OPTIONAL) {
+                if (!(key in fields) && snap.data()?.[key] !== undefined) {fields[key] = deleteField();}
+              }
+              tx.update(guideRef(guide.id), fields);
+            })
+          )
+        );
         return revisionOf(guide.id);
       }),
 
     remove: (accountId, guideId, expected) =>
       translated(async () => {
         await checkRevision(guideId, expected);
-        for (const photo of (await photosOf(accountId, guideId)).docs) {
-          await deleteDoc(photo.ref);
+        // The guide and its photos go together, in as few requests as they fit in: one for most guides.
+        const refs = [...(await photosOf(accountId, guideId)).docs.map((photo) => photo.ref), guideRef(guideId)];
+        for (let start = 0; start < refs.length; start += DELETES_AT_ONCE) {
+          const batch = writeBatch(db);
+          for (const ref of refs.slice(start, start + DELETES_AT_ONCE)) {batch.delete(ref);}
+          await inTime(batch.commit());
         }
-        await deleteDoc(guideRef(guideId));
       }),
+
+    leftOut: () => (olderRules ? 'painting progress and collections' : null),
   };
 }

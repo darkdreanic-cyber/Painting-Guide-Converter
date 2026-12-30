@@ -53,7 +53,9 @@ export interface LocalModelStatus {
  * the miniature in half.
  */
 export function canPoint(model: Pick<LocalModel, 'name'>): boolean {
-  return /qwen[\d.]*-?vl|florence|paligemma|moondream/i.test(model.name);
+  // Only Qwen's vision models: the app knows how they write a box (localExtraction's boxFromLocal).
+  // Others taught to point each write one their own way, which it has not been taught to read.
+  return /qwen[\d.]*-?vl/i.test(model.name);
 }
 
 interface JsonReply {

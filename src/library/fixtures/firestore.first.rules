@@ -1,0 +1,200 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(mapData, field, maxLen) {
+      return !(field in mapData) || (mapData[field] is string && mapData[field].size() <= maxLen);
+    }
+
+    function isValidModelMap(model) {
+      return model is map
+        && model.keys().hasAll(['name', 'unitType', 'scale', 'gameSystem'])
+        && model.keys().hasOnly(['name', 'unitType', 'scale', 'gameSystem'])
+        && model.name is string && model.name.size() >= 1 && model.name.size() <= 160
+        && model.unitType is string && model.unitType.size() >= 1 && model.unitType.size() <= 80
+        && model.scale is string && model.scale.size() >= 1 && model.scale.size() <= 40
+        && model.gameSystem is string && model.gameSystem.size() >= 1 && model.gameSystem.size() <= 120;
+    }
+
+    function isValidFactionMap(faction) {
+      return faction is map
+        && faction.keys().hasAll(['name', 'colorSchemeSummary'])
+        && faction.keys().hasOnly(['name', 'subfaction', 'colorSchemeSummary'])
+        && faction.name is string && faction.name.size() >= 1 && faction.name.size() <= 120
+        && isValidOptionalString(faction, 'subfaction', 120)
+        && faction.colorSchemeSummary is string && faction.colorSchemeSummary.size() <= 400;
+    }
+
+    function isValidSourceVideoMap(src) {
+      return src is map
+        && src.keys().hasAll(['fileName'])
+        && src.keys().hasOnly(['driveFileId', 'fileName', 'folderPath', 'mimeType', 'sizeBytes', 'webViewLink', 'durationLabel', 'analyzedAt'])
+        && src.fileName is string && src.fileName.size() >= 1 && src.fileName.size() <= 240
+        && isValidOptionalString(src, 'driveFileId', 128)
+        && isValidOptionalString(src, 'folderPath', 300)
+        && isValidOptionalString(src, 'mimeType', 100)
+        && (!('sizeBytes' in src) || (src.sizeBytes is int && src.sizeBytes >= 0))
+        && isValidOptionalString(src, 'webViewLink', 500)
+        && isValidOptionalString(src, 'durationLabel', 40)
+        && isValidOptionalString(src, 'analyzedAt', 60);
+    }
+
+    function isValidMetadataMap(meta) {
+      return meta is map
+        && meta.keys().hasAll(['difficulty', 'primer', 'brushesAndTools', 'techniques'])
+        && meta.keys().hasOnly(['difficulty', 'estimatedTimeMinutes', 'primer', 'brushesAndTools', 'techniques', 'basingNotes', 'additionalNotes'])
+        && meta.difficulty in ['Beginner', 'Intermediate', 'Advanced', 'Display']
+        && (!('estimatedTimeMinutes' in meta) || (meta.estimatedTimeMinutes is int && meta.estimatedTimeMinutes >= 0 && meta.estimatedTimeMinutes <= 10000))
+        && meta.primer is string && meta.primer.size() >= 1 && meta.primer.size() <= 240
+        && meta.brushesAndTools is list && meta.brushesAndTools.size() <= 30
+        && (meta.brushesAndTools.size() == 0 || (meta.brushesAndTools[0] is string && meta.brushesAndTools[0].size() <= 120))
+        && meta.techniques is list && meta.techniques.size() <= 30
+        && (meta.techniques.size() == 0 || (meta.techniques[0] is string && meta.techniques[0].size() <= 120))
+        && isValidOptionalString(meta, 'basingNotes', 1000)
+        && isValidOptionalString(meta, 'additionalNotes', 2000);
+    }
+
+    function isValidPaintingGuide(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'instructor', 'sourceVideo', 'model',
+          'faction', 'metadata', 'paints', 'steps', 'tags', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'instructor', 'sourceVideo', 'model',
+          'faction', 'metadata', 'paints', 'steps', 'tags', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.instructor is string && data.instructor.size() >= 1 && data.instructor.size() <= 120
+        && isValidSourceVideoMap(data.sourceVideo)
+        && isValidModelMap(data.model)
+        && isValidFactionMap(data.faction)
+        && isValidMetadataMap(data.metadata)
+        && data.paints is list && data.paints.size() >= 1 && data.paints.size() <= 50
+        && data.paints[0] is map
+        && data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 60
+        && data.steps[0] is map
+        && data.tags is list && data.tags.size() <= 20
+        && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGuideImage(data, guideId) {
+      return data.keys().hasAll(['ownerId', 'guideId', 'dataUrl', 'caption', 'source', 'sortOrder', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'guideId', 'dataUrl', 'caption', 'angle', 'timestamp', 'source', 'driveFileId', 'sortOrder', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.guideId == guideId
+        && data.dataUrl is string && data.dataUrl.size() >= 1 && data.dataUrl.size() <= 450000
+        && data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 200
+        && isValidOptionalString(data, 'angle', 60)
+        && isValidOptionalString(data, 'timestamp', 20)
+        && data.source in ['video-frame', 'uploaded', 'drive', 'url']
+        && isValidOptionalString(data, 'driveFileId', 128)
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isParentGuideOwner(guideId) {
+      return exists(/databases/$(database)/documents/paintingGuides/$(guideId))
+        && get(/databases/$(database)/documents/paintingGuides/$(guideId)).data.ownerId == request.auth.uid;
+    }
+
+    match /paintingGuides/{guideId} {
+      allow get: if isSignedIn()
+        && isValidId(guideId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(guideId)
+        && isValidPaintingGuide(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(guideId)
+        && isValidPaintingGuide(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'instructor', 'sourceVideo', 'model', 'faction',
+          'metadata', 'paints', 'steps', 'tags', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(guideId)
+        && existing().ownerId == request.auth.uid;
+
+      match /images/{imageId} {
+        allow get: if isSignedIn()
+          && isValidId(guideId)
+          && isValidId(imageId)
+          && existing().ownerId == request.auth.uid
+          && isParentGuideOwner(guideId);
+
+        allow list: if isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && isParentGuideOwner(guideId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(guideId)
+          && isValidId(imageId)
+          && isValidGuideImage(incoming(), guideId)
+          && incoming().createdAt == request.time
+          && isParentGuideOwner(guideId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(guideId)
+          && isValidId(imageId)
+          && isValidGuideImage(incoming(), guideId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().guideId == existing().guideId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'caption', 'angle', 'timestamp', 'sortOrder'
+          ])
+          && isParentGuideOwner(guideId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(guideId)
+          && isValidId(imageId)
+          && existing().ownerId == request.auth.uid
+          && isParentGuideOwner(guideId);
+      }
+    }
+  }
+}

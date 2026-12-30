@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { lookOf } from '../../paints/look';
+import { PaintSwatch } from '../PaintSwatch';
 import type { PaintColor } from '../../types/paintingGuide';
 
 interface PotRowProps {
@@ -27,13 +27,12 @@ export function PotRow({ paints, label }: PotRowProps) {
               aria-label={paint.name}
               aria-pressed={paint.id === shownId}
               onClick={() => setShownId((was) => (was === paint.id ? null : paint.id))}
-              className="flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+              className="flex size-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
             >
-              <span
-                className={`dab size-7 transition-[scale] duration-200 ease-out ${
-                  paint.id === shownId ? 'scale-125' : ''
-                }`}
-                style={{ background: lookOf(paint).fill }}
+              <PaintSwatch
+                paint={paint}
+                onDark
+                className={`transition-[scale] duration-200 ease-out ${paint.id === shownId ? 'scale-110' : ''}`}
               />
             </button>
           </li>

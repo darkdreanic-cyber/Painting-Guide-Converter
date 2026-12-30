@@ -40,9 +40,15 @@ export interface CloudStore {
   save(accountId: string, guide: PaintingGuide, expected: string): Promise<string>;
   /** Fails with a 'conflict' when the cloud copy is not at `expected`. */
   remove(accountId: string, guideId: string, expected: string): Promise<void>;
+  /**
+   * What the cloud would not take of the guides sent to it, in words ("painting progress and
+   * collections"), when its rules are older than the app. Those stay on the device.
+   */
+  leftOut?(): string | null;
 }
 
-export type CloudErrorKind = 'conflict' | 'refused' | 'quota' | 'offline' | 'other';
+/** `slow`: the cloud did not answer in time. */
+export type CloudErrorKind = 'conflict' | 'refused' | 'quota' | 'offline' | 'slow' | 'other';
 
 export class CloudError extends Error {
   constructor(

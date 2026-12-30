@@ -1,4 +1,5 @@
 import type { GuideStep } from '../types/paintingGuide';
+import { PaintSwatch } from './PaintSwatch';
 import type { GuidePaint } from '../paints/look';
 import { mixOf } from '../paints/mix';
 
@@ -18,7 +19,7 @@ export function StepMixChip({ step, paints, large = false }: StepMixChipProps) {
   if (large) {
     return (
       <li className="flex items-center gap-4" title={title}>
-        <span aria-hidden="true" className="swatch swatch-xl" style={{ background: mix.hex }} />
+        <PaintSwatch hex={mix.hex} size="xl" />
         <span className="text-xl font-semibold leading-tight text-slate-900">
           {label}
           <span className="mt-0.5 block text-sm font-normal text-slate-600">about this colour</span>
@@ -28,7 +29,7 @@ export function StepMixChip({ step, paints, large = false }: StepMixChipProps) {
   }
   return (
     <span className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-700" title={title}>
-      <span className="dab size-7" style={{ background: mix.hex }} aria-hidden="true" />
+      <PaintSwatch hex={mix.hex} size="sm" />
       {label}
     </span>
   );

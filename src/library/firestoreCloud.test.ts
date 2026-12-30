@@ -7,13 +7,18 @@ import { connectFirestoreEmulator, deleteField, doc, getFirestore, serverTimesta
 import { afterAll, expect, test } from 'bun:test';
 import { cleanGuide } from './cleanGuide';
 import { toCloudForm } from './cloudForm';
-import { createFirestoreCloud } from './firestoreCloud';
+import { createFirestoreCloud, inTime, inTurns } from './firestoreCloud';
 import { createGuideLibrary } from './guideLibrary';
 import { MemoryDevice } from './memoryStores';
 import type { CloudError } from './ports';
 
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
-const emulated = test.skipIf(!emulator);
+// FIRESTORE_RULES=first: the emulator was started with the rules as they were first
+// published (firebase.emulator.first.json), which a project keeps until its owner
+// publishes newer ones. Only the test of that case runs then.
+const firstRules = process.env.FIRESTORE_RULES === 'first';
+const emulated = test.skipIf(!emulator || firstRules);
+const underFirstRules = test.skipIf(!emulator || !firstRules);
 const apps: Array<FirebaseApp> = [];
 afterAll(() => Promise.all(apps.map(deleteApp)));
 
@@ -248,4 +253,96 @@ emulated('the rules refuse a guide that is incomplete or carries anything unlist
   expect(await write({ collections: 'Army' })).toBe('permission-denied');
   expect(await write({ collections: [7] })).toBe('permission-denied');
   expect(await write({ progress: { stepNumber: 2, at: 'now' }, collections: ['Army'] })).toBe('ok');
+});
+
+underFirstRules('with the rules as first published, a guide being painted or in a collection still syncs, without those', async () => {
+  const ann = uid('ann');
+  const laptop = await open(ann);
+  const [plain, collected, painting] = [uid('plain'), uid('collected'), uid('painting')];
+  laptop.save(guide(plain));
+  laptop.save(guide(collected, { collections: ['Marines'], finishedImages: [photo('one')] }));
+  await laptop.sync();
+  expect(laptop.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null, cloudLeavesOut: 'painting progress and collections' });
+  // Here it is whole; and painting from it later still reaches the cloud.
+  expect(laptop.getState().guides.find((g) => g.id === collected)?.collections).toEqual(['Marines']);
+  laptop.save({ ...laptop.getState().guides.find((g) => g.id === plain)!, title: 'started', progress: { stepNumber: 1, at: new Date().toISOString() } });
+  laptop.save(guide(painting, { progress: { stepNumber: 1, at: new Date().toISOString() } }));
+  await laptop.sync();
+  expect(laptop.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+  expect(laptop.getState().guides.find((g) => g.id === painting)?.progress?.stepNumber).toBe(1);
+
+  // Another device gets every guide, with its photos, less what those rules cannot hold.
+  const phone = await open(ann);
+  const there = phone.getState().guides;
+  expect(there.map((g) => g.title).sort()).toEqual([collected, painting, 'started'].sort());
+  expect(there.find((g) => g.id === collected)?.finishedImages.map((i) => i.id)).toEqual(['one']);
+  expect(there.every((g) => g.progress === undefined && !g.collections?.length)).toBe(true);
+});
+
+test('a request the cloud never answers is given up on, not waited for for ever', async () => {
+  const never = new Promise<string>(() => {});
+  expect(await kindOf(inTime(never, 20))).toBe('slow');
+  expect(await inTime(Promise.resolve('answered'), 20)).toBe('answered');
+});
+
+// Under either set of rules.
+test.skipIf(!emulator)('a guide with thirty photos goes up, comes down elsewhere, and is cleared from the cloud photos and all', async () => {
+  const ann = uid('ann');
+  const id = uid('guide');
+  const laptop = await open(ann);
+  const photos = Array.from({ length: 30 }, (_, i) => photo(`p${i}`));
+  laptop.save(guide(id, { finishedImages: photos }));
+  await laptop.sync();
+  expect(laptop.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+
+  // In order, though they were sent several at a time.
+  const phone = await open(ann);
+  expect(phone.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(photos.map((p) => p.id));
+  // A photo taken away, one changed and one added, in one save.
+  const [, second, ...rest] = phone.getState().guides[0].finishedImages;
+  phone.save({ ...phone.getState().guides[0], finishedImages: [{ ...second, caption: 'recaptioned' }, ...rest, { ...second, id: 'extra', dataUrl: 'data:extra', caption: 'extra' }] });
+  await phone.sync();
+  await laptop.sync();
+  expect(laptop.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['p1', ...rest.map((p) => p.id), 'extra']);
+  expect(laptop.getState().guides[0].finishedImages[0].caption).toBe('recaptioned');
+
+  // Deleted: nothing of it is left, in several requests of a few documents each.
+  laptop.removeAll();
+  await laptop.sync();
+  expect(laptop.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+  expect((await open(ann)).getState().guides).toEqual([]);
+  // The rules hide photos whose guide is gone, so to see that none was left behind a guide of the same name is put back.
+  laptop.save(guide(id));
+  await laptop.sync();
+  const [again] = (await open(ann)).getState().guides;
+  expect(again.id).toBe(id);
+  expect(again.finishedImages).toEqual([]);
+});
+
+test('work is done a few at a time, and stops being started once one piece fails', async () => {
+  let running = 0;
+  let most = 0;
+  const done: Array<number> = [];
+  await inTurns([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
+    running += 1;
+    most = Math.max(most, running);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 5);
+    });
+    running -= 1;
+    done.push(n);
+  });
+  expect(most).toBe(3);
+  expect(done.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  const started: Array<number> = [];
+  await expect(
+    inTurns([1, 2, 3, 4, 5, 6], 2, async (n) => {
+      started.push(n);
+      if (n === 2) {throw new Error('no');}
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5);
+      });
+    })
+  ).rejects.toThrow('no');
+  expect(started.length).toBeLessThan(6);
 });

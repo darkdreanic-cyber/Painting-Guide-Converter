@@ -18,7 +18,7 @@ export type PaintEvidence = (typeof PAINT_EVIDENCE)[number];
 
 /** Tags the app keeps for its own notes, which are not shown as the guide's tags. */
 export function isAppTag(tag: string): boolean {
-  return tag === REVIEW_TAG || tag.startsWith(UNSEEN_PAINT_TAG) || tag.startsWith('kept-paint:');
+  return tag === REVIEW_TAG || tag.startsWith(UNSEEN_PAINT_TAG) || tag.startsWith('kept-paint:') || tag.startsWith('parts:');
 }
 
 /**

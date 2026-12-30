@@ -34,7 +34,15 @@ function describe(library: LibraryState): {
       tone: 'text-slate-600',
     };
   }
-  if (library.syncing) {return { label: 'Syncing…', icon: RefreshCw, tone: 'text-slate-500' };}
+  if (library.syncing) {
+    return {
+      // The number goes down as guides arrive, so a long first upload is seen to be moving.
+      label: unsyncedCount > 0 ? `Syncing… ${guides(unsyncedCount)} to go` : 'Syncing…',
+      detail: `${syncProblem ? `${syncProblem} ` : ''}Guides go to the cloud one at a time, each with its photos. They are safe in this browser meanwhile.`,
+      icon: RefreshCw,
+      tone: 'text-slate-500',
+    };
+  }
   if (unsyncedCount > 0) {
     return {
       label: `${guides(unsyncedCount)} not synced yet`,
@@ -57,6 +65,14 @@ function describe(library: LibraryState): {
       detail: `Only in this browser: ${partlySynced
         .map((g) => `${g.missing.join(', ')} of "${g.title}"`)
         .join('; ')}`,
+      icon: AlertCircle,
+      tone: 'text-amber-800',
+    };
+  }
+  if (library.cloudLeavesOut) {
+    return {
+      label: 'Synced, but not everything',
+      detail: `The cloud would not take ${library.cloudLeavesOut}: its security rules are older than this app. They are kept in this browser. Backups says how to put it right.`,
       icon: AlertCircle,
       tone: 'text-amber-800',
     };

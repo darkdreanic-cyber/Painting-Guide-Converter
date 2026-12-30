@@ -10,11 +10,16 @@ import type { CloudStore } from './ports';
 const RECHECK_AFTER_MS = 60_000;
 
 let firestoreCloud: Promise<CloudStore> | null = null;
+/** The same store once it has been fetched, for what can be asked of it without waiting. */
+let loadedCloud: CloudStore | null = null;
 
 /** The Firestore SDK is a large download, so it is only fetched once someone syncs. */
 function firestore(): Promise<CloudStore> {
   firestoreCloud ??= import('./productionCloud')
-    .then((m) => m.productionCloud)
+    .then((m) => {
+      loadedCloud = m.productionCloud;
+      return m.productionCloud;
+    })
     .catch((error: unknown) => {
       firestoreCloud = null;
       throw error;
@@ -29,6 +34,7 @@ const lazyCloud: CloudStore = {
     (await firestore()).save(accountId, guide, expected),
   remove: async (accountId, guideId, expected) =>
     (await firestore()).remove(accountId, guideId, expected),
+  leftOut: () => loadedCloud?.leftOut?.() ?? null,
 };
 
 const library = createGuideLibrary({

@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { CloudSyncPanel } from './CloudSyncPanel';
+import type { LibraryState } from '../library/guideLibrary';
 import { finishedPhotos } from '../utils/stepPhotos';
 import {
   Check,
@@ -20,6 +22,8 @@ import {
 
 interface SchemaViewProps {
   guides: Array<PaintingGuide>;
+  /** How the cloud sync stands, and where the guides are kept. */
+  cloud: { library: LibraryState; project: string; database: string; onSync: () => void };
   canUseDrive: boolean;
   isUsingDrive: boolean;
   onRestoreFromDrive: () => void;
@@ -52,6 +56,7 @@ export function SchemaView({
   onRestoreFromFile,
   onDeleteAll,
   drivePhotos,
+  cloud,
 }: SchemaViewProps) {
   const [schemaFormat, setSchemaFormat] = useState<'tables' | 'sql' | 'json'>(
     'tables'
@@ -98,6 +103,7 @@ export function SchemaView({
 
   return (
     <div className="space-y-6">
+      <CloudSyncPanel {...cloud} />
       <section className="bg-surface rounded-md stand p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div>

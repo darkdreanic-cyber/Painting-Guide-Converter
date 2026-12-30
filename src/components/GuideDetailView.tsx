@@ -1,4 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { namedOnly } from '../utils/naming';
+import { madeBy } from '../utils/guideMaker';
+import { CompareGuides } from './CompareGuides';
 import { lookOf } from '../paints/look';
 import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
@@ -10,7 +13,7 @@ import { ShareToTablet } from './ShareToTablet';
 import { PaintSwapLine } from './PaintSwapLine';
 import { StepMixChip } from './StepMixChip';
 import { PaintMismatchBox } from './PaintMismatchBox';
-import { paintMismatches, withPaintFixed, withPaintKept } from '../paints/mismatch';
+import { mismatchKey, paintMismatches, withPaintFixed, withPaintKept } from '../paints/mismatch';
 import { RANGES, RANGE_NAMES } from '../paints/data/index';
 import { coverageOf } from '../paints/swap';
 import type { SwapTarget } from '../paints/swap';
@@ -47,12 +50,10 @@ import {
   UploadCloud,
   X,
   Brush,
+  Columns2,
 } from 'lucide-react';
-import type {
-  FinishedModelImage,
-  GuideStep,
-  PaintingGuide,
-} from '../types/paintingGuide';
+import type { FinishedModelImage, GuideStep, PaintColor, PaintingGuide } from '../types/paintingGuide';
+import type { Paint } from '../paints/core';
 import {
   needsReview,
   exportGuideToMarkdown, generateId } from '../utils/guideDb';
@@ -83,6 +84,14 @@ interface GuideDetailViewProps {
   onSetImages: (guide: PaintingGuide, images: Array<FinishedModelImage>, message: string) => void;
   /** Saves the guide after one of its paints was put right, or kept as written. */
   onFixPaints: (guide: PaintingGuide, message: string) => void;
+  /** How many other guides write this paint the same wrong way. */
+  otherGuidesWith: (paint: PaintColor) => number;
+  /** The whole library, for comparing this guide with another. */
+  allGuides: Array<PaintingGuide>;
+  /** Opens any guide step by step, at the step chosen. */
+  onOpenGuideStep: (guide: PaintingGuide, stepIndex: number) => void;
+  /** Puts a paint right, or with null keeps it as written, in every guide that writes it the same way. */
+  onFixPaintEverywhere: (key: string, to: Paint | null, name: string) => void;
   /** Finds a guide's video among the folders the app remembers. */
   findVideo?: (guide: PaintingGuide) => Promise<File | null>;
   onFilterByPaint: (paintName: string) => void;
@@ -160,6 +169,10 @@ export function GuideDetailView({
   onAddFinishedImages,
   onSetImages,
   onFixPaints,
+  otherGuidesWith,
+  allGuides,
+  onOpenGuideStep,
+  onFixPaintEverywhere,
   findVideo,
   onFilterByPaint,
   onFilterByFaction,
@@ -173,6 +186,7 @@ export function GuideDetailView({
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   // Sharing to a tablet over Wi-Fi is the local app's to do: only it runs on this computer.
   const [isSharing, setIsSharing] = useState(false);
+  const [isComparing, setIsComparing] = useState(false);
   const [isLocalApp, setIsLocalApp] = useState(false);
   useEffect(() => {
     void getServerInfo().then((info) => setIsLocalApp(info.local));
@@ -403,6 +417,7 @@ export function GuideDetailView({
                 icon: FolderPlus,
                 onSelect: () => setCollectionsOpen(true),
               },
+              ...(allGuides.length > 1 ? [{ label: 'Compare with another guide', icon: Columns2, onSelect: () => setIsComparing(true) }] : []),
               { label: 'Download as Markdown', icon: Download, onSelect: handleDownloadMarkdown },
               { label: 'Save as a dashboard scheme', icon: Palette, onSelect: handleSaveScheme },
               ...(isLocalApp ? [{ label: 'Open on a tablet', icon: TabletSmartphone, onSelect: () => setIsSharing(true) }] : []),
@@ -421,7 +436,7 @@ export function GuideDetailView({
         <div className="no-print bg-amber-50 border border-amber-200 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-amber-950">
-              Extracted by Gemini — not checked yet
+              {madeBy(guide) === 'local' ? 'Made by a model on this computer' : 'Extracted by Gemini'} — not checked yet
             </p>
             {toCheck.length > 0 ? (
               <ul aria-label="What to check" className="mt-1.5 max-w-2xl list-disc space-y-1 pl-4 text-xs leading-relaxed text-amber-900">
@@ -536,7 +551,7 @@ export function GuideDetailView({
               {guide.model.name}
             </dd>
             <dd className="text-xs text-slate-500">
-              {guide.model.unitType} · {guide.model.scale}
+              {namedOnly([guide.model.unitType, guide.model.scale])}
             </dd>
           </div>
           <div>
@@ -892,7 +907,7 @@ export function GuideDetailView({
                             onClick={() => onFilterByPaint(paintName)}
                             className="inline-flex items-center gap-2 min-h-11 text-sm text-slate-900 hover:text-link transition-colors"
                           >
-                            <span className="dab size-7" style={{ background: lookOf(matched).fill }} aria-hidden="true" />
+                            <PaintSwatch paint={matched ?? { name: paintName }} size="sm" />
                             <span className="font-medium">{paintName}</span>
                           </button>
                         );
@@ -1050,8 +1065,17 @@ export function GuideDetailView({
                       {mismatchOf.get(paint.id) && (
                         <PaintMismatchBox
                           mismatch={mismatchOf.get(paint.id)}
-                          onAccept={(to) => onFixPaints(withPaintFixed(guide, paint.id, to), `“${paint.name}” is now ${to.name}.`)}
-                          onKeep={() => onFixPaints(withPaintKept(guide, paint.name), `“${paint.name}” is kept as written.`)}
+                          others={otherGuidesWith(paint)}
+                          onAccept={(to, everywhere) =>
+                            everywhere
+                              ? onFixPaintEverywhere(mismatchKey(paint), to, paint.name)
+                              : onFixPaints(withPaintFixed(guide, paint.id, to), `“${paint.name}” is now ${to.name}.`)
+                          }
+                          onKeep={(everywhere) =>
+                            everywhere
+                              ? onFixPaintEverywhere(mismatchKey(paint), null, paint.name)
+                              : onFixPaints(withPaintKept(guide, paint.name), `“${paint.name}” is kept as written.`)
+                          }
                         />
                       )}
                       {swapTarget && <PaintSwapLine paint={paint} target={swapTarget} className="mt-1.5" />}
@@ -1188,6 +1212,17 @@ export function GuideDetailView({
         )}
       </Presence>
 
+      <Presence show={isComparing} resetOnReopen>
+        <CompareGuides
+          guide={guide}
+          guides={allGuides}
+          onClose={() => setIsComparing(false)}
+          onOpenStep={(which, index) => {
+            setIsComparing(false);
+            onOpenGuideStep(which, index);
+          }}
+        />
+      </Presence>
       <Presence show={isSharing} resetOnReopen>
         <ShareToTablet guide={guide} onClose={() => setIsSharing(false)} />
       </Presence>
