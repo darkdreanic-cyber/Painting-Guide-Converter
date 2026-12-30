@@ -335,7 +335,10 @@ export async function locateModelsLocally(options: {
       // One unreadable answer leaves that photo as it is, not the whole set.
       verdict = readPhotoVerdict(null);
     }
-    results.push({ ...verdict, box: forgivingBox(verdict.box) });
+    // Local models are freer with "usable" than with the score, so a score that says
+    // "not usable" (0-2) is believed over the flag.
+    const usable = verdict.usable && verdict.score > 2;
+    results.push({ ...verdict, usable, score: usable ? verdict.score : 0, box: forgivingBox(verdict.box) });
   }
   return results;
 }

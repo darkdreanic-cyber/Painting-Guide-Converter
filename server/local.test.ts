@@ -496,6 +496,7 @@ test('photos are judged one at a time, and one bad answer does not spoil the res
     answer: (_chat, n) => {
       if (n === 2) {return 'not json';}
       if (n === 3) {return { status: 500, error: 'boom' };}
+      if (n === 5) {return JSON.stringify({ found: true, usable: true, finished: true, score: 1, angle: 'Front', caption: 'A title card', box_2d: [200, 300, 800, 700] });}
       return JSON.stringify({ found: true, usable: true, finished: true, score: 8, angle: 'Front', caption: 'Blue armour', box_2d: [200, 300, 800, 700] });
     },
   });
@@ -503,12 +504,14 @@ test('photos are judged one at a time, and one bad answer does not spoil the res
     const photo = { mimeType: 'image/jpeg', data: 'AAAA' };
     const located = await locateModelsLocally({
       baseUrl: ollama.url, model: { name: 'm', thinks: false }, subject: 'Intercessor (Ultramarines)',
-      photos: [photo, photo, photo, photo],
+      photos: [photo, photo, photo, photo, photo],
     });
     const good = { box: [160, 260, 840, 740], usable: true, score: 8, angle: 'Front', caption: 'Blue armour' };
     const nothing = { box: null, usable: false, score: 0, angle: undefined, caption: undefined };
-    assert.deepEqual(located, [good, nothing, nothing, good]);
-    assert.equal(ollama.chats.length, 4);
+    // The last one is called usable but scored 1: the score is believed.
+    const poor = { ...good, usable: false, score: 0, caption: 'A title card' };
+    assert.deepEqual(located, [good, nothing, nothing, good, poor]);
+    assert.equal(ollama.chats.length, 5);
     const sent = ollama.chats[0];
     assert.deepEqual(sent.messages[1], { role: 'user', content: 'This image should show: Intercessor (Ultramarines).', images: ['AAAA'] });
   } finally {
