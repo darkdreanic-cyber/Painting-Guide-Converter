@@ -454,6 +454,11 @@ export default function App() {
     );
   };
 
+  const handleSetImages = (guide: PaintingGuide, images: Array<FinishedModelImage>, message: string) => {
+    library.save({ ...guide, finishedImages: images });
+    showToast('success', message);
+  };
+
   const handleSetProgress = (guide: PaintingGuide, stepNumber: number | null) => {
     library.save({
       ...guide,
@@ -1025,6 +1030,7 @@ export default function App() {
               onMarkReviewed={handleMarkReviewed}
               onExportToDrive={requestExportGuideToDrive}
               onAddFinishedImages={handleAddFinishedImages}
+              onSetImages={handleSetImages}
               onFilterByPaint={(paintName) => {
                 setSelectedGuideId(null);
                 setFilters({ paintQuery: paintName, sortBy: 'updatedDesc' });

@@ -1,5 +1,6 @@
 // The hosted site: no server of its own, so the browser talks to Gemini directly.
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { FIXTURES, SMALL_VIDEO } from './globalSetup';
 import {
   answer,
@@ -219,3 +220,72 @@ test('a guide is checked, followed step by step, and its steps found by search',
   await expect(page.getByRole('dialog')).toContainText('A second guide');
   await expect(page.getByRole('dialog')).toContainText('Step 2 of 2');
 });
+
+test('a better frame is picked from the video by hand, for a step and for the finished model', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+
+  const stepPhoto = page.getByRole('img', { name: /The model after step 1/ });
+  const before = await stepPhoto.evaluate((el) => getComputedStyle(el).backgroundImage);
+  await expect(page.getByText('4 reference photos')).toBeVisible();
+
+  // A step's photo: the video is asked for once, opens at the step, and can be nudged.
+  await page.getByRole('button', { name: 'Change photo for step 1' }).click();
+  const picker = page.getByRole('dialog');
+  await expect(picker).toContainText('Photo for step 1: Basecoat');
+  await expect(picker).toContainText('Painting a Captain.webm');
+  await picker.locator('input[aria-label="Video to pick a frame from"]').setInputFiles(SMALL_VIDEO);
+  const use = picker.getByRole('button', { name: 'Use this frame' });
+  await expect(use).toBeEnabled();
+  await expect(picker.getByText('0:05', { exact: true })).toBeVisible();
+  await picker.getByRole('button', { name: 'Forward 5 seconds' }).click();
+  await expect(picker.getByText('0:10', { exact: true })).toBeVisible();
+  await use.click();
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByText('Step 1 has a new photo.')).toBeVisible();
+  // The step's cell of the sheet is a different picture; the other step keeps its own.
+  await expect.poll(() => stepPhoto.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe(before);
+  await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
+  await expect(page.getByText('4 reference photos')).toBeVisible();
+
+  // A photo of the finished model: the video is remembered, and opens near its end.
+  await page.getByRole('button', { name: 'Pick from Video' }).click();
+  await expect(picker).toContainText('Photo of the finished model');
+  await expect(picker.getByText('0:28', { exact: true })).toBeVisible();
+  await picker.getByRole('button', { name: 'Use this frame' }).click();
+  await expect(page.getByText('Added the frame to the finished model photos.')).toBeVisible();
+  await expect(page.getByText('5 reference photos')).toBeVisible();
+
+  // It is kept: once the browser has written it down, it is still there when the page is opened again.
+  await expect.poll(() => storedImageCount(page)).toBe(6);
+  await page.reload();
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByText('5 reference photos')).toBeVisible();
+});
+
+/** How many images (photos and sheets) the guide written to this browser's storage holds. */
+function storedImageCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const open = indexedDB.open('brushwork_codex_library_v1');
+        open.onerror = () => resolve(-1);
+        open.onsuccess = () => {
+          const all = open.result.transaction('records').objectStore('records').getAll();
+          all.onerror = () => resolve(-1);
+          all.onsuccess = () => {
+            const [first] = all.result as Array<{ record?: { guide?: { finishedImages?: Array<unknown> } } }>;
+            open.result.close();
+            resolve(first?.record?.guide?.finishedImages?.length ?? 0);
+          };
+        };
+      })
+  );
+}
