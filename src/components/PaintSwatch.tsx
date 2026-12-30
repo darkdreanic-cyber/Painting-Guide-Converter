@@ -1,5 +1,7 @@
+import { useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import { plateOf, plateOfColour } from '../paints/data/plate';
+import { onSurfaces, surfacesVersion } from '../paints/data/surface';
 import { lookOf, paintFill } from '../paints/look';
 import type { GuidePaint } from '../paints/look';
 
@@ -26,6 +28,8 @@ interface PaintSwatchProps {
  * same plate in a plain matt paint, so swatches side by side are all one kind of thing.
  */
 export function PaintSwatch({ paint, hex, size = 'md', onDark = false, className = '', style }: PaintSwatchProps) {
+  // Drawn again when the measured textures arrive, a moment after the app starts.
+  useSyncExternalStore(onSurfaces, surfacesVersion, surfacesVersion);
   const dark = onDark ? 'swatch-on-dark' : '';
   if (!paint && !hex) {
     return <span aria-hidden="true" className={`swatch ${SIZES[size]} ${className}`} style={{ background: 'transparent', ...style }} />;

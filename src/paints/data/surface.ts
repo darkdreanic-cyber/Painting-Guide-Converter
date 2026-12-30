@@ -1,6 +1,8 @@
 // How a paint lies on the plate of nine raised tiles Stahly (Tale of Painters) paints his swatches on: numbers measured on his charts.
 // They are kept apart from the paints, so a paint's line and its id do not move when they are measured again.
-import { SURFACE_NUMBERS } from './surface-numbers.ts';
+// The numbers are a third of all the paint data and change nothing but how a swatch is
+// textured, so they are fetched after the app has started: until they arrive every paint
+// is drawn as a paint of its kind usually lies, in its own colour.
 
 export interface PaintSurface {
   /** The light the grooves keep, as a share of the raised faces' (0 to 0.99, in linear light). Darken the paint's own `hex` by it. */
@@ -35,9 +37,38 @@ export function readSurfaces(text: string): Map<string, PaintSurface> {
 }
 
 let surfaces: Map<string, PaintSurface> | undefined;
+let loading: Promise<void> | undefined;
+let version = 0;
+const listeners = new Set<() => void>();
 
-/** How a paint lies on the plate; nothing for a paint that is not on Stahly's charts, or an id that is no paint. */
+/** Fetches the measured numbers, once. Swatches drawn before they arrive are drawn again when they do. */
+export function loadSurfaces(): Promise<void> {
+  loading ??= import('./surface-numbers.ts').then(
+    ({ SURFACE_NUMBERS }) => {
+      surfaces = readSurfaces(SURFACE_NUMBERS);
+      version += 1;
+      for (const listener of listeners) {listener();}
+    },
+    () => {
+      // Not fetched (offline, say): swatches stay as they are, and the next call tries again.
+      loading = undefined;
+    }
+  );
+  return loading;
+}
+
+/** Told when the numbers arrive. Returns how to stop being told. */
+export function onSurfaces(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Goes up when the numbers arrive: anything worked out from them before is stale. */
+export const surfacesVersion = () => version;
+
+/** How a paint lies on the plate; nothing for a paint that is not on Stahly's charts, an id that is no paint, or before the numbers have arrived. */
 export function surfaceOf(paintId: string): PaintSurface | undefined {
-  surfaces ??= readSurfaces(SURFACE_NUMBERS);
-  return surfaces.get(paintId);
+  return surfaces?.get(paintId);
 }

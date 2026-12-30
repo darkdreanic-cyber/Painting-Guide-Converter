@@ -827,3 +827,36 @@ test('guides a backup model made are made again by themselves when Gemini\'s all
   await expect(page.getByText(/^Showing 1 of 1 guide|^1 guide\b/).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /by a backup model/ })).toHaveCount(0);
 });
+
+test('swatches are drawn at once, and take on their measured texture when it arrives', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  // The next visit, on a slow line: the texture numbers are held back.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/surface-numbers-*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  const swatch = page.getByRole('main').locator('.swatch.plate').first();
+  await expect(swatch).toBeVisible();
+  const groove = () => swatch.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--g'));
+  const face = () => swatch.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--f'));
+  const early = await groove();
+  // Already the paint's own colour, on the same plate of tiles.
+  expect(await face()).toBe('#31437b');
+  expect(early).toMatch(/^#[0-9a-f]{6}$/);
+
+  release();
+  await expect.poll(groove).not.toBe(early);
+  expect(await face()).toBe('#31437b');
+});

@@ -4,7 +4,7 @@
 import { lab, rgb } from '../colour.ts';
 import type { Paint, PaintType } from '../core.ts';
 import { PAINTS } from './index.ts';
-import { surfaceOf } from './surface.ts';
+import { onSurfaces, surfaceOf } from './surface.ts';
 import type { PaintSurface } from './surface.ts';
 
 /** `wash`: a shade or one-coat paint. `metal`: a paint marked metallic, and only it. */
@@ -73,6 +73,11 @@ function middleOf(p: Painted): Surface {
 }
 
 const plates = new Map<string, Plate>();
+// Plates worked out before the measured numbers arrived are worked out again.
+onSurfaces(() => {
+  plates.clear();
+  middles = undefined;
+});
 /** Worked out once for each paint that is shown. */
 export function plateOf(p: Paint): Plate {
   let plate = plates.get(p.id);
