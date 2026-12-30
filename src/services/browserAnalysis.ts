@@ -125,6 +125,8 @@ export async function analyzeVideoInBrowser(
     whereToFixKey: 'Check it under "Gemini API key" in the sidebar.',
     source: { ...source, mimeType, fileSize: video.size },
     video: { mimeType, file: video, sizeBytes: video.size },
+    // So a retry after an overloaded Gemini or a rate limit does not upload the video again.
+    resumeKey: source.driveFileId ? `drive:${source.driveFileId}` : `local:${source.fileName}:${video.size}`,
     captureStills: async (showcaseList) => {
       const images = await captureShowcaseFrames(video, showcaseList);
       return images.length > 0

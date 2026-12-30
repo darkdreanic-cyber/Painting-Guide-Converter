@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractGuideWithGemini, videoMimeType } from './geminiExtraction';
+import { extractGuideWithGemini, hasHeldUpload, resetHeldUploads, videoMimeType } from './geminiExtraction';
 import type { GeminiClient, GeminiExtractionOptions } from './geminiExtraction';
 import { GEMINI_FALLBACK_MODEL } from './guideExtraction';
 import { GEMINI_LITE_MODEL, resetModelState } from './geminiModels';
@@ -18,6 +18,7 @@ function fakeGemini({
 }: { states?: Array<string>; answer?: string; missingModels?: Array<string> } = {}) {
   // Which models are spent or unavailable is remembered between requests; each test starts clean.
   resetModelState();
+  resetHeldUploads();
   const calls: Array<string> = [];
   const sentVideos: Array<unknown> = [];
   const remaining = [...states];
@@ -203,4 +204,114 @@ test('when the main model’s daily allowance is used up, a lighter model makes 
     video: UPLOAD, captureStills: async () => ({ images: [] }), pollIntervalMs: 1,
   });
   assert.deepEqual(gemini.calls.filter((c) => c.startsWith('ask')), [`ask ${GEMINI_FALLBACK_MODEL}`]);
+});
+
+const overloaded = () =>
+  Object.assign(new Error('503 API error occurred'), {
+    status: 503,
+    body: '{"error":{"code":503,"message":"The model is overloaded.","status":"UNAVAILABLE"}}',
+  });
+
+test('after an overloaded Gemini, the next attempt carries on from the upload instead of sending the video again', async () => {
+  const gemini = fakeGemini({ states: ['ACTIVE', 'ACTIVE', 'ACTIVE'] });
+  const realCreate = gemini.ai.interactions.create;
+  let overloadedNow = true;
+  gemini.ai.interactions.create = async (request, options) => {
+    if (overloadedNow) {
+      gemini.calls.push(`busy ${request.model}`);
+      throw overloaded();
+    }
+    return realCreate(request, options);
+  };
+  // No waiting in the test: the first signal of trouble ends the attempt.
+  const attempt = (overrides: Partial<GeminiExtractionOptions> = {}) =>
+    run(gemini.ai, { resumeKey: 'drive:abc', ...overrides });
+
+  const realSetTimeout = globalThis.setTimeout;
+  // Overload waits are real timers; run them at once.
+  globalThis.setTimeout = ((fn: () => void) => realSetTimeout(fn, 0)) as typeof setTimeout;
+  try {
+    await assert.rejects(attempt(), /overloaded \(503\)/);
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+  assert.equal(gemini.calls[0], 'upload');
+  assert.ok(!gemini.calls.includes('delete'), 'the upload is kept');
+  assert.ok(hasHeldUpload('drive:abc'));
+  assert.ok(!hasHeldUpload('drive:other'));
+
+  // Gemini has recovered. The second attempt checks the upload is still there and asks.
+  overloadedNow = false;
+  gemini.calls.length = 0;
+  const progress: Array<string> = [];
+  const guide = await attempt({ onProgress: (message) => progress.push(message) });
+  assert.equal(guide.title, 'Blue Marine');
+  assert.deepEqual(gemini.calls, ['get', 'ask m', 'delete'], 'no second upload, and it is cleaned up once used');
+  assert.equal(progress[0], 'Carrying on from the earlier upload...');
+  assert.ok(!hasHeldUpload('drive:abc'));
+});
+
+test('an upload is not kept when keeping it cannot help', async () => {
+  // A failure that will not pass by itself.
+  const broken = fakeGemini({ answer: '  ' });
+  await assert.rejects(run(broken.ai, { resumeKey: 'k1' }), /empty response/);
+  assert.equal(broken.calls.at(-1), 'delete');
+  assert.ok(!hasHeldUpload('k1'));
+
+  // A daily limit will pass: the upload waits for tomorrow.
+  const spent = fakeGemini();
+  spent.ai.interactions.create = async () => {
+    throw Object.assign(new Error('429'), {
+      status: 429,
+      body: '{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}',
+    });
+  };
+  await assert.rejects(run(spent.ai, { resumeKey: 'k2' }), /daily limit/);
+  assert.ok(hasHeldUpload('k2'));
+  assert.ok(!spent.calls.includes('delete'));
+
+  // Without a key there is nothing to find it by later, so it is removed as before.
+  const anonymous = fakeGemini();
+  anonymous.ai.interactions.create = async () => {
+    throw Object.assign(new Error('429'), { status: 429, body: 'PerDay quota' });
+  };
+  await assert.rejects(run(anonymous.ai), /daily limit/);
+  assert.equal(anonymous.calls.at(-1), 'delete');
+
+  // Cancelled by the user: nothing is kept.
+  const cancelled = fakeGemini();
+  const abort = new AbortController();
+  cancelled.ai.interactions.create = async () => {
+    abort.abort();
+    throw Object.assign(new Error('Cancelled.'), { name: 'AbortError' });
+  };
+  await assert.rejects(run(cancelled.ai, { resumeKey: 'k3', signal: abort.signal }));
+  assert.ok(!hasHeldUpload('k3'));
+  assert.equal(cancelled.calls.at(-1), 'delete');
+});
+
+test('a kept upload that Gemini no longer has is simply uploaded again', async () => {
+  const gemini = fakeGemini({ states: ['ACTIVE', 'ACTIVE'] });
+  gemini.ai.interactions.create = async () => {
+    throw Object.assign(new Error('429'), { status: 429, body: 'PerDay quota' });
+  };
+  await assert.rejects(run(gemini.ai, { resumeKey: 'k' }), /daily limit/);
+
+  const later = fakeGemini();
+  // fakeGemini clears kept uploads, so hold one again against a client that has lost the file.
+  later.ai.interactions.create = gemini.ai.interactions.create;
+  await assert.rejects(run(later.ai, { resumeKey: 'k' }), /daily limit/);
+  const { ai, calls } = later;
+  resetModelState();
+  ai.files.get = async () => {
+    calls.push('get');
+    throw new Error('404 file not found');
+  };
+  ai.interactions.create = async (request) => {
+    calls.push(`ask ${request.model}`);
+    return { output_text: ANSWER };
+  };
+  calls.length = 0;
+  await run(ai, { resumeKey: 'k' });
+  assert.deepEqual(calls, ['get', 'upload', 'ask m', 'delete']);
 });

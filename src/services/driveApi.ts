@@ -13,6 +13,7 @@ import { describeDriveVideoRefusal, parseGoogleApiError } from './googleApiError
 import { hasAnalysisServer } from './analysisMode';
 import type { PdfGuideDraft } from './pdfExtraction';
 import { GeminiRateLimitError } from './geminiRetry';
+import { HeldWork, isResumableFailure } from './heldWork';
 import type { RateLimitInfo } from './geminiRetry';
 
 interface DriveFileListResponse {
@@ -609,6 +610,9 @@ export async function downloadDriveFile(
   return blob;
 }
 
+/** Drive videos downloaded in the browser, kept briefly when an attempt failed for a passing reason. */
+const heldDriveDownloads = new HeldWork<Blob>(45 * 60 * 1000, 2);
+
 /** Static-hosting path: download the Drive video in the browser, then analyze it client-side. */
 async function analyzeDriveVideoInBrowser(
   params: AnalyzeOptions & {
@@ -617,9 +621,16 @@ async function analyzeDriveVideoInBrowser(
     folderPath?: string;
   }
 ): Promise<PaintingGuide> {
-  params.onProgress?.('Downloading video from Google Drive...', 'fetch');
-  const blob = await downloadDriveFile(params.accessToken, params.video.id, 'video', params.signal);
+  // A download kept from an attempt that failed for a passing reason is not fetched again.
+  let blob = heldDriveDownloads.take(params.video.id);
+  if (blob) {
+    params.onProgress?.('Carrying on from the earlier download...', 'fetch');
+  } else {
+    params.onProgress?.('Downloading video from Google Drive...', 'fetch');
+    blob = await downloadDriveFile(params.accessToken, params.video.id, 'video', params.signal);
+  }
   const { analyzeVideoInBrowser } = await import('./browserAnalysis');
+  const downloaded = blob;
   return analyzeVideoInBrowser(
     blob,
     {
@@ -635,7 +646,12 @@ async function analyzeDriveVideoInBrowser(
         : undefined,
     },
     params
-  );
+  ).catch((error: unknown) => {
+    if (!params.signal?.aborted && isResumableFailure(error)) {
+      heldDriveDownloads.put(params.video.id, downloaded);
+    }
+    throw error;
+  });
 }
 
 function formatDurationMillisSimple(ms: string): string {

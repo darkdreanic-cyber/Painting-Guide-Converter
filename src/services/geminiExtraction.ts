@@ -15,6 +15,7 @@ import {
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
 import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
 import { askFirstAvailable, extractionModels, standInNote } from './geminiModels.ts';
+import { HeldWork, isResumableFailure } from './heldWork.ts';
 import { CAREFUL, QUICK, QUICK_SCAN_FPS, withTuning } from './geminiTuning.ts';
 import type { GenerationTuning } from './geminiTuning.ts';
 
@@ -108,6 +109,30 @@ export interface GeminiExtractionOptions extends AnalysisCallbacks {
   /** Grabs stills of the finished model at the moments Gemini picked out. */
   captureStills: (showcaseList: unknown) => Promise<CapturedStills>;
   pollIntervalMs?: number;
+  /**
+   * Names this video across attempts. With it, an upload survives a failure that is
+   * likely to pass (Gemini overloaded, a rate limit), and the next attempt for the same
+   * key carries on from it instead of uploading again.
+   */
+  resumeKey?: string;
+}
+
+/** Gemini keeps an upload for 48 hours; half that leaves a wide margin. */
+const UPLOAD_HOLD_MS = 24 * 60 * 60 * 1000;
+
+/** Uploads kept from attempts that failed for a passing reason, by resume key. */
+const heldUploads = new HeldWork<{ name: string; discard: () => void }>(UPLOAD_HOLD_MS, 8, (upload) =>
+  upload.discard()
+);
+
+/** True when an earlier attempt's upload is being kept for this key. */
+export function hasHeldUpload(resumeKey: string | undefined): boolean {
+  return heldUploads.has(resumeKey);
+}
+
+/** For tests: forget every kept upload. */
+export function resetHeldUploads(): void {
+  heldUploads.clear();
 }
 
 /** The video type to report, falling back to MP4 when it is missing or not a video. */
@@ -136,23 +161,46 @@ export async function extractGuideWithGemini({
   signal,
   lowDetail: startLowDetail = false,
   pollIntervalMs = 1000,
+  resumeKey,
 }: GeminiExtractionOptions): Promise<PaintingGuide> {
   let uploadedName: string | undefined;
   let usedModel = model;
+  const discardUpload = (name: string) => {
+    // Gemini expires uploads by itself, so a failed cleanup is harmless.
+    ai.files.delete({ name }).catch(() => {});
+  };
+
+  /** The upload an earlier attempt left behind, if Gemini still has it. */
+  const earlierUpload = async () => {
+    const held = heldUploads.take(resumeKey);
+    if (!held) {return null;}
+    try {
+      const file = await ai.files.get({ name: held.name });
+      if (file.name && file.state !== 'FAILED') {return file;}
+    } catch {
+      // Expired or deleted: upload again.
+    }
+    return null;
+  };
 
   const uploadVideo = async (file: string | Blob, sizeBytes: number) => {
-    onProgress?.(`Uploading ${(sizeBytes / 1024 / 1024).toFixed(1)} MB to Gemini...`, 'upload');
-    let current = await ai.files.upload({
-      file,
-      config: {
-        abortSignal: signal,
-        mimeType: video.mimeType,
-        displayName: source.fileName.slice(0, 120),
-      },
-    });
+    let current = await earlierUpload();
+    if (current) {
+      onProgress?.('Carrying on from the earlier upload...', 'process');
+    } else {
+      onProgress?.(`Uploading ${(sizeBytes / 1024 / 1024).toFixed(1)} MB to Gemini...`, 'upload');
+      current = await ai.files.upload({
+        file,
+        config: {
+          abortSignal: signal,
+          mimeType: video.mimeType,
+          displayName: source.fileName.slice(0, 120),
+        },
+      });
+      onProgress?.('Gemini is processing the video...', 'process');
+    }
     uploadedName = current.name;
 
-    onProgress?.('Gemini is processing the video...', 'process');
     const started = Date.now();
     while (current.state === 'PROCESSING' && current.name) {
       if (Date.now() - started > PROCESSING_TIMEOUT_MS) {
@@ -259,11 +307,15 @@ export async function extractGuideWithGemini({
     if (stills.problem) {onWarning?.(stills.problem);}
     return buildGuideFromModelJson(rawJson, source, stills.images);
   } catch (error) {
-    throw describeGeminiError(error, usedModel, whereToFixKey);
-  } finally {
-    if (uploadedName) {
-      // Gemini expires uploads by itself, so a failed cleanup is harmless.
-      ai.files.delete({ name: uploadedName }).catch(() => {});
+    const described = describeGeminiError(error, usedModel, whereToFixKey);
+    if (uploadedName && resumeKey && !signal?.aborted && isResumableFailure(described)) {
+      // Likely to work next time: keep the upload so that attempt starts from here.
+      const name = uploadedName;
+      heldUploads.put(resumeKey, { name, discard: () => discardUpload(name) });
+      uploadedName = undefined;
     }
+    throw described;
+  } finally {
+    if (uploadedName) {discardUpload(uploadedName);}
   }
 }

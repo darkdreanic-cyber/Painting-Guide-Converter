@@ -16,8 +16,10 @@ import {
 import type { GuideSourceParams } from './src/services/guideExtraction.ts';
 import {
   extractGuideWithGemini,
+  hasHeldUpload,
   videoMimeType,
 } from './src/services/geminiExtraction.ts';
+import { HeldWork, isResumableFailure } from './src/services/heldWork.ts';
 import type { AnalysisCallbacks } from './src/services/geminiExtraction.ts';
 import {
   describeDriveVideoRefusal,
@@ -150,12 +152,34 @@ const isDailyLimit = (error: unknown) =>
 
 const DAILY_LIMIT_NOTE = 'Gemini’s daily limit is used up.';
 
-type VideoAnalysisParams = GuideSourceParams & AnalysisCallbacks & { filePath: string };
+type VideoAnalysisParams = GuideSourceParams & AnalysisCallbacks & {
+  filePath: string;
+  /** Names this video across attempts, so a retry can carry on from work already done. */
+  resumeKey?: string;
+};
+
+const removeFile = (file: string) => {
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    // Already gone.
+  }
+};
+/** How long files from a failed attempt are kept for the next one. */
+const FILE_HOLD_MS = 6 * 60 * 60 * 1000;
+/** Compressed copies kept when an attempt failed for a passing reason, by resume key. */
+const heldCompressed = new HeldWork<{ path: string; size: number }>(FILE_HOLD_MS, 6, (copy) => removeFile(copy.path));
+/** Videos downloaded from Drive, kept the same way so a retry need not download again. */
+const heldDownloads = new HeldWork<string>(FILE_HOLD_MS, 4, removeFile);
+process.on('exit', () => {
+  heldCompressed.clear();
+  heldDownloads.clear();
+});
 
 /** Makes the guide with Gemini, or with the model on this computer when Gemini cannot be used today. */
 async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGuide> {
   const readLocally = (model: LocalModel, because: string) => {
-    const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, ...source } = params;
+    const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
     if (localTurnBusy()) {onProgress?.('Waiting for the local model to finish another video...', 'extract');}
     return inLocalTurn(() =>
       extractGuideWithLocalModel({
@@ -191,16 +215,22 @@ async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGu
 }
 
 async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
-  const { filePath, signal, onProgress, onWarning, lowDetail, ...source } = params;
+  const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, ...source } = params;
   const ai = createGeminiClient();
 
   // Gemini gets the compressed copy; finished-model frames still come from the original.
   // A video already small enough to send in one request gains nothing from the wait.
   const alreadySmall = source.fileSize <= INLINE_VIDEO_LIMIT_BYTES;
-  if (!alreadySmall) {onProgress?.('Compressing video...', 'compress');}
-  const compressed = alreadySmall
-    ? null
-    : await compressVideoForUpload(filePath, source.fileSize, { signal });
+  // An earlier attempt at this video may have left its compressed copy, or its upload.
+  const earlier = heldCompressed.take(resumeKey);
+  const earlierCopy = earlier && fs.existsSync(earlier.path) ? earlier : null;
+  const skipCompression = alreadySmall || earlierCopy !== null || hasHeldUpload(resumeKey);
+  if (earlierCopy) {onProgress?.('Carrying on from the earlier attempt...', 'compress');}
+  else if (!skipCompression) {onProgress?.('Compressing video...', 'compress');}
+  const compressed =
+    earlierCopy ??
+    (skipCompression ? null : await compressVideoForUpload(filePath, source.fileSize, { signal }));
+  let keepCompressed = false;
   const mimeType = videoMimeType(source.mimeType);
   const upload = compressed
     ? { ...compressed, mimeType: 'video/mp4' }
@@ -235,11 +265,15 @@ async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<
       onWarning,
       signal,
       lowDetail,
+      resumeKey,
     });
+  } catch (error) {
+    // Overloaded, rate limited or a dropped connection: the next attempt starts from here.
+    keepCompressed = Boolean(compressed && resumeKey && !signal?.aborted && isResumableFailure(error));
+    throw error;
   } finally {
-    if (compressed) {
-      await fs.promises.unlink(compressed.path).catch(() => {});
-    }
+    if (compressed && keepCompressed && resumeKey) {heldCompressed.put(resumeKey, compressed);}
+    else if (compressed) {await fs.promises.unlink(compressed.path).catch(() => {});}
   }
 }
 
@@ -338,47 +372,57 @@ async function startServer() {
         ? fileName.trim().slice(0, 200)
         : `drive-video-${fileId}.mp4`;
 
-    const tmpFilePath = path.join(
-      os.tmpdir(),
-      `brushwork_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`
-    );
+    const resumeKey = `drive:${fileId}`;
+    // A download kept from an attempt that failed for a passing reason.
+    const earlierDownload = heldDownloads.take(resumeKey);
+    const reuseDownload = earlierDownload !== undefined && fs.existsSync(earlierDownload);
+    const tmpFilePath = reuseDownload
+      ? earlierDownload
+      : path.join(os.tmpdir(), `brushwork_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`);
+    let keepDownload = false;
 
     const report = createReporter(req, res);
     try {
-      report.progress('Downloading video from Google Drive...', 'fetch');
-      const driveUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
-      const driveRes = await fetch(driveUrl, {
-        headers: { Authorization: authHeader },
-        signal: report.signal,
-      });
-
-      if (driveRes.status === 401) {
-        report.fail(401, {
-          error: 'Your Google Drive session expired. Please sign in again.',
+      let downloadedType: string | null = null;
+      if (reuseDownload) {
+        report.progress('Carrying on from the earlier download...', 'fetch');
+      } else {
+        report.progress('Downloading video from Google Drive...', 'fetch');
+        const driveUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
+        const driveRes = await fetch(driveUrl, {
+          headers: { Authorization: authHeader },
+          signal: report.signal,
         });
-        return;
-      }
 
-      if (driveRes.status === 403) {
-        const detail = await parseGoogleApiError(driveRes);
-        report.fail(403, {
-          code: 'DRIVE_PERMISSION_REQUIRED',
-          reason: detail.reason,
-          error: describeDriveVideoRefusal(detail),
-        });
-        return;
-      }
+        if (driveRes.status === 401) {
+          report.fail(401, {
+            error: 'Your Google Drive session expired. Please sign in again.',
+          });
+          return;
+        }
 
-      if (!driveRes.ok || !driveRes.body) {
-        const errText = await driveRes.text().catch(() => '');
-        report.fail(driveRes.status >= 400 ? driveRes.status : 502, {
-          error: `Could not download video from Google Drive (${driveRes.status}). ${errText.slice(0, 180)}`,
-        });
-        return;
-      }
+        if (driveRes.status === 403) {
+          const detail = await parseGoogleApiError(driveRes);
+          report.fail(403, {
+            code: 'DRIVE_PERMISSION_REQUIRED',
+            reason: detail.reason,
+            error: describeDriveVideoRefusal(detail),
+          });
+          return;
+        }
 
-      const nodeStream = Readable.from(driveRes.body);
-      await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
+        if (!driveRes.ok || !driveRes.body) {
+          const errText = await driveRes.text().catch(() => '');
+          report.fail(driveRes.status >= 400 ? driveRes.status : 502, {
+            error: `Could not download video from Google Drive (${driveRes.status}). ${errText.slice(0, 180)}`,
+          });
+          return;
+        }
+
+        const nodeStream = Readable.from(driveRes.body);
+        await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
+        downloadedType = driveRes.headers.get('content-type');
+      }
 
       const stat = await fs.promises.stat(tmpFilePath);
       if (stat.size === 0) {
@@ -392,7 +436,7 @@ async function startServer() {
         mimeType:
           typeof mimeType === 'string' && mimeType
             ? mimeType
-            : driveRes.headers.get('content-type') || 'video/mp4',
+            : downloadedType || 'video/mp4',
         fileName: safeFileName,
         folderPath: typeof folderPath === 'string' ? folderPath : undefined,
         libraryContext:
@@ -407,15 +451,18 @@ async function startServer() {
         onProgress: report.progress,
         onWarning: report.warn,
         lowDetail: lowDetail === true,
+        resumeKey,
       });
 
       report.done(guide);
     } catch (error) {
       if (report.signal.aborted || isAbortError(error)) {return;}
       console.error('Drive video analysis failed:', error);
+      keepDownload = isResumableFailure(error) && fs.existsSync(tmpFilePath);
       report.fail(500, failureBody(error, 'Failed to analyze painting video.'));
     } finally {
-      await fs.promises.unlink(tmpFilePath).catch(() => {});
+      if (keepDownload) {heldDownloads.put(resumeKey, tmpFilePath);}
+      else {await fs.promises.unlink(tmpFilePath).catch(() => {});}
     }
   }));
 
@@ -461,6 +508,7 @@ async function startServer() {
           onProgress: report.progress,
           onWarning: report.warn,
           lowDetail: req.headers['x-detail'] === 'low',
+          resumeKey: `local:${fileName}:${size}`,
         });
         report.done(guide);
       } catch (error) {

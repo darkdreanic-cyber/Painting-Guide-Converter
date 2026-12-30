@@ -43,6 +43,15 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   the app waits briefly and sends the same request again, then moves to the
   next model for a few minutes, instead of failing the video and starting it
   over.
+- **Progress is kept.** When a video fails for a reason that will pass
+  (Gemini overloaded, a rate limit, the daily limit, a dropped connection),
+  the download from Drive, the compressed copy and the upload to Gemini are
+  kept, and the next attempt carries on from them instead of starting over.
+  Kept for up to 6 hours (the Gemini upload for 24), while the app stays open.
+- **A photo safety net.** Besides the moments the model picks, one frame from
+  the opening and a few from the closing stretch are captured and judged, and
+  used when the picked moments give fewer than two good photos. Frames a
+  short answer left unjudged are asked about again rather than dropped.
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
   detail and half as many frames, with the least reasoning: faster and lighter
   on rate limits, but small text such as paint pot labels can be missed.
