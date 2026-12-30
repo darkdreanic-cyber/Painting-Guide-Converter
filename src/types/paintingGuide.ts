@@ -219,14 +219,26 @@ export type ExtractionJobStatus =
   | 'downloading'
   | 'analyzing'
   | 'completed'
-  | 'error';
+  | 'error'
+  | 'cancelled';
 
 export interface ExtractionJob {
   id: string;
+  /** Google Drive file id, when the source is a Drive video. */
   fileId?: string;
   fileName: string;
+  /** Folder the video came from, shown in the job list and passed to Gemini. */
+  folderPath?: string;
+  sizeBytes?: number;
   status: ExtractionJobStatus;
   message: string;
   guideId?: string;
   error?: string;
+  /** Non-fatal note on a finished job, e.g. why no photos were captured. */
+  warning?: string;
+  /** Epoch ms when work on this job started / ended. */
+  startedAt?: number;
+  finishedAt?: number;
+  /** How many times this job has been attempted (automatic retries included). */
+  attempts?: number;
 }

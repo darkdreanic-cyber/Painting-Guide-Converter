@@ -1,0 +1,70 @@
+// Lightweight settings + server detection. Kept separate from browserAnalysis.ts
+// so the Gemini SDK is only downloaded when a video is actually analysed in the browser.
+import { DEFAULT_GEMINI_MODEL } from './guideExtraction';
+
+const GEMINI_KEY_STORAGE = 'brushwork_codex_gemini_api_key';
+const GEMINI_MODEL_STORAGE = 'brushwork_codex_gemini_model';
+
+export class GeminiKeyMissingError extends Error {
+  constructor(
+    message = 'Add your Gemini API key (sidebar → Gemini API key) before extracting a guide.'
+  ) {
+    super(message);
+    this.name = 'GeminiKeyMissingError';
+  }
+}
+
+export function getStoredGeminiKey(): string {
+  try {
+    return window.localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function getStoredGeminiModel(): string {
+  try {
+    return window.localStorage.getItem(GEMINI_MODEL_STORAGE) || DEFAULT_GEMINI_MODEL;
+  } catch {
+    return DEFAULT_GEMINI_MODEL;
+  }
+}
+
+export function saveGeminiSettings(apiKey: string, model: string): void {
+  const key = apiKey.trim();
+  const mdl = model.trim();
+  if (key) window.localStorage.setItem(GEMINI_KEY_STORAGE, key);
+  else window.localStorage.removeItem(GEMINI_KEY_STORAGE);
+  if (mdl && mdl !== DEFAULT_GEMINI_MODEL) {
+    window.localStorage.setItem(GEMINI_MODEL_STORAGE, mdl);
+  } else {
+    window.localStorage.removeItem(GEMINI_MODEL_STORAGE);
+  }
+}
+
+export interface ServerInfo {
+  /** The Express backend (which holds its own Gemini key) is reachable. */
+  available: boolean;
+  /** It is the local app running on this computer (bun run app). */
+  local: boolean;
+}
+
+let serverProbe: Promise<ServerInfo> | null = null;
+
+export function getServerInfo(): Promise<ServerInfo> {
+  if (!serverProbe) {
+    serverProbe = fetch('/api/health')
+      .then(async (res) => {
+        const data = res.ok ? await res.json().catch(() => null) : null;
+        const available = Boolean(data && data.ok === true);
+        return { available, local: available && data.local === true };
+      })
+      .catch(() => ({ available: false, local: false }));
+  }
+  return serverProbe;
+}
+
+export function hasAnalysisServer(): Promise<boolean> {
+  return getServerInfo().then((info) => info.available);
+}
+

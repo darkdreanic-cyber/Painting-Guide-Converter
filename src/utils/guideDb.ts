@@ -93,18 +93,20 @@ export function generateId(prefix: string): string {
   return `${prefix}_${timePart}_${randomPart}`;
 }
 
+/**
+ * Parses "MM:SS" / "HH:MM:SS" into seconds. Tolerates what models actually
+ * write: ranges ("1:20-1:35" uses the start), brackets, a trailing "s", and
+ * bare seconds ("95").
+ */
 export function parseTimestampToSeconds(timestamp?: string): number | null {
   if (!timestamp) return null;
-  const cleaned = timestamp.trim();
-  const parts = cleaned.split(':').map((p) => Number(p));
+  const match = /\d+(?::\d+){0,2}(?:\.\d+)?/.exec(timestamp);
+  if (!match) return null;
+  const parts = match[0].split(':').map((p) => Number(p));
   if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
-  if (parts.length === 2) {
-    return parts[0] * 60 + parts[1];
-  }
-  if (parts.length === 3) {
-    return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  }
-  return null;
+  if (parts.length === 1) return parts[0];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0] * 3600 + parts[1] * 60 + parts[2];
 }
 
 export function validateGuide(guide: Partial<PaintingGuide>): GuideValidationResult {

@@ -12,9 +12,11 @@ import { GoogleGenAI } from '@google/genai';
 import {
   buildContextPrompt,
   buildGuideFromModelJson,
-  buildShowcaseCandidates,
-  candidateToImage,
   DEFAULT_GEMINI_MODEL,
+  describeGeminiError,
+  GEMINI_FALLBACK_MODEL,
+  isAbortError,
+  isModelNotFoundError,
   GUIDE_EXTRACTION_SCHEMA,
   SYSTEM_INSTRUCTION,
 } from './src/services/guideExtraction.ts';
@@ -22,6 +24,9 @@ import type {
   FinishedModelImage,
   PaintingGuide,
 } from './src/types/paintingGuide.ts';
+
+import { compressVideoForUpload } from './server/videoCompression.ts';
+import { extractFinishedModelFrames } from './server/videoFrames.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -42,140 +47,49 @@ function createGeminiClient(): GoogleGenAI {
 }
 
 
-async function getVideoDurationSeconds(videoPath: string): Promise<number | null> {
-  try {
-    const { stdout } = await execFileAsync(
-      'ffprobe',
-      [
-        '-v',
-        'error',
-        '-show_entries',
-        'format=duration',
-        '-of',
-        'default=noprint_wrappers=1:nokey=1',
-        videoPath,
-      ],
-      { timeout: 10_000 }
-    );
-    const val = Number(stdout.trim());
-    return Number.isFinite(val) && val > 0 ? val : null;
-  } catch {
-    return null;
-  }
-}
-
-async function captureFrameAtSecond(
-  videoPath: string,
-  seconds: number
-): Promise<string | null> {
-  const outPath = path.join(
-    os.tmpdir(),
-    `brushwork_frame_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`
-  );
-  try {
-    await execFileAsync(
-      'ffmpeg',
-      [
-        '-y',
-        '-ss',
-        String(Math.max(0, Math.floor(seconds))),
-        '-i',
-        videoPath,
-        '-frames:v',
-        '1',
-        '-vf',
-        "scale='min(960,iw)':-2",
-        '-q:v',
-        '5',
-        outPath,
-      ],
-      { timeout: 15_000 }
-    );
-    const buf = await fs.promises.readFile(outPath);
-    if (buf.length === 0) return null;
-    return `data:image/jpeg;base64,${buf.toString('base64')}`;
-  } catch {
-    return null;
-  } finally {
-    await fs.promises.unlink(outPath).catch(() => {});
-  }
-}
-
-async function extractFinishedModelFrames(
-  videoPath: string,
-  showcaseList: unknown
-): Promise<FinishedModelImage[]> {
-  const duration = await getVideoDurationSeconds(videoPath);
-  const candidates = buildShowcaseCandidates(showcaseList, duration);
-  const images: FinishedModelImage[] = [];
-  for (let i = 0; i < candidates.length; i += 1) {
-    const dataUrl = await captureFrameAtSecond(videoPath, candidates[i].seconds);
-    if (dataUrl) images.push(candidateToImage(candidates[i], i, dataUrl));
-  }
-  return images;
-}
-
 const IS_LOCAL_APP = process.argv.includes('--local');
-const COMPRESSION_ENABLED = process.env.VIDEO_COMPRESSION !== 'off';
+// Switches to the fallback once if the configured model turns out not to exist.
+let activeModel = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
 
 /**
- * Shrinks a video before it is sent to Gemini: 480p, 2 fps, mono speech-quality
- * audio. Gemini samples video at roughly one frame per second, so this keeps what
- * the model actually uses while cutting upload size dramatically. Timestamps are
- * unchanged. Returns null (use the original) if ffmpeg is missing, fails, or
- * does not make the file smaller.
+ * Sends the result as plain JSON, or - when the client asks with
+ * "X-Progress: stream" - as newline-delimited JSON so progress messages can
+ * arrive before the final guide. Also aborts the work if the client disconnects.
  */
-async function compressVideoForUpload(
-  inputPath: string,
-  inputSize: number
-): Promise<{ path: string; size: number } | null> {
-  if (!COMPRESSION_ENABLED) return null;
-  const outPath = path.join(
-    os.tmpdir(),
-    `brushwork_small_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp4`
-  );
-  const started = Date.now();
-  try {
-    await execFileAsync(
-      'ffmpeg',
-      [
-        '-y',
-        '-i', inputPath,
-        '-map', '0:v:0',
-        '-map', '0:a:0?',
-        '-vf', "fps=2,scale=-2:'min(480,ih)'",
-        '-c:v', 'libx264',
-        '-preset', 'veryfast',
-        '-crf', '30',
-        '-pix_fmt', 'yuv420p',
-        '-c:a', 'aac',
-        '-ac', '1',
-        '-b:a', '48k',
-        '-movflags', '+faststart',
-        outPath,
-      ],
-      { timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024 }
-    );
-    const { size } = await fs.promises.stat(outPath);
-    if (size === 0 || size >= inputSize) {
-      await fs.promises.unlink(outPath).catch(() => {});
-      return null;
-    }
-    const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
-    console.log(
-      `Compressed video ${mb(inputSize)} MB -> ${mb(size)} MB in ${((Date.now() - started) / 1000).toFixed(1)}s`
-    );
-    return { path: outPath, size };
-  } catch (err) {
-    await fs.promises.unlink(outPath).catch(() => {});
-    const code = (err as NodeJS.ErrnoException)?.code;
-    console.warn(
-      code === 'ENOENT'
-        ? 'ffmpeg not found; uploading the original video uncompressed.'
-        : 'Video compression failed; uploading the original video.'
-    );
-    return null;
+function createReporter(req: express.Request, res: express.Response) {
+  const streaming = req.headers['x-progress'] === 'stream';
+  const abort = new AbortController();
+  const warnings: string[] = [];
+  res.on('close', () => {
+    if (!res.writableEnded) abort.abort();
+  });
+  if (streaming) {
+    res.status(200).setHeader('Content-Type', 'application/x-ndjson');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.flushHeaders();
   }
+  return {
+    signal: abort.signal,
+    progress(message: string) {
+      if (streaming && !res.writableEnded) {
+        res.write(`${JSON.stringify({ progress: message })}\n`);
+      }
+    },
+    warn(message: string) {
+      warnings.push(message);
+    },
+    done(guide: PaintingGuide) {
+      if (res.writableEnded || abort.signal.aborted) return;
+      const body = warnings.length > 0 ? { guide, warning: warnings.join(' ') } : { guide };
+      if (streaming) res.end(`${JSON.stringify(body)}\n`);
+      else res.json(body);
+    },
+    fail(status: number, body: Record<string, unknown>) {
+      if (res.writableEnded || abort.signal.aborted) return;
+      if (streaming) res.end(`${JSON.stringify({ ...body, status })}\n`);
+      else res.status(status).json(body);
+    },
+  };
 }
 
 async function analyzeVideoFileWithGemini(params: {
@@ -188,7 +102,19 @@ async function analyzeVideoFileWithGemini(params: {
   driveFileId?: string;
   webViewLink?: string;
   durationLabel?: string;
+  signal?: AbortSignal;
+  onProgress?: (message: string) => void;
+  /** Something non-fatal the user should know about (e.g. photos skipped). */
+  onWarning?: (message: string) => void;
 }): Promise<PaintingGuide> {
+  const { signal, onProgress } = params;
+  const throwIfAborted = () => {
+    if (signal?.aborted) {
+      const err = new Error('Cancelled.');
+      err.name = 'AbortError';
+      throw err;
+    }
+  };
   const ai = createGeminiClient();
   const safeMime =
     params.mimeType && params.mimeType.startsWith('video/')
@@ -199,7 +125,10 @@ async function analyzeVideoFileWithGemini(params: {
 
   let uploadedGeminiFileName: string | null = null;
   // Gemini gets the compressed copy; finished-model frames still come from the original.
-  const compressed = await compressVideoForUpload(params.filePath, params.fileSize);
+  onProgress?.('Compressing video...');
+  const compressed = await compressVideoForUpload(params.filePath, params.fileSize, {
+    signal,
+  });
   const uploadPath = compressed?.path ?? params.filePath;
   const uploadSize = compressed?.size ?? params.fileSize;
   const uploadMime = compressed ? 'video/mp4' : safeMime;
@@ -209,6 +138,8 @@ async function analyzeVideoFileWithGemini(params: {
       | { type: 'video'; mime_type: string; data: string }
       | { type: 'video'; mime_type: string; uri: string };
 
+    throwIfAborted();
+    const sizeLabel = `${(uploadSize / 1024 / 1024).toFixed(1)} MB`;
     if (uploadSize <= INLINE_VIDEO_LIMIT_BYTES) {
       const fileBuffer = await fs.promises.readFile(uploadPath);
       videoBlock = {
@@ -217,9 +148,11 @@ async function analyzeVideoFileWithGemini(params: {
         data: fileBuffer.toString('base64'),
       };
     } else {
+      onProgress?.(`Uploading ${sizeLabel} to Gemini...`);
       const uploaded = await ai.files.upload({
         file: uploadPath,
         config: {
+          abortSignal: signal,
           mimeType: uploadMime,
           displayName: params.fileName.slice(0, 120),
         },
@@ -227,6 +160,7 @@ async function analyzeVideoFileWithGemini(params: {
       uploadedGeminiFileName = uploaded.name || null;
 
       // Poll until the uploaded video is processed and ACTIVE
+      onProgress?.('Gemini is processing the video...');
       let currentFile = uploaded;
       const maxWaitMs = 180_000;
       const started = Date.now();
@@ -237,6 +171,7 @@ async function analyzeVideoFileWithGemini(params: {
           );
         }
         await new Promise((r) => setTimeout(r, 2500));
+        throwIfAborted();
         if (!currentFile.name) break;
         currentFile = await ai.files.get({ name: currentFile.name });
       }
@@ -256,37 +191,60 @@ async function analyzeVideoFileWithGemini(params: {
       };
     }
 
-    const interaction = await ai.interactions.create({
-      model: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
-      system_instruction: SYSTEM_INSTRUCTION,
-      input: [
-        videoBlock,
+    throwIfAborted();
+    onProgress?.('Extracting steps, paints, model, and faction...');
+    const runExtraction = (model: string) =>
+      ai.interactions.create(
         {
-          type: 'text',
-          text: contextLines,
+          model,
+          system_instruction: SYSTEM_INSTRUCTION,
+          input: [videoBlock, { type: 'text', text: contextLines }],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: GUIDE_EXTRACTION_SCHEMA,
+          },
+          store: false,
         },
-      ],
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: GUIDE_EXTRACTION_SCHEMA,
-      },
-      store: false,
-    });
+        { signal }
+      );
+
+    let model = activeModel;
+    let interaction;
+    try {
+      interaction = await runExtraction(model);
+    } catch (err) {
+      if (!isModelNotFoundError(err) || model === GEMINI_FALLBACK_MODEL) throw err;
+      console.warn(
+        `Gemini model "${model}" is not available; using "${GEMINI_FALLBACK_MODEL}" from now on.`
+      );
+      model = GEMINI_FALLBACK_MODEL;
+      interaction = await runExtraction(model);
+      activeModel = model;
+    }
 
     const rawJson = interaction.output_text?.trim();
     if (!rawJson) {
       throw new Error('Gemini returned an empty response for this video.');
     }
 
-    const finishedImages = await extractFinishedModelFrames(
+    throwIfAborted();
+    onProgress?.('Capturing finished model photos...');
+    const frames = await extractFinishedModelFrames(
       params.filePath,
       JSON.parse(rawJson).finishedModelShowcase
     );
+    if (frames.problem) params.onWarning?.(frames.problem);
     return buildGuideFromModelJson(
       rawJson,
       { ...params, mimeType: safeMime },
-      finishedImages
+      frames.images
+    );
+  } catch (err) {
+    throw describeGeminiError(
+      err,
+      activeModel,
+      'Check GEMINI_API_KEY in your .env file and restart the app.'
     );
   } finally {
     if (compressed) {
@@ -306,7 +264,7 @@ async function startServer() {
   const app = express();
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, local: IS_LOCAL_APP });
   });
 
   app.post('/api/analyze-drive-video', express.json({ limit: '2mb' }), async (req, res) => {
@@ -346,14 +304,17 @@ async function startServer() {
       `brushwork_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`
     );
 
+    const report = createReporter(req, res);
     try {
+      report.progress('Downloading video from Google Drive...');
       const driveUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
       const driveRes = await fetch(driveUrl, {
         headers: { Authorization: authHeader },
+        signal: report.signal,
       });
 
       if (driveRes.status === 401) {
-        res.status(401).json({
+        report.fail(401, {
           error: 'Your Google Drive session expired. Please sign in again.',
         });
         return;
@@ -381,7 +342,7 @@ async function startServer() {
               ? 'Google Drive file access was not checked on the Google sign-in screen. Sign in again and check the box to allow access to specific files you use with this app.'
               : `Google Drive refused access to this video (${reason || '403'}). ${detailMsg || 'Click "Pick Painting Videos from Drive" to authorize this video.'}`;
 
-        res.status(403).json({
+        report.fail(403, {
           code: 'DRIVE_PERMISSION_REQUIRED',
           reason,
           error: friendlyMsg,
@@ -391,7 +352,7 @@ async function startServer() {
 
       if (!driveRes.ok || !driveRes.body) {
         const errText = await driveRes.text().catch(() => '');
-        res.status(driveRes.status >= 400 ? driveRes.status : 502).json({
+        report.fail(driveRes.status >= 400 ? driveRes.status : 502, {
           error: `Could not download video from Google Drive (${driveRes.status}). ${errText.slice(0, 180)}`,
         });
         return;
@@ -404,7 +365,7 @@ async function startServer() {
 
       const stat = await fs.promises.stat(tmpFilePath);
       if (stat.size === 0) {
-        res.status(400).json({ error: 'The selected Google Drive video file is empty.' });
+        report.fail(400, { error: 'The selected Google Drive video file is empty.' });
         return;
       }
 
@@ -423,16 +384,20 @@ async function startServer() {
         webViewLink: typeof webViewLink === 'string' ? webViewLink : undefined,
         durationLabel:
           typeof durationLabel === 'string' ? durationLabel : undefined,
+        signal: report.signal,
+        onProgress: report.progress,
+        onWarning: report.warn,
       });
 
-      res.json({ guide });
+      report.done(guide);
     } catch (error) {
+      if (report.signal.aborted || isAbortError(error)) return;
       console.error('Drive video analysis failed:', error);
       const message =
         error instanceof Error
           ? error.message
           : 'Failed to analyze painting video.';
-      res.status(500).json({ error: message });
+      report.fail(500, { error: message });
     } finally {
       await fs.promises.unlink(tmpFilePath).catch(() => {});
     }
@@ -456,12 +421,13 @@ async function startServer() {
         `brushwork_upload_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`
       );
 
+      const report = createReporter(req, res);
       try {
         // Stream straight to disk so large videos never sit in memory.
         await pipeline(req, fs.createWriteStream(tmpFilePath));
         const { size } = await fs.promises.stat(tmpFilePath);
         if (size === 0) {
-          res.status(400).json({ error: 'No video data received.' });
+          report.fail(400, { error: 'No video data received.' });
           return;
         }
         const guide = await analyzeVideoFileWithGemini({
@@ -471,15 +437,19 @@ async function startServer() {
           fileName,
           folderPath,
           instructorHint,
+          signal: report.signal,
+          onProgress: report.progress,
+        onWarning: report.warn,
         });
-        res.json({ guide });
+        report.done(guide);
       } catch (error) {
+        if (report.signal.aborted || isAbortError(error)) return;
         console.error('Uploaded video analysis failed:', error);
         const message =
           error instanceof Error
             ? error.message
             : 'Failed to analyze uploaded video.';
-        res.status(500).json({ error: message });
+        report.fail(500, { error: message });
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }

@@ -434,3 +434,75 @@ export function buildGuideFromModelJson(
   });
   return guide;
 }
+
+/** Tried automatically when the configured model does not exist for this API key. */
+export const GEMINI_FALLBACK_MODEL = 'gemini-flash-latest';
+
+function errorStatus(err: unknown): number | undefined {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === 'number' ? status : undefined;
+}
+
+function errorText(err: unknown): string {
+  const rec = (err ?? {}) as { message?: unknown; body?: unknown };
+  const body = typeof rec.body === 'string' ? rec.body : '';
+  return `${typeof rec.message === 'string' ? rec.message : String(err)} ${body}`;
+}
+
+export function isAbortError(err: unknown): boolean {
+  const name = (err as { name?: unknown } | null)?.name;
+  return name === 'AbortError' || name === 'APIUserAbortError';
+}
+
+export function isModelNotFoundError(err: unknown): boolean {
+  return (
+    errorStatus(err) === 404 ||
+    /NOT_FOUND|is not found|not supported for|unknown model/i.test(errorText(err))
+  );
+}
+
+/** Rate limits and temporary overloads: worth waiting and trying again. */
+export function isRetryableErrorMessage(message: string): boolean {
+  return /\b(429|500|502|503|504)\b|rate.?limit|quota|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded|try again later|network error|failed to fetch/i.test(
+    message
+  );
+}
+
+/** Turns a raw Gemini SDK error into a message a person can act on. */
+export function describeGeminiError(
+  err: unknown,
+  model: string,
+  whereToFixKey: string
+): Error {
+  if (isAbortError(err)) return err as Error;
+  const status = errorStatus(err);
+  const text = errorText(err);
+  if (/API key not valid|API_KEY_INVALID|API key expired/i.test(text) || status === 401) {
+    return new Error(`Gemini rejected the API key. ${whereToFixKey}`);
+  }
+  if (status === 403 || /PERMISSION_DENIED/i.test(text)) {
+    return new Error(
+      `Gemini refused this request (403). The API key may not have access to the Gemini API. ${whereToFixKey}`
+    );
+  }
+  if (isModelNotFoundError(err)) {
+    return new Error(`Gemini model "${model}" is not available for this API key.`);
+  }
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(text)) {
+    return new Error('Gemini rate limit reached (429). Waiting a little and retrying usually works.');
+  }
+  if (status !== undefined && status >= 500) {
+    return new Error(`Gemini is temporarily unavailable (${status}). Try again shortly.`);
+  }
+  // Google's own explanation, when the error body carries one.
+  const googleMessage = /"message"\s*:\s*"((?:[^"\\]|\\.)+)"/.exec(text)?.[1];
+  if (googleMessage) {
+    return new Error(`Gemini error${status ? ` (${status})` : ''}: ${googleMessage}`);
+  }
+  if (status === 400) {
+    return new Error(
+      `Gemini rejected the request (400). This is usually an invalid API key or an unsupported video format. ${whereToFixKey}`
+    );
+  }
+  return err instanceof Error ? err : new Error(text.trim());
+}

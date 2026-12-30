@@ -1,0 +1,431 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  DriveFileItem,
+  ExtractionJob,
+  PaintingGuide,
+} from '../types/paintingGuide';
+import {
+  analyzeDriveVideoOnServer,
+  analyzeLocalVideoOnServer,
+  DriveAuthError,
+} from '../services/driveApi';
+import { GeminiKeyMissingError } from '../services/analysisMode';
+import { isRetryableErrorMessage } from '../services/guideExtraction';
+import { generateId } from '../utils/guideDb';
+import {
+  findExistingGuide,
+  isActiveJob,
+  isAlreadyQueued,
+  isLikelyVideoFile,
+  MAX_AUTO_RETRIES,
+  retryDelayMs,
+} from '../utils/extractionQueue';
+
+type JobSource =
+  | { kind: 'drive'; video: DriveFileItem; instructorHint: string }
+  | { kind: 'local'; file: File; instructorHint: string };
+
+/** Why the queue has stopped picking up new jobs, if it has. */
+export type QueuePauseReason = 'drive-auth' | 'gemini-key' | null;
+
+export interface EnqueueResult {
+  added: number;
+  /** Videos left out because a guide already exists or they are already queued. */
+  skipped: number;
+}
+
+interface QueueOptions {
+  guides: PaintingGuide[];
+  getDriveToken: () => string | null;
+  /** A guide was extracted; store it. */
+  onGuide: (guide: PaintingGuide) => void;
+  onDriveAuthExpired: () => void;
+  onGeminiKeyMissing: () => void;
+  /** The queue ran dry. Counts cover everything finished since it last ran dry. */
+  onDrained: (result: { succeeded: number; failed: number; lastGuide?: PaintingGuide; lastError?: string }) => void;
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(resolve, ms);
+    signal.addEventListener(
+      'abort',
+      () => {
+        window.clearTimeout(timer);
+        const err = new Error('Cancelled.');
+        err.name = 'AbortError';
+        reject(err);
+      },
+      { once: true }
+    );
+  });
+}
+
+/**
+ * Runs video extractions one at a time (keeps memory, bandwidth and Gemini
+ * rate limits in check) with cancel, retry, automatic backoff on rate limits,
+ * and pause/resume when Google Drive access or the Gemini key is missing.
+ */
+export function useExtractionQueue(options: QueueOptions) {
+  const [jobs, setJobs] = useState<ExtractionJob[]>([]);
+  const [pauseReason, setPauseReason] = useState<QueuePauseReason>(null);
+
+  // Refs are the source of truth for the worker loop; state mirrors them for rendering.
+  const jobsRef = useRef<ExtractionJob[]>([]);
+  const sourcesRef = useRef(new Map<string, JobSource>());
+  const pausedRef = useRef<QueuePauseReason>(null);
+  const currentRef = useRef<{ jobId: string; abort: AbortController } | null>(null);
+  const tallyRef = useRef<{ succeeded: number; failed: number; lastGuide?: PaintingGuide; lastError?: string }>({
+    succeeded: 0,
+    failed: 0,
+  });
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+
+  const commit = useCallback((next: ExtractionJob[]) => {
+    jobsRef.current = next;
+    setJobs(next);
+  }, []);
+
+  const patchJob = useCallback(
+    (jobId: string, patch: Partial<ExtractionJob>) => {
+      commit(
+        jobsRef.current.map((j) => (j.id === jobId ? { ...j, ...patch } : j))
+      );
+    },
+    [commit]
+  );
+
+  const pause = useCallback((reason: Exclude<QueuePauseReason, null>) => {
+    pausedRef.current = reason;
+    setPauseReason(reason);
+  }, []);
+
+  const pump = useCallback(() => {
+    if (currentRef.current || pausedRef.current) return;
+    const next = jobsRef.current.find((j) => j.status === 'queued');
+    if (!next) return;
+    const source = sourcesRef.current.get(next.id);
+    if (!source) {
+      patchJob(next.id, {
+        status: 'error',
+        error: 'The source video is no longer available. Add it again.',
+        message: 'The source video is no longer available. Add it again.',
+      });
+      pump();
+      return;
+    }
+
+    const abort = new AbortController();
+    currentRef.current = { jobId: next.id, abort };
+    const opts = () => optionsRef.current;
+
+    const run = async () => {
+      const startedAt = Date.now();
+      let attempt = next.attempts ?? 0;
+      for (;;) {
+        attempt += 1;
+        patchJob(next.id, {
+          status: 'analyzing',
+          startedAt,
+          finishedAt: undefined,
+          attempts: attempt,
+          error: undefined,
+          warning: undefined,
+          message: 'Starting...',
+        });
+        try {
+          const onProgress = (message: string) => patchJob(next.id, { message });
+          let warning: string | undefined;
+          const onWarning = (message: string) => {
+            warning = message;
+          };
+          let guide: PaintingGuide;
+          if (source.kind === 'drive') {
+            const token = opts().getDriveToken();
+            if (!token) throw new DriveAuthError();
+            guide = await analyzeDriveVideoOnServer({
+              accessToken: token,
+              video: source.video,
+              folderPath: next.folderPath,
+              instructorHint: source.instructorHint || undefined,
+              onProgress,
+              onWarning,
+              signal: abort.signal,
+            });
+          } else {
+            guide = await analyzeLocalVideoOnServer({
+              file: source.file,
+              folderPath: next.folderPath,
+              instructorHint: source.instructorHint || undefined,
+              onProgress,
+              onWarning,
+              signal: abort.signal,
+            });
+          }
+          opts().onGuide(guide);
+          tallyRef.current.succeeded += 1;
+          tallyRef.current.lastGuide = guide;
+          patchJob(next.id, {
+            status: 'completed',
+            guideId: guide.id,
+            warning,
+            finishedAt: Date.now(),
+            message: `Extracted ${guide.paints.length} paints, ${guide.steps.length} steps and ${guide.finishedImages.length} ${
+              guide.finishedImages.length === 1 ? 'photo' : 'photos'
+            } for ${guide.model.name} (${guide.faction.name}).`,
+          });
+          return;
+        } catch (err) {
+          if (abort.signal.aborted) {
+            patchJob(next.id, {
+              status: 'cancelled',
+              finishedAt: Date.now(),
+              message: 'Cancelled.',
+            });
+            return;
+          }
+          if (err instanceof DriveAuthError) {
+            // Keep the job (and everything behind it) queued until Drive is reconnected.
+            patchJob(next.id, {
+              status: 'queued',
+              attempts: attempt - 1,
+              message: 'Waiting for Google Drive to be reconnected...',
+            });
+            pause('drive-auth');
+            opts().onDriveAuthExpired();
+            return;
+          }
+          if (err instanceof GeminiKeyMissingError) {
+            patchJob(next.id, {
+              status: 'queued',
+              attempts: attempt - 1,
+              message: 'Waiting for a Gemini API key...',
+            });
+            pause('gemini-key');
+            opts().onGeminiKeyMissing();
+            return;
+          }
+          const msg = err instanceof Error ? err.message : 'Failed to analyze video.';
+          if (isRetryableErrorMessage(msg) && attempt <= MAX_AUTO_RETRIES) {
+            const waitMs = retryDelayMs(attempt);
+            patchJob(next.id, {
+              message: `${msg} Retrying in ${Math.round(waitMs / 1000)}s (retry ${attempt} of ${MAX_AUTO_RETRIES})...`,
+            });
+            try {
+              await sleep(waitMs, abort.signal);
+            } catch {
+              patchJob(next.id, {
+                status: 'cancelled',
+                finishedAt: Date.now(),
+                message: 'Cancelled.',
+              });
+              return;
+            }
+            continue;
+          }
+          tallyRef.current.failed += 1;
+          tallyRef.current.lastError = msg;
+          patchJob(next.id, {
+            status: 'error',
+            finishedAt: Date.now(),
+            error: msg,
+            message: msg,
+          });
+          return;
+        }
+      }
+    };
+
+    void run().finally(() => {
+      currentRef.current = null;
+      const stillActive = jobsRef.current.some(isActiveJob);
+      if (!stillActive) {
+        const tally = tallyRef.current;
+        tallyRef.current = { succeeded: 0, failed: 0 };
+        if (tally.succeeded + tally.failed > 0) opts().onDrained(tally);
+      }
+      pump();
+    });
+  }, [patchJob, pause]);
+
+  const enqueue = useCallback(
+    (
+      entries: { job: Omit<ExtractionJob, 'id' | 'status' | 'message'>; source: JobSource }[],
+      includeExisting: boolean
+    ): EnqueueResult => {
+      const created: ExtractionJob[] = [];
+      let skipped = 0;
+      for (const entry of entries) {
+        const identity = {
+          driveFileId: entry.job.fileId,
+          fileName: entry.job.fileName,
+          sizeBytes: entry.job.sizeBytes,
+        };
+        const queued = isAlreadyQueued([...jobsRef.current, ...created], identity);
+        const exists =
+          !includeExisting && findExistingGuide(optionsRef.current.guides, identity);
+        if (queued || exists) {
+          skipped += 1;
+          continue;
+        }
+        const id = generateId('job');
+        sourcesRef.current.set(id, entry.source);
+        created.push({
+          ...entry.job,
+          id,
+          status: 'queued',
+          message: 'Queued for extraction...',
+        });
+      }
+      if (created.length > 0) {
+        commit([...jobsRef.current, ...created]);
+        pump();
+      }
+      return { added: created.length, skipped };
+    },
+    [commit, pump]
+  );
+
+  const enqueueDriveVideos = useCallback(
+    (
+      videos: DriveFileItem[],
+      fallbackFolderPath: string,
+      instructorHint: string,
+      includeExisting = false
+    ) =>
+      enqueue(
+        videos.map((video) => ({
+          job: {
+            fileId: video.id,
+            fileName: video.name,
+            folderPath: video.folderPath || fallbackFolderPath,
+            sizeBytes: video.size ? Number(video.size) : undefined,
+          },
+          source: { kind: 'drive', video, instructorHint },
+        })),
+        includeExisting
+      ),
+    [enqueue]
+  );
+
+  const enqueueLocalFiles = useCallback(
+    (files: File[], instructorHint: string, includeExisting = false) => {
+      const videos = files.filter(isLikelyVideoFile).sort((x, y) =>
+        (x.webkitRelativePath || x.name).localeCompare(
+          y.webkitRelativePath || y.name,
+          undefined,
+          { numeric: true }
+        )
+      );
+      return enqueue(
+        videos.map((file) => ({
+          job: {
+            fileName: file.name,
+            // "Tutorials/Space Marines/video.mp4" -> "Tutorials / Space Marines"
+            folderPath: file.webkitRelativePath
+              ? file.webkitRelativePath.split('/').slice(0, -1).join(' / ') || undefined
+              : undefined,
+            sizeBytes: file.size,
+          },
+          source: { kind: 'local', file, instructorHint },
+        })),
+        includeExisting
+      );
+    },
+    [enqueue]
+  );
+
+  const cancelJob = useCallback(
+    (jobId: string) => {
+      if (currentRef.current?.jobId === jobId) {
+        currentRef.current.abort.abort();
+        return;
+      }
+      const job = jobsRef.current.find((j) => j.id === jobId);
+      if (job?.status === 'queued') {
+        patchJob(jobId, { status: 'cancelled', message: 'Cancelled.' });
+      }
+    },
+    [patchJob]
+  );
+
+  const cancelAll = useCallback(() => {
+    commit(
+      jobsRef.current.map((j) =>
+        j.status === 'queued' && j.id !== currentRef.current?.jobId
+          ? { ...j, status: 'cancelled', message: 'Cancelled.' }
+          : j
+      )
+    );
+    currentRef.current?.abort.abort();
+  }, [commit]);
+
+  const requeue = useCallback(
+    (shouldRetry: (job: ExtractionJob) => boolean) => {
+      commit(
+        jobsRef.current.map((j) =>
+          (j.status === 'error' || j.status === 'cancelled') &&
+          sourcesRef.current.has(j.id) &&
+          shouldRetry(j)
+            ? {
+                ...j,
+                status: 'queued',
+                attempts: 0,
+                error: undefined,
+                startedAt: undefined,
+                finishedAt: undefined,
+                message: 'Queued for extraction...',
+              }
+            : j
+        )
+      );
+      pump();
+    },
+    [commit, pump]
+  );
+
+  const retryJob = useCallback(
+    (jobId: string) => requeue((j) => j.id === jobId),
+    [requeue]
+  );
+  const retryFailed = useCallback(
+    () => requeue((j) => j.status === 'error'),
+    [requeue]
+  );
+
+  const clearFinished = useCallback(() => {
+    const keep = jobsRef.current.filter(isActiveJob);
+    const keepIds = new Set(keep.map((j) => j.id));
+    for (const id of [...sourcesRef.current.keys()]) {
+      if (!keepIds.has(id)) sourcesRef.current.delete(id);
+    }
+    commit(keep);
+  }, [commit]);
+
+  /** Call once the thing the queue was waiting for (Drive access, Gemini key) is back. */
+  const resume = useCallback(() => {
+    if (!pausedRef.current) return;
+    pausedRef.current = null;
+    setPauseReason(null);
+    pump();
+  }, [pump]);
+
+  // Stop any in-flight request if the app unmounts.
+  useEffect(() => () => currentRef.current?.abort.abort(), []);
+
+  return {
+    jobs,
+    pauseReason,
+    enqueueDriveVideos,
+    enqueueLocalFiles,
+    cancelJob,
+    cancelAll,
+    retryJob,
+    retryFailed,
+    clearFinished,
+    resume,
+  };
+}
+
+export type ExtractionQueue = ReturnType<typeof useExtractionQueue>;

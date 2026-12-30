@@ -8,67 +8,19 @@ import {
   buildGuideFromModelJson,
   buildShowcaseCandidates,
   candidateToImage,
-  DEFAULT_GEMINI_MODEL,
+  describeGeminiError,
+  GEMINI_FALLBACK_MODEL,
+  isModelNotFoundError,
   GUIDE_EXTRACTION_SCHEMA,
   SYSTEM_INSTRUCTION,
   type GuideSourceParams,
 } from './guideExtraction';
-
-const GEMINI_KEY_STORAGE = 'brushwork_codex_gemini_api_key';
-const GEMINI_MODEL_STORAGE = 'brushwork_codex_gemini_model';
-
-export class GeminiKeyMissingError extends Error {
-  constructor(
-    message = 'Add your Gemini API key (sidebar → Gemini API key) before extracting a guide.'
-  ) {
-    super(message);
-    this.name = 'GeminiKeyMissingError';
-  }
-}
-
-export function getStoredGeminiKey(): string {
-  try {
-    return window.localStorage.getItem(GEMINI_KEY_STORAGE) || '';
-  } catch {
-    return '';
-  }
-}
-
-export function getStoredGeminiModel(): string {
-  try {
-    return window.localStorage.getItem(GEMINI_MODEL_STORAGE) || DEFAULT_GEMINI_MODEL;
-  } catch {
-    return DEFAULT_GEMINI_MODEL;
-  }
-}
-
-export function saveGeminiSettings(apiKey: string, model: string): void {
-  const key = apiKey.trim();
-  const mdl = model.trim();
-  if (key) window.localStorage.setItem(GEMINI_KEY_STORAGE, key);
-  else window.localStorage.removeItem(GEMINI_KEY_STORAGE);
-  if (mdl && mdl !== DEFAULT_GEMINI_MODEL) {
-    window.localStorage.setItem(GEMINI_MODEL_STORAGE, mdl);
-  } else {
-    window.localStorage.removeItem(GEMINI_MODEL_STORAGE);
-  }
-}
-
-let serverProbe: Promise<boolean> | null = null;
-
-/** True when the Express backend (which holds its own Gemini key) is reachable. */
-export function hasAnalysisServer(): Promise<boolean> {
-  if (!serverProbe) {
-    serverProbe = fetch('/api/health')
-      .then(async (res) => {
-        if (!res.ok) return false;
-        const data = await res.json().catch(() => null);
-        return Boolean(data && data.ok === true);
-      })
-      .catch(() => false);
-  }
-  return serverProbe;
-}
+import {
+  GeminiKeyMissingError,
+  getStoredGeminiKey,
+  getStoredGeminiModel,
+  saveGeminiSettings,
+} from './analysisMode';
 
 function waitForEvent(
   target: HTMLVideoElement,
@@ -134,26 +86,20 @@ async function captureShowcaseFrames(
   }
 }
 
-function friendlyGeminiError(err: unknown): Error {
-  const msg = err instanceof Error ? err.message : String(err);
-  if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|\b401\b|\b403\b/i.test(msg)) {
-    return new Error(
-      'Gemini rejected the API key. Check it under "Gemini API key" in the sidebar.'
-    );
-  }
-  if (/not found|NOT_FOUND|\b404\b/i.test(msg)) {
-    return new Error(
-      `Gemini model "${getStoredGeminiModel()}" is not available for this API key. Change the model under "Gemini API key" in the sidebar.`
-    );
-  }
-  return err instanceof Error ? err : new Error(msg);
-}
-
 export async function analyzeVideoInBrowser(
   video: Blob,
   source: Omit<GuideSourceParams, 'fileSize' | 'mimeType'> & { mimeType?: string },
-  onProgress?: (message: string) => void
+  onProgress?: (message: string) => void,
+  signal?: AbortSignal,
+  onWarning?: (message: string) => void
 ): Promise<PaintingGuide> {
+  const throwIfAborted = () => {
+    if (signal?.aborted) {
+      const err = new Error('Cancelled.');
+      err.name = 'AbortError';
+      throw err;
+    }
+  };
   const apiKey = getStoredGeminiKey();
   if (!apiKey) throw new GeminiKeyMissingError();
 
@@ -162,12 +108,17 @@ export async function analyzeVideoInBrowser(
   const params: GuideSourceParams = { ...source, mimeType, fileSize: video.size };
   const ai = new GoogleGenAI({ apiKey });
   let uploadedName: string | null = null;
+  let usedModel = getStoredGeminiModel();
 
   try {
     onProgress?.('Uploading video to Gemini...');
     let file = await ai.files.upload({
       file: video,
-      config: { mimeType, displayName: params.fileName.slice(0, 120) },
+      config: {
+        abortSignal: signal,
+        mimeType,
+        displayName: params.fileName.slice(0, 120),
+      },
     });
     uploadedName = file.name || null;
 
@@ -178,6 +129,7 @@ export async function analyzeVideoInBrowser(
         throw new Error('Timed out waiting for Gemini to process the uploaded video.');
       }
       await new Promise((r) => setTimeout(r, 2500));
+      throwIfAborted();
       if (!file.name) break;
       file = await ai.files.get({ name: file.name });
     }
@@ -189,32 +141,60 @@ export async function analyzeVideoInBrowser(
     if (!file.uri) throw new Error('Uploaded video did not return a playable URI.');
 
     onProgress?.('Extracting steps, paints, model, and faction...');
-    const interaction = await ai.interactions.create({
-      model: getStoredGeminiModel(),
-      system_instruction: SYSTEM_INSTRUCTION,
-      input: [
-        { type: 'video', mime_type: file.mimeType || mimeType, uri: file.uri },
-        { type: 'text', text: buildContextPrompt(params) },
-      ],
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: GUIDE_EXTRACTION_SCHEMA,
-      },
-      store: false,
-    });
+    const videoUri = file.uri;
+    const videoMime = file.mimeType || mimeType;
+    const runExtraction = (model: string) =>
+      ai.interactions.create(
+        {
+          model,
+          system_instruction: SYSTEM_INSTRUCTION,
+          input: [
+            { type: 'video', mime_type: videoMime, uri: videoUri },
+            { type: 'text', text: buildContextPrompt(params) },
+          ],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: GUIDE_EXTRACTION_SCHEMA,
+          },
+          store: false,
+        },
+        { signal }
+      );
+
+    throwIfAborted();
+    let interaction;
+    try {
+      interaction = await runExtraction(usedModel);
+    } catch (err) {
+      if (!isModelNotFoundError(err) || usedModel === GEMINI_FALLBACK_MODEL) throw err;
+      // The configured model does not exist for this key: switch to one that does and remember it.
+      usedModel = GEMINI_FALLBACK_MODEL;
+      interaction = await runExtraction(usedModel);
+      saveGeminiSettings(apiKey, usedModel);
+    }
 
     const rawJson = interaction.output_text?.trim();
     if (!rawJson) throw new Error('Gemini returned an empty response for this video.');
 
+    throwIfAborted();
     onProgress?.('Capturing finished model photos...');
     const finishedImages = await captureShowcaseFrames(
       video,
       JSON.parse(rawJson).finishedModelShowcase
     );
+    if (finishedImages.length === 0) {
+      onWarning?.(
+        'No finished-model photos: this browser could not play the video to capture frames. MP4 (H.264) and WebM work best.'
+      );
+    }
     return buildGuideFromModelJson(rawJson, params, finishedImages);
   } catch (err) {
-    throw friendlyGeminiError(err);
+    throw describeGeminiError(
+      err,
+      usedModel,
+      'Check it under "Gemini API key" in the sidebar.'
+    );
   } finally {
     if (uploadedName) {
       ai.files.delete({ name: uploadedName }).catch(() => {});

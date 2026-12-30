@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import type {
   DriveFileItem,
-  ExtractionJob,
   FinishedModelImage,
   GuideFilterQuery,
   PaintingGuide,
@@ -38,8 +37,6 @@ import {
   logout,
 } from './services/googleAuth';
 import {
-  analyzeDriveVideoOnServer,
-  analyzeLocalVideoOnServer,
   DriveAuthError,
   exportGuideMarkdownToDrive,
   loadDatabaseFromDrive,
@@ -67,11 +64,12 @@ import { GuideEditorModal } from './components/GuideEditorModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { GeminiKeyDialog } from './components/GeminiKeyDialog';
 import {
-  GeminiKeyMissingError,
   getStoredGeminiKey,
   hasAnalysisServer,
-} from './services/browserAnalysis';
+} from './services/analysisMode';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
+import { useExtractionQueue } from './hooks/useExtractionQueue';
+import { isActiveJob, isLikelyVideoFile } from './utils/extractionQueue';
 
 type ActiveTab = 'library' | 'drive' | 'paints' | 'schema';
 
@@ -88,13 +86,6 @@ interface PendingConfirm {
   confirmLabel: string;
   destructive?: boolean;
   onConfirm: () => Promise<void> | void;
-}
-
-const VIDEO_EXTENSIONS = /\.(mp4|m4v|mov|webm|mkv|avi|wmv|flv|mpe?g|3gp)$/i;
-
-/** Folder picks include every file; some video types (e.g. .mkv) report no MIME type. */
-function isLikelyVideoFile(file: File): boolean {
-  return file.type.startsWith('video/') || VIDEO_EXTENSIONS.test(file.name);
 }
 
 function isAutostartWorkspaceEnabled(): boolean {
@@ -128,7 +119,6 @@ export default function App() {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingGuide, setEditingGuide] = useState<PaintingGuide | null>(null);
-  const [jobs, setJobs] = useState<ExtractionJob[]>([]);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
   const [isSyncingDrive, setIsSyncingDrive] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -143,11 +133,6 @@ export default function App() {
   useEffect(() => {
     void hasAnalysisServer().then((hasServer) => setNeedsOwnGeminiKey(!hasServer));
   }, []);
-
-  const setJobMessage = (jobId: string, message: string) =>
-    setJobs((prev) =>
-      prev.map((j) => (j.id === jobId ? { ...j, message } : j))
-    );
 
   /** Returns false (and opens the key dialog) when a Gemini key is required but missing. */
   const ensureGeminiReady = (): boolean => {
@@ -364,14 +349,39 @@ export default function App() {
     () => db.guides.find((g) => g.id === selectedGuideId) || null,
     [db.guides, selectedGuideId]
   );
+  const queue = useExtractionQueue({
+    guides: db.guides,
+    getDriveToken: () => token,
+    onGuide: (guide) => {
+      setDb((prev) => upsertGuideInDb(prev, guide));
+      persistGuideToCloud(guide);
+    },
+    onDriveAuthExpired: () => handleAuthExpired(),
+    onGeminiKeyMissing: () => setGeminiKeyDialogOpen(true),
+    onDrained: ({ succeeded, failed, lastGuide, lastError }) => {
+      if (succeeded + failed === 1) {
+        if (lastGuide) showToast('success', `Extracted "${lastGuide.title}".`);
+        else showToast('error', lastError || 'Failed to analyze video.');
+        return;
+      }
+      showToast(
+        failed === 0 ? 'success' : 'error',
+        failed === 0
+          ? `Extracted ${succeeded} guides.`
+          : `Extracted ${succeeded} of ${succeeded + failed} guides; ${failed} failed. Use Retry failed in the job list.`
+      );
+    },
+  });
+  const jobs = queue.jobs;
+
+  // Pick the queue back up as soon as Google Drive is connected again.
+  useEffect(() => {
+    if (token && queue.pauseReason === 'drive-auth') queue.resume();
+  }, [token, queue.pauseReason, queue.resume]);
+
   const hasActiveExtractionJobs = useMemo(
     () =>
-      jobs.some(
-        (j) =>
-          j.status === 'queued' ||
-          j.status === 'downloading' ||
-          j.status === 'analyzing'
-      ),
+      jobs.some(isActiveJob),
     [jobs]
   );
   const wakeLock = useScreenWakeLock(
@@ -533,199 +543,57 @@ export default function App() {
     });
   };
 
-  const handleAnalyzeDriveVideos = async (
+  /** Tells the user what happened when videos were added to the queue. */
+  const reportEnqueue = (result: { added: number; skipped: number }, sawVideos: boolean) => {
+    if (!sawVideos) {
+      showToast('error', 'No video files were found in that selection.');
+      return;
+    }
+    const skippedNote =
+      result.skipped > 0
+        ? ` Skipped ${result.skipped} that ${result.skipped === 1 ? 'already has a guide or is' : 'already have guides or are'} already queued.`
+        : '';
+    if (result.added === 0) {
+      showToast(
+        'error',
+        `Nothing to analyze.${skippedNote} Tick "Re-analyze videos that already have guides" to run them again.`
+      );
+    } else if (result.skipped > 0) {
+      showToast(
+        'success',
+        `Queued ${result.added} ${result.added === 1 ? 'video' : 'videos'}.${skippedNote}`
+      );
+    }
+  };
+
+  const handleAnalyzeDriveVideos = (
     videosToProcess: DriveFileItem[],
     folderPath: string,
-    instructorHint: string
+    instructorHint: string,
+    includeExisting: boolean
   ) => {
     if (!token) {
       handleAuthExpired();
       return;
     }
     if (!ensureGeminiReady()) return;
-
-    if (keepScreenAwake) {
-      void wakeLock.requestNow();
-    }
-
-    const createdJobs: ExtractionJob[] = videosToProcess.map((v) => ({
-      id: generateId('job'),
-      fileId: v.id,
-      fileName: v.name,
-      status: 'queued',
-      message: 'Queued for extraction...',
-    }));
-    setJobs((prev) => [...createdJobs, ...prev]);
-
-    for (let i = 0; i < videosToProcess.length; i += 1) {
-      const video = videosToProcess[i];
-      const jobId = createdJobs[i].id;
-
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === jobId
-            ? {
-                ...j,
-                status: 'analyzing',
-                message:
-                  'Downloading from Google Drive & extracting steps, paints, model, and faction...',
-              }
-            : j
-        )
-      );
-
-      try {
-        const extractedGuide = await analyzeDriveVideoOnServer({
-          accessToken: token,
-          video,
-          folderPath: video.folderPath || folderPath,
-          instructorHint: instructorHint || undefined,
-          onProgress: (message) => setJobMessage(jobId, message),
-        });
-
-        setDb((prev) => upsertGuideInDb(prev, extractedGuide));
-        persistGuideToCloud(extractedGuide);
-
-        setJobs((prev) =>
-          prev.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  status: 'completed',
-                  guideId: extractedGuide.id,
-                  message: `Extracted ${extractedGuide.paints.length} paints, ${extractedGuide.steps.length} steps, and ${extractedGuide.finishedImages.length} model ${
-                    extractedGuide.finishedImages.length === 1
-                      ? 'photo'
-                      : 'photos'
-                  } for ${extractedGuide.model.name} (${extractedGuide.faction.name}).`,
-                }
-              : j
-          )
-        );
-      } catch (err) {
-        if (err instanceof DriveAuthError) {
-          handleAuthExpired();
-          return;
-        }
-        if (err instanceof GeminiKeyMissingError) {
-          setGeminiKeyDialogOpen(true);
-        }
-        const msg =
-          err instanceof Error ? err.message : 'Failed to analyze video.';
-        setJobs((prev) =>
-          prev.map((j) =>
-            j.id === jobId
-              ? { ...j, status: 'error', error: msg, message: msg }
-              : j
-          )
-        );
-      }
-    }
+    if (keepScreenAwake) void wakeLock.requestNow();
+    reportEnqueue(
+      queue.enqueueDriveVideos(videosToProcess, folderPath, instructorHint, includeExisting),
+      videosToProcess.length > 0
+    );
   };
 
-  const handleAnalyzeLocalVideos = async (files: File[], instructorHint: string) => {
-    const videos = files
-      .filter(isLikelyVideoFile)
-      .sort((x, y) =>
-        (x.webkitRelativePath || x.name).localeCompare(
-          y.webkitRelativePath || y.name,
-          undefined,
-          { numeric: true }
-        )
-      );
-    if (videos.length === 0) {
-      showToast('error', 'No video files were found in that selection.');
-      return;
-    }
+  const handleAnalyzeLocalVideos = (
+    files: File[],
+    instructorHint: string,
+    includeExisting: boolean
+  ) => {
     if (!ensureGeminiReady()) return;
-    if (keepScreenAwake) {
-      void wakeLock.requestNow();
-    }
-
-    const createdJobs: ExtractionJob[] = videos.map((file) => ({
-      id: generateId('job'),
-      fileName: file.name,
-      status: 'queued',
-      message: 'Queued for extraction...',
-    }));
-    setJobs((prev) => [...createdJobs, ...prev]);
-
-    let succeeded = 0;
-    let lastError = '';
-    // One at a time: keeps memory, upload bandwidth and Gemini rate limits in check.
-    for (let i = 0; i < videos.length; i += 1) {
-      const file = videos[i];
-      const jobId = createdJobs[i].id;
-      // "Tutorials/Space Marines/video.mp4" -> "Tutorials/Space Marines" as context for Gemini
-      const folderPath = file.webkitRelativePath
-        ? file.webkitRelativePath.split('/').slice(0, -1).join(' / ')
-        : undefined;
-
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === jobId
-            ? {
-                ...j,
-                status: 'analyzing',
-                message:
-                  'Uploading video & extracting instructor steps, paint colours, model, and faction...',
-              }
-            : j
-        )
-      );
-
-      try {
-        const extractedGuide = await analyzeLocalVideoOnServer({
-          file,
-          folderPath: folderPath || undefined,
-          instructorHint: instructorHint || undefined,
-          onProgress: (message) => setJobMessage(jobId, message),
-        });
-        setDb((prev) => upsertGuideInDb(prev, extractedGuide));
-        persistGuideToCloud(extractedGuide);
-        succeeded += 1;
-        setJobs((prev) =>
-          prev.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  status: 'completed',
-                  guideId: extractedGuide.id,
-                  message: `Extracted ${extractedGuide.paints.length} paints & ${extractedGuide.steps.length} steps for ${extractedGuide.model.name}.`,
-                }
-              : j
-          )
-        );
-        if (videos.length === 1) {
-          showToast('success', `Extracted "${extractedGuide.title}".`);
-        }
-      } catch (err) {
-        if (err instanceof GeminiKeyMissingError) {
-          setGeminiKeyDialogOpen(true);
-        }
-        lastError =
-          err instanceof Error ? err.message : 'Failed to analyze local video.';
-        const msg = lastError;
-        setJobs((prev) =>
-          prev.map((j) =>
-            j.id === jobId
-              ? { ...j, status: 'error', error: msg, message: msg }
-              : j
-          )
-        );
-      }
-    }
-
-    if (videos.length === 1) {
-      if (lastError) showToast('error', lastError);
-      return;
-    }
-    const failed = videos.length - succeeded;
-    showToast(
-      failed === 0 ? 'success' : 'error',
-      failed === 0
-        ? `Extracted ${succeeded} guides.`
-        : `Extracted ${succeeded} of ${videos.length} guides; ${failed} failed. See the job list for details.`
+    if (keepScreenAwake) void wakeLock.requestNow();
+    reportEnqueue(
+      queue.enqueueLocalFiles(files, instructorHint, includeExisting),
+      files.some(isLikelyVideoFile)
     );
   };
 
@@ -1108,6 +976,8 @@ export default function App() {
               accessToken={token}
               existingGuides={db.guides}
               jobs={jobs}
+              queue={queue}
+              onOpenGeminiKey={() => setGeminiKeyDialogOpen(true)}
               onAnalyzeDriveVideos={handleAnalyzeDriveVideos}
               onAnalyzeLocalVideos={handleAnalyzeLocalVideos}
               onOpenGuideById={(guideId) => {
@@ -1163,7 +1033,10 @@ export default function App() {
       <GeminiKeyDialog
         open={geminiKeyDialogOpen}
         onClose={() => setGeminiKeyDialogOpen(false)}
-        onSaved={() => showToast('success', 'Gemini settings saved in this browser.')}
+        onSaved={() => {
+          showToast('success', 'Gemini settings saved in this browser.');
+          if (queue.pauseReason === 'gemini-key') queue.resume();
+        }}
       />
 
       <ConfirmDialog
