@@ -1,0 +1,375 @@
+// Shared by the end-to-end tests: stand-ins for Gemini and Ollama, a way to serve the
+// built site and start the local app, and the handful of steps every test repeats.
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { expect } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
+
+const DIST = path.resolve('dist');
+const TYPES: { [extension: string]: string } = {
+  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.webm': 'video/webm', '.mp4': 'video/mp4', '.mjs': 'text/javascript',
+};
+
+/** Four ports set aside for this test's worker: the site, the local app, Gemini, Ollama. */
+export function portsFor(testInfo: TestInfo) {
+  const base = 4300 + testInfo.parallelIndex * 10;
+  return { site: base, app: base + 1, gemini: base + 2, ollama: base + 3 };
+}
+
+const listen = (server: http.Server, port: number) =>
+  new Promise<void>((resolve) => {
+    server.listen(port, '127.0.0.1', resolve);
+  });
+const close = (server: http.Server) =>
+  new Promise<void>((resolve) => {
+    server.closeAllConnections();
+    server.close(() => resolve());
+  });
+
+/**
+ * Serves the built site the way GitHub Pages does (no /api), plus the test videos
+ * under /fixtures for tests that need to hand one to the page.
+ */
+export async function serveSite(port: number, fixtures: string): Promise<() => Promise<void>> {
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent((req.url ?? '/').split('?')[0]);
+    const file = url.startsWith('/fixtures/')
+      ? path.join(fixtures, path.basename(url))
+      : path.join(DIST, url === '/' ? 'index.html' : url);
+    if (!file.startsWith(DIST) && !file.startsWith(fixtures)) {
+      res.writeHead(403).end();
+      return;
+    }
+    fs.readFile(file, (error, data) => {
+      if (error) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end(data);
+    });
+  });
+  await listen(server, port);
+  return () => close(server);
+}
+
+const sendJson = (res: http.ServerResponse, body: object, status = 200) => {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+};
+
+/** What Gemini is asked: to read a video, or to judge a set of photos. */
+export type GeminiAsk =
+  | { kind: 'guide'; model: string; prompt: string }
+  | { kind: 'photos'; model: string; count: number };
+
+/** A reply from the stand-in Gemini: an answer, an error, or silence until `release` is called. */
+export type GeminiReply =
+  | { json: object }
+  | { status: number; error: object }
+  | { hang: true };
+
+export const answer = (value: object): GeminiReply => ({ json: value });
+export const overloaded = (): GeminiReply => ({
+  status: 503,
+  error: { error: { code: 503, message: 'The model is overloaded. Please try again later.', status: 'UNAVAILABLE' } },
+});
+export const dailyLimit = (): GeminiReply => ({
+  status: 429,
+  error: {
+    error: {
+      code: 429,
+      status: 'RESOURCE_EXHAUSTED',
+      message: 'Quota exceeded',
+      details: [
+        { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] },
+        { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '3600s' },
+      ],
+    },
+  },
+});
+
+/** The guide the stand-in Gemini writes, with mistakes for the app to put right. */
+export const GUIDE = {
+  title: 'Primaris Captain in blue and gold',
+  instructor: 'Duncan Rhodes',
+  model: { name: 'Primaris Captain', unitType: 'Character / HQ', scale: '28mm', gameSystem: 'Warhammer 40,000' },
+  faction: { name: 'Ultramarines', colorSchemeSummary: 'Blue and gold' },
+  metadata: { difficulty: 'Intermediate', primer: 'Chaos Black', brushesAndTools: ['Medium Layer brush'], techniques: ['Edge Highlighting'] },
+  paints: [
+    { name: 'macragge blue', brand: 'Citadel', range: 'Layer', finish: 'Gloss', hexColor: '#FF0000', areaApplied: 'Armour' },
+    { name: 'Retributor Armor', brand: 'Unknown', finish: 'Matte', hexColor: '#888888', areaApplied: 'Trim' },
+    { name: 'Macragge Blue', brand: 'Citadel', finish: 'Matte', hexColor: '#0000FF', areaApplied: 'Shoulder pads' },
+  ],
+  steps: [
+    { stepNumber: 1, section: 'Armour', title: 'Basecoat', instruction: 'Two thin coats.', paintsUsed: ['macragge blue', 'water'], timestamp: '0:05' },
+    { stepNumber: 2, section: 'Recesses', title: 'Shade', instruction: 'Wash the recesses.', paintsUsed: ['Citadel Nuln Oil'], timestamp: '0:12' },
+  ],
+  finishedModelShowcase: ['0:04', '0:08', '0:12', '0:16', '0:20', '0:24'].map((timestamp, i) => ({
+    timestamp, angle: 'Front', caption: `Moment ${i + 1}`,
+  })),
+  tags: [],
+};
+
+/** One photo's verdict, as Gemini gives it. */
+export const verdict = (score: number, angle = 'Front', caption = 'Blue armour, gold trim', extra: object = {}) => ({
+  found: true, usable: true, finished: true, score, angle, caption, box_2d: [200, 250, 800, 750], ...extra,
+});
+export const NOT_THE_MODEL = { found: false, usable: false, finished: false, score: 0, box_2d: [0, 0, 1000, 1000] };
+
+interface InteractionBody {
+  model: string;
+  input: Array<{ type: string; text?: string }>;
+}
+
+function readAsk(body: InteractionBody): GeminiAsk {
+  const images = body.input.filter((part) => part.type === 'image').length;
+  return images > 0
+    ? { kind: 'photos', model: body.model, count: images }
+    : { kind: 'guide', model: body.model, prompt: body.input.at(-1)?.text ?? '' };
+}
+
+const asInteraction = (value: object) => ({
+  id: 'interaction',
+  status: 'completed',
+  steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(value) }] }],
+});
+
+export interface FakeGemini {
+  /** Everything it was asked, in order. */
+  asked: Array<GeminiAsk>;
+  /** Decides each reply. Replace it to change Gemini's mood mid-test. */
+  respond: (ask: GeminiAsk) => GeminiReply;
+  /** Lets go of every request that was left hanging. */
+  release: () => void;
+}
+
+/** The usual Gemini: writes GUIDE, and thinks every photo is a good one. */
+export function agreeableGemini(): FakeGemini['respond'] {
+  return (ask) =>
+    ask.kind === 'guide'
+      ? answer(GUIDE)
+      : answer({ boxes: Array.from({ length: ask.count }, (_, i) => verdict(6, ['Front', 'Back', 'Left side'][i % 3])) });
+}
+
+/** For the hosted site: answers the browser's own calls to Gemini. */
+export async function fakeGeminiInBrowser(page: Page): Promise<FakeGemini> {
+  const hanging: Array<() => void> = [];
+  const fake: FakeGemini = {
+    asked: [],
+    respond: agreeableGemini(),
+    release: () => {
+      for (const letGo of hanging.splice(0)) {letGo();}
+    },
+  };
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-expose-headers': '*',
+    'access-control-allow-headers': '*',
+    'access-control-allow-methods': '*',
+  };
+  await page.route('**/generativelanguage.googleapis.com/**', async (route) => {
+    const request = route.request();
+    const url = request.url();
+    const json = (status: number, body: object) =>
+      route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (request.method() === 'OPTIONS') {return route.fulfill({ status: 204, headers: cors });}
+    // The two steps of an upload, then the file's status.
+    if (url.includes('/upload/') && !url.includes('upload_id')) {
+      return route.fulfill({
+        status: 200,
+        headers: { ...cors, 'x-goog-upload-url': 'https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=abc', 'x-goog-upload-status': 'active' },
+        body: '',
+      });
+    }
+    const file = { name: 'files/abc', uri: 'https://generativelanguage.googleapis.com/v1beta/files/abc', mimeType: 'video/webm', state: 'ACTIVE' };
+    if (url.includes('upload_id')) {
+      fake.asked.push({ kind: 'guide', model: 'upload', prompt: '' });
+      return route.fulfill({ status: 200, headers: { ...cors, 'x-goog-upload-status': 'final', 'content-type': 'application/json' }, body: JSON.stringify({ file }) });
+    }
+    if (url.includes('/files/')) {return json(200, request.method() === 'DELETE' ? {} : file);}
+    if (!url.includes('interactions')) {return json(200, {});}
+    const ask = readAsk(request.postDataJSON() as InteractionBody);
+    fake.asked.push(ask);
+    const reply = fake.respond(ask);
+    if ('hang' in reply) {
+      await new Promise<void>((resolve) => {
+        hanging.push(resolve);
+      });
+      return route.abort().catch(() => {});
+    }
+    return 'json' in reply ? json(200, asInteraction(reply.json)) : json(reply.status, reply.error);
+  });
+  return fake;
+}
+
+/** For the local app: a server it is pointed at in place of Gemini. */
+export async function fakeGeminiServer(port: number): Promise<FakeGemini & { close: () => Promise<void> }> {
+  const hanging: Array<() => void> = [];
+  const fake: FakeGemini = {
+    asked: [],
+    respond: agreeableGemini(),
+    release: () => {
+      for (const letGo of hanging.splice(0)) {letGo();}
+    },
+  };
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk: Buffer) => {
+      raw += chunk.toString();
+    });
+    req.on('end', () => {
+      if (!req.url?.includes('interactions')) {
+        sendJson(res, {}, 200);
+        return;
+      }
+      const ask = readAsk(JSON.parse(raw) as InteractionBody);
+      fake.asked.push(ask);
+      const reply = fake.respond(ask);
+      if ('hang' in reply) {hanging.push(() => res.destroy());}
+      else if ('json' in reply) {sendJson(res, asInteraction(reply.json), 200);}
+      else {sendJson(res, reply.error, reply.status);}
+    });
+  });
+  await listen(server, port);
+  return Object.assign(fake, { close: () => close(server) });
+}
+
+/** A stand-in Ollama with one model that reads images. Records what it was asked. */
+export async function fakeOllama(port: number): Promise<{ asked: Array<string>; close: () => Promise<void> }> {
+  const asked: Array<string> = [];
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk: Buffer) => {
+      raw += chunk.toString();
+    });
+    req.on('end', () => {
+      const body = (raw ? JSON.parse(raw) : {}) as { stream?: boolean; messages?: Array<{ content: string; images?: Array<string> }> };
+      if (req.url === '/api/tags') {return sendJson(res, { models: [{ name: 'qwen3-vl:8b-instruct', size: 6e9 }] });}
+      if (req.url === '/api/show') {return sendJson(res, { capabilities: ['completion', 'vision'] });}
+      if (req.url === '/api/ps') {return sendJson(res, { models: [] });}
+      if (req.url !== '/api/chat') {return sendJson(res, {});}
+      // "What does a frame cost?"
+      if (body.stream === false) {return sendJson(res, { prompt_eval_count: 300, message: { content: '' } });}
+      const judging = body.messages?.[0].content.startsWith('You locate') ?? false;
+      asked.push(judging ? 'photo' : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+      res.write(`${JSON.stringify({ message: { content: JSON.stringify(judging ? verdict(7) : GUIDE) } })}\n`);
+      return res.end(`${JSON.stringify({ done: true })}\n`);
+    });
+  });
+  await listen(server, port);
+  return { asked, close: () => close(server) };
+}
+
+export interface LocalApp {
+  url: string;
+  /** Everything the app has printed. */
+  output: () => string;
+  stop: () => Promise<void>;
+}
+
+/** Starts the local app (bun run app, without the build) pointed at the stand-ins. */
+export async function startLocalApp(
+  ports: ReturnType<typeof portsFor>,
+  options: { ollama?: boolean; keptWorkFile?: string } = {}
+): Promise<LocalApp> {
+  let output = '';
+  const child: ChildProcess = spawn('npx', ['tsx', 'server.ts', '--local', '--no-open'], {
+    env: {
+      ...process.env,
+      PORT: String(ports.app),
+      GEMINI_API_KEY: 'test-key',
+      GEMINI_MODEL: '',
+      GOOGLE_GEMINI_BASE_URL: `http://127.0.0.1:${ports.gemini}`,
+      OLLAMA_HOST: `127.0.0.1:${ports.ollama}`,
+      OLLAMA_MODEL: '',
+      LOCAL_MODEL: options.ollama ? 'fallback' : 'off',
+      BRUSHWORK_KEPT_FILE: options.keptWorkFile ?? path.join(os.tmpdir(), `brushwork_e2e_kept_${ports.app}_${Date.now()}.json`),
+    },
+    detached: true,
+  });
+  child.stdout?.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  child.stderr?.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  const url = `http://127.0.0.1:${ports.app}`;
+  await expect
+    .poll(() => fetch(`${url}/api/health`).then((res) => res.ok, () => false), { timeout: 30_000 })
+    .toBe(true);
+  return {
+    url,
+    output: () => output,
+    stop: () =>
+      new Promise<void>((resolve) => {
+        child.once('exit', () => resolve());
+        // The whole group: npx starts tsx, which starts node.
+        if (child.pid) {process.kill(-child.pid, 'SIGKILL');}
+      }),
+  };
+}
+
+/** Opens the hosted site, signed out of everything but with a Gemini key saved. */
+export async function openHostedSite(page: Page, sitePort: number): Promise<void> {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('brushwork_codex_gemini_api_key', 'AIzaTestKey');
+  });
+  await page.goto(`http://127.0.0.1:${sitePort}/?autostart=1`);
+  await page.getByRole('button', { name: /Add Videos/ }).first().click();
+}
+
+/** Opens the local app, past its sign-in page. */
+export async function openLocalApp(page: Page, app: LocalApp): Promise<void> {
+  await page.goto(app.url);
+  const skip = page.getByRole('button', { name: 'Continue without signing in' });
+  // Shown only the first time: the choice is remembered.
+  await skip.or(page.getByRole('button', { name: /Add Videos/ }).first()).first().waitFor();
+  if (await skip.isVisible()) {await skip.click();}
+  await page.getByRole('button', { name: /Add Videos/ }).first().click();
+}
+
+/** Picks videos with the file input and presses Make. */
+export async function makeGuidesFrom(page: Page, files: string | Array<string>): Promise<void> {
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(files);
+  await page.getByRole('button', { name: /^Make/ }).click();
+}
+
+/** The rows of the queue, as text. */
+export const jobRows = (page: Page) => page.locator('main li[data-row]');
+
+/** Waits for the first job to finish and returns its row's text on one line. */
+export async function finishedRow(page: Page, timeout = 90_000): Promise<string> {
+  await page.getByRole('button', { name: /Check guide/ }).first().waitFor({ timeout });
+  return (await jobRows(page).first().innerText()).replaceAll(/\n+/g, ' | ');
+}
+
+/**
+ * Puts a video in a folder inside the browser's own private storage and makes
+ * "Choose a folder" hand that folder over, as the real picker would for a folder on
+ * disk. Unlike a file input, this gives the app a reference it can keep.
+ */
+export async function chooseFolderWith(page: Page, fixturesUrl: string, fileName: string): Promise<void> {
+  await page.evaluate(
+    async ({ url, name }) => {
+      const root = await navigator.storage.getDirectory();
+      const folder = await root.getDirectoryHandle('Tutorials', { create: true });
+      const handle = await folder.getFileHandle(name, { create: true });
+      const writer = await handle.createWritable();
+      await writer.write(await (await fetch(url)).blob());
+      await writer.close();
+      Object.assign(window, { showDirectoryPicker: async () => folder });
+    },
+    { url: `${fixturesUrl}/${encodeURIComponent(fileName)}`, name: fileName }
+  );
+  await page.getByRole('region', { name: 'This device' }).getByRole('button', { name: 'Choose a folder' }).click();
+}

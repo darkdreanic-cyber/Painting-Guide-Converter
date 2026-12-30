@@ -186,6 +186,17 @@ npx firebase-tools emulators:exec --config firebase.emulator.json --project demo
 | `src/components/` | Views; `guideEditor/` holds the editor's sections, `addVideos/` the Add Videos page's |
 | `src/utils/` | Pure helpers, with tests alongside |
 
+## Tests
+
+```
+bun test             # unit tests
+bun run test:e2e     # the built app in a real browser (needs ffmpeg)
+```
+
+The browser tests replace Gemini and Ollama with stand-ins, so they need no key
+and make no real requests. The first time, install the browser they drive:
+`npx playwright install chromium`.
+
 ## Backup model on your own computer
 
 Local app only, and optional. Gemini makes the better guides; this keeps the

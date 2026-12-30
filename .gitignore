@@ -7,3 +7,6 @@ coverage/
 .env*
 !.env.example
 .local-models/
+e2e/.fixtures/
+test-results/
+playwright-report/
