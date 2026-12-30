@@ -18,7 +18,9 @@ import type { LocatedModel, PhotoInput, PhotoVerdict } from '../src/services/pho
 import type { PaintingGuide } from '../src/types/paintingGuide.ts';
 import { withMaker } from '../src/utils/guideMaker.ts';
 import { KNOWN_PAINT_NAMES } from '../src/utils/paintCatalog.ts';
-import { askLocalModel, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
+import { askLocalModel, canPoint, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
+
+export { canPoint } from './localModel.ts';
 import type { LocalMessage, LocalModel } from './localModel.ts';
 import {
   IDENTITY_SCHEMA,
@@ -437,15 +439,6 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     `${because} Made on this computer with ${model.name}${hasTranscript ? '' : ', from pictures only (no speech-to-text tool is installed)'}. A local model sees only some frames, so check the paints and steps carefully.`.trim()
   );
   return withMaker(buildGuideFromModelJson(rawJson, source, stills.images), 'local');
-}
-
-/**
- * Whether the model was trained to give the position of things in a picture. Others
- * will still write down a box when asked, and it is usually wrong: cropping to it cuts
- * the miniature in half. Their photos are kept whole instead.
- */
-export function canPoint(model: Pick<LocalModel, 'name'>): boolean {
-  return /qwen[\d.]*-?vl|florence|paligemma|moondream/i.test(model.name);
 }
 
 /** Smallest share of the picture a miniature's box may cover before it is taken as a mistake. */

@@ -149,6 +149,9 @@ function inLocalTurn<T>(work: () => Promise<T>): Promise<T> {
 let localJobs = 0;
 const localTurnBusy = () => localJobs > 0;
 
+/** The local model that looks at photos: a second one that can point at things, where there is one. */
+const photoJudge = (status: LocalModelStatus): LocalModel | null => status.photoModel ?? status.model;
+
 const isDailyLimit = (error: unknown) =>
   error instanceof GeminiRateLimitError && error.info.daily;
 
@@ -600,7 +603,7 @@ async function startServer() {
       );
     try {
       const geminiOut = !process.env.GEMINI_API_KEY || allSpent(photoModels(activeModel));
-      const local = LOCAL_MODEL_MODE === 'always' || geminiOut ? (await getLocalModelStatus()).model : null;
+      const local = LOCAL_MODEL_MODE === 'always' || geminiOut ? photoJudge(await getLocalModelStatus()) : null;
       if (local) {
         res.json({ located: await locally(local) });
         return;
@@ -616,7 +619,7 @@ async function startServer() {
           signal: abort.signal,
         });
       } catch (error) {
-        const fallback = isDailyLimit(error) ? (await getLocalModelStatus()).model : null;
+        const fallback = isDailyLimit(error) ? photoJudge(await getLocalModelStatus()) : null;
         if (!fallback) {throw error;}
         located = await locally(fallback);
       }

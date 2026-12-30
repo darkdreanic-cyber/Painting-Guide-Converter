@@ -38,8 +38,22 @@ export const SUGGESTED_MODEL = 'qwen3-vl:8b-instruct';
 
 export interface LocalModelStatus {
   model: LocalModel | null;
+  /**
+   * A second model, for judging and cropping photos, when the main one cannot say where
+   * things are in a picture and one that can is installed.
+   */
+  photoModel?: LocalModel;
   /** Why there is none, in words for the user. */
   problem?: string;
+}
+
+/**
+ * Whether the model was trained to give the position of things in a picture. Others
+ * will still write down a box when asked, and it is usually wrong: cropping to it cuts
+ * the miniature in half.
+ */
+export function canPoint(model: Pick<LocalModel, 'name'>): boolean {
+  return /qwen[\d.]*-?vl|florence|paligemma|moondream/i.test(model.name);
 }
 
 interface JsonReply {
@@ -132,10 +146,11 @@ const COMFORTABLE_BYTES = 16 * 1024 ** 3;
  * run well.
  */
 export async function findLocalModel(
-  options: { baseUrl?: string; wanted?: string; signal?: AbortSignal } = {}
+  options: { baseUrl?: string; wanted?: string; wantedForPhotos?: string; signal?: AbortSignal } = {}
 ): Promise<LocalModelStatus> {
   const baseUrl = options.baseUrl ?? ollamaUrl();
   const wanted = (options.wanted ?? process.env.OLLAMA_MODEL ?? '').trim();
+  const wantedForPhotos = (options.wantedForPhotos ?? process.env.OLLAMA_PHOTO_MODEL ?? '').trim();
   let installed: Array<InstalledModel>;
   try {
     const reply = await request(`${baseUrl}/api/tags`, { timeoutMs: 2500, signal: options.signal });
@@ -163,6 +178,33 @@ export async function findLocalModel(
     }
   };
 
+  /** Adds the model that looks at photos, when the main one is not suited to it. */
+  /** An installed model as one that can be asked, or null if it cannot read images. */
+  const asModel = async (found: InstalledModel): Promise<LocalModel | null> => {
+    const can = await capabilities(found.name);
+    return can.includes('vision') ? { name: found.name, thinks: can.includes('thinking'), sizeBytes: found.size } : null;
+  };
+  const withPhotoModel = async (model: LocalModel): Promise<LocalModelStatus> => {
+    if (wantedForPhotos) {
+      const named = installed.find((m) => m.name === wantedForPhotos || m.name === `${wantedForPhotos}:latest`);
+      const photoModel = named && named.name !== model.name ? await asModel(named) : null;
+      return photoModel ? { model, photoModel } : { model };
+    }
+    if (canPoint(model)) {return { model };}
+    // The smallest that can point leaves the most room for the main model beside it.
+    const pointers = installed
+      .filter((m) => m.name !== model.name && canPoint(m))
+      .sort((a, b) => a.size - b.size)
+      .slice(0, 6);
+    let thinker: LocalModel | undefined;
+    for (const candidate of pointers) {
+      const photoModel = await asModel(candidate);
+      if (photoModel && !photoModel.thinks) {return { model, photoModel };}
+      thinker ??= photoModel ?? undefined;
+    }
+    return thinker ? { model, photoModel: thinker } : { model };
+  };
+
   if (wanted) {
     const match = installed.find((m) => m.name === wanted || m.name === `${wanted}:latest`);
     if (!match) {
@@ -172,7 +214,7 @@ export async function findLocalModel(
     if (!can.includes('vision')) {
       return { model: null, problem: `The model "${wanted}" cannot read images, so it cannot read videos.` };
     }
-    return { model: { name: match.name, thinks: can.includes('thinking'), sizeBytes: match.size } };
+    return withPhotoModel({ name: match.name, thinks: can.includes('thinking'), sizeBytes: match.size });
   }
 
   // Largest comfortable model first, then any larger ones from the smallest up.
@@ -185,12 +227,12 @@ export async function findLocalModel(
     const can = await capabilities(candidate.name);
     if (!can.includes('vision')) {continue;}
     if (!can.includes('thinking')) {
-      return { model: { name: candidate.name, thinks: false, sizeBytes: candidate.size } };
+      return withPhotoModel({ name: candidate.name, thinks: false, sizeBytes: candidate.size });
     }
     thinker ??= { name: candidate.name, thinks: true, sizeBytes: candidate.size };
   }
   // Only thinking models installed: better than nothing, and cut off if it will not answer.
-  if (thinker) {return { model: thinker };}
+  if (thinker) {return withPhotoModel(thinker);}
   return {
     model: null,
     problem: `Ollama has no model that can read images. Run: ollama pull ${SUGGESTED_MODEL}`,

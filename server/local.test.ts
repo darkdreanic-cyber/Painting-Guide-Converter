@@ -181,6 +181,30 @@ test('the local model is the largest one that reads images and fits comfortably'
     await onlyThinker.close();
   }
 
+  // A main model that cannot say where things are gets a second one for photos, if one is installed.
+  const pair = await fakeOllama({
+    models: [
+      { name: 'mistral-small3.2-agent:24b', size: 15 * GB, capabilities: ['completion', 'vision'] },
+      { name: 'qwen3-vl:8b', size: 6 * GB, capabilities: ['completion', 'vision', 'thinking'] },
+      { name: 'qwen3-vl:8b-instruct', size: 6.2 * GB, capabilities: ['completion', 'vision'] },
+      { name: 'qwen3-vl:32b-instruct', size: 21 * GB, capabilities: ['completion', 'vision'] },
+    ],
+  });
+  try {
+    const chosen = await findLocalModel({ baseUrl: pair.url, wanted: 'mistral-small3.2-agent:24b', wantedForPhotos: '' });
+    assert.equal(chosen.model?.name, 'mistral-small3.2-agent:24b');
+    // The smallest that answers directly: it leaves the most room beside the main model.
+    assert.equal(chosen.photoModel?.name, 'qwen3-vl:8b-instruct');
+    // One named in OLLAMA_PHOTO_MODEL is used instead.
+    const named = await findLocalModel({ baseUrl: pair.url, wanted: 'mistral-small3.2-agent:24b', wantedForPhotos: 'qwen3-vl:32b-instruct' });
+    assert.equal(named.photoModel?.name, 'qwen3-vl:32b-instruct');
+    // A main model that can point needs no second one.
+    const alone = await findLocalModel({ baseUrl: pair.url, wanted: 'qwen3-vl:8b-instruct', wantedForPhotos: '' });
+    assert.equal(alone.photoModel, undefined);
+  } finally {
+    await pair.close();
+  }
+
   const none = await fakeOllama({ models: [{ name: 't', size: GB, capabilities: ['completion'] }] });
   try {
     assert.match((await findLocalModel({ baseUrl: none.url, wanted: '' })).problem ?? '', /no model that can read images/);
