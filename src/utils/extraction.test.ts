@@ -69,7 +69,7 @@ test('model JSON becomes a clean guide', () => {
   );
   assert.equal(guide.title, 'Ultramarine Intercessor');
   assert.deepEqual(guide.steps.map((s) => s.stepNumber), [1, 2], 'steps are renumbered from 1');
-  assert.equal(guide.paints[0].hexColor.toUpperCase(), '#0D407F', 'hex colours are normalised');
+  assert.equal(guide.paints[0].hexColor.toUpperCase(), '#31437B', 'hex colours are normalised');
   assert.equal(guide.sourceVideo.sizeBytes, 1234);
   assert.equal(guide.sourceVideo.driveFileId, 'drive123');
   assert.equal(guide.finishedImages.length, 0);

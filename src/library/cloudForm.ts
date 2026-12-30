@@ -6,7 +6,8 @@ import type { JsonValue } from './cleanGuide';
 // These mirror the limits in firestore.rules, which cannot import them.
 const MAX_PAINTS = 50;
 const MAX_STEPS = 60;
-const MAX_PHOTOS = 10;
+/** Each photo is a document of its own in the cloud; the rules number them up to 100. Up to six finished photos, fifteen sheets of step photos, and room to add your own. */
+const MAX_PHOTOS = 30;
 export const MAX_PHOTO_CHARS = 450_000;
 
 export interface CloudForm {

@@ -194,6 +194,15 @@ test('hex normalization and color family classification', () => {
   assert.equal(classifyColorFamily('#5B3A29', 'Satin'), 'Brown');
   assert.equal(classifyColorFamily('#C99B3B', 'Metallic'), 'Metallic');
   assert.equal(classifyColorFamily('#1A1C1E', 'Wash / Shade'), 'Black & White');
+  // By how the eye sees it: a bone is no orange, a teal no grey, a flesh tone a brown.
+  assert.equal(classifyColorFamily('#C5B398'), 'Neutral / Grey');
+  assert.equal(classifyColorFamily('#1BA99A'), 'Cyan');
+  assert.equal(classifyColorFamily('#D9A98F'), 'Brown');
+  assert.equal(classifyColorFamily('#942E2A'), 'Red');
+  assert.equal(classifyColorFamily('#F16C23'), 'Orange');
+  assert.equal(classifyColorFamily('#FFD900'), 'Yellow');
+  assert.equal(classifyColorFamily('#605977'), 'Purple');
+  assert.equal(classifyColorFamily('#FFFFFF'), 'Black & White');
 });
 
 test('validation rejects missing required fields and accepts valid guides', () => {

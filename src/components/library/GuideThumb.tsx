@@ -1,4 +1,5 @@
 import type { PaintingGuide } from '../../types/paintingGuide';
+import { lookOf } from '../../paints/look';
 import { finishedPhotos } from '../../utils/stepPhotos';
 
 /** The finished model, or the guide's paints when there is no photo yet. Fills its parent. */
@@ -36,7 +37,7 @@ export function GuideThumb({ guide, swatches = 8 }: { guide: PaintingGuide; swat
         <span
           key={p.id}
           className={`dab ${swatches > 4 ? 'size-9' : 'size-3.5 border'}`}
-          style={{ backgroundColor: p.hexColor }}
+          style={{ background: lookOf(p).fill }}
         />
       ))}
     </span>

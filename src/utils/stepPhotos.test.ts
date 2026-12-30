@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   findStepPhoto,
+  FRAMES_PER_SHEET,
+  STEP_FRAME_WIDTH,
   finishedPhotos,
   isStepFrame,
   isStepSheet,
@@ -63,11 +65,14 @@ test('with no moment picked out, a step is photographed part-way through: past t
 });
 
 test('a guide with more steps than there is room for gets an even spread, first and last included', () => {
-  const steps = Array.from({ length: 40 }, (_, i) => ({ timestamp: `${i}:00` }));
-  const moments = stepPhotoMoments(steps, 3000);
+  // Forty-five steps: every one of them gets its photo.
+  const long = stepPhotoMoments(Array.from({ length: 45 }, (_, i) => ({ timestamp: `${i}:00` })), 3000);
+  assert.equal(long.length, 45);
+  const steps = Array.from({ length: 90 }, (_, i) => ({ timestamp: `${i}:00` }));
+  const moments = stepPhotoMoments(steps, 6000);
   assert.equal(moments.length, MAX_STEP_PHOTOS);
   assert.equal(moments[0].timestamp, '0:00');
-  assert.equal(moments.at(-1)?.timestamp, '39:00');
+  assert.equal(moments.at(-1)?.timestamp, '89:00');
   assert.equal(new Set(moments.map((m) => m.timestamp)).size, MAX_STEP_PHOTOS, 'no step twice');
 });
 
@@ -95,11 +100,18 @@ test('a sheet says how it is laid out, and each step finds its own cell', () => 
   assert.equal(readStepSheet({ ...photo, caption: 'Step photos|0|480x270|0:10' }), null);
 });
 
-test('the longest sheet caption still fits, and grids are three across', () => {
+test('the longest sheet caption still fits, and a sheet is four large pictures, two across', () => {
   const timestamps = Array.from({ length: 9 }, (_, i) => `1:${50 + i}:59`);
   assert.ok(stepSheetImage('x', { columns: 3, cellWidth: 480, cellHeight: 270, timestamps }).caption.length <= 200);
-  assert.deepEqual(sheetGrid(9), { columns: 3, rows: 3 });
-  assert.deepEqual(sheetGrid(5), { columns: 3, rows: 2 });
+  // Sixty: one for every step of the longest guide the cloud keeps.
+  assert.deepEqual([STEP_FRAME_WIDTH, FRAMES_PER_SHEET, MAX_STEP_PHOTOS], [640, 4, 60]);
+  assert.deepEqual(sheetGrid(4), { columns: 2, rows: 2 });
+  assert.deepEqual(sheetGrid(3), { columns: 2, rows: 2 });
   assert.deepEqual(sheetGrid(2), { columns: 2, rows: 1 });
   assert.deepEqual(sheetGrid(1), { columns: 1, rows: 1 });
+  // A sheet made before, nine small pictures three across, is still read as it was laid out.
+  const old = stepSheetImage('x', { columns: 3, cellWidth: 480, cellHeight: 270, timestamps: Array.from({ length: 9 }, (_, i) => `${i}:00`) });
+  assert.deepEqual(findStepPhoto({ finishedImages: [old] }, { timestamp: '7:00' }), {
+    image: old, columns: 3, rows: 3, column: 1, row: 2, cellWidth: 480, cellHeight: 270,
+  });
 });

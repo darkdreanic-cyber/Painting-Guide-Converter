@@ -792,13 +792,19 @@ async function startServer() {
   // A PDF's pages, drawn by the browser, read by the model on this computer.
   app.post(
     '/api/analyze-pdf-pages',
-    express.json({ limit: '120mb' }),
+    // Up to 80 pages, each a picture, and three pictures for a scanned page.
+    express.json({ limit: '300mb' }),
     asyncHandler(async (req, res) => {
       const { pages, pageCount, fileName, folderPath, instructorHint, libraryContext, fileSize } = (req.body ?? {}) as PdfPagesBody;
       const text = shortText;
       const usable = (Array.isArray(pages) ? pages : []).flatMap((page: Partial<PdfPage> | null): Array<PdfPage> =>
         page && Number.isInteger(page.page) && typeof page.jpeg === 'string' && page.jpeg.length > 0
-          ? [{ page: Number(page.page), jpeg: page.jpeg, text: typeof page.text === 'string' ? page.text : '' }]
+          ? [{
+              page: Number(page.page),
+              jpeg: page.jpeg,
+              text: typeof page.text === 'string' ? page.text : '',
+              halves: Array.isArray(page.halves) ? page.halves.filter((half) => typeof half === 'string' && half.length > 0).slice(0, 2) : undefined,
+            }]
           : []
       );
       const report = createReporter(req, res);

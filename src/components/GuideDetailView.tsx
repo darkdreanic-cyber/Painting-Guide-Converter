@@ -1,4 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { lookOf } from '../paints/look';
+import { PaintSwatch } from './PaintSwatch';
+import { PaintStandIns } from './PaintStandIns';
 import { isAppTag, reviewPoints, unseenPaints } from '../utils/reviewNotes';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { StepPhoto } from './StepPhoto';
@@ -807,13 +810,7 @@ export function GuideDetailView({
                             onClick={() => onFilterByPaint(paintName)}
                             className="inline-flex items-center gap-2 min-h-11 text-sm text-slate-900 hover:text-link transition-colors"
                           >
-                            <span
-                              className="dab size-7"
-                              style={{
-                                backgroundColor: matched?.hexColor || '#94A3B8',
-                              }}
-                              aria-hidden="true"
-                            />
+                            <span className="dab size-7" style={{ background: lookOf(matched).fill }} aria-hidden="true" />
                             <span className="font-medium">{paintName}</span>
                           </button>
                         );
@@ -903,12 +900,7 @@ export function GuideDetailView({
               {guide.paints.map((paint) => (
                 <li key={paint.id} className="px-5 py-3.5 hover:bg-slate-50/70">
                   <div className="flex items-start gap-3">
-                    <span
-                      className="dab size-9"
-                      style={{ backgroundColor: paint.hexColor }}
-                      title={paint.hexColor}
-                      aria-hidden="true"
-                    />
+                    <PaintSwatch paint={paint} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                         <button
@@ -919,7 +911,7 @@ export function GuideDetailView({
                           {paint.name}
                         </button>
                         <span className="text-xs font-mono text-slate-500 shrink-0">
-                          {paint.hexColor}
+                          {lookOf(paint).hex}
                         </span>
                       </div>
                       {unseen.has(paint.name) && (
@@ -939,6 +931,7 @@ export function GuideDetailView({
                           Alt: {paint.alternatives.join(', ')}
                         </p>
                       )}
+                      <PaintStandIns paint={paint} className="mt-0.5" />
                     </div>
                   </div>
                 </li>

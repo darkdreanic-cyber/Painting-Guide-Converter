@@ -12,6 +12,7 @@ import {
   dailyLimit,
   fakeGeminiServer,
   fakeOllama,
+  makePdf,
   tinyPdf,
   finishedRow,
   GUIDE,
@@ -102,21 +103,59 @@ test('with Gemini spent for the day, a PDF is read by the model on this computer
   await openLocalApp(page, app);
 
   const pdf = path.join(os.tmpdir(), `brushwork_e2e_${ports.app}_captain.pdf`);
-  fs.writeFileSync(pdf, tinyPdf(['Primaris Captain painting guide', 'Basecoat with Macragge Blue', 'Shade with Nuln Oil']));
+  fs.writeFileSync(pdf, tinyPdf(['Primaris Captain painting guide, in blue and gold', 'Basecoat with Macragge Blue, in two thin coats', 'Shade the recesses with Nuln Oil, then tidy up']));
   await page.locator('input[aria-label="Videos on this device"]').setInputFiles(pdf);
   await page.getByRole('button', { name: /^Make/ }).click();
 
   const row = await finishedRow(page);
   expect(row).toContain('Read by the model on this computer (qwen3-vl:8b-instruct)');
   // All three pages went to the local model as pictures, each with the text printed on it.
-  expect(ollama.asked[0]).toBe('pdf of 3 pages');
-  expect(ollama.pdfText[0]).toContain('Text printed on page 2:\nBasecoat with Macragge Blue');
+  expect(ollama.asked[0]).toBe('pdf in 3 pictures');
+  expect(ollama.pdfText[0]).toContain('Text printed on page 2:\nBasecoat with Macragge Blue, in two thin coats');
   expect(ollama.pdfText[0]).toContain('Source PDF filename: ');
 
   // The guide is in the library, marked as a backup model's, with the page it picked as its photo.
   await page.getByRole('button', { name: /Guide Library/ }).first().click();
   await expect(page.getByRole('button', { name: '1 by a backup model' })).toBeVisible();
   await expect(page.getByText('Primaris Captain in blue and gold').first()).toBeVisible();
+});
+
+test('a scanned PDF has its text read off the page before the local model sees it, and is shown enlarged', async ({ page, browser }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  gemini.respond = () => dailyLimit();
+  const app = await startLocalApp(ports, { ollama: true });
+  stops.push(app.stop);
+
+  // A page of print, as a picture: what a scanner makes. The PDF has no text of its own.
+  const printed = await browser.newPage({ viewport: { width: 1000, height: 1300 } });
+  await printed.setContent(`<body style="margin:60px;background:#f6f0e4;font:28px/2.2 Georgia,serif;color:#222">
+    <h1 style="font-size:52px">Painting Stormcast Eternals</h1>
+    <p>Step 1: Basecoat the armour with Retributor Armour.</p>
+    <p>Step 2: Shade the recesses with Reikland Fleshshade.</p>
+    <p style="margin-top:560px;font-size:20px">Tip: thin your paints and let each coat dry.</p></body>`);
+  const scan = await printed.screenshot({ type: 'jpeg', quality: 85 });
+  await printed.close();
+  const pdf = path.join(os.tmpdir(), `brushwork_e2e_${ports.app}_scanned.pdf`);
+  fs.writeFileSync(pdf, makePdf([{ image: { jpeg: scan, pixels: [1000, 1300], at: [0, 0, 612, 792] } }]));
+
+  await openLocalApp(page, app);
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(pdf);
+  await page.getByRole('button', { name: /^Make/ }).click();
+  await finishedRow(page);
+
+  // One page, shown three times over: whole, then each half enlarged.
+  expect(ollama.asked[0]).toBe('pdf in 3 pictures');
+  const told = ollama.pdfText[0];
+  expect(told).toContain('page 1, then its two halves enlarged');
+  // The app's own reader made out the print, small type included, and says how it got it.
+  expect(told).toContain('Text on page 1, read off the scan by machine.');
+  expect(told).toContain('Painting Stormcast Eternals');
+  expect(told).toContain('Step 1: Basecoat the armour with Retributor Armour.');
+  expect(told).toContain('Step 2: Shade the recesses with Reikland Fleshshade.');
+  expect(told).toContain('Tip: thin your paints and let each coat dry.');
 });
 
 test('a local model that turns down every photo still leaves the guide the one it first picked', async ({ page }, testInfo) => {

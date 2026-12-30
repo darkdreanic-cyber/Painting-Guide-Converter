@@ -1,4 +1,7 @@
 // The hosted site: no server of its own, so the browser talks to Gemini directly.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { FIXTURES, SMALL_VIDEO } from './globalSetup';
@@ -11,6 +14,7 @@ import {
   GUIDE,
   jobRows,
   makeGuidesFrom,
+  makePdf,
   NOT_THE_MODEL,
   openHostedSite,
   portsFor,
@@ -44,7 +48,7 @@ test('a video becomes a guide, with its paints put right and its best frames kep
   await expect(paints).toHaveCount(3);
   // Name, range, finish and swatch all come from the catalogue, not from the mistakes in the answer.
   await expect(paints.filter({ hasText: 'Macragge Blue' })).toContainText('Base');
-  await expect(paints.filter({ hasText: 'Macragge Blue' })).toContainText('#0D407F');
+  await expect(paints.filter({ hasText: 'Macragge Blue' })).toContainText('#31437B');
   await expect(paints.filter({ hasText: 'Retributor Armour' })).toContainText('Citadel');
   await expect(paints.filter({ hasText: 'Nuln Oil' })).toContainText('Shade');
 });
@@ -235,6 +239,9 @@ test('a better frame is picked from the video by hand, for a step and for the fi
   const before = await stepPhoto.evaluate((el) => getComputedStyle(el).backgroundImage);
   await expect(page.getByText('4 reference photos')).toBeVisible();
 
+  // Step photos are kept full size: two of 640 pixels side by side, not squeezed to fit.
+  expect(await storedSheetSizes(page)).toEqual(['Step photos|2|640x360|0:05,0:12 at 1280x360']);
+
   // A step's photo: the video is asked for once, opens at the step, and can be nudged.
   await page.getByRole('button', { name: 'Change photo for step 1' }).click();
   const picker = page.getByRole('dialog');
@@ -329,3 +336,143 @@ test('a watched folder has guides made from new videos as they arrive, from whic
   await page.getByRole('button', { name: /Add Videos/ }).first().click();
   await expect(page.getByRole('checkbox', { name: 'Make guides from new files in Tutorials' })).toBeChecked();
 });
+
+test('every guide can be deleted at once, with a backup downloaded first that brings them back', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  await expect(page.getByText(/Your library holds 1 guide,/)).toBeVisible();
+  await page.getByRole('button', { name: 'Delete All Guides' }).click();
+  const confirm = page.getByRole('dialog');
+  await expect(confirm).toContainText('Delete your guide?');
+  await expect(confirm).toContainText('A backup file is downloaded first');
+
+  // Cancelling changes nothing.
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText(/Your library holds 1 guide,/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Delete All Guides' }).click();
+  const downloading = page.waitForEvent('download');
+  await confirm.getByRole('button', { name: 'Delete the Guide' }).click();
+  const backup = await (await downloading).path();
+  await expect(page.getByText('Deleted 1 guide. The backup is in your downloads.')).toBeVisible();
+  await expect(page.getByText(/Your library holds 0 guides,/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete All Guides' })).toBeDisabled();
+
+  // Gone for good, as far as the browser's storage goes.
+  await expect.poll(() => storedImageCount(page)).toBe(0);
+  await page.reload();
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  await expect(page.getByText(/Your library holds 0 guides,/)).toBeVisible();
+
+  // And the backup brings it back, photos and all.
+  await page.locator('input[aria-label="Restore a library backup file"]').setInputFiles(backup);
+  await expect(page.getByText(/Your library holds 1 guide,/)).toBeVisible();
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByText('4 reference photos')).toBeVisible();
+});
+
+const isPicture = ([r, g, b]: Array<number>) => r > 150 && g < 90 && b > 90 && b < 170;
+const isPaper = ([r, g, b]: Array<number>) => r > 230 && g > 230 && b > 230;
+
+test('a PDF guide\'s photos are the pictures on its pages, not the pages themselves', async ({ page, browser }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos'
+      ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) })
+      : answer({ guides: [{ ...GUIDE, finishedModelPages: [{ page: 1, angle: 'Front', caption: 'The finished captain' }, { page: 2, angle: 'Back', caption: 'From behind' }] }] });
+
+  // Page 1 is print with a photograph placed on it; page 2 is print alone.
+  const swatch = await browser.newPage({ viewport: { width: 600, height: 400 } });
+  await swatch.setContent('<body style="margin:0;background:rgb(192,32,128)"></body>');
+  const photograph = await swatch.screenshot({ type: 'jpeg', quality: 90 });
+  await swatch.close();
+  const pdf = path.join(os.tmpdir(), `brushwork_e2e_${ports.site}_pictures.pdf`);
+  fs.writeFileSync(
+    pdf,
+    makePdf([
+      { text: 'Primaris Captain in blue and gold, a painting guide', image: { jpeg: photograph, pixels: [600, 400], at: [156, 300, 300, 200] } },
+      { text: 'Basecoat with Macragge Blue, then shade with Nuln Oil' },
+    ])
+  );
+
+  await openHostedSite(page, ports.site);
+  await makeGuidesFrom(page, pdf);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByText('2 reference photos')).toBeVisible();
+
+  // The first photo is the photograph cut out of page 1: its colour edge to edge, no paper round it.
+  const photos = await storedPhotoColours(page);
+  expect(photos).toHaveLength(2);
+  expect(photos.filter((photo) => photo.colours.every(isPicture))).toHaveLength(1);
+  // Page 2 has no picture of its own, so the page itself stands in, as before.
+  expect(photos.filter((photo) => photo.colours.some(isPaper))).toHaveLength(1);
+});
+
+/** For each photo of the guide in this browser's storage: the colours at its corners and its middle. */
+function storedPhotoColours(page: Page): Promise<Array<{ caption: string; colours: Array<Array<number>> }>> {
+  return page.evaluate(async () => {
+    const images = await new Promise<Array<{ caption: string; dataUrl: string }>>((resolve) => {
+      const open = indexedDB.open('brushwork_codex_library_v1');
+      open.onsuccess = () => {
+        const all = open.result.transaction('records').objectStore('records').getAll();
+        all.onsuccess = () => {
+          const [first] = all.result as Array<{ record?: { guide?: { finishedImages?: Array<{ caption: string; dataUrl: string }> } } }>;
+          open.result.close();
+          resolve(first?.record?.guide?.finishedImages ?? []);
+        };
+      };
+    });
+    return Promise.all(
+      images.map(async ({ caption, dataUrl }) => {
+        const img = new Image();
+        img.src = dataUrl;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0);
+        const at = (x: number, y: number) => Array.from(ctx?.getImageData(Math.round(x), Math.round(y), 1, 1).data ?? []).slice(0, 3);
+        const [w, h] = [canvas.width, canvas.height];
+        return { caption, colours: [at(4, 4), at(w - 5, 4), at(4, h - 5), at(w - 5, h - 5), at(w / 2, h / 2)] };
+      })
+    );
+  });
+}
+
+/** Each sheet of step photos in this browser's storage: how it says it is laid out, and its real size. */
+function storedSheetSizes(page: Page): Promise<Array<string>> {
+  return page.evaluate(async () => {
+    const images = await new Promise<Array<{ caption: string; dataUrl: string }>>((resolve) => {
+      const open = indexedDB.open('brushwork_codex_library_v1');
+      open.onsuccess = () => {
+        const all = open.result.transaction('records').objectStore('records').getAll();
+        all.onsuccess = () => {
+          const [first] = all.result as Array<{ record?: { guide?: { finishedImages?: Array<{ caption: string; dataUrl: string }> } } }>;
+          open.result.close();
+          resolve(first?.record?.guide?.finishedImages ?? []);
+        };
+      };
+    });
+    return Promise.all(
+      images
+        .filter((image) => image.caption.startsWith('Step photos|'))
+        .map(async ({ caption, dataUrl }) => {
+          const img = new Image();
+          img.src = dataUrl;
+          await img.decode();
+          return `${caption} at ${img.naturalWidth}x${img.naturalHeight}`;
+        })
+    );
+  });
+}

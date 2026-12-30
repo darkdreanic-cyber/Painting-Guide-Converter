@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PaintSwatch } from './PaintSwatch';
 import { createPortal, flushSync } from 'react-dom';
 import { ArrowLeft, ArrowRight, ExternalLink, X } from 'lucide-react';
 import type { GuideStep, PaintingGuide } from '../types/paintingGuide';
@@ -220,10 +221,11 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
                     key={name}
                     className="flex items-center gap-4"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="dab dab-in size-20 border-4"
-                      style={{ backgroundColor: paint?.hexColor ?? 'transparent', transitionDelay: `${120 + order * 70}ms` }}
+                    <PaintSwatch
+                      paint={paint ?? { name }}
+                      size="xl"
+                      className="dab-in"
+                      style={{ transitionDelay: `${120 + order * 70}ms` }}
                     />
                     <span className="text-xl font-semibold leading-tight text-slate-900">
                       {name}

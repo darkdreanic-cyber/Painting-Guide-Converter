@@ -49,6 +49,8 @@ export interface GuideLibrary {
   /** Saves an edit or a new guide and returns it as stored. Uploading happens afterwards. */
   save(guide: PaintingGuide): PaintingGuide;
   remove(guideId: string): void;
+  /** Deletes every guide in the open library, here and (once synced) on every device. Returns how many. */
+  removeAll(): number;
   /** The whole library as the text of a library backup. */
   makeBackup(): string;
   /** Adds missing guides and updates older ones; newer guides are left alone. */
@@ -132,6 +134,7 @@ export function createGuideLibrary(deps: Dependencies): GuideLibrary {
     },
     save: (guide) => current().save(guide),
     remove: (guideId) => current().remove(guideId),
+    removeAll: () => current().removeAll(),
     makeBackup: () => current().makeBackup(),
     restore: (backup) => current().restore(backup),
     claim: async () => current().claim(),
@@ -258,6 +261,23 @@ class Session {
     ]);
     void this.requestPass(false);
     return cleaned;
+  }
+
+  removeAll(): number {
+    const held = [...this.records.values()].filter((record) => record.guide);
+    if (held.length === 0) {return 0;}
+    if (!this.usesCloud) {
+      this.changes += 1;
+      for (const record of held) {this.records.delete(record.id);}
+      this.write(() => this.deps.device.drop(this.accountId, held.map((record) => record.id)));
+    } else {
+      // Each is remembered as deleted until the cloud has been told, as a single delete is.
+      const deletedAt = new Date().toISOString();
+      this.change(held.map((record) => ({ id: record.id, guide: null, deletedAt, unsynced: true, revision: record.revision })));
+      void this.requestPass(false);
+    }
+    this.notify();
+    return held.length;
   }
 
   remove(guideId: string) {

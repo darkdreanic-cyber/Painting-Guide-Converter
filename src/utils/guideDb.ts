@@ -1,4 +1,6 @@
 import { isRedoCandidate } from './guideMaker';
+import { colourFamily } from '../paints/colour.ts';
+import { lookOf } from '../paints/look.ts';
 import type {
   ColorFamily,
   FacetItem,
@@ -31,52 +33,31 @@ export function normalizeHexColor(input: string | undefined): string {
   return '#64748B';
 }
 
+/** What each of the colour words stands under in the Paint Index, first match first. */
+const FAMILY_OF: Array<[RegExp, ColorFamily]> = [
+  [/black|white/, 'Black & White'],
+  [/^grey|bone|cream/, 'Neutral / Grey'],
+  [/flesh|khaki|sand|brown|ochre/, 'Brown'],
+  [/orange/, 'Orange'],
+  [/yellow/, 'Yellow'],
+  [/olive|green/, 'Green'],
+  [/turquoise|teal/, 'Cyan'],
+  [/purple|violet/, 'Purple'],
+  [/blue/, 'Blue'],
+  [/red|crimson|pink|magenta/, 'Red'],
+];
+
+/**
+ * The colour family a paint stands under. Worked out the way the eye sees colour
+ * (lightness, strength and hue in CIELAB), so a bone is not an orange and a dark teal
+ * is not a grey.
+ */
 export function classifyColorFamily(hexInput: string, finish?: string): ColorFamily {
   if (finish === 'Metallic') {
     return 'Metallic';
   }
-  const hex = normalizeHexColor(hexInput).slice(1);
-  const r = Number.parseInt(hex.slice(0, 2), 16) / 255;
-  const g = Number.parseInt(hex.slice(2, 4), 16) / 255;
-  const b = Number.parseInt(hex.slice(4, 6), 16) / 255;
-
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const delta = max - min;
-  const lightness = (max + min) / 2;
-  const saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
-
-  if (lightness <= 0.14 || lightness >= 0.9) {
-    return 'Black & White';
-  }
-  if (saturation < 0.14) {
-    return 'Neutral / Grey';
-  }
-
-  let hue = 0;
-  if (delta !== 0) {
-    if (max === r) {
-      hue = ((g - b) / delta) % 6;
-    } else if (max === g) {
-      hue = (b - r) / delta + 2;
-    } else {
-      hue = (r - g) / delta + 4;
-    }
-    hue = Math.round(hue * 60);
-    if (hue < 0) {hue += 360;}
-  }
-
-  // Earthy browns: orange/warm red-yellow with lower lightness or muted saturation
-  if (hue >= 15 && hue <= 48 && (lightness < 0.44 || (lightness < 0.56 && saturation < 0.55))) {
-    return 'Brown';
-  }
-  if (hue < 16 || hue >= 340) {return 'Red';}
-  if (hue < 45) {return 'Orange';}
-  if (hue < 72) {return 'Yellow';}
-  if (hue < 162) {return 'Green';}
-  if (hue < 200) {return 'Cyan';}
-  if (hue < 260) {return 'Blue';}
-  return 'Purple';
+  const words = colourFamily(normalizeHexColor(hexInput).toLowerCase());
+  return FAMILY_OF.find(([word]) => word.test(words))?.[1] ?? 'Neutral / Grey';
 }
 
 export function generateId(prefix: string): string {
@@ -339,7 +320,7 @@ export function filterGuides(
 
     if (colorFamilyFilter) {
       const hasColorFamily = guide.paints.some(
-        (p) => classifyColorFamily(p.hexColor, p.finish) === colorFamilyFilter
+        (p) => classifyColorFamily(lookOf(p).hex, p.finish) === colorFamilyFilter
       );
       if (!hasColorFamily) {return false;}
     }
@@ -489,8 +470,9 @@ export function extractPaintCatalog(guides: Array<PaintingGuide>): Array<PaintCa
           brand: paint.brand,
           range: paint.range,
           finish: paint.finish,
-          hexColor: normalizeHexColor(paint.hexColor),
-          colorFamily: classifyColorFamily(paint.hexColor, paint.finish),
+          // The catalogue's measured colour where it knows the paint, so a paint looks the same in every guide.
+          hexColor: normalizeHexColor(lookOf(paint).hex),
+          colorFamily: classifyColorFamily(lookOf(paint).hex, paint.finish),
           usageCount: 1,
           guideIds: [guide.id],
           factions: guide.faction.name ? [guide.faction.name] : [],

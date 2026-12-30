@@ -121,6 +121,46 @@ test('a deleted guide disappears from other devices and does not come back', asy
   expect(cloud.guidesOf('ann')).toEqual([]);
 });
 
+test('deleting every guide empties this device and the cloud, and a backup brings them back', async () => {
+  const cloud = new MemoryCloud();
+  const phoneBrowser = browser(cloud);
+  const laptop = await browser(cloud).open();
+  laptop.save(guide('a'));
+  laptop.save(guide('b'));
+  laptop.save(guide('c'));
+  await laptop.sync();
+  const phone = await phoneBrowser.open();
+  expect(titles(phone).sort()).toEqual(['a', 'b', 'c']);
+  const backup: unknown = JSON.parse(laptop.makeBackup());
+
+  expect(laptop.removeAll()).toBe(3);
+  expect(titles(laptop)).toEqual([]);
+  await laptop.sync();
+  await phone.sync();
+  expect(titles(phone)).toEqual([]);
+  expect(cloud.guidesOf('ann')).toEqual([]);
+  expect(laptop.getState().unsyncedCount).toBe(0);
+  expect(laptop.removeAll()).toBe(0);
+
+  // Not a one-way door: the backup made beforehand restores them.
+  expect(laptop.restore(backup)).toMatchObject({ added: 3 });
+  await laptop.sync();
+  await phone.sync();
+  expect(titles(phone).sort()).toEqual(['a', 'b', 'c']);
+});
+
+test('deleting every guide without an account clears them from this browser', async () => {
+  const here = browser(new MemoryCloud());
+  const library = await here.open(null);
+  library.save(guide('a'));
+  library.save(guide('b'));
+  expect(library.removeAll()).toBe(2);
+  expect(titles(library)).toEqual([]);
+  // Once it has been written down, they are gone for the next visit too.
+  await library.sync();
+  expect(titles(await here.open(null))).toEqual([]);
+});
+
 test('a deletion made offline is remembered across a reload', async () => {
   const cloud = new MemoryCloud();
   const laptop = browser(cloud);

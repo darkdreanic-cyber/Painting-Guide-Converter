@@ -22,9 +22,21 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **Pick a better frame yourself.** *Pick from Video* on a guide's photos, and
   *Change photo* on any step, open the video so you can scrub to the right
   moment and keep that frame. Videos are not kept, so you choose the file again.
+- **Paints as painted swatches.** The app knows some three thousand paints from
+  eighteen ranges (Citadel, Vallejo, AK, The Army Painter, Pro Acryl, Scale75
+  and more). A paint a guide names is filed under its maker and line, and drawn
+  as a plate of raised tiles in its measured colour: darker in the grooves, a
+  metallic with its shine, a wash pooling. *Similar paints* under a paint lists
+  the closest paints of other makers that do the same job. Sources are credited
+  in [NOTICE.md](NOTICE.md).
+- **Start again.** *Delete All Guides* on the Backups page clears the whole
+  library after asking. A backup file is downloaded first, and *Restore from
+  File* brings the guides back.
 - **PDF guides.** Add painting guides saved as PDFs from the Add Videos page.
-  Each PDF is scanned for every guide inside it (one PDF can hold several), and
-  the pages that show the finished model become that guide's photos.
+  Each PDF is scanned for every guide inside it (one PDF can hold several).
+  Its photos are the photographs placed on the pages that show the finished
+  model, cut out without the text around them; a page with no picture of its
+  own (a scan, say) is used whole.
   Choose single PDFs or a whole folder on this device; PDFs in your Google
   Drive painting folder are found by the same scan as your videos.
 - **Cleaner photos.** Each photo of the finished model is cropped to the
@@ -75,9 +87,10 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **A photo for every step.** A small frame is captured for each step and
   shown beside it, at a moment the model picks out as showing the miniature
   with that step's paint on it (tutorials cut to the palette between steps).
-  Without one, the frame is taken part-way through the step. They are stored as one or
-  two sheets (grids of up to nine frames), so they cost a guide only one or
-  two of the ten images it may keep in the cloud. Up to 18 steps get one.
+  Without one, the frame is taken part-way through the step. They are stored in
+  sheets of four, sharp enough to work from, so they cost a guide only a few
+  of the thirty images it may keep in the cloud. Up to 60 steps get one, which
+  is every step of the longest guide the cloud keeps.
 - **Workbench view.** "Start painting" opens a guide one step at a time: its
   photo, large text, the paints as swatches, and a link to the Drive video at
   that step. Swipe, the arrow keys or the buttons move on; the screen stays
@@ -302,7 +315,11 @@ How it differs from Gemini:
 - Photos are taken clear of the cuts between shots, and the finished model is
   looked for inside the longest shots at the opening and close.
 - PDFs are read too: the browser draws each page and the local model reads
-  them a few at a time, up to 80 pages. AI glare repair needs Gemini.
+  them a few at a time, up to 80 pages. A scanned page, which has no text of
+  its own, first has its text read off it by Tesseract (OCR), which comes with
+  the app: nothing to install, and nothing leaves your computer. The model is
+  also shown a scanned page's two halves enlarged, so small print is legible.
+  AI glare repair needs Gemini.
 - Videos are read one at a time, and every guide made this way carries a note
   saying so.
 

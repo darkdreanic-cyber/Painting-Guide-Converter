@@ -1,15 +1,64 @@
 // Turns pages of a PDF into photos, in the browser. pdf.js is large, so this module is
 // only loaded once a PDF has actually been scanned.
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
+import { getDocument, GlobalWorkerOptions, OPS } from 'pdfjs-dist';
+import type { PDFPageProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { FinishedModelImage, PaintingGuide } from '../types/paintingGuide';
 import { generateId } from '../utils/guideDb';
+import { imagePlacements, pageHalves, photoRegions } from '../utils/pdfImages';
+import type { Matrix, Region } from '../utils/pdfImages';
 import type { PdfGuideDraft } from './pdfExtraction';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
 /** Pages are drawn larger than photos are stored, so cropping to the model keeps detail. */
 const MAX_PAGE_PIXELS = 1600;
+/** A page is drawn larger still when a picture is to be cut out of it, which may be a small part of the page. */
+const PICTURE_PAGE_PIXELS = 3000;
+/** The most photos a guide takes from its pages, before they are judged. */
+const MOST_PAGE_PHOTOS = 8;
+
+/** Draws a page so that its longer side is `pixels` (or as near as the browser allows). */
+async function drawPage(page: PDFPageProxy, pixels: number, mostScale: number): Promise<HTMLCanvasElement> {
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: Math.min(mostScale, pixels / Math.max(base.width, base.height)) });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(viewport.width);
+  canvas.height = Math.round(viewport.height);
+  await page.render({ canvas, viewport }).promise;
+  return canvas;
+}
+
+/** A part of a drawn page as a JPEG, no longer than `pixels` on its longer side. */
+function cut(canvas: HTMLCanvasElement, region: Region, pixels: number, quality: number): string {
+  const scale = Math.min(1, pixels / Math.max(region.width, region.height));
+  const part = document.createElement('canvas');
+  part.width = Math.max(1, Math.round(region.width * scale));
+  part.height = Math.max(1, Math.round(region.height * scale));
+  part.getContext('2d')?.drawImage(canvas, region.x, region.y, region.width, region.height, 0, 0, part.width, part.height);
+  return part.toDataURL('image/jpeg', quality);
+}
+
+const whole = (canvas: HTMLCanvasElement): Region => ({ x: 0, y: 0, width: canvas.width, height: canvas.height });
+
+/**
+ * A page's own pictures: the photographs placed on it, cut out without the text and
+ * margins around them. Empty when it has none worth keeping (or is itself one picture,
+ * as a scanned page is), and the whole page is used instead.
+ */
+async function picturesOnPage(page: PDFPageProxy): Promise<Array<string>> {
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: Math.min(4, PICTURE_PAGE_PIXELS / Math.max(base.width, base.height)) });
+  const list = await page.getOperatorList();
+  const regions = photoRegions(
+    imagePlacements(list.fnArray, list.argsArray, OPS, viewport.transform as Matrix),
+    viewport.width,
+    viewport.height
+  );
+  if (regions.length === 0) {return [];}
+  const canvas = await drawPage(page, PICTURE_PAGE_PIXELS, 4);
+  return regions.map((region) => cut(canvas, region, MAX_PAGE_PIXELS, 0.88));
+}
 
 /** A page as the model on this computer is sent it. */
 export interface DrawnPage {
@@ -17,10 +66,17 @@ export interface DrawnPage {
   text: string;
   /** JPEG, base64, without a data: prefix. */
   jpeg: string;
+  /** For a scanned page: its two halves, enlarged, for reading small print off. */
+  halves?: Array<string>;
 }
 
-/** Pages are drawn this large for reading: enough for small print, light enough to send many. */
-const READING_PAGE_PIXELS = 1280;
+const base64Of = (dataUrl: string) => dataUrl.split(',')[1] ?? '';
+
+/** Pages are drawn this large for reading, and sent no larger than the next: enough for small print, light enough to send many. */
+const DRAWN_PAGE_PIXELS = 2200;
+const READING_PAGE_PIXELS = 1600;
+/** A page with fewer characters of text than this is a picture of a page: a scan. The server reads no more into it either. */
+const SCANNED_PAGE_CHARS = 40;
 
 /**
  * Every page of the PDF as a picture with the text printed on it, for a model that
@@ -42,19 +98,22 @@ export async function drawPdfPages(
         throw error;
       }
       const page = await doc.getPage(number);
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(3, READING_PAGE_PIXELS / Math.max(base.width, base.height)) });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      await page.render({ canvas, viewport }).promise;
+      const canvas = await drawPage(page, DRAWN_PAGE_PIXELS, 4);
       const content = await page.getTextContent().catch(() => null);
       const text = (content?.items ?? [])
         .map((item) => ('str' in item ? `${item.str}${item.hasEOL ? '\n' : ' '}` : ''))
         .join('')
         .replaceAll(/[ \t]+/g, ' ')
         .trim();
-      pages.push({ page: number, text, jpeg: canvas.toDataURL('image/jpeg', 0.8).split(',')[1] ?? '' });
+      pages.push({
+        page: number,
+        text,
+        jpeg: base64Of(cut(canvas, whole(canvas), READING_PAGE_PIXELS, 0.82)),
+        // With no text of its own the page is a scan, and its print has to be read off the picture.
+        ...(text.length < SCANNED_PAGE_CHARS
+          ? { halves: pageHalves(canvas.width, canvas.height).map((half) => base64Of(cut(canvas, half, READING_PAGE_PIXELS, 0.85))) }
+          : null),
+      });
       options.onPage?.(number, count);
     }
     return { pages, pageCount: doc.numPages };
@@ -86,21 +145,17 @@ export async function addPagePhotos(
   try {
     task = getDocument({ data: await pdf.arrayBuffer() });
     const doc = await task.promise;
-    // Several guides can point at the same page, so each page is drawn once.
-    const rendered = new Map<number, string | null>();
+    // Several guides can point at the same page, so each page is worked out once.
+    const rendered = new Map<number, Array<string>>();
 
-    const renderPage = async (pageNumber: number): Promise<string | null> => {
-      if (pageNumber > doc.numPages) {return null;}
+    /** The photos a page gives: its own pictures where it has them, otherwise the page itself. */
+    const photosOf = async (pageNumber: number): Promise<Array<string>> => {
+      if (pageNumber > doc.numPages) {return [];}
       const page = await doc.getPage(pageNumber);
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({
-        scale: Math.min(3, MAX_PAGE_PIXELS / Math.max(base.width, base.height)),
-      });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      await page.render({ canvas, viewport }).promise;
-      return canvas.toDataURL('image/jpeg', 0.85);
+      const own = await picturesOnPage(page).catch(() => []);
+      if (own.length > 0) {return own;}
+      const canvas = await drawPage(page, MAX_PAGE_PIXELS, 3);
+      return [canvas.toDataURL('image/jpeg', 0.85)];
     };
 
     const guides: Array<PaintingGuide> = [];
@@ -110,21 +165,22 @@ export async function addPagePhotos(
       for (const pick of draft.pages) {
         if (signal?.aborted) {break;}
         if (!rendered.has(pick.page)) {
-          rendered.set(pick.page, await renderPage(pick.page).catch(() => null));
+          rendered.set(pick.page, await photosOf(pick.page).catch(() => []));
         }
-        const dataUrl = rendered.get(pick.page);
-        if (!dataUrl) {continue;}
-        images.push({
-          id: generateId(`page_${pick.page}`),
-          dataUrl,
-          caption: pick.caption,
-          angle: pick.angle,
-          timestamp: `p. ${pick.page}`,
-          // The cloud library only accepts the photo sources it already knows.
-          source: 'uploaded',
-        });
+        const photos = rendered.get(pick.page) ?? [];
+        if (photos.length > 0) {made += 1;}
+        for (const dataUrl of photos.slice(0, Math.max(0, MOST_PAGE_PHOTOS - images.length))) {
+          images.push({
+            id: generateId(`page_${pick.page}`),
+            dataUrl,
+            caption: pick.caption,
+            angle: pick.angle,
+            timestamp: `p. ${pick.page}`,
+            // The cloud library only accepts the photo sources it already knows.
+            source: 'uploaded',
+          });
+        }
       }
-      made += images.length;
       guides.push({ ...draft.guide, finishedImages: images });
     }
     return made < wanted

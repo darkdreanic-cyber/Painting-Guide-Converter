@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { PaintSwatch } from '../PaintSwatch';
 import { X } from 'lucide-react';
 import type { PaintingGuide } from '../../types/paintingGuide';
 import { usePresenceOpen } from '../Presence';
@@ -57,11 +58,7 @@ export function PaintsSheet({ guide, onClose }: PaintsSheetProps) {
             );
             return (
               <li key={paint.id} className="flex items-center gap-4 px-5 py-3">
-                <span
-                  className="dab size-12 border-[3px]"
-                  style={{ backgroundColor: paint.hexColor }}
-                  aria-hidden="true"
-                />
+                <PaintSwatch paint={paint} size="lg" />
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900">{paint.name}</p>
                   <p className="text-[13px] text-slate-600">

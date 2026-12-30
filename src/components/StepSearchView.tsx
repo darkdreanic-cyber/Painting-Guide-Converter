@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { lookOf } from '../paints/look';
 import { Search } from 'lucide-react';
 import type { PaintingGuide } from '../types/paintingGuide';
 import { searchSteps } from '../utils/stepSearch';
@@ -69,7 +70,7 @@ export function StepSearchView({ guides, onOpenStep }: StepSearchViewProps) {
         <ul aria-label="Matching steps" className="divide-y divide-slate-200 rounded-md bg-surface stand">
           {hits.map(({ guide, step, index }) => {
             const photo = findStepPhoto(guide, step);
-            const hexByName = new Map(guide.paints.map((p) => [p.name.toLowerCase(), p.hexColor]));
+            const paintByName = new Map(guide.paints.map((p) => [p.name.toLowerCase(), p]));
             return (
               <li key={`${guide.id}:${index}`}>
                 <button
@@ -99,7 +100,7 @@ export function StepSearchView({ guides, onOpenStep }: StepSearchViewProps) {
                             <span
                               aria-hidden="true"
                               className="dab size-5"
-                              style={{ backgroundColor: hexByName.get(name.toLowerCase()) ?? 'transparent' }}
+                              style={{ background: lookOf(paintByName.get(name.toLowerCase()) ?? { name }).fill }}
                             />
                             {name}
                           </span>

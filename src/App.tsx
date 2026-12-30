@@ -650,6 +650,26 @@ export default function App() {
     });
   };
 
+  const requestDeleteAllGuides = () => {
+    const count = guides.length;
+    if (count === 0) {return;}
+    setPendingConfirm({
+      title: count === 1 ? 'Delete your guide?' : `Delete all ${count} guides?`,
+      description: `This removes every painting guide, with its paints, steps and photos, from your guide library${
+        libraryState.usesCloud ? ' on all your devices' : ''
+      }. A backup file is downloaded first: Restore from File brings them back. Your videos and PDFs are not touched.`,
+      details: [`Guides: ${count}`, `Backup file: ${DRIVE_DATABASE_FILENAME}`],
+      confirmLabel: count === 1 ? 'Delete the Guide' : `Delete All ${count} Guides`,
+      destructive: true,
+      onConfirm: () => {
+        handleDownloadBackup();
+        setSelectedGuideId(null);
+        const removed = library.removeAll();
+        showToast('success', `Deleted ${removed} ${removed === 1 ? 'guide' : 'guides'}. The backup is in your downloads.`);
+      },
+    });
+  };
+
   const requestSaveLibraryToDrive = () => {
     if (!token) {
       handleAuthExpired();
@@ -1277,6 +1297,7 @@ export default function App() {
               onSaveToDrive={requestSaveLibraryToDrive}
               onDownloadBackup={handleDownloadBackup}
               onRestoreFromFile={handleRestoreFromFile}
+              onDeleteAll={requestDeleteAllGuides}
             />
           )}
           </Suspense>

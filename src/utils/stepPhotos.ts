@@ -1,6 +1,6 @@
-// A photo for every step. The frames are stored together as one or two "sheets" (a
-// grid of small pictures in a single image), because a guide may only keep a handful
-// of images in the cloud. A sheet is an ordinary guide image whose caption says how it
+// A photo for every step. The frames are stored together in "sheets" (a grid of four
+// pictures in a single image), because a guide keeps a limited number of images in the
+// cloud and each may only be so large. Four to a sheet is what leaves each picture sharp. A sheet is an ordinary guide image whose caption says how it
 // is laid out; nothing new is stored. Shared by the server and the browser.
 import type { FinishedModelImage, GuideStep, PaintingGuide } from '../types/paintingGuide.ts';
 import { generateId, parseTimestampToSeconds } from './guideDb.ts';
@@ -10,11 +10,21 @@ const STEP_FRAME_PREFIX = 'alt_step';
 const SHEET_PREFIX = 'stepsheet';
 const SHEET_MARK = 'Step photos';
 /** How wide each step frame is captured and kept. */
-export const STEP_FRAME_WIDTH = 480;
-export const FRAMES_PER_SHEET = 9;
-const SHEET_COLUMNS = 3;
-/** Two sheets' worth. A guide with more steps gets photos for an even spread of them. */
-export const MAX_STEP_PHOTOS = FRAMES_PER_SHEET * 2;
+export const STEP_FRAME_WIDTH = 640;
+/**
+ * Four to a sheet: 1,280 pixels across, which fits in one stored image without being
+ * squeezed. (Sheets were once nine pictures of 480, which had to be shrunk to fit and
+ * looked it. Those sheets still read: a sheet says how it is laid out.)
+ */
+export const FRAMES_PER_SHEET = 4;
+const SHEET_COLUMNS = 2;
+/** The most sheets a guide keeps. */
+export const MAX_STEP_SHEETS = 15;
+/**
+ * A photo for every step of the longest guide the cloud keeps (sixty steps). A guide
+ * with more steps than this gets photos for an even spread of them.
+ */
+export const MAX_STEP_PHOTOS = FRAMES_PER_SHEET * MAX_STEP_SHEETS;
 
 export interface StepMoment {
   /** The step's own timestamp, as written in the guide: what ties a photo to its step. */

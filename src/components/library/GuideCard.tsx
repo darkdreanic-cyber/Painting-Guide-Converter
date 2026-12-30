@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { lookOf } from '../../paints/look';
 import type { PaintingGuide } from '../../types/paintingGuide';
 import { needsReview } from '../../utils/guideDb';
 import { describeProgress, nextStepNumber } from '../../utils/libraryView';
@@ -46,7 +47,7 @@ function Pots({ guide, max, size = 'size-4' }: { guide: PaintingGuide; max: numb
     <span className="flex items-center gap-1" aria-hidden="true">
       <span className="flex flex-wrap gap-1 overflow-hidden min-w-0 max-h-[1.375rem] p-px">
         {guide.paints.slice(0, max).map((p) => (
-          <span key={p.id} className={`dab ${size}`} style={{ backgroundColor: p.hexColor }} />
+          <span key={p.id} className={`dab ${size}`} style={{ background: lookOf(p).fill }} />
         ))}
       </span>
       {guide.paints.length > max && (
