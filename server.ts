@@ -227,9 +227,11 @@ async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGu
   const readLocally = (model: LocalModel, because: string) => {
     const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
     if (localTurnBusy()) {onProgress?.('Waiting for the local model to finish another video...', 'extract');}
-    return inLocalTurn(() =>
+    return inLocalTurn(async () =>
       extractGuideWithLocalModel({
         model,
+        // Looked up again rather than passed in: it only matters once photos are checked.
+        photoModel: (await getLocalModelStatus()).photoModel,
         filePath,
         source: { ...source, mimeType: videoMimeType(source.mimeType) },
         because,

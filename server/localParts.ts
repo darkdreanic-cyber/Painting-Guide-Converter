@@ -5,6 +5,7 @@
 import { GUIDE_EXTRACTION_SCHEMA } from '../src/services/guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from '../src/services/guideExtraction.ts';
 import { parseTimestampToSeconds } from '../src/utils/guideDb.ts';
+import { editDistance } from '../src/utils/paintCatalog.ts';
 import type { SpokenLine } from './transcript.ts';
 import { settledMoments } from './videoShots.ts';
 
@@ -19,11 +20,18 @@ const { properties } = GUIDE_EXTRACTION_SCHEMA;
 export const PART_SCHEMA = {
   type: 'object',
   properties: {
+    // First, so that it is written first: what is read off the screen then informs the rest.
+    onScreenText: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'Every piece of writing that can be read in these frames, exactly as written and each once: captions, paint names, labels on pots, lists, titles. Empty when there is none.',
+    },
     paints: properties.paints,
     steps: properties.steps,
     finishedModelShowcase: properties.finishedModelShowcase,
   },
-  required: ['paints', 'steps', 'finishedModelShowcase'],
+  required: ['onScreenText', 'paints', 'steps', 'finishedModelShowcase'],
 };
 
 /** What the request that looks for the finished model is asked for. */
@@ -67,7 +75,10 @@ export const IDENTITY_SCHEMA = {
   required: ['title', 'instructor', 'model', 'faction', 'metadata', 'tags'],
 };
 
-export type PartAnswer = Pick<GeneratedGuideJson, 'paints' | 'steps' | 'finishedModelShowcase'>;
+export type PartAnswer = Pick<GeneratedGuideJson, 'paints' | 'steps' | 'finishedModelShowcase'> & {
+  /** Writing read off the frames, as the model gave it. */
+  onScreenText?: unknown;
+};
 
 /** The most parts a video is read in: beyond this each part simply covers longer. */
 const MOST_PARTS = 10;
@@ -104,6 +115,66 @@ const sameWords = (a: string | undefined, b: string | undefined) =>
 const samePaints = (a: Array<string> | undefined, b: Array<string> | undefined) =>
   (a ?? []).length > 0 &&
   (a ?? []).map((n) => n.toLowerCase()).sort().join('|') === (b ?? []).map((n) => n.toLowerCase()).sort().join('|');
+
+/** The writing read off the screen in every part, each piece once, in the order it appeared. */
+export function screenText(parts: Array<PartAnswer>): Array<string> {
+  const seen = new Set<string>();
+  const texts: Array<string> = [];
+  for (const part of parts) {
+    for (const piece of Array.isArray(part.onScreenText) ? part.onScreenText : []) {
+      const text = typeof piece === 'string' ? piece.replaceAll(/\s+/g, ' ').trim().slice(0, 120) : '';
+      if (text.length < 2 || seen.has(text.toLowerCase())) {continue;}
+      seen.add(text.toLowerCase());
+      texts.push(text);
+    }
+  }
+  return texts.slice(0, 80);
+}
+
+const lettersOf = (text: string) => text.toLowerCase().replaceAll(/[^a-z0-9]+/g, '');
+
+/** "MACRAGGE BLUE" as it would be written in a list of paints. */
+const asName = (text: string) =>
+  text === text.toUpperCase() ? text.toLowerCase().replaceAll(/\b[a-z]/g, (letter) => letter.toUpperCase()) : text;
+
+/**
+ * The names that could be paints among the writing read off the screen: each line, and
+ * each piece of a line set off by punctuation ("Base: Macragge Blue, 2:1 with water").
+ */
+function namesOnScreen(texts: Array<string>): Array<string> {
+  return texts
+    .flatMap((text) => [text, ...text.split(/\s*[,;:|/+&•·()]\s*|\s+-\s+|\s+and\s+|\s+with\s+/i)])
+    .flatMap((piece) => {
+      const name = piece.trim();
+      return name.length >= 5 && name.length <= 40 && /[a-z]/i.test(name) && !/^\d/.test(name) ? [name] : [];
+    });
+}
+
+/**
+ * A paint name respelled the way the screen spells it, when the screen shows exactly one
+ * name that is nearly it. A transcript writes "Baelor Brown" and "Vallejo Bone Wight";
+ * the caption has it right, for any maker's paint.
+ */
+export function spelledAsOnScreen(name: string, texts: Array<string>): string {
+  const key = lettersOf(name);
+  if (key.length < 6) {return name;}
+  const limit = key.length <= 14 ? 2 : 3;
+  let best: string | undefined;
+  let bestDistance = limit + 1;
+  let tied = false;
+  for (const candidate of namesOnScreen(texts)) {
+    const distance = editDistance(key, lettersOf(candidate), limit);
+    if (distance < bestDistance) {
+      best = candidate;
+      bestDistance = distance;
+      tied = false;
+    } else if (distance === bestDistance && distance <= limit && lettersOf(candidate) !== lettersOf(best ?? '')) {
+      tied = true;
+    }
+  }
+  // Already as on screen but for case and spacing: leave the writer's own form.
+  return best && !tied && bestDistance > 0 ? asName(best) : name;
+}
 
 type DraftStep = NonNullable<PartAnswer['steps']>[number];
 
@@ -160,9 +231,21 @@ export function joinParts(
 ): PartAnswer {
   const steps = withoutRepeats(parts.flatMap((part) => (Array.isArray(part.steps) ? part.steps : [])));
   const moments = parts.map((part) => (Array.isArray(part.finishedModelShowcase) ? part.finishedModelShowcase : []));
+  const onScreen = screenText(parts);
+  const asOnScreen = (name: unknown) => (typeof name === 'string' ? spelledAsOnScreen(name, onScreen) : '');
   return {
-    paints: parts.flatMap((part) => (Array.isArray(part.paints) ? part.paints : [])),
-    steps,
+    onScreenText: onScreen,
+    paints: parts
+      .flatMap((part) => (Array.isArray(part.paints) ? part.paints : []))
+      .map((paint) => {
+        const name = asOnScreen(paint.name);
+        // A name put right from the screen was, in the end, read off the screen.
+        return name === paint.name ? paint : { ...paint, name, evidence: 'on-screen' };
+      }),
+    steps: steps.map((step) => ({
+      ...step,
+      paintsUsed: Array.isArray(step.paintsUsed) ? step.paintsUsed.map(asOnScreen) : step.paintsUsed,
+    })),
     // The finished model is shown at the end, and often once at the very start:
     // those parts' moments first, so they are the ones kept if there are too many.
     finishedModelShowcase: [
@@ -177,11 +260,12 @@ export function joinParts(
 /** The extra instruction a part is read under. */
 export function partBrief(index: number, total: number, range: PartRange, clock: (seconds: number) => string): string {
   return `This is part ${index + 1} of ${total} of the video, from ${clock(range.start)} to ${clock(range.end)}. Report only what is done in this part.
+Begin by reading the frames: onScreenText is every caption, paint name, pot label or list you can read in them, exactly as written. A name read there is spelled right, which a transcript's is not: use the on-screen spelling for that paint, and give its evidence as "on-screen" or "label".
 Write every step in full. Say which paint or mix and the ratio if one is given, which brush or tool, exactly where on the model it goes, how it is put on, how many coats, and what it should look like when it is right. One action per step: do not fold several into one, and do not shorten.
 All of that belongs in the instruction. instructorTip is for one thing only: the single most useful warning or reason the instructor gives for this step, in one short sentence. Leave it out when there is none.
 ${index > 0 ? 'A step that was already under way when this part began is written down already: carry on from the first new action.' : ''}
 finishedModelShowcase: only the times of frames in this part that show the whole model fully painted. In most parts there are none: then leave the list empty.
-Give only paints, steps and finishedModelShowcase. The title, instructor, model and faction are settled separately.`;
+Give only onScreenText, paints, steps and finishedModelShowcase. The title, instructor, model and faction are settled separately.`;
 }
 
 /** The longest an instructor's tip is let run. */

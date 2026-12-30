@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { GUIDE_EXTRACTION_SCHEMA } from '../src/services/guideExtraction.ts';
+import { stepFrameImage } from '../src/utils/stepPhotos.ts';
 import { LOCAL_MODEL_TAG } from '../src/utils/guideMaker.ts';
 import {
   extractGuideWithLocalModel,
@@ -15,6 +16,7 @@ import {
   frameTimes,
   localSystemInstruction,
   canPoint,
+  checkStepFrames,
   locateModelsLocally,
   videoVocabulary,
   planFrames,
@@ -22,7 +24,7 @@ import {
   sampleFrames,
 } from './localExtraction.ts';
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
-import { isUnnamed, joinParts, linesWithin, partCount, partRanges, settleIdentity, shortTip, showcaseTimes, withoutRepeats } from './localParts.ts';
+import { isUnnamed, joinParts, linesWithin, partCount, partRanges, screenText, settleIdentity, shortTip, showcaseTimes, spelledAsOnScreen, withoutRepeats } from './localParts.ts';
 import { awayFromCuts, cutsNear, detectCuts, settledMoments, shotsWithin } from './videoShots.ts';
 import { downloadFile, parseSrt, readEmbeddedSubtitles, resetTranscriber, transcribeVideo, transcriptText, whisperPrompt } from './transcript.ts';
 
@@ -721,7 +723,7 @@ test('a longer video is read part by part, each written in full, then what was p
         return JSON.stringify({ title: 'Intercessor in blue', instructor: 'Duncan', model: { name: 'Intercessor' }, faction: { name: 'Ultramarines' }, metadata: {}, tags: [] });
       }
       // The look for the finished model, among frames from the opening and the close.
-      if (!('steps' in asked)) {
+      if ('finishedModelShowcase' in asked && !('steps' in asked)) {
         return JSON.stringify({ finishedModelShowcase: [{ timestamp: '9:57', angle: 'Back', caption: 'Cloak' }, { timestamp: '9:45', angle: 'Front', caption: 'Whole model' }] });
       }
       // The second part comes back garbled the first time it is asked for.
@@ -802,7 +804,7 @@ test('a part that cannot be read is left out with a note, and asking to be quick
       const asked = (chat.format as { properties: object }).properties;
       if ('title' in asked) {return JSON.stringify({ ...GUIDE, steps: undefined });}
       // The look for the finished model fails too: the guide is made regardless.
-      if (!('steps' in asked)) {return { status: 500, error: 'boom' };}
+      if ('finishedModelShowcase' in asked && !('steps' in asked)) {return { status: 500, error: 'boom' };}
       // The first part is garbled both times.
       if (n <= 2) {return 'not json';}
       return JSON.stringify({ paints: [], steps: [{ title: `Step from request ${n}`, section: 'x', timestamp: n === 3 ? '4:00' : '8:00', instruction: 'x', paintsUsed: [] }], finishedModelShowcase: [] });
@@ -992,4 +994,58 @@ test('cuts are found in a real video in a moment', { skip: !hasFfmpeg, timeout: 
   assert.ok(Math.abs(near[0] - 8) < 0.25, `found at ${near[0]}`);
   assert.deepEqual(await cutsNear(noKeyframes, 4), [], 'and none where there is none');
   assert.deepEqual(await detectCuts(path.join(dir, 'no-such-video.mp4')), [], 'a video that cannot be read simply has no known cuts');
+});
+
+test('writing read off the screen is gathered once, and paint names are respelled the way the screen has them', () => {
+  const texts = screenText([
+    { onScreenText: ['BASE: MACRAGGE BLUE', '  Step 1 -  Basecoat ', 7, ''] },
+    { onScreenText: ['base: macragge blue', 'Vallejo Bonewhite, thinned 2:1 with water', 'Stormcast Eternals'] },
+    { onScreenText: 'not a list' },
+  ]);
+  assert.deepEqual(texts, ['BASE: MACRAGGE BLUE', 'Step 1 - Basecoat', 'Vallejo Bonewhite, thinned 2:1 with water', 'Stormcast Eternals']);
+
+  // A transcript's spelling is put right from the caption, for any maker's paint.
+  assert.equal(spelledAsOnScreen('Vallejo Bonewite', texts), 'Vallejo Bonewhite');
+  assert.equal(spelledAsOnScreen('Macrag Blue', texts), 'Macragge Blue', 'and a caption in capitals is written as a name');
+  // Already as on screen, nothing like anything on screen, or too short to tell: left alone.
+  assert.equal(spelledAsOnScreen('macragge blue', texts), 'macragge blue');
+  assert.equal(spelledAsOnScreen('Nuln Oil', texts), 'Nuln Oil');
+  assert.equal(spelledAsOnScreen('Blue', texts), 'Blue');
+
+  const joined = joinParts([
+    {
+      onScreenText: ['Vallejo Bonewhite'],
+      paints: [{ name: 'Vallejo Bonewite', brand: 'Vallejo' }, { name: 'Nuln Oil', brand: 'Citadel' }],
+      steps: [{ title: 'Bone', section: 'Skulls', timestamp: '0:30', instruction: 'Basecoat.', paintsUsed: ['Vallejo Bonewite'] }],
+      finishedModelShowcase: [],
+    },
+  ]);
+  assert.deepEqual(joined.paints?.[0], { name: 'Vallejo Bonewhite', brand: 'Vallejo', evidence: 'on-screen' });
+  assert.deepEqual(joined.paints?.[1], { name: 'Nuln Oil', brand: 'Citadel' });
+  assert.deepEqual(joined.steps?.[0].paintsUsed, ['Vallejo Bonewhite']);
+});
+
+const frame = (timestamp: string) => stepFrameImage(timestamp, 'data:image/jpeg;base64,AAAA');
+
+test('a step photo that does not show the miniature is swapped for a nearby frame that does, or left out', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
+  // Each frame it is shown in turn: the palette, then a miniature; a paint pot three times over; a miniature.
+  const verdicts = ['palette or paint', 'miniature', 'paint pot', 'paint pot', 'title or text', 'something else', 'miniature'];
+  const ollama = await fakeOllama({ answer: () => JSON.stringify({ shows: verdicts.shift() ?? 'miniature' }) });
+  const finished = { id: 'frame_1', dataUrl: 'data:image/jpeg;base64,BBBB', caption: 'Front', source: 'video-frame' as const };
+  try {
+    const kept = await checkStepFrames(
+      [finished, frame('0:05'), frame('0:15'), frame('0:25')],
+      [{ timestamp: '0:05' }, { timestamp: '0:15' }, { timestamp: '0:25' }],
+      { model: { name: 'qwen3-vl:8b-instruct', thinks: false }, filePath: clip, duration: 40, baseUrl: ollama.url }
+    );
+    // The finished photo is not this check's business. The first step got a nearby frame,
+    // the second had nothing better and goes without, the third was fine as it was.
+    assert.deepEqual(kept.map((image) => image.timestamp ?? image.caption), ['Front', '0:05', '0:25']);
+    assert.notEqual(kept[1].dataUrl, 'data:image/jpeg;base64,AAAA', 'a different frame, from a few seconds away');
+    assert.ok(kept[1].dataUrl.length > 1000);
+    assert.equal(kept[2].dataUrl, 'data:image/jpeg;base64,AAAA');
+    assert.equal(ollama.chats.length, 7);
+  } finally {
+    await ollama.close();
+  }
 });
