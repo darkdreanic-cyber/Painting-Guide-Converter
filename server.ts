@@ -46,6 +46,7 @@ import { extractGuideWithLocalModel, locateModelsLocally } from './server/localE
 import { scanPdfPagesLocally } from './server/localPdf.ts';
 import { ASK_SCHEMA, ASK_SYSTEM } from './src/services/askLibrary.ts';
 import { askGeminiJson } from './src/services/smallAsk.ts';
+import { SHELF_MESSAGE, SHELF_SCHEMA, SHELF_SYSTEM } from './src/services/shelfPhoto.ts';
 import type { PdfPage } from './server/localPdf.ts';
 import { askLocalModel, findLocalModel } from './server/localModel.ts';
 import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
@@ -847,6 +848,59 @@ async function startServer() {
       }
     })
   );
+
+  // A photo of the paint shelf: the labels are read, by the local model that looks at photos when there is one.
+  app.post('/api/read-paint-shelf', photoJson, asyncHandler(async (req, res) => {
+    const photo = asPhotoInput((req.body as { photo?: unknown } | null)?.photo);
+    if (!photo) {
+      res.status(400).json({ error: 'No photo was sent.' });
+      return;
+    }
+    const abort = new AbortController();
+    res.on('close', () => {
+      if (!res.writableEnded) {abort.abort();}
+    });
+    const status = LOCAL_MODEL_MODE === 'off' ? null : await getLocalModelStatus();
+    const local = status ? photoJudge(status) : null;
+    try {
+      if (local) {
+        try {
+          const answer = await inLocalTurn(() =>
+            askLocalModel({
+              model: local,
+              messages: [{ role: 'system', content: SHELF_SYSTEM }, { role: 'user', content: SHELF_MESSAGE, images: [photo.data] }],
+              schema: SHELF_SCHEMA,
+              contextTokens: 12_288,
+              answerTokens: 3000,
+              signal: abort.signal,
+            })
+          );
+          res.json({ read: JSON.parse(answer) as unknown, by: local.name });
+          return;
+        } catch (error) {
+          if (abort.signal.aborted || !process.env.GEMINI_API_KEY) {throw error;}
+          // The local model could not read it: Gemini is asked instead.
+        }
+      }
+      if (!process.env.GEMINI_API_KEY) {
+        res.status(500).json({ error: 'There is no model to read the photo with: add a Gemini key, or install a local model.' });
+        return;
+      }
+      const read = await askGeminiJson({
+        ai: createGeminiClient(),
+        model: activeModel,
+        whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+        system: SHELF_SYSTEM,
+        parts: [{ type: 'image', mime_type: photo.mimeType, data: photo.data }, { type: 'text', text: SHELF_MESSAGE }],
+        schema: SHELF_SCHEMA,
+        signal: abort.signal,
+      });
+      res.json({ read, by: 'Gemini' });
+    } catch (error) {
+      if (abort.signal.aborted || isAbortError(error)) {return;}
+      res.status(500).json(failureBody(error, 'The photo could not be read.'));
+    }
+  }));
 
   // A PDF's pages, drawn by the browser, read by the model on this computer.
   app.post(

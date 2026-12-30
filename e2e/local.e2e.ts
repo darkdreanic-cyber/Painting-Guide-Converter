@@ -282,3 +282,36 @@ test('in the local app a question about the guides is answered by the model on t
   expect(ollama.asked).toContain('question: How is the armour basecoated?');
   expect(gemini.asked).toHaveLength(guidesAsked);
 });
+
+test('owned paints are read off a photo of the shelf, and confirmed before they are added', async ({ page, browser }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  const app = await startLocalApp(ports, { ollama: true });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+
+  const shot = await browser.newPage({ viewport: { width: 400, height: 300 } });
+  await shot.setContent('<body style="background:#345">A shelf of paints</body>');
+  const photo = path.join(os.tmpdir(), `brushwork_e2e_${ports.app}_shelf.jpg`);
+  fs.writeFileSync(photo, await shot.screenshot({ type: 'jpeg' }));
+  await shot.close();
+
+  await page.getByRole('button', { name: /Paint Index/ }).first().click();
+  const mine = page.getByRole('region', { name: 'My paints' });
+  await mine.locator('input[aria-label="Photo of your paints"]').setInputFiles(photo);
+  const read = mine.getByRole('group', { name: 'Paints read from the photo' });
+  await expect(read).toContainText('3 paints read by qwen3-vl:8b-instruct');
+  // Two read cleanly are ticked; the misread label is offered as a guess, unticked; the glue is no paint.
+  await expect(read.getByRole('checkbox', { name: 'Add Macragge Blue (Citadel Colour)' })).toBeChecked();
+  await expect(read.getByRole('checkbox', { name: 'Add Bone White (Vallejo Game Color)' })).toBeChecked();
+  await expect(read.getByRole('checkbox', { name: 'Add Leadbelcher (Citadel Colour)' })).not.toBeChecked();
+  await expect(read).toContainText('Label read as “Leadbelchr”: is this it?');
+  await expect(read).toContainText('Not in the paint library: Wonder Glue.');
+  await read.getByRole('checkbox', { name: 'Add Leadbelcher (Citadel Colour)' }).check();
+  await read.getByRole('button', { name: 'Add 3 to my paints' }).click();
+  await expect(mine).toContainText('3 owned');
+  expect(ollama.asked).toContain('shelf photo');
+  expect(gemini.asked).toHaveLength(0);
+});

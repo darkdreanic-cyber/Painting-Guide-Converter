@@ -280,6 +280,13 @@ export async function fakeOllama(
         res.write(`${JSON.stringify({ message: { content: JSON.stringify({ answer: 'Two thin coats of Macragge Blue [1].', used: [1] }) } })}\n`);
         return res.end(`${JSON.stringify({ done: true })}\n`);
       }
+      // A photo of a shelf of paints, to have its labels read.
+      if (body.messages?.[0].content.startsWith('You read the labels of hobby paint pots')) {
+        asked.push('shelf photo');
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+        res.write(`${JSON.stringify({ message: { content: JSON.stringify({ paints: [{ name: 'Macragge Blue', brand: 'Citadel' }, { name: 'Bone White', brand: 'Vallejo Game Color' }, { name: 'Leadbelchr', brand: '' }, { name: 'Wonder Glue', brand: '' }] }) } })}\n`);
+        return res.end(`${JSON.stringify({ done: true })}\n`);
+      }
       const reply = judging
         ? judge()
         : sorting

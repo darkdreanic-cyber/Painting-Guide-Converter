@@ -5,6 +5,7 @@ import { PaintStandIns } from './PaintStandIns';
 import { rangeOf } from '../paints/data/index';
 import { ownedKeyOf, searchCatalogue } from '../paints/swap';
 import { useOwnedPaints } from '../hooks/useOwnedPaints';
+import { ShelfPhotoReader } from './ShelfPhotoReader';
 import { Check, ClipboardList, Copy, Palette, Search } from 'lucide-react';
 import type {
   ColorFamily,
@@ -63,7 +64,7 @@ export function PaintIndexView({
   const [familyFilter, setFamilyFilter] = useState<ColorFamily | ''>('');
 
   const [ownedFilter, setOwnedFilter] = useState<'' | 'owned' | 'missing'>('');
-  const { owned, toggle: toggleOwned } = useOwnedPaints();
+  const { owned, toggle: toggleOwned, setMany: setManyOwned } = useOwnedPaints();
   const [shelfSearch, setShelfSearch] = useState('');
   const shelfFound = useMemo(() => searchCatalogue(shelfSearch, 30), [shelfSearch]);
   const [planOpen, setPlanOpen] = useState(false);
@@ -241,6 +242,7 @@ export function PaintIndexView({
           Tick what is on your shelf, from any maker. Guides then show how much of them you already have, and what you own
           that will do in place of a paint you lack.
         </p>
+        <ShelfPhotoReader owned={owned} onAdd={(keys) => setManyOwned(keys, true)} />
         <label htmlFor="shelf-search" className="mt-3 block text-xs font-medium text-slate-600">
           Find a paint to add
         </label>
