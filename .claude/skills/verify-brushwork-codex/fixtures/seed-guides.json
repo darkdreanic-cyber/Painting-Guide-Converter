@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "1.0.0",
+  "updatedAt": "2025-01-03T12:00:00.000Z",
+  "guides": [
+    {
+      "id": "seed_ultramarine",
+      "title": "Verify Ultramarine Armour",
+      "instructor": "Alex Example",
+      "sourceVideo": {
+        "fileName": "seed_ultramarine.mp4"
+      },
+      "model": {
+        "name": "Primaris Intercessor",
+        "unitType": "Infantry",
+        "scale": "28mm",
+        "gameSystem": "Warhammer 40,000"
+      },
+      "faction": {
+        "name": "Ultramarines",
+        "subfaction": "2nd Company",
+        "colorSchemeSummary": "Cobalt armour with gold trim"
+      },
+      "metadata": {
+        "difficulty": "Beginner",
+        "estimatedTimeMinutes": 60,
+        "primer": "Chaos Black",
+        "brushesAndTools": [
+          "Size 1 Sable"
+        ],
+        "techniques": [
+          "Recess Shading"
+        ]
+      },
+      "paints": [
+        {
+          "id": "p1",
+          "name": "Macragge Blue",
+          "brand": "Citadel",
+          "range": "Base",
+          "finish": "Matte",
+          "hexColor": "#0F3D7C",
+          "areaApplied": "Armour panels",
+          "alternatives": []
+        },
+        {
+          "id": "p2",
+          "name": "Nuln Oil",
+          "brand": "Citadel",
+          "range": "Shade",
+          "finish": "Wash / Shade",
+          "hexColor": "#14100E",
+          "areaApplied": "Recesses",
+          "alternatives": []
+        },
+        {
+          "id": "p3",
+          "name": "Retributor Armour",
+          "brand": "Citadel",
+          "range": "Base",
+          "finish": "Metallic",
+          "hexColor": "#C39E5A",
+          "areaApplied": "Trim",
+          "alternatives": []
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": 1,
+          "section": "Armour",
+          "title": "Basecoat the armour",
+          "timestamp": "01:15",
+          "instruction": "Apply two thin coats over the black primer.",
+          "paintsUsed": [
+            "Macragge Blue"
+          ],
+          "technique": "Basecoating",
+          "thinningRatio": "1:1 water"
+        },
+        {
+          "stepNumber": 2,
+          "section": "Armour",
+          "title": "Shade the recesses",
+          "timestamp": "04:30",
+          "instruction": "Run the wash into the panel lines.",
+          "paintsUsed": [
+            "Nuln Oil"
+          ],
+          "technique": "Recess Shading",
+          "instructorTip": "Wick away any pooling."
+        },
+        {
+          "stepNumber": 3,
+          "section": "Metallics",
+          "title": "Pick out the trim",
+          "timestamp": "07:00",
+          "instruction": "Paint the shoulder trim.",
+          "paintsUsed": [
+            "Retributor Armour"
+          ]
+        }
+      ],
+      "finishedImages": [],
+      "tags": [
+        "power-armour"
+      ],
+      "createdAt": "2025-01-03T12:00:00.000Z",
+      "updatedAt": "2025-01-03T12:00:00.000Z"
+    },
+    {
+      "id": "seed_deathguard",
+      "title": "Verify Death Guard Rust",
+      "instructor": "Sam Sample",
+      "sourceVideo": {
+        "fileName": "seed_deathguard.mp4"
+      },
+      "model": {
+        "name": "Plague Marine",
+        "unitType": "Infantry",
+        "scale": "28mm",
+        "gameSystem": "Warhammer 40,000"
+      },
+      "faction": {
+        "name": "Death Guard",
+        "subfaction": "",
+        "colorSchemeSummary": "Pallid green with heavy rust"
+      },
+      "metadata": {
+        "difficulty": "Advanced",
+        "estimatedTimeMinutes": 120,
+        "primer": "Chaos Black",
+        "brushesAndTools": [
+          "Size 1 Sable"
+        ],
+        "techniques": [
+          "Sponge Weathering"
+        ]
+      },
+      "paints": [
+        {
+          "id": "p4",
+          "name": "Death Guard Green",
+          "brand": "Citadel",
+          "range": "Base",
+          "finish": "Matte",
+          "hexColor": "#6D774D",
+          "areaApplied": "Armour panels",
+          "alternatives": []
+        },
+        {
+          "id": "p5",
+          "name": "Nuln Oil",
+          "brand": "Citadel",
+          "range": "Shade",
+          "finish": "Wash / Shade",
+          "hexColor": "#14100E",
+          "areaApplied": "Recesses",
+          "alternatives": []
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": 1,
+          "section": "Armour",
+          "title": "Basecoat the green",
+          "timestamp": "02:00",
+          "instruction": "Cover all armour panels.",
+          "paintsUsed": [
+            "Death Guard Green"
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "section": "Weathering",
+          "title": "Stipple the rust",
+          "timestamp": "09:45",
+          "instruction": "Stipple with a torn sponge.",
+          "paintsUsed": [
+            "Nuln Oil"
+          ],
+          "technique": "Sponge Weathering"
+        }
+      ],
+      "finishedImages": [],
+      "tags": [
+        "grimdark"
+      ],
+      "createdAt": "2025-01-02T12:00:00.000Z",
+      "updatedAt": "2025-01-02T12:00:00.000Z"
+    },
+    {
+      "id": "seed_stormcast",
+      "title": "Verify Stormcast Gold",
+      "instructor": "Alex Example",
+      "sourceVideo": {
+        "fileName": "seed_stormcast.mp4"
+      },
+      "model": {
+        "name": "Liberator",
+        "unitType": "Infantry",
+        "scale": "28mm",
+        "gameSystem": "Age of Sigmar"
+      },
+      "faction": {
+        "name": "Stormcast Eternals",
+        "subfaction": "",
+        "colorSchemeSummary": "Bright gold with blue cloth"
+      },
+      "metadata": {
+        "difficulty": "Intermediate",
+        "estimatedTimeMinutes": 90,
+        "primer": "Chaos Black",
+        "brushesAndTools": [
+          "Size 1 Sable"
+        ],
+        "techniques": [
+          "Drybrushing"
+        ]
+      },
+      "paints": [
+        {
+          "id": "p6",
+          "name": "Bright Gold",
+          "brand": "Vallejo",
+          "range": "Model Color",
+          "finish": "Metallic",
+          "hexColor": "#B08D3C",
+          "areaApplied": "Armour plates",
+          "alternatives": []
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": 1,
+          "section": "Metallics",
+          "title": "Basecoat the gold",
+          "timestamp": "00:50",
+          "instruction": "Cover the armour plates.",
+          "paintsUsed": [
+            "Bright Gold"
+          ]
+        }
+      ],
+      "finishedImages": [],
+      "tags": [
+        "heroic"
+      ],
+      "createdAt": "2025-01-01T12:00:00.000Z",
+      "updatedAt": "2025-01-01T12:00:00.000Z"
+    }
+  ]
+}
