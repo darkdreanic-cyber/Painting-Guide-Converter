@@ -16,7 +16,6 @@ interface GeminiKeyDialogProps {
 export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
   const [apiKey, setApiKey] = useState(getStoredGeminiKey);
   const [model, setModel] = useState(getStoredGeminiModel);
-
   const open = usePresenceOpen();
 
   useEffect(() => {

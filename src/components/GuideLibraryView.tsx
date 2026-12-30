@@ -83,7 +83,6 @@ export function GuideLibraryView({
 
   return (
     <div className="space-y-6">
-      {/* Summary Strip */}
       <div className="bg-slate-200 border border-slate-200 rounded-lg overflow-hidden grid grid-cols-2 lg:grid-cols-4 gap-px">
         <div className="bg-surface px-5 py-4">
           <p className="text-xs text-slate-500">Saved Guides</p>
@@ -111,13 +110,11 @@ export function GuideLibraryView({
         </div>
       </div>
 
-      {/* Multi-Facet Search Panel */}
       <section
         aria-label="Search and filter painting guides"
         className="bg-surface border border-slate-200 rounded-lg p-5 space-y-4"
       >
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          {/* Free-text search */}
           <div className="md:col-span-5">
             <label
               htmlFor="search-all-input"
@@ -141,7 +138,6 @@ export function GuideLibraryView({
             </div>
           </div>
 
-          {/* Model search */}
           <div className="md:col-span-3">
             <label
               htmlFor="filter-model-input"
@@ -165,7 +161,6 @@ export function GuideLibraryView({
             </datalist>
           </div>
 
-          {/* Paint colour search */}
           <div className="md:col-span-4">
             <label
               htmlFor="filter-paint-input"
@@ -343,7 +338,6 @@ export function GuideLibraryView({
         </div>
       </section>
 
-      {/* Results List / Empty States */}
       {totalGuideCount === 0 ? (
         <div className="bg-surface border border-slate-200 rounded-lg px-6 py-14 text-center">
           <div className="w-11 h-11 rounded-lg bg-slate-100 text-slate-600 mx-auto flex items-center justify-center">
@@ -408,7 +402,6 @@ export function GuideLibraryView({
               >
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                   <div className="flex flex-col sm:flex-row items-start gap-4 min-w-0 flex-1">
-                    {/* Finished Model Thumbnail */}
                     <button
                       type="button"
                       onClick={() => onOpenGuide(guide)}
@@ -488,7 +481,6 @@ export function GuideLibraryView({
                           : ''}
                       </p>
 
-                      {/* Paint Swatch Ledger Preview */}
                       <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
                         <div
                           className="flex items-center gap-1"

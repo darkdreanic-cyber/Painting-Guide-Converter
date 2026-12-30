@@ -518,13 +518,10 @@ export function GuideEditorModal({
             </div>
           </section>
 
-          {/* Section 2: Paint Colours */}
           <PaintsSection draft={draft} setDraft={setDraft} errors={errors} />
 
-          {/* Section 3: Instructor Steps */}
           <StepsSection draft={draft} setDraft={setDraft} errors={errors} />
 
-          {/* Section 4: Finished Model Photos */}
           <PhotosSection
             draft={draft}
             setDraft={setDraft}
