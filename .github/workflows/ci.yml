@@ -42,7 +42,7 @@ jobs:
       # comes with about 80 packages, and the mirror is sometimes slow: retry, and allow time.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 ffmpeg
         timeout-minutes: 20
-      - run: npx playwright install --with-deps chromium
+      # The tests drive the Google Chrome that comes with the runner (see playwright.config.ts).
       - run: bun run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

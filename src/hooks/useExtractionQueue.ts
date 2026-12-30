@@ -18,7 +18,7 @@ import { GeminiRateLimitError, RATE_LIMIT_NOTICE } from '../services/geminiRetry
 import { generateId } from '../utils/guideDb';
 import { originOf, reopen } from '../utils/fileOrigins';
 import { finishedPhotos } from '../utils/stepPhotos';
-import { forgetJobs, holdSession, loadSavedJobs, saveJobs } from '../utils/savedQueue';
+import { forgetJobs, holdSession, loadOrigin, loadSavedJobs, saveJobs } from '../utils/savedQueue';
 import type { SavedJob } from '../utils/savedQueue';
 import { buildLibraryContext } from '../utils/guideConsistency';
 import { isBetterMaker, isRedoCandidate, madeBy, makerLabel } from '../utils/guideMaker';
@@ -638,7 +638,9 @@ export function useExtractionQueue(options: QueueOptions) {
         done.push(saved.id);
         continue;
       }
-      const file = saved.source.origin ? await reopen(saved.source.origin, true) : 'missing';
+      // Only now, at the person's asking, is the reference to the file itself read back.
+      const origin = saved.source.hasOrigin ? await loadOrigin(saved.id) : undefined;
+      const file = origin ? await reopen(origin, true) : 'missing';
       if (file === 'needs-permission') {
         outcome.needPermission += 1;
         stillWaiting.push(saved);

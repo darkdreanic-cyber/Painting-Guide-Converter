@@ -1,7 +1,8 @@
 /// <reference types="bun" />
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, expect, test } from 'bun:test';
-import { forgetJobs, loadSavedJobs, saveJobs } from './savedQueue';
+import { forgetJobs, loadOrigin, loadSavedJobs, saveJobs } from './savedQueue';
+import type { FileOrigin } from './fileOrigins';
 import type { SavedJob } from './savedQueue';
 
 beforeEach(() => {
@@ -52,4 +53,20 @@ test('a browser that will not store anything leaves the queue working, just not 
   await saveJobs([saved('a', 1)]);
   await forgetJobs(['a']);
   expect(await loadSavedJobs()).toEqual([]);
+});
+
+test('the reference to a file is kept apart from the job, and read only when asked for', async () => {
+  // A stand-in for a file handle: anything the browser can store.
+  const origin = JSON.parse('{"path":["Tutorials","a.mp4"]}') as FileOrigin;
+  await saveJobs([saved('with', 1, { source: { kind: 'local', origin } }), saved('without', 2)]);
+
+  const [withOrigin, without] = await loadSavedJobs();
+  // Listing the jobs says whether there is a way back to the file, without fetching it.
+  expect(withOrigin.source).toEqual({ kind: 'local', hasOrigin: true });
+  expect(without.source).toEqual({ kind: 'local', hasOrigin: false });
+  expect(await loadOrigin('with')).toEqual(origin);
+  expect(await loadOrigin('without')).toBeUndefined();
+
+  await forgetJobs(['with']);
+  expect(await loadOrigin('with')).toBeUndefined();
 });
