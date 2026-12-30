@@ -45,7 +45,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fade-in-out fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      className="fade-in-out scrim-blur fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"

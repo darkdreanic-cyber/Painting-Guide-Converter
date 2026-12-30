@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import {
   ArrowLeft,
   Camera,
@@ -127,6 +128,23 @@ export function GuideDetailView({
   };
 
   const visibleTags = guide.tags.filter((t) => t !== REVIEW_TAG);
+
+  // The photo can be dragged or flicked away, up or down; the backdrop clears as it goes.
+  const lightboxRef = useRef<HTMLDivElement | null>(null);
+  const photoRef = useDragToDismiss({
+    axis: 'y',
+    towards: 0,
+    onDismiss: () => setLightboxOpen(false),
+    onProgress: (progress) => {
+      const backdrop = lightboxRef.current;
+      if (backdrop) {
+        // Only the backdrop clears; the photo itself stays solid under the finger.
+        backdrop.style.transition = progress > 0 ? 'none' : '';
+        backdrop.style.backgroundColor =
+          progress > 0 ? `rgb(13 12 11 / ${(0.9 * (1 - progress)).toFixed(3)})` : '';
+      }
+    },
+  });
 
   return (
     <div className="space-y-6">
@@ -685,7 +703,8 @@ export function GuideDetailView({
       <Presence show={lightboxOpen && activeImage !== null}>
         {activeImage && (
           <div
-            className="fade-in-out no-print fixed inset-0 z-50 bg-slate-950/90 flex flex-col items-center justify-center p-4 sm:p-8"
+            ref={lightboxRef}
+            className="fade-in-out scrim-blur no-print fixed inset-0 z-50 bg-slate-950/90 flex flex-col items-center justify-center p-4 sm:p-8"
             role="dialog"
             aria-modal="true"
             aria-label="Finished model photo inspector"
@@ -728,7 +747,9 @@ export function GuideDetailView({
                 src={activeImage.dataUrl}
                 alt={`${guide.model.name} — ${activeImage.caption}`}
                 referrerPolicy="no-referrer"
-                className="dialog-panel max-h-[78vh] max-w-full object-contain rounded-md"
+                ref={photoRef}
+                draggable={false}
+                className="dialog-panel max-h-[78vh] max-w-full cursor-grab object-contain rounded-md select-none active:cursor-grabbing"
               />
 
               {images.length > 1 && (

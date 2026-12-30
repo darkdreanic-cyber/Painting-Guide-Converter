@@ -138,7 +138,7 @@ export function GuideEditorModal({
       aria-modal="true"
       aria-labelledby="guide-editor-title"
     >
-      <div className="fade-in-out absolute inset-0 bg-slate-950/50" aria-hidden="true" />
+      <div className="fade-in-out scrim-blur absolute inset-0 bg-slate-950/50" aria-hidden="true" />
       <div className="sheet-right relative w-full max-w-3xl bg-surface h-full flex flex-col border-l border-slate-200 shadow-xl">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
           <div>
