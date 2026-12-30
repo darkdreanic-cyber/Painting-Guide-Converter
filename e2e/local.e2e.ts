@@ -82,9 +82,13 @@ test('with Gemini spent for the day, the model on this computer makes the guide'
   ]);
   expect(ollama.asked[0]).toBe('guide from 16 frames');
   expect(ollama.asked.filter((asked) => asked === 'photo').length).toBeGreaterThan(0);
+  // Each step's photo was looked at, to see that it shows the miniature and not the palette.
+  expect(ollama.asked.filter((asked) => asked === 'step photo')).toHaveLength(2);
 
   await page.getByRole('button', { name: /Guide Library/ }).first().click();
   await expect(page.getByRole('button', { name: '1 by a backup model' })).toBeVisible();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
 });
 
 test('with Gemini spent for the day, a PDF is read by the model on this computer from pages the browser draws', async ({ page }, testInfo) => {

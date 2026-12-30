@@ -443,8 +443,8 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   onProgress?.('Capturing finished model frames...', 'photos');
   const stills = await captureStills(showcase, steps);
   if (stills.problem) {onWarning?.(stills.problem);}
-  // Reading thoroughly, each step's photo is looked at: a palette or a paint pot is no use beside a step.
-  if (parts > 1) {
+  // Unless asked to be quick, each step's photo is looked at: a palette or a paint pot is no use beside a step.
+  if (!/^quick$/i.test(process.env.LOCAL_MODEL_DETAIL || '')) {
     onProgress?.('Checking each step’s photo shows the miniature...', 'photos');
     stills.images = await checkStepFrames(stills.images, steps, {
       model: photoModel ?? model,

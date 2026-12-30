@@ -269,9 +269,13 @@ export async function fakeOllama(
       const judging = body.messages?.[0].content.startsWith('You locate') ?? false;
       // A PDF's pages, drawn by the browser: one picture for each, in one message.
       const pdfPages = body.messages?.[0].content.includes('pages of a PDF') ? (body.messages[1].images?.length ?? 0) : 0;
-      asked.push(judging ? 'photo' : pdfPages > 0 ? `pdf of ${pdfPages} pages` : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
+      // "Does this step's photo show the miniature?"
+      const sorting = body.messages?.[0].content.startsWith('You sort frames') ?? false;
+      asked.push(judging ? 'photo' : sorting ? 'step photo' : pdfPages > 0 ? `pdf of ${pdfPages} pages` : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
       const reply = judging
         ? judge()
+        : sorting
+          ? { shows: 'miniature' }
         : pdfPages > 0
           ? { guides: [{ ...GUIDE, finishedModelPages: [{ page: 1, angle: 'Front', caption: 'The finished captain' }] }] }
           : GUIDE;
