@@ -50,7 +50,7 @@ interface DriveVideosViewProps {
     folderPath: string,
     instructorHint: string
   ) => void;
-  onAnalyzeLocalVideo: (file: File, instructorHint: string) => void;
+  onAnalyzeLocalVideos: (files: File[], instructorHint: string) => void;
   onOpenGuideById: (guideId: string) => void;
   onAuthExpired: () => void;
   onReconnectDrive: (forceConsent?: boolean) => void;
@@ -65,7 +65,7 @@ export function DriveVideosView({
   existingGuides,
   jobs,
   onAnalyzeDriveVideos,
-  onAnalyzeLocalVideo,
+  onAnalyzeLocalVideos,
   onOpenGuideById,
   onAuthExpired,
   onReconnectDrive,
@@ -99,6 +99,7 @@ export function DriveVideosView({
   const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const scanAbortRef = useRef<AbortController | null>(null);
   const lastScannedKeyRef = useRef<string | null>(null);
 
@@ -400,9 +401,9 @@ export function DriveVideosView({
   };
 
   const handleLocalFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    onAnalyzeLocalVideo(file, instructorHint.trim());
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    onAnalyzeLocalVideos(files, instructorHint.trim());
     e.target.value = '';
   };
 
@@ -532,10 +533,23 @@ export function DriveVideosView({
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/*"
+              accept="video/*,.mkv,.avi,.mov"
+              multiple
               onChange={handleLocalFileChange}
               className="hidden"
-              aria-label="Upload a local painting video to analyze"
+              aria-label="Upload local painting videos to analyze"
+            />
+            <input
+              ref={(el) => {
+                folderInputRef.current = el;
+                // Not in React's typings; makes the picker choose a whole folder (incl. subfolders).
+                el?.setAttribute('webkitdirectory', '');
+              }}
+              type="file"
+              multiple
+              onChange={handleLocalFileChange}
+              className="hidden"
+              aria-label="Choose a local folder of painting videos to analyze"
             />
             <button
               type="button"
@@ -543,7 +557,15 @@ export function DriveVideosView({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5" />
-              Analyze Local Video
+              Analyze Local Videos
+            </button>
+            <button
+              type="button"
+              onClick={() => folderInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              Analyze Local Folder
             </button>
             {rootFolder && (
               <button

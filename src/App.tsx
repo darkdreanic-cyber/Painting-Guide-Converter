@@ -90,6 +90,13 @@ interface PendingConfirm {
   onConfirm: () => Promise<void> | void;
 }
 
+const VIDEO_EXTENSIONS = /\.(mp4|m4v|mov|webm|mkv|avi|wmv|flv|mpe?g|3gp)$/i;
+
+/** Folder picks include every file; some video types (e.g. .mkv) report no MIME type. */
+function isLikelyVideoFile(file: File): boolean {
+  return file.type.startsWith('video/') || VIDEO_EXTENSIONS.test(file.name);
+}
+
 function isAutostartWorkspaceEnabled(): boolean {
   try {
     return new URLSearchParams(window.location.search).get('autostart') === '1';
@@ -616,56 +623,110 @@ export default function App() {
     }
   };
 
-  const handleAnalyzeLocalVideo = async (file: File, instructorHint: string) => {
+  const handleAnalyzeLocalVideos = async (files: File[], instructorHint: string) => {
+    const videos = files
+      .filter(isLikelyVideoFile)
+      .sort((x, y) =>
+        (x.webkitRelativePath || x.name).localeCompare(
+          y.webkitRelativePath || y.name,
+          undefined,
+          { numeric: true }
+        )
+      );
+    if (videos.length === 0) {
+      showToast('error', 'No video files were found in that selection.');
+      return;
+    }
     if (!ensureGeminiReady()) return;
     if (keepScreenAwake) {
       void wakeLock.requestNow();
     }
-    const jobId = generateId('job');
-    setJobs((prev) => [
-      {
-        id: jobId,
-        fileName: file.name,
-        status: 'analyzing',
-        message:
-          'Uploading video & extracting instructor steps, paint colours, model, and faction...',
-      },
-      ...prev,
-    ]);
 
-    try {
-      const extractedGuide = await analyzeLocalVideoOnServer({
-        file,
-        instructorHint: instructorHint || undefined,
-        onProgress: (message) => setJobMessage(jobId, message),
-      });
-      setDb((prev) => upsertGuideInDb(prev, extractedGuide));
-      persistGuideToCloud(extractedGuide);
+    const createdJobs: ExtractionJob[] = videos.map((file) => ({
+      id: generateId('job'),
+      fileName: file.name,
+      status: 'queued',
+      message: 'Queued for extraction...',
+    }));
+    setJobs((prev) => [...createdJobs, ...prev]);
+
+    let succeeded = 0;
+    let lastError = '';
+    // One at a time: keeps memory, upload bandwidth and Gemini rate limits in check.
+    for (let i = 0; i < videos.length; i += 1) {
+      const file = videos[i];
+      const jobId = createdJobs[i].id;
+      // "Tutorials/Space Marines/video.mp4" -> "Tutorials/Space Marines" as context for Gemini
+      const folderPath = file.webkitRelativePath
+        ? file.webkitRelativePath.split('/').slice(0, -1).join(' / ')
+        : undefined;
+
       setJobs((prev) =>
         prev.map((j) =>
           j.id === jobId
             ? {
                 ...j,
-                status: 'completed',
-                guideId: extractedGuide.id,
-                message: `Extracted ${extractedGuide.paints.length} paints & ${extractedGuide.steps.length} steps for ${extractedGuide.model.name}.`,
+                status: 'analyzing',
+                message:
+                  'Uploading video & extracting instructor steps, paint colours, model, and faction...',
               }
             : j
         )
       );
-      showToast('success', `Extracted "${extractedGuide.title}".`);
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Failed to analyze local video.';
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === jobId
-            ? { ...j, status: 'error', error: msg, message: msg }
-            : j
-        )
-      );
-      showToast('error', msg);
+
+      try {
+        const extractedGuide = await analyzeLocalVideoOnServer({
+          file,
+          folderPath: folderPath || undefined,
+          instructorHint: instructorHint || undefined,
+          onProgress: (message) => setJobMessage(jobId, message),
+        });
+        setDb((prev) => upsertGuideInDb(prev, extractedGuide));
+        persistGuideToCloud(extractedGuide);
+        succeeded += 1;
+        setJobs((prev) =>
+          prev.map((j) =>
+            j.id === jobId
+              ? {
+                  ...j,
+                  status: 'completed',
+                  guideId: extractedGuide.id,
+                  message: `Extracted ${extractedGuide.paints.length} paints & ${extractedGuide.steps.length} steps for ${extractedGuide.model.name}.`,
+                }
+              : j
+          )
+        );
+        if (videos.length === 1) {
+          showToast('success', `Extracted "${extractedGuide.title}".`);
+        }
+      } catch (err) {
+        if (err instanceof GeminiKeyMissingError) {
+          setGeminiKeyDialogOpen(true);
+        }
+        lastError =
+          err instanceof Error ? err.message : 'Failed to analyze local video.';
+        const msg = lastError;
+        setJobs((prev) =>
+          prev.map((j) =>
+            j.id === jobId
+              ? { ...j, status: 'error', error: msg, message: msg }
+              : j
+          )
+        );
+      }
     }
+
+    if (videos.length === 1) {
+      if (lastError) showToast('error', lastError);
+      return;
+    }
+    const failed = videos.length - succeeded;
+    showToast(
+      failed === 0 ? 'success' : 'error',
+      failed === 0
+        ? `Extracted ${succeeded} guides.`
+        : `Extracted ${succeeded} of ${videos.length} guides; ${failed} failed. See the job list for details.`
+    );
   };
 
   const handleImportDatabaseJson = async (file: File) => {
@@ -1048,7 +1109,7 @@ export default function App() {
               existingGuides={db.guides}
               jobs={jobs}
               onAnalyzeDriveVideos={handleAnalyzeDriveVideos}
-              onAnalyzeLocalVideo={handleAnalyzeLocalVideo}
+              onAnalyzeLocalVideos={handleAnalyzeLocalVideos}
               onOpenGuideById={(guideId) => {
                 setSelectedGuideId(guideId);
                 setActiveTab('library');

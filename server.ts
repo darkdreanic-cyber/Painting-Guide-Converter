@@ -446,6 +446,9 @@ async function startServer() {
       const instructorHint = req.headers['x-instructor-hint']
         ? decodeURIComponent(String(req.headers['x-instructor-hint'])).slice(0, 120)
         : undefined;
+      const folderPath = req.headers['x-folder-path']
+        ? decodeURIComponent(String(req.headers['x-folder-path'])).slice(0, 300)
+        : undefined;
       const mimeType = req.headers['content-type'] || 'video/mp4';
 
       const tmpFilePath = path.join(
@@ -466,6 +469,7 @@ async function startServer() {
           fileSize: size,
           mimeType,
           fileName,
+          folderPath,
           instructorHint,
         });
         res.json({ guide });

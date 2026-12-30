@@ -625,13 +625,18 @@ export async function analyzeDriveVideoOnServer(params: {
 
 export async function analyzeLocalVideoOnServer(params: {
   file: File;
+  folderPath?: string;
   instructorHint?: string;
   onProgress?: (message: string) => void;
 }): Promise<PaintingGuide> {
   if (!(await hasAnalysisServer())) {
     return analyzeVideoInBrowser(
       params.file,
-      { fileName: params.file.name, instructorHint: params.instructorHint },
+      {
+        fileName: params.file.name,
+        folderPath: params.folderPath,
+        instructorHint: params.instructorHint,
+      },
       params.onProgress
     );
   }
@@ -640,6 +645,9 @@ export async function analyzeLocalVideoOnServer(params: {
     headers: {
       'Content-Type': params.file.type || 'video/mp4',
       'X-File-Name': encodeURIComponent(params.file.name),
+      ...(params.folderPath
+        ? { 'X-Folder-Path': encodeURIComponent(params.folderPath) }
+        : {}),
       ...(params.instructorHint
         ? { 'X-Instructor-Hint': encodeURIComponent(params.instructorHint) }
         : {}),

@@ -275,7 +275,7 @@ export interface GuideSourceParams {
 export function buildContextPrompt(params: GuideSourceParams): string {
   return [
     `Source video filename: ${params.fileName}`,
-    params.folderPath ? `Google Drive folder context: ${params.folderPath}` : '',
+    params.folderPath ? `Folder context: ${params.folderPath}` : '',
     params.instructorHint
       ? `User-provided instructor hint: ${params.instructorHint}`
       : '',
