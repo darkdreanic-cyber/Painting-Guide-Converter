@@ -11,6 +11,7 @@ import { useOwnedPaints } from '../hooks/useOwnedPaints';
 import { useShowIn } from '../hooks/useShowIn';
 import type { SwapTarget } from '../paints/swap';
 import { PaintSwapLine } from './PaintSwapLine';
+import { StepMixChip } from './StepMixChip';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { PaintsSheet } from './library/PaintsSheet';
@@ -319,6 +320,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
                   </li>
                 );
               })}
+              <StepMixChip step={step} paints={guide.paints} large />
             </ul>
           )}
 

@@ -3,7 +3,9 @@ import { lookOf } from '../paints/look';
 import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
 import { answerKeyOf } from '../utils/guideScore';
+import { guideAsScheme } from '../utils/schemeExport';
 import { PaintSwapLine } from './PaintSwapLine';
+import { StepMixChip } from './StepMixChip';
 import { PaintMismatchBox } from './PaintMismatchBox';
 import { paintMismatches, withPaintFixed, withPaintKept } from '../paints/mismatch';
 import { RANGES, RANGE_NAMES } from '../paints/data/index';
@@ -33,6 +35,7 @@ import {
   Film,
   FolderPlus,
   Maximize2,
+  Palette,
   Pencil,
   Printer,
   Trash2,
@@ -249,6 +252,8 @@ export function GuideDetailView({
   const fileStem = guide.title.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/(^-|-$)/g, '') || 'painting-guide';
   const handleDownloadMarkdown = () => download(exportGuideToMarkdown(guide), 'text/markdown;charset=utf-8', `${fileStem}.md`);
   // For the scored test set (bun run eval): this guide, as checked, is what its video should make.
+  // For the Kill Team dashboard's painting pages, which keep the same list of paints.
+  const handleSaveScheme = () => download(JSON.stringify(guideAsScheme(guide), null, 2), 'application/json', `${fileStem}.scheme.json`);
   const handleSaveAnswerKey = () => download(JSON.stringify(answerKeyOf(guide), null, 2), 'application/json', `${fileStem}.case.json`);
 
   const handleQuickPhotoUpload = async (
@@ -387,6 +392,7 @@ export function GuideDetailView({
                 onSelect: () => setCollectionsOpen(true),
               },
               { label: 'Download as Markdown', icon: Download, onSelect: handleDownloadMarkdown },
+              { label: 'Save as a dashboard scheme', icon: Palette, onSelect: handleSaveScheme },
               ...(isFromVideo ? [{ label: 'Save as answer key', icon: ClipboardCheck, onSelect: handleSaveAnswerKey }] : []),
               ...(canExportToDrive
                 ? [{ label: 'Save to Drive', icon: UploadCloud, onSelect: () => onExportToDrive(guide) }]
@@ -878,6 +884,7 @@ export function GuideDetailView({
                           </button>
                         );
                       })}
+                      <StepMixChip step={step} paints={guide.paints} />
                     </div>
                   )}
 
