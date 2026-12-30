@@ -1,0 +1,58 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+One person: the owner, a miniature painter with a collection of tutorial videos in Google Drive. They use it in three situations:
+
+- **While painting:** following a guide step by step at the workbench.
+- **Planning a project:** choosing a scheme and checking which paints it needs.
+- **Organising videos:** turning a backlog of tutorial videos into guides.
+
+It is a personal tool, not a product for a wider audience.
+
+## Product Purpose
+
+Turns miniature-painting tutorial videos into structured, searchable painting guides, so a method can be found and followed without rewatching the video.
+
+## Positioning
+
+Guides come from the owner's own video library. Gemini extracts the instructor, model, faction, paints with colour swatches, step-by-step method, and stills of the finished model.
+
+## Operating Context
+
+- Videos are picked from Google Drive or uploaded.
+- Guides are stored in Firestore under the owner's Google account and cached locally.
+- Guides can be exported to Drive as Markdown or JSON.
+- The main areas are Guide Library, Drive Videos, Paint Index, and Database Schema.
+
+## Capabilities and Constraints
+
+- Runs in two modes, chosen automatically: static (GitHub Pages, with the Gemini key held in the browser) and server (Express, with the key held on the server).
+- Signing in with Google is required.
+- Terms in use: guide, instructor, model, faction, paint, step, finished model.
+- The interface uses British spelling ("colour").
+
+## Brand Commitments
+
+- Current name: Brushwork Codex. The owner did not mark it as fixed.
+
+## Evidence on Hand
+
+- Workbench photo: `src/assets/images/workbench_painting_studio_1798582205059.jpg`.
+- No testimonials, usage figures, or press. Do not invent any.
+
+## Product Principles
+
+- Guides stay private to the owner's own Google account and library.
+- Serve one expert user's own workflow before any general audience.
+- Support all three situations: painting, planning, and organising.
+
+## Accessibility & Inclusion
+
+No specific needs or required standard have been established.

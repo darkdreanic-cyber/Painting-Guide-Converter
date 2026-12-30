@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowUp,
@@ -40,14 +41,14 @@ const IMAGE_ANGLES = [
   'Showcase',
 ];
 
-const DIFFICULTIES: GuideDifficulty[] = [
+const DIFFICULTIES: Array<GuideDifficulty> = [
   'Beginner',
   'Intermediate',
   'Advanced',
   'Display',
 ];
 
-const PAINT_FINISHES: PaintFinish[] = [
+const PAINT_FINISHES: Array<PaintFinish> = [
   'Matte',
   'Satin',
   'Gloss',
@@ -70,7 +71,7 @@ const PAINT_BRANDS = [
   'Other',
 ];
 
-function splitList(value: string): string[] {
+function splitList(value: string): Array<string> {
   return value
     .split(',')
     .map((s) => s.trim())
@@ -186,18 +187,18 @@ export function GuideEditorModal({
   const handleUploadPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (files.length === 0) return;
+    if (files.length === 0) {return;}
 
     setIsProcessingImage(true);
     setImageError(null);
     try {
-      const added: FinishedModelImage[] = [];
+      const added: Array<FinishedModelImage> = [];
       for (const file of files) {
         const dataUrl = await compressImageFileToDataUrl(file, 960, 0.84);
         added.push({
           id: generateId('img'),
           dataUrl,
-          caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+          caption: file.name.replace(/\.[^.]+$/, '').replaceAll(/[-_]+/g, ' '),
           angle: 'Front',
           source: 'uploaded',
         });
@@ -206,9 +207,9 @@ export function GuideEditorModal({
         ...prev,
         finishedImages: [...prev.finishedImages, ...added],
       }));
-    } catch (err) {
+    } catch (error) {
       setImageError(
-        err instanceof Error ? err.message : 'Failed to process selected image.'
+        error instanceof Error ? error.message : 'Failed to process selected image.'
       );
     } finally {
       setIsProcessingImage(false);
@@ -216,21 +217,21 @@ export function GuideEditorModal({
   };
 
   const handlePickDrivePhotos = async () => {
-    if (!accessToken) return;
+    if (!accessToken) {return;}
     setIsProcessingImage(true);
     setImageError(null);
     try {
       const picked = await pickDriveImages(accessToken);
-      if (picked.length === 0) return;
+      if (picked.length === 0) {return;}
 
-      const added: FinishedModelImage[] = [];
+      const added: Array<FinishedModelImage> = [];
       for (const file of picked) {
         const blob = await downloadDriveImageAsBlob(accessToken, file.id);
         const dataUrl = await compressBlobToDataUrl(blob, 960, 0.84);
         added.push({
           id: generateId('img'),
           dataUrl,
-          caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+          caption: file.name.replace(/\.[^.]+$/, '').replaceAll(/[-_]+/g, ' '),
           angle: 'Showcase',
           source: 'drive',
           driveFileId: file.id,
@@ -240,10 +241,10 @@ export function GuideEditorModal({
         ...prev,
         finishedImages: [...prev.finishedImages, ...added],
       }));
-    } catch (err) {
+    } catch (error) {
       setImageError(
-        err instanceof Error
-          ? err.message
+        error instanceof Error
+          ? error.message
           : 'Could not import selected photo from Google Drive.'
       );
     } finally {
@@ -264,7 +265,7 @@ export function GuideEditorModal({
   };
 
   const promoteImageToPrimary = (idx: number) => {
-    if (idx <= 0) return;
+    if (idx <= 0) {return;}
     setDraft((prev) => {
       const list = [...prev.finishedImages];
       const [picked] = list.splice(idx, 1);

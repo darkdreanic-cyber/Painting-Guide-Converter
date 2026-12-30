@@ -45,7 +45,7 @@ cp .env.example .env   # set GEMINI_API_KEY
 bun run dev            # Express + Vite on http://localhost:3000
 ```
 
-Other scripts: `bun run lint` (typecheck), `bun test`, `bun run build`
+Other scripts: `bun run lint` (Oxlint), `bun run typecheck`, `bun test`, `bun run build`
 (static site in `dist/`), `bun run preview` (serve `dist/` in static mode).
 
 Server mode needs `ffmpeg`/`ffprobe` on the PATH for finished-model frames.

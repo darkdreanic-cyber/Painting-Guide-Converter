@@ -57,7 +57,7 @@ function openIdb(): Promise<IDBDatabase | null> {
 
 export async function loadIndexedDbDatabase(): Promise<PaintingGuideDatabase | null> {
   const idb = await openIdb();
-  if (!idb) return null;
+  if (!idb) {return null;}
   return new Promise((resolve) => {
     try {
       const tx = idb.transaction(IDB_STORE, 'readonly');
@@ -80,7 +80,7 @@ export async function saveIndexedDbDatabase(
   db: PaintingGuideDatabase
 ): Promise<void> {
   const idb = await openIdb();
-  if (!idb) return;
+  if (!idb) {return;}
   return new Promise((resolve) => {
     try {
       const tx = idb.transaction(IDB_STORE, 'readwrite');
@@ -103,7 +103,7 @@ export async function saveIndexedDbDatabase(
 export function loadLocalDatabase(): PaintingGuideDatabase {
   try {
     const raw = window.localStorage.getItem(LOCAL_STORAGE_DB_KEY);
-    if (!raw) return createEmptyDatabase();
+    if (!raw) {return createEmptyDatabase();}
     return normalizeDatabase(JSON.parse(raw) as PaintingGuideDatabase);
   } catch {
     return createEmptyDatabase();
@@ -125,7 +125,7 @@ export function saveLocalDatabase(db: PaintingGuideDatabase): void {
         guides: db.guides.map((g) => ({
           ...g,
           finishedImages: (g.finishedImages || []).filter(
-            (img) => img.dataUrl.length < 30000
+            (img) => img.dataUrl.length < 30_000
           ),
         })),
       };
@@ -133,18 +133,18 @@ export function saveLocalDatabase(db: PaintingGuideDatabase): void {
         LOCAL_STORAGE_DB_KEY,
         JSON.stringify(compactDb)
       );
-    } catch (err) {
-      console.error('Could not persist painting guide database locally:', err);
+    } catch (error) {
+      console.error('Could not persist painting guide database locally:', error);
     }
   }
 }
 
-function loadVideoList(key: string): DriveFileItem[] {
+function loadVideoList(key: string): Array<DriveFileItem> {
   try {
     const raw = window.localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as DriveFileItem[];
-    if (!Array.isArray(parsed)) return [];
+    if (!raw) {return [];}
+    const parsed = JSON.parse(raw) as Array<DriveFileItem>;
+    if (!Array.isArray(parsed)) {return [];}
     return parsed.filter(
       (item) =>
         item && typeof item.id === 'string' && typeof item.name === 'string'
@@ -156,11 +156,11 @@ function loadVideoList(key: string): DriveFileItem[] {
 
 function saveVideoList(
   key: string,
-  videos: DriveFileItem[],
+  videos: Array<DriveFileItem>,
   limit: number
 ): void {
   try {
-    const sanitized: DriveFileItem[] = videos.slice(0, limit).map((v) => ({
+    const sanitized: Array<DriveFileItem> = videos.slice(0, limit).map((v) => ({
       id: v.id,
       name: v.name,
       mimeType: v.mimeType,
@@ -178,18 +178,18 @@ function saveVideoList(
   }
 }
 
-export function loadPickedDriveVideos(): DriveFileItem[] {
+export function loadPickedDriveVideos(): Array<DriveFileItem> {
   return loadVideoList(PICKED_VIDEOS_STORAGE_KEY);
 }
 
-export function savePickedDriveVideos(videos: DriveFileItem[]): void {
+export function savePickedDriveVideos(videos: Array<DriveFileItem>): void {
   saveVideoList(PICKED_VIDEOS_STORAGE_KEY, videos, 300);
 }
 
 export function loadRootPaintingFolder(): SavedRootFolder | null {
   try {
     const raw = window.localStorage.getItem(ROOT_FOLDER_STORAGE_KEY);
-    if (!raw) return null;
+    if (!raw) {return null;}
     const parsed = JSON.parse(raw) as SavedRootFolder;
     if (
       parsed &&
@@ -221,11 +221,11 @@ export function saveRootPaintingFolder(folder: SavedRootFolder | null): void {
   }
 }
 
-export function loadScannedFolderVideos(): DriveFileItem[] {
+export function loadScannedFolderVideos(): Array<DriveFileItem> {
   return loadVideoList(SCANNED_FOLDER_VIDEOS_KEY);
 }
 
-export function saveScannedFolderVideos(videos: DriveFileItem[]): void {
+export function saveScannedFolderVideos(videos: Array<DriveFileItem>): void {
   saveVideoList(SCANNED_FOLDER_VIDEOS_KEY, videos, 500);
 }
 

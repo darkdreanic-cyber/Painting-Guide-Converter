@@ -1,5 +1,6 @@
 import type {
   DriveFileItem,
+  GoogleApiErrorBody,
   PaintingGuide,
   PaintingGuideDatabase,
 } from '../types/paintingGuide';
@@ -8,6 +9,26 @@ import {
   exportGuideToMarkdown,
 } from '../utils/guideDb';
 import { analyzeVideoInBrowser, hasAnalysisServer } from './browserAnalysis';
+
+interface DriveFileListResponse {
+  files?: Array<DriveFileItem>;
+  nextPageToken?: string;
+}
+
+/** Body returned by this app's /api/analyze-* endpoints. */
+interface AnalysisResponse {
+  guide?: PaintingGuide;
+  code?: string;
+  error?: string;
+}
+
+async function readAnalysisResponse(res: Response): Promise<AnalysisResponse> {
+  try {
+    return (await res.json()) as AnalysisResponse;
+  } catch {
+    return {};
+  }
+}
 
 export class DriveAuthError extends Error {
   constructor(message = 'Your Google Drive session expired. Please sign in again.') {
@@ -32,7 +53,7 @@ export interface GrantedDriveScopes {
   hasDriveFile: boolean;
   hasDriveMetadata: boolean;
   hasDriveReadonly: boolean;
-  rawScopes: string[];
+  rawScopes: Array<string>;
   verified: boolean;
 }
 
@@ -57,7 +78,7 @@ export async function fetchGrantedDriveScopes(
     if (!res.ok) {
       return UNVERIFIED_SCOPES;
     }
-    const data = await res.json();
+    const data = (await res.json()) as { scope?: string };
     const scopeStr = typeof data.scope === 'string' ? data.scope : '';
     const rawScopes = scopeStr.split(/\s+/).filter(Boolean);
     return {
@@ -73,8 +94,8 @@ export async function fetchGrantedDriveScopes(
       rawScopes,
       verified: true,
     };
-  } catch (err) {
-    if (err instanceof DriveAuthError) throw err;
+  } catch (error) {
+    if (error instanceof DriveAuthError) {throw error;}
     return UNVERIFIED_SCOPES;
   }
 }
@@ -84,7 +105,7 @@ async function parseGoogleApiError(
 ): Promise<{ reason?: string; message?: string }> {
   try {
     const text = await res.text();
-    const parsed = JSON.parse(text);
+    const parsed = JSON.parse(text) as GoogleApiErrorBody | null;
     const reason =
       parsed?.error?.errors?.[0]?.reason ||
       parsed?.error?.details?.[0]?.reason ||
@@ -101,13 +122,11 @@ async function driveFetch(
   accessToken: string,
   init?: RequestInit
 ): Promise<Response> {
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      ...(init?.headers || {}),
-    },
-  });
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+  const res = await fetch(url, { ...init, headers });
 
   if (res.status === 401) {
     throw new DriveAuthError();
@@ -122,7 +141,7 @@ export interface RecursiveFolderScanProgress {
 }
 
 export interface RecursiveFolderScanResult {
-  videos: DriveFileItem[];
+  videos: Array<DriveFileItem>;
   foldersScanned: number;
   truncated: boolean;
 }
@@ -146,7 +165,7 @@ export async function listVideosRecursivelyInFolder(
   ];
   const visitedFolders = new Set<string>([rootFolderId]);
   const seenVideoIds = new Set<string>();
-  const allVideos: DriveFileItem[] = [];
+  const allVideos: Array<DriveFileItem> = [];
   let foldersScanned = 0;
   let truncated = false;
 
@@ -159,7 +178,8 @@ export async function listVideosRecursivelyInFolder(
       break;
     }
 
-    const current = queue.shift()!;
+    const current = queue.shift();
+    if (!current) {break;}
     foldersScanned += 1;
     options?.onProgress?.({
       foldersScanned,
@@ -169,9 +189,9 @@ export async function listVideosRecursivelyInFolder(
 
     let pageToken: string | undefined;
     do {
-      if (options?.signal?.aborted) break;
+      if (options?.signal?.aborted) {break;}
 
-      const parentExpr = `'${current.id.replace(/'/g, "\\'")}' in parents`;
+      const parentExpr = `'${current.id.replaceAll('\'', String.raw`\'`)}' in parents`;
       const typeExpr =
         "(mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'video/')";
       const q = `${parentExpr} and ${typeExpr} and trashed = false`;
@@ -211,8 +231,8 @@ export async function listVideosRecursivelyInFolder(
         );
       }
 
-      const data = await res.json();
-      const files: DriveFileItem[] = Array.isArray(data.files)
+      const data = (await res.json()) as DriveFileListResponse;
+      const files: Array<DriveFileItem> = Array.isArray(data.files)
         ? data.files
         : [];
 
@@ -252,7 +272,7 @@ export async function listVideosRecursivelyInFolder(
 
   allVideos.sort((a, b) => {
     const pathCmp = (a.folderPath || '').localeCompare(b.folderPath || '');
-    if (pathCmp !== 0) return pathCmp;
+    if (pathCmp !== 0) {return pathCmp;}
     return a.name.localeCompare(b.name);
   });
 
@@ -286,9 +306,9 @@ export async function findDriveDatabaseFile(
     `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
     accessToken
   );
-  if (!res.ok) return null;
-  const data = await res.json();
-  const files: DriveFileItem[] = Array.isArray(data.files) ? data.files : [];
+  if (!res.ok) {return null;}
+  const data = (await res.json()) as DriveFileListResponse;
+  const files: Array<DriveFileItem> = Array.isArray(data.files) ? data.files : [];
   return files[0] || null;
 }
 
@@ -296,7 +316,7 @@ export async function loadDatabaseFromDrive(
   accessToken: string
 ): Promise<{ db: PaintingGuideDatabase; fileId: string } | null> {
   const file = await findDriveDatabaseFile(accessToken);
-  if (!file) return null;
+  if (!file) {return null;}
 
   const res = await driveFetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,
@@ -370,7 +390,7 @@ export async function saveDatabaseToDrive(
     throw new Error(`Failed to save library to Google Drive (${res.status}): ${errText.slice(0, 140)}`);
   }
 
-  const saved = await res.json();
+  const saved = (await res.json()) as { id: string; modifiedTime?: string };
   return {
     fileId: saved.id,
     modifiedTime: saved.modifiedTime || new Date().toISOString(),
@@ -383,8 +403,8 @@ export async function exportGuideMarkdownToDrive(
 ): Promise<{ fileId: string; webViewLink?: string }> {
   const safeSlug = guide.title
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/(^-|-$)/g, '')
     .slice(0, 64);
   const fileName = `${safeSlug || 'painting-guide'}.md`;
   const markdown = exportGuideToMarkdown(guide);
@@ -419,7 +439,7 @@ export async function exportGuideMarkdownToDrive(
     throw new Error(`Could not save guide to Google Drive (${res.status}): ${errText.slice(0, 140)}`);
   }
 
-  const saved = await res.json();
+  const saved = (await res.json()) as { id: string; webViewLink?: string };
   return { fileId: saved.id, webViewLink: saved.webViewLink };
 }
 
@@ -456,7 +476,7 @@ export async function analyzeDriveVideoOnServer(params: {
     throw new DriveAuthError();
   }
 
-  const data = await res.json().catch(() => ({}));
+  const data = await readAnalysisResponse(res);
   if (res.status === 403 || data.code === 'DRIVE_PERMISSION_REQUIRED') {
     throw new DrivePermissionError(
       data.error ||
@@ -466,7 +486,10 @@ export async function analyzeDriveVideoOnServer(params: {
   if (!res.ok) {
     throw new Error(data.error || `Video analysis failed (${res.status}).`);
   }
-  return data.guide as PaintingGuide;
+  if (!data.guide) {
+    throw new Error('Video analysis returned no painting guide.');
+  }
+  return data.guide;
 }
 
 export async function analyzeLocalVideoOnServer(params: {
@@ -488,16 +511,19 @@ export async function analyzeLocalVideoOnServer(params: {
       'X-File-Name': encodeURIComponent(params.file.name),
       ...(params.instructorHint
         ? { 'X-Instructor-Hint': encodeURIComponent(params.instructorHint) }
-        : {}),
+        : null),
     },
     body: params.file,
   });
 
-  const data = await res.json().catch(() => ({}));
+  const data = await readAnalysisResponse(res);
   if (!res.ok) {
     throw new Error(data.error || `Video analysis failed (${res.status}).`);
   }
-  return data.guide as PaintingGuide;
+  if (!data.guide) {
+    throw new Error('Video analysis returned no painting guide.');
+  }
+  return data.guide;
 }
 
 /** Static-hosting path: download the Drive video in the browser, then analyze it client-side. */
@@ -517,16 +543,14 @@ async function analyzeDriveVideoInBrowser(params: {
     throw new DriveAuthError();
   }
   if (res.status === 403) {
-    const data = await res.json().catch(() => ({}));
-    const reason: string =
-      data?.error?.errors?.[0]?.reason || data?.error?.details?.[0]?.reason || '';
+    const { reason = '', message } = await parseGoogleApiError(res);
     throw new DrivePermissionError(
       reason === 'appNotAuthorizedToFile'
         ? 'This video has not been unlocked via Google Picker yet. Click "Pick Painting Videos from Drive", open your folder, and select this video to authorize it.'
         : reason === 'insufficientPermissions' ||
             reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'
           ? 'Google Drive file access was not checked on the Google sign-in screen. Sign in again and check the box to allow access to specific files you use with this app.'
-          : `Google Drive refused access to this video (${reason || '403'}). ${data?.error?.message || 'Click "Pick Painting Videos from Drive" to authorize this video.'}`,
+          : `Google Drive refused access to this video (${reason || '403'}). ${message || 'Click "Pick Painting Videos from Drive" to authorize this video.'}`,
       reason
     );
   }
@@ -556,7 +580,7 @@ async function analyzeDriveVideoInBrowser(params: {
 
 function formatDurationMillisSimple(ms: string): string {
   const totalSec = Math.floor(Number(ms) / 1000);
-  if (!Number.isFinite(totalSec) || totalSec <= 0) return '';
+  if (!Number.isFinite(totalSec) || totalSec <= 0) {return '';}
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;

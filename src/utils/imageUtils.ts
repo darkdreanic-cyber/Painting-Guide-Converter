@@ -28,8 +28,8 @@ export function compressImageFileToDataUrl(
         }
         ctx.drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL('image/jpeg', quality));
-      } catch (err) {
-        reject(err);
+      } catch (error) {
+        reject(error);
       } finally {
         URL.revokeObjectURL(objectUrl);
       }

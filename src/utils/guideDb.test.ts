@@ -313,5 +313,5 @@ test('Markdown export, schema spec, SQL DDL, timestamp parser, and formatters wo
   assert.equal(parseTimestampToSeconds('1:02:05'), 3725);
   assert.equal(parseTimestampToSeconds('invalid'), null);
   assert.equal(formatDurationMs('1122000'), '18:42');
-  assert.equal(formatBytes(1572864), '1.5 MB');
+  assert.equal(formatBytes(1_572_864), '1.5 MB');
 });

@@ -1,13 +1,15 @@
 import 'dotenv/config';
 import express from 'express';
-import http from 'http';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
-import { pipeline } from 'stream/promises';
-import { Readable } from 'stream';
+import type { Request, RequestHandler, Response } from 'express';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { GoogleGenAI } from '@google/genai';
 import {
   buildContextPrompt,
@@ -17,10 +19,11 @@ import {
   DEFAULT_GEMINI_MODEL,
   GUIDE_EXTRACTION_SCHEMA,
   SYSTEM_INSTRUCTION,
-  type GuideSourceParams,
 } from './src/services/guideExtraction.ts';
+import type { GeneratedGuideJson, GuideSourceParams } from './src/services/guideExtraction.ts';
 import type {
   FinishedModelImage,
+  GoogleApiErrorBody,
   PaintingGuide,
 } from './src/types/paintingGuide.ts';
 
@@ -92,7 +95,7 @@ async function captureFrameAtSecond(
       { timeout: 15_000 }
     );
     const buf = await fs.promises.readFile(outPath);
-    if (buf.length === 0) return null;
+    if (buf.length === 0) {return null;}
     return `data:image/jpeg;base64,${buf.toString('base64')}`;
   } catch {
     return null;
@@ -104,13 +107,13 @@ async function captureFrameAtSecond(
 async function extractFinishedModelFrames(
   videoPath: string,
   showcaseList: unknown
-): Promise<FinishedModelImage[]> {
+): Promise<Array<FinishedModelImage>> {
   const duration = await getVideoDurationSeconds(videoPath);
   const candidates = buildShowcaseCandidates(showcaseList, duration);
-  const images: FinishedModelImage[] = [];
+  const images: Array<FinishedModelImage> = [];
   for (let i = 0; i < candidates.length; i += 1) {
     const dataUrl = await captureFrameAtSecond(videoPath, candidates[i].seconds);
-    if (dataUrl) images.push(candidateToImage(candidates[i], i, dataUrl));
+    if (dataUrl) {images.push(candidateToImage(candidates[i], i, dataUrl));}
   }
   return images;
 }
@@ -156,8 +159,10 @@ async function analyzeVideoFileWithGemini(
             'Timed out waiting for Gemini to process the uploaded video.'
           );
         }
-        await new Promise((r) => setTimeout(r, 2500));
-        if (!currentFile.name) break;
+        await new Promise((r) => {
+          setTimeout(r, 2500);
+        });
+        if (!currentFile.name) {break;}
         currentFile = await ai.files.get({ name: currentFile.name });
       }
       if (currentFile.state === 'FAILED') {
@@ -201,7 +206,7 @@ async function analyzeVideoFileWithGemini(
 
     const finishedImages = await extractFinishedModelFrames(
       params.filePath,
-      JSON.parse(rawJson).finishedModelShowcase
+      (JSON.parse(rawJson) as GeneratedGuideJson).finishedModelShowcase
     );
     return buildGuideFromModelJson(
       rawJson,
@@ -219,6 +224,26 @@ async function analyzeVideoFileWithGemini(
   }
 }
 
+/** Untrusted request body; each field is checked before use. */
+interface DriveVideoRequest {
+  fileId?: unknown;
+  fileName?: unknown;
+  mimeType?: unknown;
+  folderPath?: unknown;
+  webViewLink?: unknown;
+  durationLabel?: unknown;
+  instructorHint?: unknown;
+}
+
+/** Express 4 ignores returned promises, so forward rejections to its error handler. */
+function asyncHandler(
+  handler: (req: Request, res: Response) => Promise<void>
+): RequestHandler {
+  return (req, res, next) => {
+    handler(req, res).catch(next);
+  };
+}
+
 async function startServer() {
   const app = express();
 
@@ -226,7 +251,7 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post('/api/analyze-drive-video', express.json({ limit: '2mb' }), async (req, res) => {
+  app.post('/api/analyze-drive-video', express.json({ limit: '2mb' }), asyncHandler(async (req, res) => {
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
       res.status(401).json({
@@ -243,7 +268,7 @@ async function startServer() {
       webViewLink,
       durationLabel,
       instructorHint,
-    } = req.body ?? {};
+    } = (req.body ?? {}) as DriveVideoRequest;
 
     if (
       typeof fileId !== 'string' ||
@@ -281,7 +306,7 @@ async function startServer() {
         let reason = '';
         let detailMsg = '';
         try {
-          const parsed = JSON.parse(rawErr);
+          const parsed = JSON.parse(rawErr) as GoogleApiErrorBody | null;
           reason =
             parsed?.error?.errors?.[0]?.reason ||
             parsed?.error?.details?.[0]?.reason ||
@@ -315,7 +340,7 @@ async function startServer() {
       }
 
       const nodeStream = Readable.fromWeb(
-        driveRes.body as unknown as import('stream/web').ReadableStream
+        driveRes.body as NodeReadableStream
       );
       await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
 
@@ -353,12 +378,12 @@ async function startServer() {
     } finally {
       await fs.promises.unlink(tmpFilePath).catch(() => {});
     }
-  });
+  }));
 
   app.post(
     '/api/analyze-uploaded-video',
     express.raw({ type: 'video/*', limit: '200mb' }),
-    async (req, res) => {
+    asyncHandler(async (req, res) => {
       if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
         res.status(400).json({ error: 'No video data received.' });
         return;
@@ -396,7 +421,7 @@ async function startServer() {
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }
-    }
+    })
   );
 
   const httpServer = http.createServer(app);
@@ -421,7 +446,7 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
+startServer().catch((error: unknown) => {
+  console.error('Failed to start server:', error);
   process.exit(1);
 });
