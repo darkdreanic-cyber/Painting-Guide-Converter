@@ -3,11 +3,11 @@ import { Palette, Search } from 'lucide-react';
 import type { ColorFamily, PaintCatalogEntry } from '../types/paintingGuide';
 
 interface PaintIndexViewProps {
-  catalog: PaintCatalogEntry[];
+  catalog: Array<PaintCatalogEntry>;
   onSelectPaint: (paintName: string) => void;
 }
 
-const COLOR_FAMILIES: ColorFamily[] = [
+const COLOR_FAMILIES: Array<ColorFamily> = [
   'Red',
   'Orange',
   'Yellow',
@@ -37,8 +37,8 @@ export function PaintIndexView({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return catalog.filter((entry) => {
-      if (brandFilter && entry.brand !== brandFilter) return false;
-      if (familyFilter && entry.colorFamily !== familyFilter) return false;
+      if (brandFilter && entry.brand !== brandFilter) {return false;}
+      if (familyFilter && entry.colorFamily !== familyFilter) {return false;}
       if (q) {
         const hay = [
           entry.name,
@@ -51,7 +51,7 @@ export function PaintIndexView({
         ]
           .join(' ')
           .toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.includes(q)) {return false;}
       }
       return true;
     });

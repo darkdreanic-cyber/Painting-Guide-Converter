@@ -1,5 +1,6 @@
 import type {
   ColorFamily,
+  FacetItem,
   FacetSummary,
   FinishedModelImage,
   GuideFilterQuery,
@@ -16,7 +17,7 @@ export const DRIVE_DATABASE_FILENAME = 'brushwork-codex-guides.json';
 export const LOCAL_STORAGE_DB_KEY = 'brushwork_codex_guides_db_v1';
 
 export function normalizeHexColor(input: string | undefined): string {
-  if (!input) return '#64748B';
+  if (!input) {return '#64748B';}
   const cleaned = input.trim().replace(/^#/, '');
   if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
     const expanded = cleaned
@@ -36,9 +37,9 @@ export function classifyColorFamily(hexInput: string, finish?: string): ColorFam
     return 'Metallic';
   }
   const hex = normalizeHexColor(hexInput).slice(1);
-  const r = parseInt(hex.slice(0, 2), 16) / 255;
-  const g = parseInt(hex.slice(2, 4), 16) / 255;
-  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const r = Number.parseInt(hex.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(hex.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(hex.slice(4, 6), 16) / 255;
 
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
@@ -63,19 +64,19 @@ export function classifyColorFamily(hexInput: string, finish?: string): ColorFam
       hue = (r - g) / delta + 4;
     }
     hue = Math.round(hue * 60);
-    if (hue < 0) hue += 360;
+    if (hue < 0) {hue += 360;}
   }
 
   // Earthy browns: orange/warm red-yellow with lower lightness or muted saturation
   if (hue >= 15 && hue <= 48 && (lightness < 0.44 || (lightness < 0.56 && saturation < 0.55))) {
     return 'Brown';
   }
-  if (hue < 16 || hue >= 340) return 'Red';
-  if (hue < 45) return 'Orange';
-  if (hue < 72) return 'Yellow';
-  if (hue < 162) return 'Green';
-  if (hue < 200) return 'Cyan';
-  if (hue < 260) return 'Blue';
+  if (hue < 16 || hue >= 340) {return 'Red';}
+  if (hue < 45) {return 'Orange';}
+  if (hue < 72) {return 'Yellow';}
+  if (hue < 162) {return 'Green';}
+  if (hue < 200) {return 'Cyan';}
+  if (hue < 260) {return 'Blue';}
   return 'Purple';
 }
 
@@ -94,10 +95,10 @@ export function generateId(prefix: string): string {
 }
 
 export function parseTimestampToSeconds(timestamp?: string): number | null {
-  if (!timestamp) return null;
+  if (!timestamp) {return null;}
   const cleaned = timestamp.trim();
-  const parts = cleaned.split(':').map((p) => Number(p));
-  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  const parts = cleaned.split(':').map(Number);
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) {return null;}
   if (parts.length === 2) {
     return parts[0] * 60 + parts[1];
   }
@@ -147,7 +148,7 @@ export function validateGuide(guide: Partial<PaintingGuide>): GuideValidationRes
 
 export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
   const now = new Date().toISOString();
-  const paints: PaintColor[] = (raw.paints || []).map((paint, idx) => ({
+  const paints: Array<PaintColor> = (raw.paints || []).map((paint, idx) => ({
     id: paint.id?.trim() || generateId(`paint_${idx + 1}`),
     name: paint.name.trim(),
     brand: paint.brand?.trim() || 'Other',
@@ -170,7 +171,7 @@ export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
     instructorTip: step.instructorTip?.trim() || undefined,
   }));
 
-  const finishedImages: FinishedModelImage[] = (raw.finishedImages || [])
+  const finishedImages: Array<FinishedModelImage> = (raw.finishedImages || [])
     .filter((img) => img && typeof img.dataUrl === 'string' && img.dataUrl.trim().length > 0)
     .map((img, idx) => ({
       id: img.id?.trim() || generateId(`img_${idx + 1}`),
@@ -260,9 +261,9 @@ export function deleteGuideFromDb(
 }
 
 export function filterGuides(
-  guides: PaintingGuide[],
+  guides: Array<PaintingGuide>,
   query: GuideFilterQuery
-): PaintingGuide[] {
+): Array<PaintingGuide> {
   const searchTokens = (query.searchText || '')
     .toLowerCase()
     .split(/\s+/)
@@ -288,7 +289,7 @@ export function filterGuides(
       ]
         .join(' ')
         .toLowerCase();
-      if (!modelHaystack.includes(modelToken)) return false;
+      if (!modelHaystack.includes(modelToken)) {return false;}
     }
 
     if (factionFilter) {
@@ -296,15 +297,15 @@ export function filterGuides(
         guide.faction.name.toLowerCase() === factionFilter ||
         (guide.faction.subfaction || '').toLowerCase() === factionFilter ||
         guide.faction.name.toLowerCase().includes(factionFilter);
-      if (!matchesFaction) return false;
+      if (!matchesFaction) {return false;}
     }
 
     if (gameSystemFilter) {
-      if (guide.model.gameSystem.toLowerCase() !== gameSystemFilter) return false;
+      if (guide.model.gameSystem.toLowerCase() !== gameSystemFilter) {return false;}
     }
 
     if (instructorFilter) {
-      if (guide.instructor.toLowerCase() !== instructorFilter) return false;
+      if (guide.instructor.toLowerCase() !== instructorFilter) {return false;}
     }
 
     if (difficultyFilter && guide.metadata.difficulty !== difficultyFilter) {
@@ -324,21 +325,21 @@ export function filterGuides(
           .toLowerCase();
         return hay.includes(paintToken);
       });
-      if (!matchesPaint) return false;
+      if (!matchesPaint) {return false;}
     }
 
     if (brandFilter) {
       const hasBrand = guide.paints.some(
         (p) => p.brand.toLowerCase() === brandFilter
       );
-      if (!hasBrand) return false;
+      if (!hasBrand) {return false;}
     }
 
     if (colorFamilyFilter) {
       const hasColorFamily = guide.paints.some(
         (p) => classifyColorFamily(p.hexColor, p.finish) === colorFamilyFilter
       );
-      if (!hasColorFamily) return false;
+      if (!hasColorFamily) {return false;}
     }
 
     if (searchTokens.length > 0) {
@@ -378,7 +379,7 @@ export function filterGuides(
       const allMatch = searchTokens.every((token) =>
         fullSearchCorpus.includes(token)
       );
-      if (!allMatch) return false;
+      if (!allMatch) {return false;}
     }
 
     return true;
@@ -402,26 +403,26 @@ export function filterGuides(
   });
 }
 
-export function buildFacetSummary(guides: PaintingGuide[]): FacetSummary {
-  const countMap = (values: string[]) => {
-    const map = new Map<string, number>();
-    for (const raw of values) {
-      const val = raw.trim();
-      if (!val) continue;
-      map.set(val, (map.get(val) || 0) + 1);
-    }
-    return Array.from(map.entries())
-      .map(([value, count]) => ({ value, count }))
-      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
-  };
+function countMap(values: Array<string>): Array<FacetItem> {
+  const map = new Map<string, number>();
+  for (const raw of values) {
+    const val = raw.trim();
+    if (!val) {continue;}
+    map.set(val, (map.get(val) || 0) + 1);
+  }
+  return Array.from(map.entries())
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
 
+export function buildFacetSummary(guides: Array<PaintingGuide>): FacetSummary {
   const models = countMap(guides.map((g) => g.model.name));
   const factions = countMap(guides.map((g) => g.faction.name));
   const gameSystems = countMap(guides.map((g) => g.model.gameSystem));
   const instructors = countMap(guides.map((g) => g.instructor));
 
-  const brandList: string[] = [];
-  const paintNameList: string[] = [];
+  const brandList: Array<string> = [];
+  const paintNameList: Array<string> = [];
   const familyCounts = new Map<ColorFamily, number>();
 
   for (const guide of guides) {
@@ -461,7 +462,7 @@ export function buildFacetSummary(guides: PaintingGuide[]): FacetSummary {
   };
 }
 
-export function extractPaintCatalog(guides: PaintingGuide[]): PaintCatalogEntry[] {
+export function extractPaintCatalog(guides: Array<PaintingGuide>): Array<PaintCatalogEntry> {
   const catalog = new Map<string, PaintCatalogEntry>();
 
   for (const guide of guides) {
@@ -503,7 +504,7 @@ export function extractPaintCatalog(guides: PaintingGuide[]): PaintCatalogEntry[
 }
 
 export function exportGuideToMarkdown(guide: PaintingGuide): string {
-  const lines: string[] = [
+  const lines: Array<string> = [
     `# ${guide.title}`,
     '',
     `- **Instructor:** ${guide.instructor}`,
@@ -524,9 +525,13 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
     lines.push(`- **Source Video:** ${guide.sourceVideo.fileName}`);
   }
 
-  lines.push('', '## Paint List', '');
-  lines.push('| Paint | Brand | Range | Finish | Hex | Area Applied |');
-  lines.push('| --- | --- | --- | --- | --- | --- |');
+  lines.push(
+    '',
+    '## Paint List',
+    '',
+    '| Paint | Brand | Range | Finish | Hex | Area Applied |',
+    '| --- | --- | --- | --- | --- | --- |'
+  );
   for (const paint of guide.paints) {
     lines.push(
       `| ${paint.name} | ${paint.brand} | ${paint.range || '—'} | ${paint.finish} | \`${paint.hexColor}\` | ${paint.areaApplied} |`
@@ -536,9 +541,11 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
   lines.push('', '## Step-by-Step Instructions', '');
   for (const step of guide.steps) {
     const timeTag = step.timestamp ? ` (${step.timestamp})` : '';
-    lines.push(`### ${step.stepNumber}. ${step.section}: ${step.title}${timeTag}`);
-    lines.push('');
-    lines.push(step.instruction);
+    lines.push(
+      `### ${step.stepNumber}. ${step.section}: ${step.title}${timeTag}`,
+      '',
+      step.instruction
+    );
     if (step.paintsUsed.length > 0) {
       lines.push(`- **Paints:** ${step.paintsUsed.join(', ')}`);
     }
@@ -577,20 +584,23 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
   return lines.join('\n').trim() + '\n';
 }
 
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
 export function formatDurationMs(durationMillis?: string): string {
-  if (!durationMillis) return '—';
+  if (!durationMillis) {return '—';}
   const totalSeconds = Math.floor(Number(durationMillis) / 1000);
-  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return '—';
+  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {return '—';}
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
   return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
 }
 
 export function formatBytes(bytesInput?: string | number): string {
   const bytes = typeof bytesInput === 'string' ? Number(bytesInput) : bytesInput;
-  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '—';
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) {return '—';}
   const units = ['B', 'KB', 'MB', 'GB'];
   let idx = 0;
   let value = bytes;
@@ -601,7 +611,7 @@ export function formatBytes(bytesInput?: string | number): string {
   return `${value.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
 }
 
-export function getDatabaseSchemaSpec(): SchemaEntitySpec[] {
+export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
   return [
     {
       tableName: 'painting_guides',

@@ -84,7 +84,7 @@ interface ToastBanner {
 interface PendingConfirm {
   title: string;
   description: string;
-  details?: string[];
+  details?: Array<string>;
   confirmLabel: string;
   destructive?: boolean;
   onConfirm: () => Promise<void> | void;
@@ -121,7 +121,7 @@ export default function App() {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingGuide, setEditingGuide] = useState<PaintingGuide | null>(null);
-  const [jobs, setJobs] = useState<ExtractionJob[]>([]);
+  const [jobs, setJobs] = useState<Array<ExtractionJob>>([]);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
   const [isSyncingDrive, setIsSyncingDrive] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -161,15 +161,15 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    loadIndexedDbDatabase()
+    void loadIndexedDbDatabase()
       .then((idbDb) => {
-        if (cancelled) return;
+        if (cancelled) {return;}
         if (idbDb && idbDb.guides.length > 0) {
           setDb((prev) => mergeDatabases(prev, idbDb));
         }
       })
       .finally(() => {
-        if (!cancelled) setIsIdbHydrated(true);
+        if (!cancelled) {setIsIdbHydrated(true);}
       });
     return () => {
       cancelled = true;
@@ -177,16 +177,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!isIdbHydrated) return;
+    if (!isIdbHydrated) {return;}
     saveLocalDatabase(db);
   }, [db, isIdbHydrated]);
 
   useEffect(() => {
-    if (autostart) {
-      setIsCheckingAuth(false);
-      setNeedsAuth(false);
-      return;
-    }
+    // Both auth flags already start out false in autostart mode.
+    if (autostart) {return;}
 
     const unsubscribe = initAuth(
       (signedInUser, accessToken) => {
@@ -207,7 +204,7 @@ export default function App() {
 
   useEffect(() => {
     const uid = user?.uid;
-    if (!uid || !isIdbHydrated) return;
+    if (!uid || !isIdbHydrated) {return;}
     let cancelled = false;
 
     const syncCloudGuides = async () => {
@@ -216,7 +213,7 @@ export default function App() {
           loadGuidesFromFirestore(uid),
           loadIndexedDbDatabase(),
         ]);
-        if (cancelled) return;
+        if (cancelled) {return;}
         const localBaseline = idbDb
           ? mergeDatabases(loadLocalDatabase(), idbDb)
           : loadLocalDatabase();
@@ -236,12 +233,12 @@ export default function App() {
         }
 
         for (const localGuide of localOnlyGuides) {
-          if (cancelled) break;
+          if (cancelled) {break;}
           await saveGuideToFirestore(uid, localGuide);
         }
-      } catch (err) {
+      } catch (error) {
         if (!cancelled) {
-          showToast('error', formatFirestoreUserMessage(err));
+          showToast('error', formatFirestoreUserMessage(error));
         }
       }
     };
@@ -288,16 +285,16 @@ export default function App() {
           'No saved library file found in Google Drive yet. Save your library to create one.'
         );
       }
-    } catch (err) {
-      if (err instanceof DriveAuthError) {
+    } catch (error) {
+      if (error instanceof DriveAuthError) {
         handleAuthExpired();
         return;
       }
       if (!quiet) {
         showToast(
           'error',
-          err instanceof Error
-            ? err.message
+          error instanceof Error
+            ? error.message
             : 'Could not load library from Google Drive.'
         );
       }
@@ -312,7 +309,7 @@ export default function App() {
     const wasAlreadySignedIn = Boolean(user);
     try {
       const result = await googleSignIn({ forceConsent });
-      if (!result) return;
+      if (!result) {return;}
       setUser(result.user);
       setToken(result.accessToken);
       setNeedsAuth(false);
@@ -320,9 +317,9 @@ export default function App() {
         showToast('success', 'Google Drive connected.');
       }
       // Quietly check if an existing library file is already saved in Drive
-      syncFromDriveWithToken(result.accessToken, true);
-    } catch (err) {
-      const details = getGoogleAuthErrorDetails(err);
+      void syncFromDriveWithToken(result.accessToken, true);
+    } catch (error) {
+      const details = getGoogleAuthErrorDetails(error);
       if (!details.isUserCancellation) {
         console.warn('Google Sign-In notice:', details.message);
       }
@@ -337,7 +334,15 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    await logout();
+    try {
+      await logout();
+    } catch (error) {
+      showToast(
+        'error',
+        error instanceof Error ? error.message : 'Could not sign out.'
+      );
+      return;
+    }
     setUser(null);
     setToken(null);
     setNeedsAuth(true);
@@ -373,9 +378,9 @@ export default function App() {
 
   const persistGuideToCloud = (guide: PaintingGuide) => {
     const uid = user?.uid;
-    if (!uid) return;
-    void saveGuideToFirestore(uid, guide).catch((err) => {
-      showToast('error', formatFirestoreUserMessage(err));
+    if (!uid) {return;}
+    void saveGuideToFirestore(uid, guide).catch((error: unknown) => {
+      showToast('error', formatFirestoreUserMessage(error));
     });
   };
 
@@ -392,7 +397,7 @@ export default function App() {
 
   const handleAddFinishedImages = (
     guide: PaintingGuide,
-    newImages: FinishedModelImage[]
+    newImages: Array<FinishedModelImage>
   ) => {
     const updated = sanitizeGuide({
       ...guide,
@@ -428,8 +433,8 @@ export default function App() {
         if (user?.uid) {
           try {
             await deleteGuideFromFirestore(user.uid, guide.id);
-          } catch (err) {
-            showToast('error', formatFirestoreUserMessage(err));
+          } catch (error) {
+            showToast('error', formatFirestoreUserMessage(error));
             return;
           }
         }
@@ -469,15 +474,15 @@ export default function App() {
             'success',
             'Saved painting guide library to Google Drive.'
           );
-        } catch (err) {
-          if (err instanceof DriveAuthError) {
+        } catch (error) {
+          if (error instanceof DriveAuthError) {
             handleAuthExpired();
             return;
           }
           showToast(
             'error',
-            err instanceof Error
-              ? err.message
+            error instanceof Error
+              ? error.message
               : 'Failed to save library to Google Drive.'
           );
         } finally {
@@ -510,15 +515,15 @@ export default function App() {
             'success',
             `Saved "${guide.title}" as Markdown in Google Drive.`
           );
-        } catch (err) {
-          if (err instanceof DriveAuthError) {
+        } catch (error) {
+          if (error instanceof DriveAuthError) {
             handleAuthExpired();
             return;
           }
           showToast(
             'error',
-            err instanceof Error
-              ? err.message
+            error instanceof Error
+              ? error.message
               : 'Could not save guide to Google Drive.'
           );
         }
@@ -527,7 +532,7 @@ export default function App() {
   };
 
   const handleAnalyzeDriveVideos = async (
-    videosToProcess: DriveFileItem[],
+    videosToProcess: Array<DriveFileItem>,
     folderPath: string,
     instructorHint: string
   ) => {
@@ -535,13 +540,13 @@ export default function App() {
       handleAuthExpired();
       return;
     }
-    if (!ensureGeminiReady()) return;
+    if (!ensureGeminiReady()) {return;}
 
     if (keepScreenAwake) {
       void wakeLock.requestNow();
     }
 
-    const createdJobs: ExtractionJob[] = videosToProcess.map((v) => ({
+    const createdJobs: Array<ExtractionJob> = videosToProcess.map((v) => ({
       id: generateId('job'),
       fileId: v.id,
       fileName: v.name,
@@ -595,16 +600,16 @@ export default function App() {
               : j
           )
         );
-      } catch (err) {
-        if (err instanceof DriveAuthError) {
+      } catch (error) {
+        if (error instanceof DriveAuthError) {
           handleAuthExpired();
           return;
         }
-        if (err instanceof GeminiKeyMissingError) {
+        if (error instanceof GeminiKeyMissingError) {
           setGeminiKeyDialogOpen(true);
         }
         const msg =
-          err instanceof Error ? err.message : 'Failed to analyze video.';
+          error instanceof Error ? error.message : 'Failed to analyze video.';
         setJobs((prev) =>
           prev.map((j) =>
             j.id === jobId
@@ -617,7 +622,7 @@ export default function App() {
   };
 
   const handleAnalyzeLocalVideo = async (file: File, instructorHint: string) => {
-    if (!ensureGeminiReady()) return;
+    if (!ensureGeminiReady()) {return;}
     if (keepScreenAwake) {
       void wakeLock.requestNow();
     }
@@ -654,9 +659,9 @@ export default function App() {
         )
       );
       showToast('success', `Extracted "${extractedGuide.title}".`);
-    } catch (err) {
+    } catch (error) {
       const msg =
-        err instanceof Error ? err.message : 'Failed to analyze local video.';
+        error instanceof Error ? error.message : 'Failed to analyze local video.';
       setJobs((prev) =>
         prev.map((j) =>
           j.id === jobId
@@ -687,18 +692,18 @@ export default function App() {
           parsed.guides.length === 1 ? 'guide' : 'guides'
         }.`
       );
-    } catch (err) {
+    } catch (error) {
       showToast(
         'error',
-        err instanceof Error
-          ? err.message
+        error instanceof Error
+          ? error.message
           : 'Could not parse the selected JSON backup.'
       );
     }
   };
 
   const handleRunPendingConfirm = async () => {
-    if (!pendingConfirm) return;
+    if (!pendingConfirm) {return;}
     setIsConfirmBusy(true);
     try {
       await pendingConfirm.onConfirm();
@@ -729,12 +734,12 @@ export default function App() {
     );
   }
 
-  const navItems: {
+  const navItems: Array<{
     id: ActiveTab;
     label: string;
     icon: typeof BookOpen;
     count?: number;
-  }[] = [
+  }> = [
     {
       id: 'library',
       label: 'Guide Library',
@@ -783,7 +788,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setActiveTab(item.id);
-                  if (item.id !== 'library') setSelectedGuideId(null);
+                  if (item.id !== 'library') {setSelectedGuideId(null);}
                 }}
                 aria-current={isActive ? 'page' : undefined}
                 className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
@@ -887,7 +892,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setActiveTab(item.id);
-                      if (item.id !== 'library') setSelectedGuideId(null);
+                      if (item.id !== 'library') {setSelectedGuideId(null);}
                       setMobileNavOpen(false);
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
@@ -1003,6 +1008,7 @@ export default function App() {
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6">
           {activeTab === 'library' && selectedGuide ? (
             <GuideDetailView
+              key={selectedGuide.id}
               guide={selectedGuide}
               canExportToDrive={Boolean(token)}
               onBack={() => setSelectedGuideId(null)}
@@ -1077,7 +1083,7 @@ export default function App() {
               canSyncDrive={Boolean(token)}
               isSyncingDrive={isSyncingDrive}
               onSyncFromDrive={() => {
-                if (token) syncFromDriveWithToken(token, false);
+                if (token) {void syncFromDriveWithToken(token, false);}
               }}
               onRequestSaveToDrive={requestSaveLibraryToDrive}
               onImportDatabaseJson={handleImportDatabaseJson}
@@ -1099,11 +1105,12 @@ export default function App() {
         />
       )}
 
-      <GeminiKeyDialog
-        open={geminiKeyDialogOpen}
-        onClose={() => setGeminiKeyDialogOpen(false)}
-        onSaved={() => showToast('success', 'Gemini settings saved in this browser.')}
-      />
+      {geminiKeyDialogOpen && (
+        <GeminiKeyDialog
+          onClose={() => setGeminiKeyDialogOpen(false)}
+          onSaved={() => showToast('success', 'Gemini settings saved in this browser.')}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(pendingConfirm)}

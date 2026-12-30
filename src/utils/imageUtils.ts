@@ -31,9 +31,9 @@ export async function compressImageFileToDataUrl(
         const dataUrl = canvas.toDataURL('image/jpeg', quality);
         URL.revokeObjectURL(objectUrl);
         resolve(dataUrl);
-      } catch (err) {
+      } catch (error) {
         URL.revokeObjectURL(objectUrl);
-        reject(err);
+        reject(error);
       }
     };
     img.onerror = () => {

@@ -13,10 +13,16 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
+import type { FieldValue } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import type {
+  FactionSpec,
   FinishedModelImage,
+  GuideMetadata,
+  GuideStep,
+  PaintColor,
   PaintingGuide,
+  SourceVideoRef,
 } from '../types/paintingGuide';
 import { sanitizeGuide } from '../utils/guideDb';
 import { app, auth } from './googleAuth';
@@ -42,10 +48,10 @@ export interface FirestoreErrorInfo {
     emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
     tenantId?: string | null;
-    providerInfo?: {
+    providerInfo?: Array<{
       providerId?: string | null;
       email?: string | null;
-    }[];
+    }>;
   };
 }
 
@@ -96,9 +102,9 @@ function clampStr(value: string | undefined, maxLen: number): string {
 
 function toSafeDocId(rawId: string, prefix: string): string {
   const cleaned = (rawId || '')
-    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .replaceAll(/[^a-zA-Z0-9_-]/g, '_')
     .slice(0, 128);
-  if (cleaned.length >= 1) return cleaned;
+  if (cleaned.length >= 1) {return cleaned;}
   return `${prefix}_${Date.now().toString(36)}`;
 }
 
@@ -112,12 +118,29 @@ function timestampToIso(value: unknown, fallback: string): string {
   return fallback;
 }
 
+/** Guide document as stored; timestamps may be Firestore Timestamps or ISO strings. */
+type StoredGuide = Omit<PaintingGuide, 'createdAt' | 'updatedAt'> & {
+  createdAt: unknown;
+  updatedAt: unknown;
+};
+
+type ImageUpdate = Pick<FinishedModelImage, 'caption' | 'angle' | 'timestamp'> & {
+  sortOrder: number;
+};
+
+type ImageCreate = ImageUpdate &
+  Pick<FinishedModelImage, 'dataUrl' | 'source' | 'driveFileId'> & {
+    ownerId: string;
+    guideId: string;
+    createdAt: FieldValue;
+  };
+
 const knownRemoteGuideIds = new Set<string>();
 
 function buildMutableGuideFields(guide: PaintingGuide) {
   const clean = sanitizeGuide(guide);
 
-  const sourceVideo: Record<string, unknown> = {
+  const sourceVideo: SourceVideoRef = {
     fileName: clampStr(clean.sourceVideo.fileName, 240) || 'Manual entry',
   };
   if (clean.sourceVideo.driveFileId) {
@@ -146,7 +169,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
     sourceVideo.analyzedAt = clampStr(clean.sourceVideo.analyzedAt, 60);
   }
 
-  const faction: Record<string, unknown> = {
+  const faction: FactionSpec = {
     name: clampStr(clean.faction.name, 120) || 'Unassigned',
     colorSchemeSummary: clampStr(clean.faction.colorSchemeSummary, 400),
   };
@@ -156,12 +179,12 @@ function buildMutableGuideFields(guide: PaintingGuide) {
 
   const allowedDifficulties = ['Beginner', 'Intermediate', 'Advanced', 'Display'] as const;
   const safeDifficulty = allowedDifficulties.includes(
-    clean.metadata.difficulty as (typeof allowedDifficulties)[number]
+    clean.metadata.difficulty
   )
     ? clean.metadata.difficulty
     : 'Intermediate';
 
-  const metadata: Record<string, unknown> = {
+  const metadata: GuideMetadata = {
     difficulty: safeDifficulty,
     primer: clampStr(clean.metadata.primer, 240) || 'Not specified',
     brushesAndTools: clean.metadata.brushesAndTools
@@ -179,7 +202,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
     clean.metadata.estimatedTimeMinutes >= 0
   ) {
     metadata.estimatedTimeMinutes = Math.min(
-      10000,
+      10_000,
       Math.floor(clean.metadata.estimatedTimeMinutes)
     );
   }
@@ -191,7 +214,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
   }
 
   const paints = clean.paints.slice(0, 50).map((p) => {
-    const entry: Record<string, unknown> = {
+    const entry: PaintColor = {
       id: toSafeDocId(p.id, 'paint'),
       name: clampStr(p.name, 120) || 'Unspecified Paint',
       brand: clampStr(p.brand, 80) || 'Other',
@@ -199,7 +222,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
       hexColor: clampStr(p.hexColor, 16) || '#64748B',
       areaApplied: clampStr(p.areaApplied, 160) || 'General',
     };
-    if (p.range) entry.range = clampStr(p.range, 80);
+    if (p.range) {entry.range = clampStr(p.range, 80);}
     if (p.alternatives && p.alternatives.length > 0) {
       entry.alternatives = p.alternatives
         .slice(0, 10)
@@ -213,14 +236,14 @@ function buildMutableGuideFields(guide: PaintingGuide) {
       id: 'paint_unspecified',
       name: 'Not specified',
       brand: 'Other',
-      finish: 'Other',
+      finish: 'Matte',
       hexColor: '#94A3B8',
       areaApplied: 'General',
     });
   }
 
   const steps = clean.steps.slice(0, 60).map((s, idx) => {
-    const entry: Record<string, unknown> = {
+    const entry: GuideStep = {
       stepNumber: idx + 1,
       section: clampStr(s.section, 80) || 'General',
       title: clampStr(s.title, 160) || `Step ${idx + 1}`,
@@ -230,10 +253,10 @@ function buildMutableGuideFields(guide: PaintingGuide) {
         .map((p) => clampStr(p, 100))
         .filter(Boolean),
     };
-    if (s.timestamp) entry.timestamp = clampStr(s.timestamp, 20);
-    if (s.technique) entry.technique = clampStr(s.technique, 100);
-    if (s.thinningRatio) entry.thinningRatio = clampStr(s.thinningRatio, 80);
-    if (s.instructorTip) entry.instructorTip = clampStr(s.instructorTip, 500);
+    if (s.timestamp) {entry.timestamp = clampStr(s.timestamp, 20);}
+    if (s.technique) {entry.technique = clampStr(s.technique, 100);}
+    if (s.thinningRatio) {entry.thinningRatio = clampStr(s.thinningRatio, 80);}
+    if (s.instructorTip) {entry.instructorTip = clampStr(s.instructorTip, 500);}
     return entry;
   });
   if (steps.length === 0) {
@@ -270,7 +293,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
 
 export async function loadGuidesFromFirestore(
   uid: string
-): Promise<PaintingGuide[]> {
+): Promise<Array<PaintingGuide>> {
   const collectionPath = 'paintingGuides';
   try {
     const q = query(
@@ -279,14 +302,14 @@ export async function loadGuidesFromFirestore(
       limit(100)
     );
     const snap = await getDocs(q);
-    const guides: PaintingGuide[] = [];
+    const guides: Array<PaintingGuide> = [];
     knownRemoteGuideIds.clear();
 
     for (const docSnap of snap.docs) {
       knownRemoteGuideIds.add(docSnap.id);
-      const data = docSnap.data();
+      const data = docSnap.data() as Partial<StoredGuide>;
       const imagesPath = `${collectionPath}/${docSnap.id}/images`;
-      let finishedImages: FinishedModelImage[] = [];
+      let finishedImages: Array<FinishedModelImage> = [];
 
       try {
         const imgQuery = query(
@@ -313,8 +336,8 @@ export async function loadGuidesFromFirestore(
           })
           .sort((a, b) => a._sortOrder - b._sortOrder)
           .map(({ _sortOrder: _, ...rest }) => rest);
-      } catch (imgErr) {
-        handleFirestoreError(imgErr, OperationType.LIST, imagesPath);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.LIST, imagesPath);
       }
 
       const nowIso = new Date().toISOString();
@@ -411,27 +434,27 @@ export async function saveGuideToFirestore(
 
     for (let idx = 0; idx < incomingImages.length; idx += 1) {
       const img = incomingImages[idx];
-      if (!img.dataUrl || img.dataUrl.length > 450000) continue;
+      if (!img.dataUrl || img.dataUrl.length > 450_000) {continue;}
       const safeImgId = toSafeDocId(img.id, `img_${idx + 1}`);
       desiredIds.add(safeImgId);
       const imgRef = doc(db, imagesPath, safeImgId);
 
       if (existingImgIds.has(safeImgId)) {
-        const updatePayload: Record<string, unknown> = {
+        const updatePayload: ImageUpdate = {
           caption: clampStr(img.caption || `Finished view ${idx + 1}`, 200),
           sortOrder: idx,
         };
-        if (img.angle) updatePayload.angle = clampStr(img.angle, 60);
-        if (img.timestamp) updatePayload.timestamp = clampStr(img.timestamp, 20);
+        if (img.angle) {updatePayload.angle = clampStr(img.angle, 60);}
+        if (img.timestamp) {updatePayload.timestamp = clampStr(img.timestamp, 20);}
         await updateDoc(imgRef, updatePayload);
       } else {
         const allowedSources = ['video-frame', 'uploaded', 'drive', 'url'] as const;
         const safeSource = allowedSources.includes(
-          img.source as (typeof allowedSources)[number]
+          img.source
         )
           ? img.source
           : 'uploaded';
-        const createPayload: Record<string, unknown> = {
+        const createPayload: ImageCreate = {
           ownerId: uid,
           guideId: safeGuideId,
           dataUrl: img.dataUrl,
@@ -440,8 +463,8 @@ export async function saveGuideToFirestore(
           sortOrder: idx,
           createdAt: serverTimestamp(),
         };
-        if (img.angle) createPayload.angle = clampStr(img.angle, 60);
-        if (img.timestamp) createPayload.timestamp = clampStr(img.timestamp, 20);
+        if (img.angle) {createPayload.angle = clampStr(img.angle, 60);}
+        if (img.timestamp) {createPayload.timestamp = clampStr(img.timestamp, 20);}
         if (img.driveFileId) {
           createPayload.driveFileId = clampStr(img.driveFileId, 128);
         }

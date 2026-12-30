@@ -16,7 +16,7 @@ import type {
 } from '../types/paintingGuide';
 
 interface GuideLibraryViewProps {
-  guides: PaintingGuide[];
+  guides: Array<PaintingGuide>;
   totalGuideCount: number;
   facets: FacetSummary;
   filters: GuideFilterQuery;
@@ -29,7 +29,7 @@ interface GuideLibraryViewProps {
   onGoToDriveVideos: () => void;
 }
 
-const COLOR_FAMILIES: ColorFamily[] = [
+const COLOR_FAMILIES: Array<ColorFamily> = [
   'Red',
   'Orange',
   'Yellow',
@@ -43,7 +43,7 @@ const COLOR_FAMILIES: ColorFamily[] = [
   'Metallic',
 ];
 
-const DIFFICULTIES: GuideDifficulty[] = [
+const DIFFICULTIES: Array<GuideDifficulty> = [
   'Beginner',
   'Intermediate',
   'Advanced',
