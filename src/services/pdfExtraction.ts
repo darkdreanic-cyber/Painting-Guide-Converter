@@ -5,13 +5,12 @@ import type { PaintingGuide } from '../types/paintingGuide.ts';
 import {
   buildGuideFromModelJson,
   describeGeminiError,
-  GEMINI_FALLBACK_MODEL,
   GUIDE_EXTRACTION_SCHEMA,
-  isModelNotFoundError,
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
 import type { AnalysisCallbacks, GeminiClient } from './geminiExtraction.ts';
 import { SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
+import { askFirstAvailable, extractionModels, standInNote } from './geminiModels.ts';
 import { CAREFUL, withTuning } from './geminiTuning.ts';
 import type { GenerationTuning } from './geminiTuning.ts';
 
@@ -223,6 +222,7 @@ export async function scanPdfForGuides({
   source,
   pdf,
   onProgress,
+  onWarning,
   signal,
   pollIntervalMs = 1000,
 }: PdfScanOptions): Promise<Array<PdfGuideDraft>> {
@@ -277,7 +277,8 @@ export async function scanPdfForGuides({
             ...(tuned ? { generation_config: { thinking_level: CAREFUL } } : null),
           },
           { signal, retry_codes: SDK_RETRY_CODES }
-        )
+        ),
+        usedModel
       );
     // A rate limit is waited out here, and only this request is sent again.
     const ask = () =>
@@ -285,17 +286,14 @@ export async function scanPdfForGuides({
         signal,
         onWait: (waitMs, attempt) => onProgress?.(waitMessage(waitMs, attempt)),
       });
-    try {
-      return await ask();
-    } catch (error) {
-      if (!isModelNotFoundError(error) || usedModel === GEMINI_FALLBACK_MODEL) {
-        throw error;
-      }
-      usedModel = GEMINI_FALLBACK_MODEL;
-      const answer = await ask();
-      onModelReplaced(usedModel);
-      return answer;
-    }
+    // Each model has its own daily allowance: when one is used up, the next carries on.
+    const choice = await askFirstAvailable(extractionModels(model), (candidate) => {
+      usedModel = candidate;
+      return ask();
+    });
+    if (choice.reason === 'unavailable') {onModelReplaced(choice.model);}
+    if (choice.reason === 'daily-limit') {onWarning?.(standInNote(choice.model, model));}
+    return choice.value;
   };
 
   try {

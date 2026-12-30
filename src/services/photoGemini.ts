@@ -1,7 +1,8 @@
 // The Gemini side of photo clean-up, shared between the Express server and the browser.
 // Must stay free of Node-only and DOM-only APIs.
-import { describeGeminiError, GEMINI_FALLBACK_MODEL, isModelNotFoundError } from './guideExtraction.ts';
+import { describeGeminiError, isModelNotFoundError } from './guideExtraction.ts';
 import { SDK_RETRY_CODES, withRateLimitRetry } from './geminiRetry.ts';
+import { askFirstAvailable, photoModels } from './geminiModels.ts';
 import { QUICK, withTuning } from './geminiTuning.ts';
 import type { GenerationTuning } from './geminiTuning.ts';
 
@@ -159,18 +160,15 @@ export async function locateModels(
         ...(tuned ? { generation_config: { thinking_level: QUICK } } : null),
       },
       { signal, retry_codes: SDK_RETRY_CODES }
-    )), { ...PHOTO_RETRY, signal });
+    ), model), { ...PHOTO_RETRY, signal });
 
   let model = options.model;
   try {
-    let answer;
-    try {
-      answer = await ask(model);
-    } catch (error) {
-      if (!isModelNotFoundError(error) || model === GEMINI_FALLBACK_MODEL) {throw error;}
-      model = GEMINI_FALLBACK_MODEL;
-      answer = await ask(model);
-    }
+    // The lighter model first: it spares the main model's small daily allowance for videos.
+    const { value: answer } = await askFirstAvailable(photoModels(options.model), (candidate) => {
+      model = candidate;
+      return ask(candidate);
+    });
     const parsed = JSON.parse(answer.output_text?.trim() || '{}') as {
       boxes?: Array<{
         found?: unknown;

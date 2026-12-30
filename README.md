@@ -30,6 +30,11 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   limiting, that one request waits as long as Gemini asks and is sent again;
   nothing already done is repeated. If it keeps refusing, the queue holds and
   resumes by itself. A daily limit is reported as such.
+- **More out of a free key.** Free Gemini keys get a separate daily allowance
+  for each model. Photo requests go to the lighter Flash-Lite model, so the
+  main model's allowance is spent only on reading videos; and when the main
+  model's allowance runs out, the next model carries on (the job says which
+  one made the guide). The day is only over when every model is spent.
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
   detail and half as many frames, with the least reasoning: faster and lighter
   on rate limits, but small text such as paint pot labels can be missed.

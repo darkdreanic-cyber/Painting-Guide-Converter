@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resetTuning, withTuning } from './geminiTuning';
+import { resetModelState } from './geminiModels';
 import { extractGuideWithGemini } from './geminiExtraction';
 import type { GeminiClient } from './geminiExtraction';
 
@@ -80,6 +81,7 @@ function videoIn(request: SentRequest) {
 }
 
 function recordingGemini(reject: (request: object) => boolean = () => false) {
+  resetModelState();
   const requests: Array<SentRequest> = [];
   const ai: GeminiClient = {
     files: {

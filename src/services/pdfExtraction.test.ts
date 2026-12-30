@@ -9,6 +9,7 @@ import {
 } from './pdfExtraction';
 import type { PdfGeminiClient, PdfScanOptions } from './pdfExtraction';
 import { GEMINI_FALLBACK_MODEL } from './guideExtraction';
+import { resetModelState } from './geminiModels';
 
 const SOURCE = { fileName: 'Ork schemes.pdf', mimeType: 'application/pdf', fileSize: 2048 };
 const TWO_GUIDES = JSON.stringify({
@@ -33,6 +34,7 @@ function fakeGemini({
   answer = TWO_GUIDES,
   missingModels = [],
 }: { states?: Array<string>; answer?: string; missingModels?: Array<string> } = {}) {
+  resetModelState();
   const calls: Array<string> = [];
   const documents: Array<unknown> = [];
   const remaining = [...states];
