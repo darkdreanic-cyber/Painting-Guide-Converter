@@ -5,6 +5,7 @@ import type { PaintingGuide } from '../types/paintingGuide';
 import { searchSteps } from '../utils/stepSearch';
 import { findStepPhoto } from '../utils/stepPhotos';
 import { StepPhoto } from './StepPhoto';
+import { AskLibrary } from './AskLibrary';
 import { textInput } from './addVideos/styles';
 
 const EXAMPLES = ['gold trim', 'edge highlight', 'red cloak', 'skin', 'base'];
@@ -13,10 +14,12 @@ interface StepSearchViewProps {
   guides: Array<PaintingGuide>;
   /** Opens a guide step by step, at the step chosen. */
   onOpenStep: (guide: PaintingGuide, stepIndex: number) => void;
+  /** Opens the place a Gemini key is entered, when asking a question needs one. */
+  onNeedsKey?: () => void;
 }
 
 /** Finds steps across every guide, so different instructors' ways can be read side by side. */
-export function StepSearchView({ guides, onOpenStep }: StepSearchViewProps) {
+export function StepSearchView({ guides, onOpenStep, onNeedsKey }: StepSearchViewProps) {
   const [query, setQuery] = useState('');
   const hits = useMemo(() => searchSteps(guides, query), [guides, query]);
   const guideCount = new Set(hits.map((hit) => hit.guide.id)).size;
@@ -24,6 +27,7 @@ export function StepSearchView({ guides, onOpenStep }: StepSearchViewProps) {
 
   return (
     <div className="space-y-5">
+      {guides.length > 0 && <AskLibrary guides={guides} onOpenStep={onOpenStep} onNeedsKey={onNeedsKey} />}
       <div>
         <h1 className="sr-only">Find a step</h1>
         <p className="text-sm text-slate-700">

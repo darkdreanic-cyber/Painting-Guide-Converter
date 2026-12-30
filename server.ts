@@ -44,8 +44,10 @@ import { captureStepFrames, extractFinishedModelFrames } from './server/videoFra
 import { extractGuideFromFramesWithGemini, NoTranscriptError } from './server/geminiFrames.ts';
 import { extractGuideWithLocalModel, locateModelsLocally } from './server/localExtraction.ts';
 import { scanPdfPagesLocally } from './server/localPdf.ts';
+import { ASK_SCHEMA, ASK_SYSTEM } from './src/services/askLibrary.ts';
+import { askGeminiJson } from './src/services/smallAsk.ts';
 import type { PdfPage } from './server/localPdf.ts';
-import { findLocalModel } from './server/localModel.ts';
+import { askLocalModel, findLocalModel } from './server/localModel.ts';
 import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
 import { findTranscriber } from './server/transcript.ts';
 
@@ -785,6 +787,63 @@ async function startServer() {
         report.fail(500, failureBody(error, 'Could not scan this PDF.'));
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
+      }
+    })
+  );
+
+  // A question about the library, answered from the steps the browser found for it. The
+  // model on this computer answers when there is one: it costs none of Gemini's allowance.
+  app.post(
+    '/api/ask-library',
+    express.json({ limit: '2mb' }),
+    asyncHandler(async (req, res) => {
+      const message = shortText((req.body as { message?: unknown } | null)?.message, 80_000);
+      if (!message) {
+        res.status(400).json({ error: 'No question was sent.' });
+        return;
+      }
+      const abort = new AbortController();
+      res.on('close', () => {
+        if (!res.writableEnded) {abort.abort();}
+      });
+      const local = LOCAL_MODEL_MODE === 'off' ? null : (await getLocalModelStatus()).model;
+      try {
+        if (local) {
+          try {
+            const answer = await inLocalTurn(() =>
+              askLocalModel({
+                model: local,
+                messages: [{ role: 'system', content: ASK_SYSTEM }, { role: 'user', content: message }],
+                schema: ASK_SCHEMA,
+                contextTokens: 16_384,
+                answerTokens: 1500,
+                signal: abort.signal,
+              })
+            );
+            res.json({ reply: JSON.parse(answer) as unknown, by: local.name });
+            return;
+          } catch (error) {
+            if (abort.signal.aborted || !process.env.GEMINI_API_KEY) {throw error;}
+            // The local model could not answer: Gemini is asked instead.
+          }
+        }
+        if (!process.env.GEMINI_API_KEY) {
+          res.status(500).json({ error: 'There is no model to answer with: add a Gemini key, or install a local model.' });
+          return;
+        }
+        const reply = await askGeminiJson({
+          ai: createGeminiClient(),
+          model: activeModel,
+          whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+          system: ASK_SYSTEM,
+          parts: [{ type: 'text', text: message }],
+          schema: ASK_SCHEMA,
+          signal: abort.signal,
+        });
+        res.json({ reply, by: 'Gemini' });
+      } catch (error) {
+        if (abort.signal.aborted || isAbortError(error)) {return;}
+        res.status(500).json(failureBody(error, 'The question could not be answered.'));
       }
     })
   );

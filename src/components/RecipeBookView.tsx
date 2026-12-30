@@ -6,6 +6,7 @@ import type { Recipe, SubjectId } from '../utils/recipes';
 import { findStepPhoto } from '../utils/stepPhotos';
 import { PaintSwatch } from './PaintSwatch';
 import { StepPhoto } from './StepPhoto';
+import { TechniquePages } from './TechniquePages';
 import { textInput } from './addVideos/styles';
 
 interface RecipeBookViewProps {
@@ -77,6 +78,7 @@ export function RecipeBookView({ guides, onOpenStep }: RecipeBookViewProps) {
   const [subject, setSubject] = useState<SubjectId | null>(null);
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
+  const [mode, setMode] = useState<'subject' | 'technique'>('subject');
 
   const book = useMemo(() => buildRecipeBook(guides), [guides]);
   const found = useMemo(() => searchRecipes(book, query), [book, query]);
@@ -92,8 +94,35 @@ export function RecipeBookView({ guides, onOpenStep }: RecipeBookViewProps) {
     );
   }
 
+  const modes = (
+    <div role="group" aria-label="How the book is arranged" className="inline-flex rounded-md border border-slate-300 p-0.5">
+      {([['subject', 'By what is painted'], ['technique', 'By technique']] as const).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={mode === id}
+          onClick={() => setMode(id)}
+          className={`press min-h-10 rounded-[5px] px-3.5 text-sm ${mode === id ? 'bg-accent font-medium text-on-accent' : 'text-slate-800 hover:bg-slate-50'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mode === 'technique') {
+    return (
+      <div className="space-y-5">
+        <h1 className="sr-only">Recipe book</h1>
+        {modes}
+        <TechniquePages guides={guides} onOpenStep={onOpenStep} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
+      {modes}
       <div>
         <h1 className="sr-only">Recipe book</h1>
         <p className="text-sm text-slate-700">

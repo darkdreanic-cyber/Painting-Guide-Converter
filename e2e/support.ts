@@ -272,6 +272,14 @@ export async function fakeOllama(
       // "Does this step's photo show the miniature?"
       const sorting = body.messages?.[0].content.startsWith('You sort frames') ?? false;
       asked.push(judging ? 'photo' : sorting ? 'step photo' : pdfPages > 0 ? `pdf in ${pdfPages} pictures` : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
+      // A question about the library, with the steps found for it.
+      const asking = body.messages?.[0].content.startsWith('You answer a miniature painter') ?? false;
+      if (asking) {
+        asked.push(`question: ${/^Question: (.*)$/m.exec(body.messages?.[1].content ?? '')?.[1] ?? ''}`);
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+        res.write(`${JSON.stringify({ message: { content: JSON.stringify({ answer: 'Two thin coats of Macragge Blue [1].', used: [1] }) } })}\n`);
+        return res.end(`${JSON.stringify({ done: true })}\n`);
+      }
       const reply = judging
         ? judge()
         : sorting

@@ -1288,6 +1288,7 @@ export default function App() {
           ) : activeTab === 'steps' ? (
             <StepSearchView
               guides={guides}
+              onNeedsKey={() => setGeminiKeyDialogOpen(true)}
               onOpenStep={(guide, index) => {
                 setOpenStep({ guideId: guide.id, at: index });
                 setSelectedGuideId(guide.id);

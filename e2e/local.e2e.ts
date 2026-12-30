@@ -258,3 +258,27 @@ test('a checked guide saved as an answer key scores its own video with bun run e
   expect(second).toContain('steps missed: Shade');
   expect(second).toContain('wrong: faction');
 });
+
+test('in the local app a question about the guides is answered by the model on this computer', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  gemini.respond = agreeableGemini();
+  const app = await startLocalApp(ports, { ollama: true });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  const guidesAsked = gemini.asked.length;
+
+  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  const ask = page.getByRole('region', { name: 'Ask your guides' });
+  await ask.getByLabel('Your question').fill('How is the armour basecoated?');
+  await ask.getByRole('button', { name: 'Ask' }).click();
+  await expect(ask).toContainText('Two thin coats of Macragge Blue [1].');
+  await expect(ask).toContainText('Answered by qwen3-vl:8b-instruct');
+  // It cost Gemini nothing: the local model was asked, with the question as put.
+  expect(ollama.asked).toContain('question: How is the armour basecoated?');
+  expect(gemini.asked).toHaveLength(guidesAsked);
+});

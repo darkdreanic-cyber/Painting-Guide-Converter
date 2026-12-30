@@ -612,3 +612,47 @@ test('the workbench plays the tutorial itself for the step on show, from a folde
   await bench.getByRole('button', { name: 'Back to the photo' }).click();
   await expect(bench.getByRole('img', { name: 'The model after step 2' })).toBeVisible();
 });
+
+test('a question is answered from the guides, with the steps it came from, and techniques have pages of their own', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) => {
+    if (ask.kind === 'photos') {return answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });}
+    // The question arrives with the steps found for it, numbered.
+    if (ask.prompt.startsWith('Question:')) {return answer({ answer: 'Wash the recesses with Nuln Oil [1].', used: [1] });}
+    return answer(GUIDE);
+  };
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  const ask = page.getByRole('region', { name: 'Ask your guides' });
+  await ask.getByLabel('Your question').fill('How are the recesses shaded?');
+  await ask.getByRole('button', { name: 'Ask' }).click();
+  await expect(ask).toContainText('Wash the recesses with Nuln Oil [1].');
+  await expect(ask).toContainText('Answered by Gemini');
+  // Gemini was sent the step that bears on it, not the whole library.
+  const sent = gemini.asked.flatMap((each) => (each.kind === 'guide' && each.prompt.startsWith('Question:') ? [each.prompt] : []));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain('Question: How are the recesses shaded?');
+  expect(sent[0]).toMatch(/\[1\] From "Primaris Captain in blue and gold" \(Primaris Captain, Ultramarines; instructor: Duncan Rhodes\), step 2: Shade/);
+  // The source opens the guide at that step.
+  await ask.getByRole('list', { name: 'Where this comes from' }).getByRole('button').first().click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Shade' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Something no guide mentions is not sent to a model at all.
+  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  await ask.getByLabel('Your question').fill('zenithal airbrushing?');
+  await ask.getByRole('button', { name: 'Ask' }).click();
+  await expect(ask).toContainText('None of your guides has a step that mentions any of that');
+  expect(gemini.asked.filter((each) => each.kind === 'guide' && each.prompt.startsWith('Question:'))).toHaveLength(1);
+
+  // Techniques: what each is, and the steps that use it.
+  await page.getByRole('button', { name: /Recipe Book/ }).first().click();
+  await page.getByRole('button', { name: 'By technique' }).click();
+  const techniques = page.getByRole('group', { name: 'Techniques' });
+  await techniques.getByRole('button', { name: /Shade & wash/ }).click();
+  await expect(page.getByRole('region', { name: 'Shade & wash' })).toContainText('runs into recesses and darkens them');
+  await expect(page.getByRole('list', { name: 'Steps that use Shade & wash' }).getByRole('listitem')).toHaveCount(1);
+});
