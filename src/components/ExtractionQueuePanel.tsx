@@ -40,7 +40,7 @@ function JobIcon({ job }: { job: ExtractionJob }) {
     case 'queued':
       return <Clock className="w-4 h-4 text-slate-400 shrink-0" aria-label="Queued" />;
     default:
-      return <Loader2 className="w-4 h-4 text-[#1D4ED8] animate-spin shrink-0" aria-label="Working" />;
+      return <Loader2 className="w-4 h-4 text-link animate-spin shrink-0" aria-label="Working" />;
   }
 }
 
@@ -87,7 +87,7 @@ export function ExtractionQueuePanel({
   return (
     <section
       aria-labelledby="queue-heading"
-      className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+      className="overflow-hidden rounded-xl border border-slate-200 bg-surface"
     >
       <div className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
@@ -128,7 +128,7 @@ export function ExtractionQueuePanel({
         >
           <div
             className={`h-full rounded-full transition-[width] duration-500 ${
-              summary.failed > 0 && !hasActive ? 'bg-amber-500' : 'bg-[#1D4ED8]'
+              summary.failed > 0 && !hasActive ? 'bg-amber-500' : 'bg-accent'
             }`}
             style={{ width: `${Math.round(summary.fraction * 100)}%` }}
           />

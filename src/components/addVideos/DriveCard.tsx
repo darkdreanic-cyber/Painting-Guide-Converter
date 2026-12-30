@@ -63,7 +63,7 @@ export function DriveCard({
   return (
     <section
       aria-labelledby="drive-videos-heading"
-      className="flex flex-col rounded-xl border border-slate-200 bg-white p-5"
+      className="flex flex-col rounded-xl border border-slate-200 bg-surface p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <h2 id="drive-videos-heading" className="text-lg font-medium text-slate-900">

@@ -33,7 +33,7 @@ export function LocalVideosCard({
     <section
       aria-labelledby="local-videos-heading"
       className={`flex flex-col rounded-xl border border-dashed p-5 transition-colors ${
-        isDropTarget ? 'border-[#1D4ED8] bg-blue-50' : 'border-slate-300 bg-white'
+        isDropTarget ? 'border-link bg-blue-50' : 'border-slate-300 bg-surface'
       }`}
     >
       <h2 id="local-videos-heading" className="text-lg font-medium text-slate-900">

@@ -121,7 +121,7 @@ export function VideoList({
           )}
         </div>
       ) : (
-        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-surface">
           <label className="flex min-h-12 cursor-pointer items-center gap-4 border-b border-slate-100 px-4 text-sm text-slate-600">
             <input
               type="checkbox"

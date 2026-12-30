@@ -51,6 +51,7 @@ import {
   getStoredGeminiKey,
   getServerInfo,
 } from './services/analysisMode';
+import { useDarkScreen } from './hooks/useDarkScreen';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { isActiveJob } from './utils/extractionQueue';
@@ -77,7 +78,7 @@ const GuideEditorModal = lazy(() =>
 function ViewLoading() {
   return (
     <div className="py-16 flex justify-center" role="status" aria-label="Loading">
-      <div className="w-6 h-6 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin" />
+      <div className="w-6 h-6 border-2 border-link border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }
@@ -124,9 +125,9 @@ function isAutostartWorkspaceEnabled(): boolean {
 
 function FullPageSpinner({ message }: { message: string }) {
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-page flex items-center justify-center p-6">
       <div className="text-center space-y-2">
-        <div className="w-8 h-8 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin mx-auto" />
+        <div className="w-8 h-8 border-2 border-link border-t-transparent rounded-full animate-spin mx-auto" />
         <p className="text-sm text-slate-600">{message}</p>
       </div>
     </div>
@@ -205,6 +206,7 @@ export default function App() {
     isCheckingAuth || isSignedOut ? undefined : (user?.uid ?? null)
   );
   const { guides } = libraryState;
+  useDarkScreen(activeTab === 'drive' && !isCheckingAuth && !isSignedOut);
 
   useEffect(() => {
     // Both auth flags already start out false in autostart mode.
@@ -640,9 +642,9 @@ export default function App() {
       : navItems.find((item) => item.id === activeTab)?.label || 'Guide Library';
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#111827] flex">
+    <div className="min-h-screen bg-page text-slate-900 flex">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-white border-r border-slate-200">
+      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-surface border-r border-slate-200">
         <div className="h-16 px-6 flex items-center border-b border-slate-200">
           <button
             type="button"
@@ -671,7 +673,7 @@ export default function App() {
                 aria-current={isActive ? 'page' : undefined}
                 className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#1D4ED8]/10 text-[#1D4ED8]'
+                    ? 'bg-link/10 text-link'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
                 }`}
               >
@@ -726,7 +728,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleLogin(false)}
-              className="w-full px-3 py-2 text-xs font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
+              className="w-full px-3 py-2 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
             >
               Connect Google Drive
             </button>
@@ -746,7 +748,7 @@ export default function App() {
             className="fixed inset-0 bg-slate-950/50"
             onClick={() => setMobileNavOpen(false)}
           />
-          <div className="relative w-64 max-w-[80vw] bg-white h-full flex flex-col border-r border-slate-200 z-10">
+          <div className="relative w-64 max-w-[80vw] bg-surface h-full flex flex-col border-r border-slate-200 z-10">
             <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
               <span className="font-[family-name:var(--font-display)] text-base font-bold text-slate-900">
                 Brushwork Codex
@@ -775,7 +777,7 @@ export default function App() {
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
                       isActive
-                        ? 'bg-[#1D4ED8]/10 text-[#1D4ED8]'
+                        ? 'bg-link/10 text-link'
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
@@ -827,7 +829,7 @@ export default function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="no-print h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
+        <header className="no-print h-16 bg-surface border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -850,7 +852,7 @@ export default function App() {
                 setEditingGuide(null);
                 setEditorOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               New Guide
