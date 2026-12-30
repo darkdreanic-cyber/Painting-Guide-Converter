@@ -257,6 +257,16 @@ plenty of memory (12 GB or more; 24 GB or more for the larger models).
 
 How it differs from Gemini:
 
+- A longer video is read a few minutes at a time, so each part is seen closely
+  and its steps are written out in full. One more request looks for the
+  finished model at the opening and close, and a last one settles what was
+  painted and by whom. `LOCAL_MODEL_DETAIL="quick"` in `.env` reads the whole
+  video in one request instead: faster, with thinner steps.
+- Names are its weak point. The transcriber is told the hobby's paint names
+  and this video's title before it listens; a paint name one or two letters
+  from a Citadel one is taken to mean it and flagged for a glance; and the
+  model and faction are given as "Unknown" unless the file name, folder,
+  transcript or on-screen text names them.
 - A local model cannot watch a video. It is shown frames spread through the
   video (up to 48, or fewer when the model has no room for more: a frame can
   cost it over a thousand tokens), each labelled with its time, and the
@@ -265,9 +275,10 @@ How it differs from Gemini:
   use a smaller model or lower `LOCAL_MODEL_CONTEXT`: it runs many times
   slower once it spills over.
 - Without speech to text it works from the frames alone, which is much weaker.
-- Photos are still scored and cropped, one at a time, but local models find
-  the miniature less precisely, so crops are looser. AI glare repair and PDFs
-  need Gemini.
+- Photos are still scored, one at a time. They are cropped to the miniature
+  only by models taught to point at things (the `qwen-vl` family); with other
+  models photos are kept whole, because their boxes are usually wrong. AI glare
+  repair and PDFs need Gemini.
 - Videos are read one at a time, and every guide made this way carries a note
   saying so.
 

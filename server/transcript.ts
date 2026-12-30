@@ -66,6 +66,28 @@ export function transcriptText(lines: Array<SpokenLine>, maxChars: number): stri
   return full.length <= maxChars ? full : render(maxChars / full.length);
 }
 
+/**
+ * Words Whisper is told to expect. Paint names are made-up words it has never heard,
+ * and without a nudge it writes them as the nearest real ones. Whisper takes only a
+ * short note, so these are the names most often said and most often misheard.
+ */
+const HOBBY_VOCABULARY =
+  'A miniature painting tutorial using Citadel paints: Abaddon Black, Corax White, Wraithbone, Macragge Blue, Kantor Blue, ' +
+  'Mephiston Red, Khorne Red, Averland Sunset, Caliban Green, Warpstone Glow, Rhinox Hide, Mournfang Brown, Balor Brown, Zandri Dust, ' +
+  'Ushabti Bone, Bugman\'s Glow, Cadian Fleshtone, Leadbelcher, Retributor Armour, Runefang Steel, Eshin Grey, Dawnstone, ' +
+  'Naggaroth Night, Xereus Purple, Nuln Oil, Agrax Earthshade, Reikland Fleshshade, Lahmian Medium.';
+/** Whisper reads only the end of a long note, so what is particular to this video goes last and is kept short. */
+const VIDEO_VOCABULARY_CHARS = 320;
+
+/**
+ * The note Whisper is given before it listens: the hobby's words, then this video's
+ * own (its title, and names the library already uses), which are the likeliest to be said.
+ */
+export function whisperPrompt(aboutVideo = ''): string {
+  const own = aboutVideo.replaceAll(/\s+/g, ' ').trim().slice(0, VIDEO_VOCABULARY_CHARS);
+  return own ? `${HOBBY_VOCABULARY} This video: ${own}` : HOBBY_VOCABULARY;
+}
+
 type Transcriber =
   | { kind: 'whisper-cli'; command: string }
   | { kind: 'ffmpeg' };
@@ -156,6 +178,8 @@ export async function downloadFile(
 }
 
 export interface TranscribeOptions {
+  /** Names likely to be said in this video: its title, its folder, factions and models already in the library. */
+  aboutVideo?: string;
   ffmpegPath?: string;
   signal?: AbortSignal;
   onProgress?: (message: string) => void;
@@ -187,7 +211,7 @@ export async function transcribeVideo(
       );
       await execFileAsync(
         tool.command,
-        ['-m', model, '-f', wav, '-l', language, '-osrt', '-of', path.join(workDir, 'speech'), '-np'],
+        ['-m', model, '-f', wav, '-l', language, '--prompt', whisperPrompt(options.aboutVideo), '-osrt', '-of', path.join(workDir, 'speech'), '-np'],
         { timeout, signal, maxBuffer: 64 * 1024 * 1024 }
       );
     } else {

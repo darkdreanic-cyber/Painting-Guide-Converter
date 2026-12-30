@@ -193,7 +193,7 @@ export const GUIDE_EXTRACTION_SCHEMA = {
           },
           timestamp: {
             type: 'string',
-            description: 'Approximate MM:SS timestamp in the video.',
+            description: 'MM:SS when this step starts in the video. Every step has one.',
           },
           instruction: {
             type: 'string',
@@ -220,7 +220,8 @@ export const GUIDE_EXTRACTION_SCHEMA = {
               'Specific tip, brushstroke advice, or warning shared by the instructor.',
           },
         },
-        required: ['stepNumber', 'section', 'title', 'instruction', 'paintsUsed'],
+        // The timestamp is what a step's photo is taken from, so it is not optional.
+        required: ['stepNumber', 'section', 'title', 'timestamp', 'instruction', 'paintsUsed'],
       },
     },
     finishedModelShowcase: {
@@ -499,7 +500,7 @@ export function buildGuideFromModelJson(
   const parsed = JSON.parse(rawJson) as GeneratedGuideJson;
   const now = new Date().toISOString();
   // Paints and steps are made to agree with each other and with the paint catalogue.
-  const { paints, steps } = reconcilePaints(
+  const { paints, steps, respelled } = reconcilePaints(
     Array.isArray(parsed.paints)
       ? parsed.paints.map((p) => ({
           name: String(p.name || 'Unnamed Paint'),
@@ -569,7 +570,7 @@ export function buildGuideFromModelJson(
     tags: [
       ...(Array.isArray(parsed.tags) ? parsed.tags.map(String) : []),
       // Paints whose names were never seen written down, for whoever reviews the guide.
-      ...unseenPaintTags(Array.isArray(parsed.paints) ? parsed.paints : [], paints),
+      ...unseenPaintTags(Array.isArray(parsed.paints) ? parsed.paints : [], paints, respelled),
     ],
     createdAt: now,
     updatedAt: now,

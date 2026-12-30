@@ -26,7 +26,9 @@ export function isAppTag(tag: string): boolean {
  */
 export function unseenPaintTags(
   raw: Array<{ name?: unknown; evidence?: unknown }>,
-  kept: Array<{ name: string }>
+  kept: Array<{ name: string }>,
+  /** Paints whose names were put right from a near-miss: a misspelt name was not read off a pot. */
+  respelled: Array<string> = []
 ): Array<string> {
   const weak = new Set<string>();
   const strong = new Set<string>();
@@ -37,7 +39,11 @@ export function unseenPaintTags(
   }
   return kept
     // Listed twice, once read off a pot: the pot settles it.
-    .filter((paint) => weak.has(paintKey(paint.name)) && !strong.has(paintKey(paint.name)))
+    .filter(
+      (paint) =>
+        respelled.includes(paint.name) ||
+        (weak.has(paintKey(paint.name)) && !strong.has(paintKey(paint.name)))
+    )
     .slice(0, MAX_UNSEEN_TAGS)
     .map((paint) => `${UNSEEN_PAINT_TAG}${paint.name}`.slice(0, 80));
 }

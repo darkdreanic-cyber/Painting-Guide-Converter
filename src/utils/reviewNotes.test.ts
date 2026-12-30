@@ -58,7 +58,7 @@ test('a reviewer is told what to look at, likeliest mistakes first', () => {
       {
         ...made({
           instructor: '',
-          paints: [{ name: 'Macrage Blu', brand: 'Citadel', areaApplied: 'Armour', evidence: 'label' }],
+          paints: [{ name: 'Zzyzx Purple', brand: 'Citadel', areaApplied: 'Armour', evidence: 'label' }],
           steps: [{ title: 'Shade', instruction: 'Wash.', paintsUsed: ['Some Wash'] }],
         }),
         finishedImages: [],
@@ -69,7 +69,7 @@ test('a reviewer is told what to look at, likeliest mistakes first', () => {
   );
   const points = reviewPoints({ ...rough, steps: rough.steps.map((s) => ({ ...s, paintsUsed: ['Some Wash'] })) });
   assert.match(points[0], /^Made by a model on this computer/);
-  assert.ok(points.some((p) => /^Macrage Blu: listed as Citadel, but not a paint in the app’s catalogue/.test(p)));
+  assert.ok(points.some((p) => /^Zzyzx Purple: listed as Citadel, but not a paint in the app’s catalogue/.test(p)));
   assert.ok(points.some((p) => /^Some Wash: used in a step, but missing from the paint list/.test(p)));
   assert.ok(points.includes('The instructor could not be identified.'));
   assert.ok(points.includes('No photo of the finished model was found.'));
@@ -83,4 +83,18 @@ test('marking a guide reviewed clears the notes, and a paint fixed in the editor
 
   const renamed = { ...guide, paints: guide.paints.map((p) => (p.name === 'Bold Titanium White' ? { ...p, name: 'Titanium White' } : p)) };
   assert.deepEqual(unseenPaints(renamed), ['Retributor Armour']);
+});
+
+test('a name put right from a near-miss is flagged for a glance, wherever it was said to come from', () => {
+  const guide = made({
+    paints: [
+      // A transcript's spelling, though the model claims to have read it off the pot.
+      { name: 'Baelor Brown', brand: 'Citadel', areaApplied: 'Leather', evidence: 'label' },
+      { name: 'Macragge Blue', brand: 'Citadel', areaApplied: 'Armour', evidence: 'label' },
+    ],
+    steps: [{ title: 'Leather', instruction: 'Basecoat.', paintsUsed: ['baelor brown'], timestamp: '0:10' }],
+  });
+  assert.deepEqual(guide.paints.map((p) => p.name), ['Balor Brown', 'Macragge Blue']);
+  assert.deepEqual(guide.steps[0].paintsUsed, ['Balor Brown']);
+  assert.deepEqual(unseenPaints(guide), ['Balor Brown']);
 });
