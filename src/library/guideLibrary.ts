@@ -87,6 +87,13 @@ const MAX_PASSES = 5;
 
 const isNewer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 
+/**
+ * The order guides are dealt with in a pass: those to send before those to delete. After
+ * "Delete all guides" there can be hundreds to clear from the cloud, and a guide made
+ * since should not wait behind them.
+ */
+const uploadsFirst = (a: GuideRecord, b: GuideRecord) => Number(a.guide === null) - Number(b.guide === null);
+
 /** `title`: the guide being sent or fetched when it went wrong, if it was one. */
 function describe(err: unknown, title?: string): string {
   const kind = err instanceof CloudError ? err.kind : 'other';
@@ -483,7 +490,7 @@ class Session {
 
   /** Sends local changes without listing the whole cloud library again. */
   private async pushPass() {
-    const waiting = [...this.records.values()].filter((r) => r.unsynced);
+    const waiting = [...this.records.values()].filter((r) => r.unsynced).sort(uploadsFirst);
     await this.forEach(waiting, async (record) => {
       if (record.guide) {return this.upload(record, record.revision);}
       // Whether a guide that was never confirmed is in the cloud takes a full look.
@@ -498,7 +505,9 @@ class Session {
     if (!this.active) {return;}
     this.everListed = true;
     const inCloud = new Map(refs.map((ref) => [ref.id, ref]));
-    const ids = [...new Set([...this.records.keys(), ...inCloud.keys()])];
+    // New work first: clearing out what was deleted can take a while, and nothing should wait behind it.
+    const held = [...this.records.values()].sort(uploadsFirst).map((record) => record.id);
+    const ids = [...new Set([...held, ...inCloud.keys()])];
     await this.forEach(ids, (id) => this.reconcile(this.records.get(id), inCloud.get(id)), (id) => id);
   }
 

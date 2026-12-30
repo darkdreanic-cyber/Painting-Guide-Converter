@@ -1,6 +1,6 @@
 // The cloud seam over Firestore. Must satisfy firestore.rules: listed fields
 // only, server timestamps, and photos only under a guide that already exists.
-import { collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, limit, query, runTransaction, serverTimestamp, setDoc, startAfter, Timestamp, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, limit, query, runTransaction, serverTimestamp, setDoc, writeBatch, startAfter, Timestamp, updateDoc, where } from 'firebase/firestore';
 import type { DocumentData, Firestore, QueryDocumentSnapshot } from 'firebase/firestore';
 import type { GuideStep, PaintColor, PaintingGuide } from '../types/paintingGuide';
 import { cleanGuide } from './cleanGuide';
@@ -98,6 +98,33 @@ export function inTime<T>(work: Promise<T>, within = ANSWER_WITHIN_MS): Promise<
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
+/** How many of a guide's photos are sent at the same time. */
+const PHOTOS_AT_ONCE = 4;
+/**
+ * How many documents one request deletes. Few, because the rules look up the guide for each
+ * photo deleted, and a request may make only twenty such look-ups.
+ */
+const DELETES_AT_ONCE = 8;
+
+/** Does the work for every item, at most `atOnce` of them at a time. The first failure stops the rest from starting. */
+export async function inTurns<T>(items: Array<T>, atOnce: number, work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < items.length) {
+      const item = items[next];
+      next += 1;
+      try {
+        await work(item);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, worker));
+}
+
 const hasNewer = (guide: PaintingGuide) => guide.progress !== undefined || Boolean(guide.collections?.length);
 
 export function createFirestoreCloud(db: Firestore): CloudStore {
@@ -158,10 +185,9 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
     const existing = new Map(
       (await photosOf(accountId, guide.id)).docs.map((d) => [d.id, d])
     );
-    for (const [sortOrder, img] of guide.finishedImages.entries()) {
+    // Several at a time: a guide can have thirty, and one after another they take most of a minute.
+    await inTurns(guide.finishedImages.map((img, sortOrder) => ({ img, sortOrder, old: existing.get(img.id) })), PHOTOS_AT_ONCE, async ({ img, sortOrder, old }) => {
       const ref = doc(db, GUIDES, guide.id, 'images', img.id);
-      const old = existing.get(img.id);
-      existing.delete(img.id);
       if (old && old.data().dataUrl === img.dataUrl) {
         const data = old.data();
         const changed =
@@ -179,7 +205,7 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
             })
           );
         }
-        continue;
+        return;
       }
       if (old) {await inTime(deleteDoc(ref));}
       await inTime(
@@ -191,8 +217,9 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
           createdAt: serverTimestamp(),
         })
       );
-    }
-    for (const gone of existing.values()) {await inTime(deleteDoc(gone.ref));}
+    });
+    const kept = new Set(guide.finishedImages.map((img) => img.id));
+    await inTurns([...existing.values()].filter((photo) => !kept.has(photo.id)), PHOTOS_AT_ONCE, (gone) => inTime(deleteDoc(gone.ref)));
   }
 
   async function load(accountId: string, snap: QueryDocumentSnapshot): Promise<PaintingGuide> {
@@ -293,10 +320,13 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
     remove: (accountId, guideId, expected) =>
       translated(async () => {
         await checkRevision(guideId, expected);
-        for (const photo of (await photosOf(accountId, guideId)).docs) {
-          await inTime(deleteDoc(photo.ref));
+        // The guide and its photos go together, in as few requests as they fit in: one for most guides.
+        const refs = [...(await photosOf(accountId, guideId)).docs.map((photo) => photo.ref), guideRef(guideId)];
+        for (let start = 0; start < refs.length; start += DELETES_AT_ONCE) {
+          const batch = writeBatch(db);
+          for (const ref of refs.slice(start, start + DELETES_AT_ONCE)) {batch.delete(ref);}
+          await inTime(batch.commit());
         }
-        await inTime(deleteDoc(guideRef(guideId)));
       }),
 
     leftOut: () => (olderRules ? 'painting progress and collections' : null),

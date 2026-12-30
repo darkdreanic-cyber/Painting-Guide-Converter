@@ -627,3 +627,30 @@ test('a guide the cloud will not take is named, with what to do, and the others 
   await library.sync();
   expect(library.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null, cloudLeavesOut: 'painting progress and collections' });
 });
+
+test('after every guide is deleted, a new guide reaches the cloud before the old ones are cleared from it', async () => {
+  const cloud = new MemoryCloud();
+  const library = await browser(cloud).open();
+  for (const id of ['old-1', 'old-2', 'old-3']) {library.save(guide(id));}
+  await library.sync();
+  expect(cloud.guidesOf('ann')).toHaveLength(3);
+
+  // What the cloud was asked to do, in order.
+  const asked: Array<string> = [];
+  const { create, remove } = cloud;
+  cloud.create = async (accountId, sent) => {
+    asked.push(`create ${sent.id}`);
+    return create.call(cloud, accountId, sent);
+  };
+  cloud.remove = async (accountId, id, expected) => {
+    asked.push(`remove ${id}`);
+    return remove.call(cloud, accountId, id, expected);
+  };
+  expect(library.removeAll()).toBe(3);
+  library.save(guide('new'));
+  await library.sync();
+  expect(asked[0]).toBe('create new');
+  expect(asked.slice(1).sort()).toEqual(['remove old-1', 'remove old-2', 'remove old-3']);
+  expect(cloud.guidesOf('ann').map((g) => g.id)).toEqual(['new']);
+  expect(library.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+});
