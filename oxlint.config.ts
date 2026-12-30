@@ -25,7 +25,7 @@ export default defineConfig({
       },
     },
     {
-      files: ['src/services/firestoreGuides.ts'],
+      files: ['src/library/firestoreCloud.ts'],
       rules: {
         // Firestore returns Timestamp class instances; instanceof is how to detect them.
         '@nkzw/no-instanceof': 'off',

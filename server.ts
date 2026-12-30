@@ -8,7 +8,6 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
-import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { GoogleGenAI } from '@google/genai';
 import {
   DEFAULT_GEMINI_MODEL,
@@ -241,9 +240,7 @@ async function startServer() {
         return;
       }
 
-      const nodeStream = Readable.fromWeb(
-        driveRes.body as NodeReadableStream
-      );
+      const nodeStream = Readable.from(driveRes.body);
       await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
 
       const stat = await fs.promises.stat(tmpFilePath);

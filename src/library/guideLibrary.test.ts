@@ -1,0 +1,518 @@
+/// <reference types="bun" />
+import { expect, test } from 'bun:test';
+import type { PaintingGuide } from '../types/paintingGuide';
+import { cleanGuide } from './cleanGuide';
+import { createGuideLibrary } from './guideLibrary';
+import type { GuideLibrary } from './guideLibrary';
+import { MemoryCloud, MemoryDevice } from './memoryStores';
+import { UNCLAIMED } from './ports';
+
+const photo = (id: string, size = 10) => ({
+  id,
+  dataUrl: 'x'.repeat(size),
+  caption: id,
+  source: 'uploaded',
+});
+const paint = (n: number) => ({ id: `p${n}`, name: `Paint ${n}` });
+
+function guide(id: string, extra: object = {}): PaintingGuide {
+  return cleanGuide({ id, title: id, updatedAt: '2026-01-01T00:00:00Z', ...extra })!;
+}
+
+const later = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 3);
+  });
+
+const edit = (library: GuideLibrary, title: string) =>
+  library.save({ ...library.getState().guides[0], title });
+
+/** A browser: each reload is a new library over the same stored data. */
+function browser(cloud: MemoryCloud, device = new MemoryDevice()) {
+  return {
+    device,
+    async open(account: string | null = 'ann'): Promise<GuideLibrary> {
+      const library = createGuideLibrary({ device, cloud });
+      await library.open(account);
+      await library.sync();
+      return library;
+    },
+  };
+}
+
+const titles = (library: GuideLibrary) =>
+  library.getState().guides.map((g) => g.title).sort();
+
+test('a saved guide reaches the cloud and another device', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = await browser(cloud).open();
+  laptop.save(guide('a'));
+  expect(laptop.getState().unsyncedCount).toBe(1);
+  await laptop.sync();
+  expect(laptop.getState().unsyncedCount).toBe(0);
+  expect(titles(await browser(cloud).open())).toEqual(['a']);
+});
+
+test('an edit made offline survives a reload and uploads later', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = browser(cloud);
+  let library = await laptop.open();
+  library.save(guide('a'));
+  await library.sync();
+
+  cloud.offline = true;
+  library.save({ ...library.getState().guides[0], title: 'edited offline' });
+  await library.sync();
+  expect(library.getState().syncProblem).toContain('offline');
+
+  library = await laptop.open();
+  expect(titles(library)).toEqual(['edited offline']);
+  expect(library.getState().unsyncedCount).toBe(1);
+
+  cloud.offline = false;
+  await library.sync();
+  expect(library.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+  expect(cloud.guidesOf('ann')[0].title).toBe('edited offline');
+});
+
+test('when two devices edit the same guide, the latest edit wins everywhere', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = await browser(cloud).open();
+  laptop.save(guide('a'));
+  await laptop.sync();
+  const phone = await browser(cloud).open();
+
+  // The laptop edits first but offline; the phone's later edit must win.
+  cloud.offline = true;
+  edit(laptop, 'laptop, earlier');
+  await laptop.sync();
+  await later();
+  cloud.offline = false;
+  edit(phone, 'phone, later');
+  await phone.sync();
+  await laptop.sync();
+  expect(titles(laptop)).toEqual(['phone, later']);
+
+  // And the other way round.
+  edit(phone, 'phone, earlier');
+  await phone.sync();
+  await later();
+  edit(laptop, 'laptop, later');
+  await laptop.sync();
+  await phone.sync();
+  expect(titles(phone)).toEqual(['laptop, later']);
+  expect(titles(laptop)).toEqual(['laptop, later']);
+});
+
+test('a deleted guide disappears from other devices and does not come back', async () => {
+  const cloud = new MemoryCloud();
+  const phoneBrowser = browser(cloud);
+  const laptop = await browser(cloud).open();
+  laptop.save(guide('a'));
+  await laptop.sync();
+  const phone = await phoneBrowser.open();
+  expect(titles(phone)).toEqual(['a']);
+
+  laptop.remove('a');
+  await laptop.sync();
+  await phone.sync();
+  expect(titles(phone)).toEqual([]);
+  expect(titles(await phoneBrowser.open())).toEqual([]);
+  expect(cloud.guidesOf('ann')).toEqual([]);
+});
+
+test('a deletion made offline is remembered across a reload', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = browser(cloud);
+  let library = await laptop.open();
+  library.save(guide('a'));
+  await library.sync();
+  cloud.offline = true;
+  library.remove('a');
+  await library.sync();
+  library = await laptop.open();
+  expect(titles(library)).toEqual([]);
+  expect(library.getState().unsyncedCount).toBe(1);
+  cloud.offline = false;
+  await library.sync();
+  expect(cloud.guidesOf('ann')).toEqual([]);
+  expect(library.getState().unsyncedCount).toBe(0);
+});
+
+test('an unsynced edit outlives a deletion on another device', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = await browser(cloud).open();
+  laptop.save(guide('a'));
+  await laptop.sync();
+  const phone = await browser(cloud).open();
+  cloud.offline = true;
+  phone.save({ ...phone.getState().guides[0], title: 'kept' });
+  await phone.sync();
+  cloud.offline = false;
+  laptop.remove('a');
+  await laptop.sync();
+  await phone.sync();
+  await laptop.sync();
+  expect(titles(laptop)).toEqual(['kept']);
+});
+
+test('deleting a guide while it uploads removes it from the cloud too', async () => {
+  const cloud = new MemoryCloud();
+  const library = await browser(cloud).open();
+  cloud.beforeSave = () => {
+    cloud.beforeSave = null;
+    library.remove('a');
+  };
+  library.save(guide('a'));
+  await library.sync();
+  expect(cloud.guidesOf('ann')).toEqual([]);
+  expect(library.getState()).toMatchObject({ guides: [], unsyncedCount: 0 });
+});
+
+test('an edit made while the same guide uploads is uploaded as well', async () => {
+  const cloud = new MemoryCloud();
+  const library = await browser(cloud).open();
+  cloud.beforeSave = () => {
+    cloud.beforeSave = null;
+    library.save({ ...library.getState().guides[0], title: 'second' });
+  };
+  library.save(guide('a', { title: 'first' }));
+  await library.sync();
+  expect(cloud.guidesOf('ann').map((g) => g.title)).toEqual(['second']);
+  expect(library.getState().unsyncedCount).toBe(0);
+});
+
+test('removing the last photo sticks', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = browser(cloud);
+  let library = await laptop.open();
+  library.save(guide('a', { finishedImages: [photo('one')] }));
+  await library.sync();
+  const backup = JSON.parse(library.makeBackup());
+  library.save({ ...library.getState().guides[0], finishedImages: [] });
+  await library.sync();
+  library.restore(backup);
+  library = await laptop.open();
+  expect(library.getState().guides[0].finishedImages).toEqual([]);
+});
+
+test('photos survive when the page closes halfway through the first upload', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = browser(cloud);
+  let library = await laptop.open();
+  const withPhoto = guide('a', { finishedImages: [photo('one')] });
+  cloud.photosFail = true;
+  library.save(withPhoto);
+  await library.sync();
+  expect(cloud.guidesOf('ann')[0].finishedImages).toEqual([]);
+  expect(library.getState().unsyncedCount).toBe(1);
+
+  // Even if this device never recorded that the guide had been created.
+  const lost = browser(cloud);
+  await lost.device.put('ann', [
+    { id: 'a', guide: library.getState().guides[0], unsynced: true, revision: null },
+  ]);
+  cloud.photosFail = false;
+  library = await lost.open();
+  expect(library.getState().guides[0].finishedImages).toHaveLength(1);
+  expect(library.getState().unsyncedCount).toBe(0);
+  library = await laptop.open();
+  expect(library.getState().guides[0].finishedImages).toHaveLength(1);
+  expect(cloud.guidesOf('ann')[0].finishedImages).toHaveLength(1);
+});
+
+test('two people on one browser never see or upload each other’s guides', async () => {
+  const cloud = new MemoryCloud();
+  const shared = browser(cloud);
+  const library = await shared.open('ann');
+  cloud.offline = true;
+  library.save(guide('anns'));
+  await library.sync();
+  cloud.offline = false;
+  library.close();
+  expect(library.getState().guides).toEqual([]);
+
+  await library.open('bob');
+  await library.sync();
+  expect(titles(library)).toEqual([]);
+  expect(cloud.guidesOf('bob')).toEqual([]);
+
+  await library.open('ann');
+  await library.sync();
+  expect(titles(library)).toEqual(['anns']);
+  expect(cloud.guidesOf('ann')).toHaveLength(1);
+});
+
+test('reopening straight after a save still finds it', async () => {
+  const library = await browser(new MemoryCloud()).open();
+  library.save(guide('a'));
+  library.close();
+  await library.open('ann');
+  expect(titles(library)).toEqual(['a']);
+});
+
+test('one guide failing does not hold up the others', async () => {
+  const cloud = new MemoryCloud();
+  cloud.failing.set('bad', 'other');
+  const library = await browser(cloud).open();
+  library.restore({ guides: [guide('bad'), guide('good')] });
+  await library.sync();
+  expect(cloud.guidesOf('ann').map((g) => g.title)).toEqual(['good']);
+  expect(library.getState().unsyncedCount).toBe(1);
+  expect(library.getState().syncProblem).not.toBeNull();
+});
+
+test('restoring a backup fills in without undoing newer work', async () => {
+  const cloud = new MemoryCloud();
+  const library = await browser(cloud).open();
+  library.save(guide('mine', { title: 'my newer version' }));
+  library.save(guide('deleted'));
+  await library.sync();
+  library.remove('deleted');
+  await library.sync();
+
+  const result = library.restore({
+    guides: [
+      guide('mine', { title: 'old version' }),
+      guide('deleted'),
+      guide('old', { title: 'from backup' }),
+      { nonsense: true },
+      null,
+    ],
+  });
+  expect(result).toEqual({ added: 2, updated: 0, kept: 1, skipped: 2 });
+  await library.sync();
+  const expected = ['deleted', 'from backup', 'my newer version'];
+  expect(titles(library)).toEqual(expected);
+  expect(cloud.guidesOf('ann').map((g) => g.title).sort()).toEqual(expected);
+  expect(() => library.restore({ guides: 'no' })).toThrow('not a guide library backup');
+});
+
+test('restoring an old backup on a new device never rolls the cloud back', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = await browser(cloud).open();
+  laptop.save(guide('a', { title: 'current' }));
+  await laptop.sync();
+  cloud.offline = true;
+  const phone = await browser(cloud).open();
+  phone.restore({ guides: [guide('a', { title: 'ancient' })] });
+  cloud.offline = false;
+  await phone.sync();
+  expect(titles(phone)).toEqual(['current']);
+  expect(cloud.guidesOf('ann')[0].title).toBe('current');
+});
+
+test('a backup guide with missing fields becomes a complete guide', async () => {
+  const library = await browser(new MemoryCloud()).open();
+  library.restore({ guides: [{ id: 'guide 1', title: 't', model: { name: 'm' } }] });
+  const [g] = library.getState().guides;
+  expect(g.id).toBe('guide_1');
+  expect(g.model.unitType).toBe('Infantry');
+  expect(g.faction.name).toBe('Unassigned');
+  expect(g.paints).toEqual([]);
+});
+
+test('a guide too big for the cloud stays whole on this device', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = browser(cloud);
+  let library = await laptop.open();
+  library.save(
+    guide('big', {
+      paints: Array.from({ length: 55 }, (_, i) => paint(i)),
+      finishedImages: [photo('ok'), photo('huge', 450_001)],
+    })
+  );
+  await library.sync();
+  library = await laptop.open();
+  expect(library.getState().guides[0].paints).toHaveLength(55);
+  expect(library.getState().unsyncedCount).toBe(0);
+  expect(library.getState().partlySynced).toEqual([
+    { id: 'big', title: 'big', missing: ['5 paints', '1 photo'] },
+  ]);
+  expect((await browser(cloud).open()).getState().guides[0].paints).toHaveLength(50);
+});
+
+test('unclaimed guides move to whoever accepts them', async () => {
+  const cloud = new MemoryCloud();
+  const shared = browser(cloud);
+  await shared.device.put(UNCLAIMED, [
+    { id: 'old', guide: guide('old'), unsynced: true, revision: null },
+  ]);
+
+  let library = await shared.open('bob');
+  expect(library.getState().unclaimedCount).toBe(1);
+  await library.declineClaim();
+  library = await shared.open('bob');
+  expect(library.getState().unclaimedCount).toBe(0);
+
+  library = await shared.open('ann');
+  expect(library.getState().unclaimedCount).toBe(1);
+  await library.claim();
+  await library.sync();
+  expect(titles(library)).toEqual(['old']);
+  expect(cloud.guidesOf('ann')).toHaveLength(1);
+  expect((await shared.open('cat')).getState().unclaimedCount).toBe(0);
+});
+
+test('claiming keeps the fuller copy of a guide the cloud had cut down', async () => {
+  const cloud = new MemoryCloud();
+  const big = guide('big', { paints: Array.from({ length: 55 }, (_, i) => paint(i)) });
+  const first = await browser(cloud).open();
+  first.restore({ guides: [big] });
+  await first.sync();
+
+  const second = browser(cloud);
+  await second.device.put(UNCLAIMED, [
+    { id: 'big', guide: big, unsynced: true, revision: null },
+  ]);
+  const library = await second.open();
+  expect(library.getState().guides[0].paints).toHaveLength(50);
+  await library.claim();
+  await library.sync();
+  expect(library.getState().guides[0].paints).toHaveLength(55);
+});
+
+test('a guide whose id belongs to another account is saved as a new guide', async () => {
+  const cloud = new MemoryCloud();
+  const ann = await browser(cloud).open('ann');
+  ann.save(guide('shared'));
+  await ann.sync();
+  const bob = await browser(cloud).open('bob');
+  bob.restore(JSON.parse(ann.makeBackup()));
+  await bob.sync();
+  expect(bob.getState()).toMatchObject({ unsyncedCount: 0 });
+  expect(titles(bob)).toEqual(['shared']);
+  expect(bob.getState().guides[0].id).not.toBe('shared');
+  expect(cloud.guidesOf('ann')).toHaveLength(1);
+  expect(cloud.guidesOf('bob')).toHaveLength(1);
+});
+
+test('two tabs do not undo each other', async () => {
+  const cloud = new MemoryCloud();
+  const shared = browser(cloud);
+  const one = await shared.open();
+  const two = await shared.open();
+  one.save(guide('from one'));
+  two.save(guide('from two'));
+  await Promise.all([one.sync(), two.sync()]);
+  await one.sync();
+  expect(titles(one)).toEqual(['from one', 'from two']);
+  expect(titles(await shared.open())).toEqual(['from one', 'from two']);
+});
+
+test('signed out, guides stay on the device and wait to be claimed', async () => {
+  const cloud = new MemoryCloud();
+  const shared = browser(cloud);
+  const guest = await shared.open(null);
+  guest.save(guide('a'));
+  guest.save(guide('b'));
+  guest.remove('b');
+  await guest.sync();
+  expect(guest.getState()).toMatchObject({ usesCloud: false, unsyncedCount: 0 });
+  expect(cloud.lists + cloud.saves).toBe(0);
+  expect((await shared.open('ann')).getState().unclaimedCount).toBe(1);
+});
+
+test('a browser that blocks storage still works, and says so', async () => {
+  const cloud = new MemoryCloud();
+  const device = new MemoryDevice();
+  device.broken = true;
+  const library = await browser(cloud, device).open();
+  library.save(guide('a'));
+  await library.sync();
+  expect(titles(library)).toEqual(['a']);
+  expect(library.getState().keptOnDevice).toBe(false);
+  expect(cloud.guidesOf('ann')).toHaveLength(1);
+});
+
+test('saving does not list the whole cloud library again', async () => {
+  const cloud = new MemoryCloud();
+  const library = await browser(cloud).open();
+  const before = cloud.lists;
+  library.save(guide('a'));
+  while (library.getState().syncing) {await later();}
+  expect(cloud.saves).toBe(1);
+  expect(cloud.lists).toBe(before);
+});
+
+test('the library cannot be changed while nobody has it open', () => {
+  const library = createGuideLibrary({ device: new MemoryDevice(), cloud: new MemoryCloud() });
+  expect(() => library.save(guide('a'))).toThrow('Sign in');
+});
+
+test('an edit from another device keeps the parts only this device has', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = await browser(cloud).open();
+  laptop.save(
+    guide('big', {
+      paints: Array.from({ length: 55 }, (_, i) => paint(i)),
+      finishedImages: Array.from({ length: 12 }, (_, i) => photo(`i${i}`)),
+    })
+  );
+  await laptop.sync();
+  const phone = await browser(cloud).open();
+  phone.save({ ...phone.getState().guides[0], title: 'renamed' });
+  await phone.sync();
+  await laptop.sync();
+  const [merged] = laptop.getState().guides;
+  expect(merged.title).toBe('renamed');
+  expect(merged.paints).toHaveLength(55);
+  expect(merged.finishedImages.map((img) => img.id)).toEqual(
+    Array.from({ length: 12 }, (_, i) => `i${i}`)
+  );
+  expect(laptop.getState().unsyncedCount).toBe(0);
+});
+
+test('photos too large for the cloud are shrunk for it and kept whole here', async () => {
+  const cloud = new MemoryCloud();
+  const device = new MemoryDevice();
+  const open = async () => {
+    const library = createGuideLibrary({
+      device,
+      cloud,
+      shrinkPhoto: async (dataUrl) => (dataUrl.startsWith('x') ? 'small' : null),
+    });
+    await library.open('ann');
+    await library.sync();
+    return library;
+  };
+  let library = await open();
+  library.save(
+    guide('g', {
+      finishedImages: [
+        photo('huge', 450_001),
+        { ...photo('broken'), dataUrl: '?'.repeat(450_001) },
+      ],
+    })
+  );
+  await library.sync();
+  expect(cloud.guidesOf('ann')[0].finishedImages.map((img) => img.dataUrl)).toEqual(['small']);
+  expect(library.getState().partlySynced[0].missing).toEqual(['1 photo']);
+
+  const phone = await browser(cloud).open();
+  phone.save({ ...phone.getState().guides[0], title: 'renamed' });
+  await phone.sync();
+  library = await open();
+  const [merged] = library.getState().guides;
+  expect(merged.title).toBe('renamed');
+  expect(merged.finishedImages.map((img) => img.dataUrl.length)).toEqual([450_001, 450_001]);
+});
+
+test('an older edit that uploads late does not replace a newer one', async () => {
+  const cloud = new MemoryCloud();
+  const device = new MemoryDevice();
+  const laptop = await browser(cloud, device).open();
+  laptop.save(guide('g'));
+  await laptop.sync();
+  const phone = await browser(cloud).open();
+  cloud.offline = true;
+  laptop.save({ ...laptop.getState().guides[0], title: 'older' });
+  await laptop.sync();
+  await later();
+  cloud.offline = false;
+  phone.save({ ...phone.getState().guides[0], title: 'newer' });
+  await phone.sync();
+  await laptop.sync();
+  expect(titles(laptop)).toEqual(['newer']);
+  expect(cloud.guidesOf('ann')[0].title).toBe('newer');
+});

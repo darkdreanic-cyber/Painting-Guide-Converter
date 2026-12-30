@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import {
   buildFacetSummary,
   classifyColorFamily,
-  createEmptyDatabase,
-  deleteGuideFromDb,
   exportGuideToMarkdown,
   extractPaintCatalog,
   filterGuides,
@@ -14,7 +12,7 @@ import {
   getDatabaseSchemaSpec,
   normalizeHexColor,
   parseTimestampToSeconds,
-  upsertGuideInDb,
+  sanitizeGuide,
   validateGuide,
 } from './guideDb';
 import type { PaintingGuide } from '../types/paintingGuide';
@@ -220,23 +218,8 @@ test('validation rejects missing required fields and accepts valid guides', () =
   assert.deepEqual(valid.errors, {});
 });
 
-test('database upsert, update, and delete preserve integrity', () => {
-  let db = createEmptyDatabase();
-  db = upsertGuideInDb(db, sampleGuideA);
-  db = upsertGuideInDb(db, sampleGuideB);
-  assert.equal(db.guides.length, 2);
-
-  // Update existing guide
-  db = upsertGuideInDb(db, { ...sampleGuideA, title: 'Updated Ultramarines Guide' });
-  assert.equal(db.guides.length, 2);
-  const updated = db.guides.find((g) => g.id === sampleGuideA.id);
-  assert.equal(updated?.title, 'Updated Ultramarines Guide');
-  assert.equal(updated?.createdAt, sampleGuideA.createdAt);
-
-  // Delete guide
-  db = deleteGuideFromDb(db, sampleGuideB.id);
-  assert.equal(db.guides.length, 1);
-  assert.equal(db.guides[0].id, sampleGuideA.id);
+test('cleaning a guide keeps its edit time', () => {
+  assert.equal(sanitizeGuide(sampleGuideA).updatedAt, sampleGuideA.updatedAt);
 });
 
 test('filterGuides searches accurately by model, faction, paint colour, brand, and color family', () => {

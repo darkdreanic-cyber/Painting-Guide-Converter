@@ -1,0 +1,88 @@
+import { AlertCircle, CheckCircle2, CloudUpload, HardDrive, RefreshCw } from 'lucide-react';
+import type { LibraryState } from '../library/guideLibrary';
+
+interface SyncStatusProps {
+  library: LibraryState;
+  onRetry: () => void;
+}
+
+const guides = (n: number) => `${n} ${n === 1 ? 'guide' : 'guides'}`;
+
+function describe(library: LibraryState): {
+  label: string;
+  detail?: string;
+  icon: typeof AlertCircle;
+  tone: string;
+} {
+  const { unsyncedCount, partlySynced, syncProblem } = library;
+  if (!library.open) {return { label: 'Opening library…', icon: RefreshCw, tone: 'text-slate-500' };}
+  if (!library.keptOnDevice) {
+    return {
+      label: 'Not saved in this browser',
+      detail: `This browser is blocking storage, so guides are lost on reload unless they reach the cloud.${
+        unsyncedCount > 0 ? ` ${guides(unsyncedCount)} not in the cloud yet.` : ''
+      }`,
+      icon: AlertCircle,
+      tone: 'text-red-700',
+    };
+  }
+  if (!library.usesCloud) {
+    return {
+      label: 'Only in this browser',
+      detail: 'Sign in to keep your guides in the cloud.',
+      icon: HardDrive,
+      tone: 'text-slate-600',
+    };
+  }
+  if (library.syncing) {return { label: 'Syncing…', icon: RefreshCw, tone: 'text-slate-500' };}
+  if (unsyncedCount > 0) {
+    return {
+      label: `${guides(unsyncedCount)} not synced yet`,
+      detail: `${syncProblem ? `${syncProblem} ` : ''}Your changes are saved in this browser. Click to try again.`,
+      icon: CloudUpload,
+      tone: 'text-amber-800',
+    };
+  }
+  if (syncProblem) {
+    return {
+      label: 'Could not check the cloud',
+      detail: `${syncProblem} Click to try again.`,
+      icon: AlertCircle,
+      tone: 'text-amber-800',
+    };
+  }
+  if (partlySynced.length > 0) {
+    return {
+      label: `${guides(partlySynced.length)} too big for the cloud`,
+      detail: `Only in this browser: ${partlySynced
+        .map((g) => `${g.missing.join(', ')} of "${g.title}"`)
+        .join('; ')}`,
+      icon: AlertCircle,
+      tone: 'text-amber-800',
+    };
+  }
+  return { label: 'All synced', icon: CheckCircle2, tone: 'text-slate-500' };
+}
+
+/** Always visible, so an unsynced guide can't go unnoticed. */
+export function SyncStatus({ library, onRetry }: SyncStatusProps) {
+  const { label, detail, icon: Icon, tone } = describe(library);
+  return (
+    <button
+      type="button"
+      onClick={onRetry}
+      disabled={!library.usesCloud || library.syncing}
+      title={detail}
+      aria-label={detail ? `${label}. ${detail}` : label}
+      className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${tone}`}
+    >
+      <Icon
+        className={`w-4 h-4 shrink-0 ${library.syncing ? 'animate-spin' : ''}`}
+        aria-hidden="true"
+      />
+      <span role="status" className="hidden sm:inline">
+        {label}
+      </span>
+    </button>
+  );
+}
