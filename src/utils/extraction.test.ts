@@ -6,6 +6,8 @@ import {
   formatEta,
   isAlreadyQueued,
   isLikelyVideoFile,
+  enterStage,
+  plannedStages,
   retryDelayMs,
   summarizeQueue,
 } from './extractionQueue';
@@ -159,6 +161,29 @@ test('queue summary counts states and estimates time from finished jobs', () => 
   assert.equal(formatEta(12 * 60_000), 'about 12 min left');
   assert.equal(formatEta(135 * 60_000), 'about 2 h 15 min left');
   assert.deepEqual([retryDelayMs(1), retryDelayMs(2), retryDelayMs(3), retryDelayMs(9)], [15_000, 45_000, 90_000, 90_000]);
+});
+
+test('stages follow the source, and ones that never happen are dropped', () => {
+  const stages = plannedStages({ fromDrive: true, onServer: true });
+  assert.deepEqual(stages, ['fetch', 'compress', 'upload', 'process', 'extract', 'photos']);
+  assert.deepEqual(plannedStages({ fromDrive: false, onServer: false }), ['upload', 'process', 'extract', 'photos']);
+  assert.equal(plannedStages({ fromDrive: true, onServer: false }).includes('compress'), false);
+
+  // A small video goes inline, so it is never uploaded.
+  const small = enterStage({ stage: 'compress', stages }, 'extract');
+  assert.deepEqual(small, { stage: 'extract', stages: ['fetch', 'compress', 'extract', 'photos'] });
+  assert.deepEqual(enterStage(small, undefined), small, 'a message without a stage changes nothing');
+  assert.deepEqual(enterStage(small, 'fetch'), small, 'never goes backwards');
+});
+
+test('the running video counts towards the queue by stages done', () => {
+  const running: ExtractionJob = {
+    id: '1', fileName: 'a', status: 'analyzing', message: '',
+    stage: 'extract', stages: ['upload', 'process', 'extract', 'photos'],
+  };
+  assert.equal(summarizeQueue([running], 0).fraction, 0.5);
+  assert.equal(summarizeQueue([running, { ...running, id: '2', status: 'queued' }], 0).fraction, 0.25);
+  assert.equal(summarizeQueue([{ ...running, status: 'error' }], 0).fraction, 1);
 });
 
 test('video files are recognised by type or extension', () => {

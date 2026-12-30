@@ -34,6 +34,7 @@ import { EMPTY_DRAFT } from './addVideos/draft';
 import type { GuideRequest, VideoDraft } from './addVideos/draft';
 import { quietButton, secondaryButton } from './addVideos/styles';
 import { ExtractionQueuePanel } from './ExtractionQueuePanel';
+import { Presence } from './Presence';
 
 interface DriveVideosViewProps {
   accessToken: string | null;
@@ -554,7 +555,7 @@ export function DriveVideosView({
         </p>
       )}
 
-      {selectedCount > 0 && (
+      <Presence show={selectedCount > 0} exitMs={150}>
         <MakeGuidesBar
           selectedCount={selectedCount}
           hiddenCount={hiddenCount}
@@ -568,7 +569,7 @@ export function DriveVideosView({
           onConnectDrive={() => onReconnectDrive(false)}
           onMakeGuides={handleMakeGuides}
         />
-      )}
+      </Presence>
     </div>
   );
 }

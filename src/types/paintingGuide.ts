@@ -235,6 +235,9 @@ export type ExtractionJobStatus =
   | 'error'
   | 'cancelled';
 
+/** What is being done to a video, in the order it happens. Not every video needs every stage. */
+export type ExtractionStage = 'fetch' | 'compress' | 'upload' | 'process' | 'extract' | 'photos';
+
 export interface ExtractionJob {
   id: string;
   /** Google Drive file id, when the source is a Drive video. */
@@ -252,6 +255,10 @@ export interface ExtractionJob {
   /** Epoch ms when work on this job started / ended. */
   startedAt?: number;
   finishedAt?: number;
+  /** The stages this video is expected to go through. */
+  stages?: Array<ExtractionStage>;
+  /** The stage under way, once the first has begun. */
+  stage?: ExtractionStage;
   /** How many times this job has been attempted (automatic retries included). */
   attempts?: number;
 }

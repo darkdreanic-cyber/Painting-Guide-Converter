@@ -1,5 +1,6 @@
 import type {
   DriveFileItem,
+  ExtractionStage,
   PaintingGuide,
 } from '../types/paintingGuide';
 import {
@@ -27,6 +28,8 @@ interface AnalysisResponse {
   status?: number;
   /** Streaming replies send progress lines before the final one. */
   progress?: string;
+  /** The stage a progress line belongs to. */
+  stage?: ExtractionStage;
 }
 
 async function readAnalysisResponse(res: Response): Promise<AnalysisResponse> {
@@ -419,7 +422,7 @@ export interface AnalyzeOptions extends AnalysisCallbacks {
  */
 async function readAnalysisStream(
   res: Response,
-  onProgress?: (message: string) => void
+  onProgress?: AnalysisCallbacks['onProgress']
 ): Promise<{ status: number; data: AnalysisResponse }> {
   const isStream = (res.headers.get('content-type') || '').includes('ndjson');
   if (!isStream || !res.body) {
@@ -432,7 +435,7 @@ async function readAnalysisStream(
   const handleLine = (line: string) => {
     if (!line.trim()) {return;}
     const msg = JSON.parse(line) as AnalysisResponse;
-    if (typeof msg.progress === 'string') {onProgress?.(msg.progress);}
+    if (typeof msg.progress === 'string') {onProgress?.(msg.progress, msg.stage);}
     else {final = msg;}
   };
   for (;;) {
@@ -529,7 +532,7 @@ export async function analyzeLocalVideoOnServer(
       params
     );
   }
-  params.onProgress?.('Sending video to the app...');
+  params.onProgress?.('Sending video to the app...', 'fetch');
   const res = await fetch('/api/analyze-uploaded-video', {
     method: 'POST',
     signal: params.signal,
@@ -562,7 +565,7 @@ async function analyzeDriveVideoInBrowser(
     folderPath?: string;
   }
 ): Promise<PaintingGuide> {
-  params.onProgress?.('Downloading video from Google Drive...');
+  params.onProgress?.('Downloading video from Google Drive...', 'fetch');
   const res = await fetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(params.video.id)}?alt=media&supportsAllDrives=true`,
     {

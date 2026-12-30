@@ -45,6 +45,7 @@ import { useGuideLibrary } from './library/useGuideLibrary';
 import { SyncStatus } from './components/SyncStatus';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
+import { Presence } from './components/Presence';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { GeminiKeyDialog } from './components/GeminiKeyDialog';
 import {
@@ -53,7 +54,7 @@ import {
 } from './services/analysisMode';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
-import { isActiveJob } from './utils/extractionQueue';
+import { isActiveJob, queueFraction } from './utils/extractionQueue';
 import { EMPTY_DRAFT } from './components/addVideos/draft';
 import type { GuideRequest, VideoDraft } from './components/addVideos/draft';
 
@@ -120,6 +121,25 @@ function writeLocalFlag(key: string, on: boolean): void {
 
 function isAutostartWorkspaceEnabled(): boolean {
   return new URLSearchParams(window.location.search).get('autostart') === '1';
+}
+
+/** Sits along the bottom of a menu item. The item's count says the same in words. */
+function NavProgress({ value, paused }: { value: number | undefined; paused: boolean }) {
+  return (
+    <Presence show={value !== undefined}>
+      <span
+        aria-hidden="true"
+        className="fade-in-out absolute inset-x-3 bottom-1 h-0.5 overflow-hidden rounded-full bg-slate-200"
+      >
+        <span
+          className={`block h-full rounded-full transition-transform duration-300 ease-out ${
+            paused ? 'bg-amber-600' : 'bg-link'
+          }`}
+          style={{ transform: `translateX(${Math.round((value ?? 0) * 100) - 100}%)` }}
+        />
+      </span>
+    </Presence>
+  );
 }
 
 function FullPageSpinner({ message }: { message: string }) {
@@ -611,6 +631,8 @@ export default function App() {
     label: string;
     icon: typeof BookOpen;
     count?: number;
+    /** 0..1, shown as a thin line while there is work under way. */
+    progress?: number;
   }> = [
     {
       id: 'library',
@@ -624,6 +646,7 @@ export default function App() {
       icon: Film,
       // Videos still in the queue, so progress shows from every page.
       count: jobs.filter(isActiveJob).length || undefined,
+      progress: jobs.some(isActiveJob) ? queueFraction(jobs) : undefined,
     },
     {
       id: 'paints',
@@ -642,7 +665,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-page text-slate-900 flex">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-surface border-r border-slate-200">
+      <aside className="no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-64 shrink-0 bg-surface border-r border-slate-200">
         <div className="h-16 px-6 flex items-center border-b border-slate-200">
           <button
             type="button"
@@ -656,7 +679,7 @@ export default function App() {
           </button>
         </div>
 
-        <nav aria-label="Primary navigation" className="flex-1 p-3 space-y-1">
+        <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -669,10 +692,10 @@ export default function App() {
                   if (item.id !== 'library') {setSelectedGuideId(null);}
                 }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
                   isActive
                     ? 'bg-link/10 text-link'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 active:bg-slate-200/60'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
@@ -684,6 +707,7 @@ export default function App() {
                     {item.count}
                   </span>
                 )}
+                <NavProgress value={item.progress} paused={queue.pauseReason !== null} />
               </button>
             );
           })}
@@ -717,7 +741,7 @@ export default function App() {
                 onClick={handleLogout}
                 aria-label="Sign out"
                 title="Sign out"
-                className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
+                className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 press shrink-0"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -726,7 +750,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleLogin(false)}
-              className="w-full px-3 py-2 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
+              className="w-full px-3 py-2 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press"
             >
               Connect Google Drive
             </button>
@@ -735,7 +759,7 @@ export default function App() {
       </aside>
 
       {/* Mobile Drawer */}
-      {mobileNavOpen && (
+      <Presence show={mobileNavOpen}>
         <div
           className="no-print fixed inset-0 z-40 lg:hidden flex"
           role="dialog"
@@ -743,10 +767,10 @@ export default function App() {
           aria-label="Mobile navigation"
         >
           <div
-            className="fixed inset-0 bg-slate-950/50"
+            className="fade-in-out fixed inset-0 bg-slate-950/50"
             onClick={() => setMobileNavOpen(false)}
           />
-          <div className="relative w-64 max-w-[80vw] bg-surface h-full flex flex-col border-r border-slate-200 z-10">
+          <div className="sheet-left relative w-64 max-w-[80vw] bg-surface h-full flex flex-col border-r border-slate-200 z-10">
             <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
               <span className="font-[family-name:var(--font-display)] text-base font-bold text-slate-900">
                 Brushwork Codex
@@ -760,7 +784,7 @@ export default function App() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 p-3 space-y-1">
+            <nav className="flex-1 overflow-y-auto p-3 space-y-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -773,10 +797,10 @@ export default function App() {
                       if (item.id !== 'library') {setSelectedGuideId(null);}
                       setMobileNavOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
+                    className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
                       isActive
                         ? 'bg-link/10 text-link'
-                        : 'text-slate-600 hover:bg-slate-100'
+                        : 'text-slate-600 hover:bg-slate-100 active:bg-slate-200/60'
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
@@ -788,6 +812,7 @@ export default function App() {
                         {item.count}
                       </span>
                     )}
+                    <NavProgress value={item.progress} paused={queue.pauseReason !== null} />
                   </button>
                 );
               })}
@@ -823,7 +848,7 @@ export default function App() {
             )}
           </div>
         </div>
-      )}
+      </Presence>
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
@@ -850,41 +875,13 @@ export default function App() {
                 setEditingGuide(null);
                 setEditorOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               New Guide
             </button>
           </div>
         </header>
-
-        {toast && (
-          <div
-            role="status"
-            className={`no-print mx-4 sm:mx-8 mt-4 px-4 py-3 rounded-md border text-sm flex items-center justify-between gap-3 ${
-              toast.tone === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-red-50 border-red-200 text-red-900'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {toast.tone === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-              )}
-              <span>{toast.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              aria-label="Dismiss notification"
-              className="p-1 opacity-70 hover:opacity-100"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6">
           <Suspense fallback={<ViewLoading />}>
@@ -979,8 +976,43 @@ export default function App() {
         </main>
       </div>
 
+      {/* Floats over the header, so a message never pushes the page down. */}
+      <div
+        role="status"
+        className="no-print pointer-events-none fixed inset-x-4 top-2 z-[60] flex justify-center"
+      >
+        <Presence show={toast !== null}>
+          {toast && (
+            <div
+              className={`toast pointer-events-auto max-w-lg px-4 py-3 rounded-md border shadow-lg text-sm flex items-center justify-between gap-3 ${
+                toast.tone === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-red-50 border-red-200 text-red-900'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {toast.tone === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                )}
+                <span>{toast.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                aria-label="Dismiss notification"
+                className="-m-1 p-2 shrink-0 opacity-70 hover:opacity-100 transition-opacity"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </Presence>
+      </div>
+
       <Suspense fallback={null}>
-      {editorOpen && (
+      <Presence show={editorOpen} resetOnReopen>
         <GuideEditorModal
           initialGuide={editingGuide}
           accessToken={token}
@@ -990,10 +1022,10 @@ export default function App() {
             setEditingGuide(null);
           }}
         />
-      )}
+      </Presence>
       </Suspense>
 
-      {geminiKeyDialogOpen && (
+      <Presence show={geminiKeyDialogOpen} resetOnReopen>
         <GeminiKeyDialog
           onClose={() => setGeminiKeyDialogOpen(false)}
           onSaved={() => {
@@ -1001,10 +1033,10 @@ export default function App() {
             if (queue.pauseReason === 'gemini-key') {queue.resume();}
           }}
         />
-      )}
+      </Presence>
 
+      <Presence show={libraryState.unclaimedCount > 0 && !pendingConfirm}>
       <ConfirmDialog
-        open={libraryState.unclaimedCount > 0 && !pendingConfirm}
         title={`Add ${libraryState.unclaimedCount} ${
           libraryState.unclaimedCount === 1 ? 'guide' : 'guides'
         } from this browser?`}
@@ -1014,9 +1046,10 @@ export default function App() {
         onConfirm={handleClaim}
         onCancel={() => void library.declineClaim()}
       />
+      </Presence>
 
+      <Presence show={pendingConfirm !== null}>
       <ConfirmDialog
-        open={Boolean(pendingConfirm)}
         title={pendingConfirm?.title || ''}
         description={pendingConfirm?.description || ''}
         details={pendingConfirm?.details}
@@ -1026,6 +1059,7 @@ export default function App() {
         onConfirm={handleRunPendingConfirm}
         onCancel={() => setPendingConfirm(null)}
       />
+      </Presence>
     </div>
   );
 }

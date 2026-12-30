@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   DriveFileItem,
   ExtractionJob,
+  ExtractionStage,
   PaintingGuide,
 } from '../types/paintingGuide';
 import {
@@ -9,15 +10,17 @@ import {
   analyzeLocalVideoOnServer,
   DriveAuthError,
 } from '../services/driveApi';
-import { GeminiKeyMissingError } from '../services/analysisMode';
+import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
 import { isRetryableErrorMessage } from '../services/guideExtraction';
 import { generateId } from '../utils/guideDb';
 import {
+  enterStage,
   findExistingGuide,
   isActiveJob,
   isAlreadyQueued,
   isLikelyVideoFile,
   MAX_AUTO_RETRIES,
+  plannedStages,
   retryDelayMs,
 } from '../utils/extractionQueue';
 
@@ -128,6 +131,14 @@ export function useExtractionQueue(options: QueueOptions) {
     const run = async () => {
       const startedAt = Date.now();
       let attempt = next.attempts ?? 0;
+      const stages = plannedStages({
+        fromDrive: source.kind === 'drive',
+        onServer: await hasAnalysisServer(),
+      });
+      if (abort.signal.aborted) {
+        patchJob(next.id, { status: 'cancelled', finishedAt: Date.now(), message: 'Cancelled.' });
+        return;
+      }
       for (;;) {
         attempt += 1;
         patchJob(next.id, {
@@ -138,9 +149,14 @@ export function useExtractionQueue(options: QueueOptions) {
           error: undefined,
           warning: undefined,
           message: 'Starting...',
+          stages,
+          stage: undefined,
         });
         try {
-          const onProgress = (message: string) => patchJob(next.id, { message });
+          const onProgress = (message: string, stage?: ExtractionStage) => {
+            const job = jobsRef.current.find((j) => j.id === next.id);
+            if (job) {patchJob(next.id, { message, ...enterStage(job, stage) });}
+          };
           let warning: string | undefined;
           const onWarning = (message: string) => {
             warning = message;
@@ -215,6 +231,9 @@ export function useExtractionQueue(options: QueueOptions) {
           if (isRetryableErrorMessage(msg) && attempt <= MAX_AUTO_RETRIES) {
             const waitMs = retryDelayMs(attempt);
             patchJob(next.id, {
+              // The next try starts from the beginning.
+              stages,
+              stage: undefined,
               message: `${msg} Retrying in ${Math.round(waitMs / 1000)}s (retry ${attempt} of ${MAX_AUTO_RETRIES})...`,
             });
             try {

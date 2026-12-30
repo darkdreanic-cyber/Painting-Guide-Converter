@@ -6,6 +6,7 @@ import {
   saveGeminiSettings,
 } from '../services/analysisMode';
 import { DEFAULT_GEMINI_MODEL } from '../services/guideExtraction';
+import { usePresenceOpen } from './Presence';
 
 interface GeminiKeyDialogProps {
   onClose: () => void;
@@ -16,26 +17,29 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
   const [apiKey, setApiKey] = useState(getStoredGeminiKey);
   const [model, setModel] = useState(getStoredGeminiModel);
 
+  const open = usePresenceOpen();
+
   useEffect(() => {
+    if (!open) {return;}
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {onClose();}
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose]);
+  }, [open, onClose]);
 
   const inputClass =
     'mt-1.5 w-full px-3 py-2 text-sm font-mono text-slate-900 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/30 focus:border-link';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      className="fade-in-out fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="gemini-key-dialog-title"
     >
       <form
-        className="w-full max-w-md rounded-lg bg-surface border border-slate-200 shadow-lg p-6"
+        className="dialog-panel w-full max-w-md rounded-lg bg-surface border border-slate-200 shadow-lg p-6"
         onSubmit={(e) => {
           e.preventDefault();
           saveGeminiSettings(apiKey, model || DEFAULT_GEMINI_MODEL);
@@ -73,7 +77,7 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
             type="button"
             onClick={onClose}
             aria-label="Close Gemini API key dialog"
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 press"
           >
             <X className="w-4 h-4" />
           </button>
@@ -109,13 +113,13 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="px-4 py-2 text-sm font-semibold text-white rounded-md transition-colors bg-accent hover:bg-accent-strong"
+            className="px-4 py-2 text-sm font-semibold text-white rounded-md press bg-accent hover:bg-accent-strong"
           >
             Save
           </button>

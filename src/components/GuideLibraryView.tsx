@@ -321,7 +321,7 @@ export function GuideLibraryView({
               type="button"
               aria-pressed={Boolean(filters.needsReview)}
               onClick={() => updateFilter('needsReview', !filters.needsReview)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium border transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium border press ${
                 filters.needsReview
                   ? 'bg-amber-100 border-amber-300 text-amber-950'
                   : 'bg-surface border-amber-300 text-amber-900 hover:bg-amber-50'
@@ -361,7 +361,7 @@ export function GuideLibraryView({
             <button
               type="button"
               onClick={onGoToDriveVideos}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
             >
               <Film className="w-4 h-4" />
               Add Videos
@@ -369,7 +369,7 @@ export function GuideLibraryView({
             <button
               type="button"
               onClick={onCreateGuide}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               Create Guide Manually
@@ -388,7 +388,7 @@ export function GuideLibraryView({
           <button
             type="button"
             onClick={onResetFilters}
-            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors"
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press"
           >
             <RotateCcw className="w-4 h-4" />
             Reset Filters
@@ -420,7 +420,7 @@ export function GuideLibraryView({
                           src={primaryImage.dataUrl}
                           alt={`Finished ${guide.model.name} — ${primaryImage.caption}`}
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform"
+                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200 ease-out"
                         />
                       ) : (
                         <div className="text-center px-3">
@@ -503,7 +503,7 @@ export function GuideLibraryView({
                               }
                               title={`${paint.name} (${paint.brand}) — ${paint.areaApplied}`}
                               aria-label={`Filter by paint ${paint.name}`}
-                              className="w-4 h-4 rounded-xs border border-slate-300 hover:scale-110 transition-transform"
+                              className="relative w-4 h-4 rounded-xs border border-slate-300 hover:scale-110 transition-transform ease-out after:absolute after:-inset-x-[3px] after:-inset-y-2"
                               style={{ backgroundColor: paint.hexColor }}
                             />
                           ))}
@@ -553,7 +553,7 @@ export function GuideLibraryView({
                     <button
                       type="button"
                       onClick={() => onOpenGuide(guide)}
-                      className="px-3.5 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors whitespace-nowrap"
+                      className="px-3.5 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
                     >
                       Open Guide
                     </button>
@@ -561,7 +561,7 @@ export function GuideLibraryView({
                       type="button"
                       onClick={() => onEditGuide(guide)}
                       aria-label={`Edit guide ${guide.title}`}
-                      className="p-2 text-slate-600 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md transition-colors"
+                      className="p-2 text-slate-600 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -569,7 +569,7 @@ export function GuideLibraryView({
                       type="button"
                       onClick={() => onDeleteGuide(guide)}
                       aria-label={`Delete guide ${guide.title}`}
-                      className="p-2 text-slate-500 bg-surface border border-slate-300 hover:text-red-600 hover:border-red-300 hover:bg-red-50 rounded-md transition-colors"
+                      className="p-2 text-slate-500 bg-surface border border-slate-300 hover:text-red-600 hover:border-red-300 hover:bg-red-50 rounded-md press"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

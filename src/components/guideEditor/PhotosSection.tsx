@@ -145,7 +145,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
             type="button"
             disabled={isProcessingImage}
             onClick={() => photoUploadRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap disabled:opacity-50"
           >
             <ImagePlus className="w-3.5 h-3.5" />
             {isProcessingImage ? 'Processing...' : 'Upload Photos'}
@@ -155,7 +155,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
               type="button"
               disabled={isProcessingImage}
               onClick={handlePickDrivePhotos}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap disabled:opacity-50"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               Pick from Drive
