@@ -51,7 +51,6 @@ import {
   getStoredGeminiKey,
   getServerInfo,
 } from './services/analysisMode';
-import { useDarkScreen } from './hooks/useDarkScreen';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { isActiveJob } from './utils/extractionQueue';
@@ -206,7 +205,6 @@ export default function App() {
     isCheckingAuth || isSignedOut ? undefined : (user?.uid ?? null)
   );
   const { guides } = libraryState;
-  useDarkScreen(activeTab === 'drive' && !isCheckingAuth && !isSignedOut);
 
   useEffect(() => {
     // Both auth flags already start out false in autostart mode.

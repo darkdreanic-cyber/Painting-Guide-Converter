@@ -126,7 +126,7 @@ export function PaintIndexView({
 
   return (
     <div className="space-y-6">
-      <section className="bg-white border border-slate-200 rounded-lg p-5">
+      <section className="bg-surface border border-slate-200 rounded-lg p-5">
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
           <div className="sm:col-span-4">
             <label
@@ -146,7 +146,7 @@ export function PaintIndexView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="e.g. Nuln Oil, Citadel, #1E3F7F, Ultramarines..."
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8]"
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-md border border-slate-300 bg-surface focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
               />
             </div>
           </div>
@@ -162,7 +162,7 @@ export function PaintIndexView({
               id="paint-index-brand"
               value={brandFilter}
               onChange={(e) => setBrandFilter(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white"
+              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
             >
               <option value="">All Brands</option>
               {brands.map((brand) => (
@@ -186,7 +186,7 @@ export function PaintIndexView({
               onChange={(e) =>
                 setFamilyFilter(e.target.value as ColorFamily | '')
               }
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white"
+              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
             >
               <option value="">All Families</option>
               {COLOR_FAMILIES.map((cf) => (
@@ -210,7 +210,7 @@ export function PaintIndexView({
               onChange={(e) =>
                 setOwnedFilter(e.target.value as '' | 'owned' | 'missing')
               }
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white"
+              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
             >
               <option value="">All Paints</option>
               <option value="owned">Owned</option>
@@ -221,11 +221,11 @@ export function PaintIndexView({
       </section>
 
       {guides.length > 0 && (
-        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <section className="bg-surface border border-slate-200 rounded-lg overflow-hidden">
           <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                <ClipboardList className="w-4 h-4 text-link" aria-hidden="true" />
                 Shopping List
               </h2>
               <p className="mt-0.5 text-xs text-slate-600" aria-live="polite">
@@ -241,7 +241,7 @@ export function PaintIndexView({
                 <button
                   type="button"
                   onClick={copyShoppingList}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors whitespace-nowrap"
                 >
                   {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copied ? 'Copied' : `Copy list (${shopping.missing.length})`}
@@ -251,7 +251,7 @@ export function PaintIndexView({
                 type="button"
                 aria-expanded={planOpen}
                 onClick={() => setPlanOpen((open) => !open)}
-                className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
               >
                 {planOpen ? 'Hide guides' : planning ? 'Change guides' : 'Choose guides'}
               </button>
@@ -267,7 +267,7 @@ export function PaintIndexView({
                         type="checkbox"
                         checked={plannedGuideIds.has(guide.id)}
                         onChange={() => togglePlanned(guide.id)}
-                        className="mt-0.5 rounded border-slate-300 text-[#1D4ED8] focus:ring-[#1D4ED8]"
+                        className="mt-0.5 rounded border-slate-300 text-link focus:ring-link"
                       />
                       <span className="min-w-0">
                         <span className="block truncate">{guide.title}</span>
@@ -283,7 +283,7 @@ export function PaintIndexView({
                 <button
                   type="button"
                   onClick={() => setPlannedGuideIds(new Set())}
-                  className="mt-3 text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+                  className="mt-3 text-xs font-medium text-link hover:text-link-strong"
                 >
                   Clear selection
                 </button>
@@ -294,7 +294,7 @@ export function PaintIndexView({
       )}
 
       {catalog.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-lg px-6 py-12 text-center">
+        <div className="bg-surface border border-slate-200 rounded-lg px-6 py-12 text-center">
           <Palette className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
           <h2 className="mt-3 text-base font-bold text-slate-900">
             Paint colour index is empty
@@ -306,11 +306,11 @@ export function PaintIndexView({
           </p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-lg px-6 py-10 text-center text-sm text-slate-600">
+        <div className="bg-surface border border-slate-200 rounded-lg px-6 py-10 text-center text-sm text-slate-600">
           No indexed paints match your current filter.
         </div>
       ) : (
-        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <section className="bg-surface border border-slate-200 rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -334,7 +334,7 @@ export function PaintIndexView({
                         aria-label={`I own ${entry.name} (${entry.brand})`}
                         checked={owned.has(entry.key)}
                         onChange={() => toggleOwned(entry.key)}
-                        className="rounded border-slate-300 text-[#1D4ED8] focus:ring-[#1D4ED8]"
+                        className="rounded border-slate-300 text-link focus:ring-link"
                       />
                     </td>
                     <td className="py-3 px-3">
@@ -369,7 +369,7 @@ export function PaintIndexView({
                       <button
                         type="button"
                         onClick={() => onSelectPaint(entry.name)}
-                        className="text-xs font-semibold text-[#1D4ED8] hover:text-[#1E40AF] whitespace-nowrap"
+                        className="text-xs font-semibold text-link hover:text-link-strong whitespace-nowrap"
                       >
                         Find Guides
                       </button>

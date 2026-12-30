@@ -80,7 +80,7 @@ export function SchemaView({
   return (
     <div className="space-y-6">
       {/* Library backups */}
-      <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-5">
+      <section className="bg-surface border border-slate-200 rounded-lg p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
@@ -104,7 +104,7 @@ export function SchemaView({
                   type="button"
                   onClick={onRestoreFromDrive}
                   disabled={isUsingDrive}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap disabled:opacity-50"
                 >
                   <CloudDownload className="w-3.5 h-3.5" />
                   Restore from Drive
@@ -113,7 +113,7 @@ export function SchemaView({
                   type="button"
                   onClick={onSaveToDrive}
                   disabled={isUsingDrive}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md whitespace-nowrap disabled:opacity-50"
                 >
                   <CloudUpload className="w-3.5 h-3.5" />
                   Back Up to Drive
@@ -123,7 +123,7 @@ export function SchemaView({
             <button
               type="button"
               onClick={onDownloadBackup}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               Download Backup
@@ -143,7 +143,7 @@ export function SchemaView({
             <button
               type="button"
               onClick={() => importInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5" />
               Restore from File
@@ -199,14 +199,14 @@ export function SchemaView({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex items-center p-1 bg-slate-200/80 rounded-md gap-0.5">
+            <div className="inline-flex items-center p-1 bg-page border border-slate-200 rounded-md gap-0.5">
               <button
                 type="button"
                 aria-pressed={schemaFormat === 'tables'}
                 onClick={() => setSchemaFormat('tables')}
                 className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                   schemaFormat === 'tables'
-                    ? 'bg-white text-slate-900 font-semibold shadow-sm'
+                    ? 'bg-raised text-slate-900 font-semibold shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -218,7 +218,7 @@ export function SchemaView({
                 onClick={() => setSchemaFormat('sql')}
                 className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                   schemaFormat === 'sql'
-                    ? 'bg-white text-slate-900 font-semibold shadow-sm'
+                    ? 'bg-raised text-slate-900 font-semibold shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -230,7 +230,7 @@ export function SchemaView({
                 onClick={() => setSchemaFormat('json')}
                 className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                   schemaFormat === 'json'
-                    ? 'bg-white text-slate-900 font-semibold shadow-sm'
+                    ? 'bg-raised text-slate-900 font-semibold shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -242,7 +242,7 @@ export function SchemaView({
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
               >
                 {copied ? (
                   <>
@@ -265,7 +265,7 @@ export function SchemaView({
             {entities.map((entity) => (
               <div
                 key={entity.tableName}
-                className="bg-white border border-slate-200 rounded-lg overflow-hidden"
+                className="bg-surface border border-slate-200 rounded-lg overflow-hidden"
               >
                 <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-baseline justify-between gap-2">
                   <div>
@@ -324,7 +324,7 @@ export function SchemaView({
             ))}
           </div>
         ) : (
-          <div className="bg-slate-900 text-slate-100 rounded-lg border border-slate-800 p-5 overflow-x-auto">
+          <div className="bg-surface text-slate-800 rounded-lg border border-slate-200 p-5 overflow-x-auto">
             <pre className="text-xs font-mono leading-relaxed">
               <code>
                 {schemaFormat === 'sql' ? sqlDdl : jsonSchemaPreview}

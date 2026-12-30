@@ -18,53 +18,59 @@
 }
 
 /*
- * Dark screens (see useDarkScreen). The greys swap ends, so the same classes work on
- * both. Neutral charcoal keeps paint colours and thumbnails looking true.
+ * The app is dark on screen and keeps the light colours above for printing. The greys
+ * swap ends, so the same classes work for both. Neutral charcoal keeps paint colours
+ * and photos looking true.
  */
-:root[data-theme="dark"] {
-  color-scheme: dark;
+@media screen {
+  :root {
+    color-scheme: dark;
 
-  --color-page: #21201e;
-  --color-surface: #2b2a27;
-  --color-raised: #3d3b36;
-  --color-accent: #3b63e0;
-  --color-accent-strong: #2f55cf;
-  --color-link: #a9bffb;
-  --color-link-strong: #c9d7ff;
+    --color-page: #21201e;
+    --color-surface: #2b2a27;
+    --color-raised: #3d3b36;
+    --color-accent: #3b63e0;
+    --color-accent-strong: #2f55cf;
+    --color-link: #a9bffb;
+    --color-link-strong: #c9d7ff;
 
-  --color-slate-50: #33322e;
-  --color-slate-100: #393733;
-  --color-slate-200: #45433e;
-  --color-slate-300: #6a675f;
-  --color-slate-400: #a09c91;
-  --color-slate-500: #b0aca1;
-  --color-slate-600: #c9c5bb;
-  --color-slate-700: #dcd8ce;
-  --color-slate-800: #e8e5dd;
-  --color-slate-900: #f4f2ed;
-  --color-slate-950: #0d0c0b;
+    --color-slate-50: #33322e;
+    --color-slate-100: #393733;
+    --color-slate-200: #45433e;
+    --color-slate-300: #6a675f;
+    --color-slate-400: #a09c91;
+    --color-slate-500: #b0aca1;
+    --color-slate-600: #c9c5bb;
+    --color-slate-700: #dcd8ce;
+    --color-slate-800: #e8e5dd;
+    --color-slate-900: #f4f2ed;
+    --color-slate-950: #0d0c0b;
 
-  --color-blue-50: #2b3346;
-  --color-blue-100: #36415a;
-  --color-blue-200: #465475;
-  --color-red-50: #3d2826;
-  --color-red-200: #6b3a36;
-  --color-red-300: #8a4a45;
-  --color-red-600: #f08a80;
-  --color-red-700: #f5a49b;
-  --color-red-800: #f8bbb4;
-  --color-red-900: #f9c9c4;
-  --color-amber-50: #3a3020;
-  --color-amber-200: #5e4d2a;
-  --color-amber-600: #e8b65a;
-  --color-amber-700: #edc67c;
-  --color-amber-800: #f0cf8e;
-  --color-amber-900: #f3d9a4;
-  --color-emerald-50: #223529;
-  --color-emerald-200: #35543f;
-  --color-emerald-600: #6cc795;
-  --color-emerald-700: #8ad6ac;
-  --color-emerald-900: #bfe8cf;
+    --color-blue-50: #2b3346;
+    --color-blue-100: #36415a;
+    --color-blue-200: #465475;
+    --color-red-50: #3d2826;
+    --color-red-200: #6b3a36;
+    --color-red-300: #8a4a45;
+    --color-red-600: #f08a80;
+    --color-red-700: #f5a49b;
+    --color-red-800: #f8bbb4;
+    --color-red-900: #f9c9c4;
+    --color-amber-50: #3a3020;
+    --color-amber-100: #4a3d26;
+    --color-amber-200: #5e4d2a;
+    --color-amber-300: #7d673a;
+    --color-amber-600: #e8b65a;
+    --color-amber-700: #edc67c;
+    --color-amber-800: #f0cf8e;
+    --color-amber-900: #f3d9a4;
+    --color-amber-950: #f7e4bf;
+    --color-emerald-50: #223529;
+    --color-emerald-200: #35543f;
+    --color-emerald-600: #6cc795;
+    --color-emerald-700: #8ad6ac;
+    --color-emerald-900: #bfe8cf;
+  }
 }
 
 @layer base {
