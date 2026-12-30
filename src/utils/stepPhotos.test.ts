@@ -65,11 +65,14 @@ test('with no moment picked out, a step is photographed part-way through: past t
 });
 
 test('a guide with more steps than there is room for gets an even spread, first and last included', () => {
-  const steps = Array.from({ length: 40 }, (_, i) => ({ timestamp: `${i}:00` }));
-  const moments = stepPhotoMoments(steps, 3000);
+  // Forty-five steps: every one of them gets its photo.
+  const long = stepPhotoMoments(Array.from({ length: 45 }, (_, i) => ({ timestamp: `${i}:00` })), 3000);
+  assert.equal(long.length, 45);
+  const steps = Array.from({ length: 90 }, (_, i) => ({ timestamp: `${i}:00` }));
+  const moments = stepPhotoMoments(steps, 6000);
   assert.equal(moments.length, MAX_STEP_PHOTOS);
   assert.equal(moments[0].timestamp, '0:00');
-  assert.equal(moments.at(-1)?.timestamp, '39:00');
+  assert.equal(moments.at(-1)?.timestamp, '89:00');
   assert.equal(new Set(moments.map((m) => m.timestamp)).size, MAX_STEP_PHOTOS, 'no step twice');
 });
 
@@ -100,7 +103,8 @@ test('a sheet says how it is laid out, and each step finds its own cell', () => 
 test('the longest sheet caption still fits, and a sheet is four large pictures, two across', () => {
   const timestamps = Array.from({ length: 9 }, (_, i) => `1:${50 + i}:59`);
   assert.ok(stepSheetImage('x', { columns: 3, cellWidth: 480, cellHeight: 270, timestamps }).caption.length <= 200);
-  assert.deepEqual([STEP_FRAME_WIDTH, FRAMES_PER_SHEET, MAX_STEP_PHOTOS], [640, 4, 20]);
+  // Sixty: one for every step of the longest guide the cloud keeps.
+  assert.deepEqual([STEP_FRAME_WIDTH, FRAMES_PER_SHEET, MAX_STEP_PHOTOS], [640, 4, 60]);
   assert.deepEqual(sheetGrid(4), { columns: 2, rows: 2 });
   assert.deepEqual(sheetGrid(3), { columns: 2, rows: 2 });
   assert.deepEqual(sheetGrid(2), { columns: 2, rows: 1 });

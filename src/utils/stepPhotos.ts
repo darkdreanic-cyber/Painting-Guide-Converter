@@ -19,8 +19,11 @@ export const STEP_FRAME_WIDTH = 640;
 export const FRAMES_PER_SHEET = 4;
 const SHEET_COLUMNS = 2;
 /** The most sheets a guide keeps. */
-export const MAX_STEP_SHEETS = 5;
-/** A guide with more steps than this gets photos for an even spread of them. */
+export const MAX_STEP_SHEETS = 15;
+/**
+ * A photo for every step of the longest guide the cloud keeps (sixty steps). A guide
+ * with more steps than this gets photos for an even spread of them.
+ */
 export const MAX_STEP_PHOTOS = FRAMES_PER_SHEET * MAX_STEP_SHEETS;
 
 export interface StepMoment {

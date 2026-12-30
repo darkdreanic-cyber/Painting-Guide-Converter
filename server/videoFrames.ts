@@ -320,6 +320,8 @@ export async function sampleFrames(
  * A small frame for each step, taken when its result is on the model. Quick: one
  * ffmpeg run per frame, several at once, with no hunting for the sharpest moment.
  */
+const CUT_CHECKS_AT_ONCE = 6;
+
 export async function captureStepFrames(
   videoPath: string,
   steps: unknown,
@@ -327,12 +329,19 @@ export async function captureStepFrames(
 ): Promise<Array<FinishedModelImage>> {
   const duration = await getVideoDurationSeconds(videoPath, options.ffmpegPath);
   // Clear of the cuts between shots, where the picture is half one thing and half another.
-  const moments = await Promise.all(
-    stepPhotoMoments(steps, duration).map(async (moment) => ({
-      ...moment,
-      seconds: awayFromCuts(moment.seconds, await cutsNear(videoPath, moment.seconds, options)),
-    }))
-  );
+  // A few at a time: each look for a cut runs ffmpeg, and there can be forty moments.
+  const wanted = stepPhotoMoments(steps, duration);
+  const moments: typeof wanted = [];
+  for (let start = 0; start < wanted.length; start += CUT_CHECKS_AT_ONCE) {
+    moments.push(
+      ...(await Promise.all(
+        wanted.slice(start, start + CUT_CHECKS_AT_ONCE).map(async (moment) => ({
+          ...moment,
+          seconds: awayFromCuts(moment.seconds, await cutsNear(videoPath, moment.seconds, options)),
+        }))
+      ))
+    );
+  }
   if (moments.length === 0) {return [];}
   // These are kept and looked at, so they are taken at the best quality.
   const frames = await sampleFrames(videoPath, moments.map((m) => m.seconds), { ...options, width: STEP_FRAME_WIDTH, quality: 2 });
