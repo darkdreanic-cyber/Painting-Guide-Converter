@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import type { User } from 'firebase/auth';
 import {
   BookOpen,
@@ -54,6 +54,7 @@ import {
 } from './services/analysisMode';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
+import { useDragToDismiss } from './hooks/useDragToDismiss';
 import { isActiveJob, queueFraction } from './utils/extractionQueue';
 import { EMPTY_DRAFT } from './components/addVideos/draft';
 import type { GuideRequest, VideoDraft } from './components/addVideos/draft';
@@ -370,6 +371,21 @@ export default function App() {
     },
   });
   const jobs = queue.jobs;
+
+  // The phone menu can be dragged or flicked shut; the dimming behind it lifts as it goes.
+  const drawerScrimRef = useRef<HTMLDivElement | null>(null);
+  const drawerRef = useDragToDismiss({
+    axis: 'x',
+    towards: -1,
+    onDismiss: () => setMobileNavOpen(false),
+    onProgress: (progress) => {
+      const scrim = drawerScrimRef.current;
+      if (scrim) {
+        scrim.style.transition = progress > 0 ? 'none' : '';
+        scrim.style.opacity = progress > 0 ? String(1 - progress) : '';
+      }
+    },
+  });
 
   // Pick the queue back up as soon as Google Drive is connected again.
   const { pauseReason: queuePauseReason, resume: resumeQueue } = queue;
@@ -768,10 +784,14 @@ export default function App() {
           aria-label="Mobile navigation"
         >
           <div
-            className="fade-in-out fixed inset-0 bg-slate-950/50"
+            ref={drawerScrimRef}
+            className="fade-in-out scrim-blur fixed inset-0 bg-slate-950/50"
             onClick={() => setMobileNavOpen(false)}
           />
-          <div className="sheet-left relative w-64 max-w-[80vw] bg-surface h-full flex flex-col border-r border-slate-200 z-10">
+          <div
+            ref={drawerRef}
+            className="sheet-left relative w-64 max-w-[80vw] bg-surface h-full flex flex-col border-r border-slate-200 z-10"
+          >
             <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
               <span className="font-[family-name:var(--font-display)] text-base font-bold text-slate-900">
                 Brushwork Codex
@@ -852,7 +872,8 @@ export default function App() {
       </Presence>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="no-print h-16 bg-surface border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
+        {/* Stays put while the page scrolls underneath it. */}
+        <header className="material no-print sticky top-0 z-30 h-16 border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

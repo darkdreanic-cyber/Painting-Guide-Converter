@@ -8,6 +8,16 @@
   /* Entrances and exits. Colour changes use plain `ease`. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /*
+   * Springs, sampled for CSS. Both must be used with their own duration, below.
+   * Settle (damping 1, response 0.38s) arrives without overshoot: the default.
+   * Thrown (damping 0.8, response 0.32s) overshoots a little: only for things that
+   * follow a gesture's momentum.
+   */
+  --spring-settle: linear(0, 0.0261, 0.089, 0.1713, 0.2613, 0.3518, 0.4382, 0.5179, 0.5897, 0.6532, 0.7086, 0.7564, 0.7973, 0.8319, 0.8612, 0.8856, 0.9061, 0.923, 0.9371, 0.9487, 0.9582, 0.966, 0.9724, 0.9777, 0.9819, 0.9854, 0.9882, 0.9905, 0.9923, 0.9938, 0.995, 0.996, 0.9968, 0.9974, 0.9979, 0.9984, 0.9987, 0.9989, 0.9992, 0.9993, 1);
+  --spring-settle-time: 600ms;
+  --spring-thrown: linear(0, 0.0491, 0.1629, 0.3039, 0.4479, 0.5806, 0.6949, 0.7883, 0.8613, 0.9159, 0.9549, 0.9815, 0.9985, 1.0085, 1.0134, 1.0151, 1.0147, 1.0132, 1.0111, 1.0089, 1.0068, 1.005, 1.0035, 1.0023, 1.0014, 1.0008, 1.0004, 1.0001, 0.9999, 0.9998, 0.9998, 0.9998, 0.9998, 0.9998, 0.9999, 0.9999, 0.9999, 0.9999, 1, 1, 1);
+  --spring-thrown-time: 700ms;
   --default-transition-timing-function: ease;
 
   --color-page: #f8f9fa;
@@ -90,10 +100,59 @@
   h3 {
     font-family: var(--font-display);
     text-wrap: balance;
+    font-optical-sizing: auto;
+  }
+
+  /*
+   * Tracking and leading depend on size: large type is tightened, small type is left
+   * open. Set by element so a heading gets the right pair without remembering classes.
+   */
+  h1 {
+    letter-spacing: -0.022em;
+    line-height: 1.1;
+  }
+
+  h2 {
+    letter-spacing: -0.014em;
+    line-height: 1.2;
+  }
+
+  h3 {
+    letter-spacing: -0.008em;
+    line-height: 1.3;
   }
 
   button:not(:disabled) {
     cursor: pointer;
+  }
+
+  /*
+   * Everything pressable answers the moment it is touched, not when the finger lifts.
+   * `manipulation` drops the wait browsers add to tell a tap from a double-tap.
+   */
+  button,
+  a,
+  label,
+  summary,
+  select,
+  input {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  a[class*='rounded'] {
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      opacity 150ms ease,
+      scale 160ms var(--ease-out);
+
+    &:active {
+      scale: 0.97;
+      transition-duration: 150ms, 150ms, 150ms, 150ms, 60ms;
+    }
   }
 }
 
@@ -119,24 +178,58 @@
 }
 
 .dialog-panel {
-  transition: transform 250ms var(--ease-out);
+  transition: transform var(--spring-settle-time) var(--spring-settle);
 }
 
 .sheet-left,
 .sheet-right {
-  transition: transform 350ms var(--ease-drawer);
+  transition: transform var(--spring-settle-time) var(--spring-settle);
 }
 
 .toast {
   transition:
     opacity 250ms ease,
-    transform 250ms ease;
+    transform var(--spring-settle-time) var(--spring-settle);
 }
 
 .dock {
   transition:
     opacity 200ms var(--ease-out),
-    transform 200ms var(--ease-out);
+    transform var(--spring-settle-time) var(--spring-settle);
+}
+
+/*
+ * Chrome that floats over content: see-through enough to show what is underneath, with
+ * a bright top edge where light would catch it. Structural surfaces (the sidebar, cards)
+ * stay solid, and one material is never laid over another.
+ */
+.material {
+  background-color: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+
+.material-raised {
+  background-color: color-mix(in srgb, var(--color-raised) 78%, transparent);
+  backdrop-filter: blur(24px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 12px 32px rgb(0 0 0 / 0.28);
+}
+
+/* A scrim that also pushes the page behind it out of focus. */
+.scrim-blur {
+  backdrop-filter: blur(12px);
+}
+
+/* Without blur support a see-through surface would be unreadable, so it goes solid. */
+@supports not (backdrop-filter: blur(1px)) {
+  .material {
+    background-color: var(--color-surface);
+  }
+
+  .material-raised {
+    background-color: var(--color-raised);
+  }
 }
 
 .icon-in {
@@ -160,6 +253,11 @@
   50% {
     opacity: 0.25;
   }
+}
+
+/* Leaving is quicker than arriving, and plain: nothing overshoots on its way out. */
+[data-closing] :is(.fade-in-out, .dialog-panel, .sheet-left, .sheet-right, .toast, .dock) {
+  transition-timing-function: var(--ease-out);
 }
 
 [data-closing] :is(.fade-in-out, .dialog-panel, .sheet-left, .sheet-right, .toast) {
@@ -344,6 +442,26 @@
     .sheet-right {
       opacity: 0;
     }
+  }
+}
+
+/* For people who ask for less see-through, or more contrast: solid surfaces, firm edges. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .material,
+  .material-raised {
+    background-color: var(--color-raised);
+    backdrop-filter: none;
+  }
+
+  .scrim-blur {
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .material,
+  .material-raised {
+    outline: 1px solid var(--color-slate-500);
   }
 }
 
