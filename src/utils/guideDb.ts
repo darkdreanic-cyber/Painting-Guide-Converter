@@ -1,5 +1,6 @@
 import type {
   ColorFamily,
+  FacetItem,
   FacetSummary,
   FinishedModelImage,
   GuideFilterQuery,
@@ -402,19 +403,19 @@ export function filterGuides(
   });
 }
 
-export function buildFacetSummary(guides: Array<PaintingGuide>): FacetSummary {
-  const countMap = (values: Array<string>) => {
-    const map = new Map<string, number>();
-    for (const raw of values) {
-      const val = raw.trim();
-      if (!val) {continue;}
-      map.set(val, (map.get(val) || 0) + 1);
-    }
-    return Array.from(map.entries())
-      .map(([value, count]) => ({ value, count }))
-      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
-  };
+function countMap(values: Array<string>): Array<FacetItem> {
+  const map = new Map<string, number>();
+  for (const raw of values) {
+    const val = raw.trim();
+    if (!val) {continue;}
+    map.set(val, (map.get(val) || 0) + 1);
+  }
+  return Array.from(map.entries())
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
 
+export function buildFacetSummary(guides: Array<PaintingGuide>): FacetSummary {
   const models = countMap(guides.map((g) => g.model.name));
   const factions = countMap(guides.map((g) => g.faction.name));
   const gameSystems = countMap(guides.map((g) => g.model.gameSystem));
@@ -583,6 +584,10 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
   return lines.join('\n').trim() + '\n';
 }
 
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
 export function formatDurationMs(durationMillis?: string): string {
   if (!durationMillis) {return '—';}
   const totalSeconds = Math.floor(Number(durationMillis) / 1000);
@@ -590,7 +595,6 @@ export function formatDurationMs(durationMillis?: string): string {
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
   return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
 }
 

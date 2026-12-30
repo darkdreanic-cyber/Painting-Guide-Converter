@@ -24,7 +24,6 @@ export default defineConfig({
     'typescript/no-unsafe-member-access': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'typescript/use-unknown-in-catch-callback-variable': 'off',
-    'unicorn/consistent-function-scoping': 'off',
   },
   overrides: [
     {
