@@ -17,6 +17,7 @@ import type {
 } from '../types/paintingGuide.ts';
 
 import { GeminiRateLimitError } from './geminiRetry.ts';
+import { reconcilePaints } from '../utils/guideConsistency.ts';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-helium';
 
@@ -218,13 +219,13 @@ export const GUIDE_EXTRACTION_SCHEMA = {
     finishedModelShowcase: {
       type: 'array',
       description:
-        'Up to 4 exact timestamps in the video where the finished, fully painted miniature is clearly showcased on camera (e.g. final turntable, hero intro, front/back/close-up reveal).',
+        'Up to 6 moments, best first, where a still frame would be a clear reference photo of the finished, fully painted miniature: steady, in focus, unobstructed, with no title, logo or transition over it. Different views rather than repeats.',
       items: {
         type: 'object',
         properties: {
           timestamp: {
             type: 'string',
-            description: 'Exact MM:SS timestamp showing the finished model clearly.',
+            description: 'MM:SS of the middle of the shot, never its first or last second.',
           },
           angle: {
             type: 'string',
@@ -258,15 +259,44 @@ export const GUIDE_EXTRACTION_SCHEMA = {
 };
 
 export const SYSTEM_INSTRUCTION = `You are a master tabletop miniature painting archivist and technical writer.
-Watch and listen carefully to the provided painting tutorial video from start to finish.
-Extract a complete, accurate, structured painting guide that captures:
-1. The instructor's name (spoken, shown on title cards, watermarks, or inferred from file context; use "Unknown Instructor" only if genuinely absent).
-2. The exact miniature model, unit type, scale, game system, faction, and subfaction.
-3. Every single paint colour shown, spoken, or listed on screen — including exact brand, range, finish, an accurate hex swatch (#RRGGBB) representing the real pigment, and which part of the miniature it is applied to.
-4. Every chronological step demonstrated by the instructor, grouped cleanly by section (Priming, Armor, Metallics, Details, Weathering, Basing, etc.), with approximate MM:SS timestamps, dilution/thinning ratios, techniques, and instructor tips.
-5. Up to 4 exact MM:SS timestamps in finishedModelShowcase where the completed, fully painted miniature is clearly visible in focus (such as the final showcase spin, closing glamour shots, or opening finished reveal).
-6. Preparation details including primer, brushes/tools, sub-assembly advice, basing notes, and varnish notes.
-Do not invent paints or steps that do not appear in the video. Return strictly valid JSON matching the schema.`;
+Watch and listen to the whole tutorial, start to finish, and write the painting guide a hobbyist could follow at the workbench without rewatching it.
+
+Where things disagree, trust in this order: text on screen (captions, paint lists, labels on pots), then what the instructor says, then what you can only see.
+
+IDENTITY
+- Instructor: the person or channel teaching, from speech, title cards, watermarks or the file name. Use "Unknown Instructor" only when nothing identifies them.
+- Model, unit type, scale, game system, faction and subfaction: as named in the video or on the box. Do not guess a subfaction from the colour scheme alone.
+- Title: "<what is painted> - <scheme or technique>", not the video's clickbait title.
+
+PAINTS
+- List every paint actually applied to the model or its base, once each, with the exact name on the pot or caption.
+- Brand and range as shown (for example Citadel Base, Layer, Shade, Contrast, Technical, Dry; Vallejo Model Color, Game Color; Army Painter Speedpaint; Pro Acryl; AK; Scale75). If the brand is never shown or said, give the brand as "Unknown" rather than guessing.
+- areaApplied: every part of the model it goes on, most important first.
+- alternatives: only substitutes the instructor names.
+- Leave out paints that are only mentioned, compared, or shown on a shelf. Mediums, primers and varnishes go in the list only when they are part of the method.
+- Mixes: list each paint in the mix separately, and give the ratio in the step.
+
+STEPS
+- One action per step, in the order done: one paint or mix, one area, one technique.
+- instruction: what to do, where, how much, and what it should look like when right. Write it as a direction, not a description of the video.
+- timestamp: when the step starts.
+- thinningRatio, technique, brush or tool: fill in whenever stated or plainly shown.
+- instructorTip: advice, warnings and reasons the instructor gives, in their sense, not invented.
+- paintsUsed: paint names spelled exactly as in the paint list.
+- Leave out intros, sponsor reads, recaps and chat that carry no method.
+
+FINISHED MODEL PHOTOS
+Give up to 6 moments in finishedModelShowcase where a still frame would make a good reference photo of the finished paint job. A good moment has all of these:
+- the fully painted model, not one still in progress;
+- the whole model, or the whole area being shown, in frame and in focus;
+- held steady, with no hand, brush, tool or packaging across it;
+- nothing drawn over the picture: no title, caption, logo, subscribe prompt or transition.
+Prefer the final showcase or turntable. Choose different views (front, back, each side, a close-up of the best detail) rather than several of the same one. Give the middle of each shot, never its first or last second, and never a moment inside a cut, fade or wipe. If the finished model is only seen behind graphics, give fewer moments rather than poor ones. List the best first.
+
+PREPARATION
+Primer, brushes and tools, sub-assemblies, basing and varnish, when shown or said.
+
+Write only what is in the video. If something is not shown or said, leave it out rather than fill the gap. Return strictly valid JSON matching the schema.`;
 
 export interface GuideSourceParams {
   mimeType: string;
@@ -277,6 +307,8 @@ export interface GuideSourceParams {
   driveFileId?: string;
   webViewLink?: string;
   durationLabel?: string;
+  /** What is already in the user's library, for consistent names. See buildLibraryContext. */
+  libraryContext?: string;
 }
 
 export function buildContextPrompt(params: GuideSourceParams): string {
@@ -285,6 +317,9 @@ export function buildContextPrompt(params: GuideSourceParams): string {
     params.folderPath ? `Folder context: ${params.folderPath}` : '',
     params.instructorHint
       ? `User-provided instructor hint: ${params.instructorHint}`
+      : '',
+    params.libraryContext
+      ? `Already in this painter's library. Where the video means one of these, use exactly this spelling; do not use any of them unless the video does:\n${params.libraryContext}`
       : '',
     'Extract the full step-by-step miniature painting guide with all paints, colours, model, faction, and instructor tips.',
   ]
@@ -318,6 +353,9 @@ interface UncheckedShowcaseItem {
   caption?: unknown;
 }
 
+/** How many moments Gemini may suggest. Photo clean-up keeps the best few. */
+export const MAX_SHOWCASE_MOMENTS = 6;
+
 /** Picks the moments to grab finished-model frames from, clamped to the video length. */
 export function buildShowcaseCandidates(
   showcaseList: unknown,
@@ -326,7 +364,7 @@ export function buildShowcaseCandidates(
   const candidates: Array<ShowcaseCandidate> = [];
 
   if (Array.isArray(showcaseList)) {
-    for (const item of showcaseList.slice(0, 4)) {
+    for (const item of showcaseList.slice(0, MAX_SHOWCASE_MOMENTS)) {
       if (!item || typeof item !== 'object') {continue;}
       const rec = item as UncheckedShowcaseItem;
       const tsStr = typeof rec.timestamp === 'string' ? rec.timestamp.trim() : '';
@@ -383,7 +421,7 @@ export const ALTERNATE_PREFIX = 'alt';
  * Seconds either side of a named moment to grab stand-in frames from, nearest first.
  * Far enough apart to get clear of a title card or a transition between shots.
  */
-export const ALTERNATE_OFFSETS = [-3, 3, -6];
+export const ALTERNATE_OFFSETS = [-2.5, 2.5];
 
 /**
  * A stand-in for the photo before it, taken a few seconds away. Photo clean-up swaps one
@@ -406,6 +444,33 @@ export function buildGuideFromModelJson(
 ): PaintingGuide {
   const parsed = JSON.parse(rawJson) as GeneratedGuideJson;
   const now = new Date().toISOString();
+  // Paints and steps are made to agree with each other and with the paint catalogue.
+  const { paints, steps } = reconcilePaints(
+    Array.isArray(parsed.paints)
+      ? parsed.paints.map((p) => ({
+          name: String(p.name || 'Unnamed Paint'),
+          brand: !p.brand || /^unknown$/i.test(String(p.brand)) ? 'Other' : String(p.brand),
+          range: p.range ? String(p.range) : undefined,
+          finish: p.finish || 'Matte',
+          hexColor: normalizeHexColor(p.hexColor ? String(p.hexColor) : undefined),
+          areaApplied: String(p.areaApplied || 'General'),
+          alternatives: Array.isArray(p.alternatives) ? p.alternatives.map(String) : [],
+        }))
+      : [],
+    Array.isArray(parsed.steps)
+      ? parsed.steps.map((step, idx) => ({
+          stepNumber: idx + 1,
+          section: String(step.section || 'Painting'),
+          title: String(step.title || `Step ${idx + 1}`),
+          timestamp: step.timestamp ? String(step.timestamp) : undefined,
+          instruction: String(step.instruction || ''),
+          paintsUsed: Array.isArray(step.paintsUsed) ? step.paintsUsed.map(String) : [],
+          technique: step.technique ? String(step.technique) : undefined,
+          thinningRatio: step.thinningRatio ? String(step.thinningRatio) : undefined,
+          instructorTip: step.instructorTip ? String(step.instructorTip) : undefined,
+        }))
+      : []
+  );
   return sanitizeGuide({
     id: generateId('guide'),
     title: parsed.title || params.fileName.replace(/\.[^.]+$/, ''),
@@ -444,35 +509,8 @@ export function buildGuideFromModelJson(
       basingNotes: parsed.metadata?.basingNotes || undefined,
       additionalNotes: parsed.metadata?.additionalNotes || undefined,
     },
-    paints: Array.isArray(parsed.paints)
-      ? parsed.paints.map((p, idx) => ({
-          id: generateId(`paint_${idx + 1}`),
-          name: String(p.name || 'Unnamed Paint'),
-          brand: String(p.brand || 'Other'),
-          range: p.range ? String(p.range) : undefined,
-          finish: p.finish || 'Matte',
-          hexColor: normalizeHexColor(p.hexColor ? String(p.hexColor) : undefined),
-          areaApplied: String(p.areaApplied || 'General'),
-          alternatives: Array.isArray(p.alternatives)
-            ? p.alternatives.map(String)
-            : [],
-        }))
-      : [],
-    steps: Array.isArray(parsed.steps)
-      ? parsed.steps.map((s, idx) => ({
-          stepNumber: idx + 1,
-          section: String(s.section || 'Painting'),
-          title: String(s.title || `Step ${idx + 1}`),
-          timestamp: s.timestamp ? String(s.timestamp) : undefined,
-          instruction: String(s.instruction || ''),
-          paintsUsed: Array.isArray(s.paintsUsed)
-            ? s.paintsUsed.map(String)
-            : [],
-          technique: s.technique ? String(s.technique) : undefined,
-          thinningRatio: s.thinningRatio ? String(s.thinningRatio) : undefined,
-          instructorTip: s.instructorTip ? String(s.instructorTip) : undefined,
-        }))
-      : [],
+    paints: paints.map((paint, idx) => ({ ...paint, id: generateId(`paint_${idx + 1}`) })),
+    steps,
     finishedImages,
     tags: Array.isArray(parsed.tags) ? parsed.tags.map(String) : [],
     createdAt: now,

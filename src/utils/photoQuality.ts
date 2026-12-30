@@ -131,3 +131,57 @@ export function toGray(rgba: Uint8Array | Uint8ClampedArray): Uint8Array {
 
 /** Photos with more blown-out area than this are worth offering to glare repair. */
 export const GLARE_REPAIR_THRESHOLD = 0.012;
+
+/**
+ * A light sharpen for a photo that has just been scaled down, done in place on RGBA
+ * pixels. Video stills come out of scaling a little soft; this restores edge definition
+ * without the halos a heavier hand leaves. `amount` 0 does nothing.
+ */
+export function sharpen(rgba: Uint8ClampedArray, width: number, height: number, amount = 0.18): void {
+  if (amount <= 0 || width < 3 || height < 3) {return;}
+  const source = rgba.slice();
+  const stride = width * 4;
+  const centre = 1 + 4 * amount;
+  for (let y = 1; y < height - 1; y += 1) {
+    for (let x = 1; x < width - 1; x += 1) {
+      const i = y * stride + x * 4;
+      for (let c = 0; c < 3; c += 1) {
+        const at = i + c;
+        // Uint8ClampedArray clamps the result to 0-255.
+        rgba[at] =
+          source[at] * centre -
+          amount * (source[at - 4] + source[at + 4] + source[at - stride] + source[at + stride]);
+      }
+    }
+  }
+}
+
+/** Most photos a guide keeps from one video. */
+export const MAX_GUIDE_PHOTOS = 4;
+
+export interface ScoredPhoto<T> {
+  item: T;
+  score: number;
+  angle?: string;
+}
+
+/**
+ * Chooses which photos a guide keeps: the best first (it becomes the cover), then the
+ * best of each other view, and only then second pictures of a view already shown.
+ */
+export function pickGuidePhotos<T>(photos: Array<ScoredPhoto<T>>, limit = MAX_GUIDE_PHOTOS): Array<T> {
+  const ranked = [...photos].sort((a, b) => b.score - a.score);
+  const seen = new Set<string>();
+  const fresh: Array<ScoredPhoto<T>> = [];
+  const repeats: Array<ScoredPhoto<T>> = [];
+  for (const photo of ranked) {
+    const view = (photo.angle ?? '').trim().toLowerCase();
+    if (view && seen.has(view)) {
+      repeats.push(photo);
+    } else {
+      if (view) {seen.add(view);}
+      fresh.push(photo);
+    }
+  }
+  return [...fresh, ...repeats].slice(0, limit).map((photo) => photo.item);
+}

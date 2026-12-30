@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  pickGuidePhotos,
+  sharpen,
   bestFrameIndex,
   blownFraction,
   cropRectFromBox,
@@ -88,4 +90,43 @@ test('colour pixels become brightness', () => {
     Array.from(toGray(Uint8Array.from([255, 255, 255, 255, 0, 0, 0, 255, 255, 0, 0, 255]))),
     [255, 0, 76]
   );
+});
+
+test('the best photo comes first, then one of each view before any repeats', () => {
+  const photos = [
+    { item: 'front-ok', score: 6, angle: 'Front' },
+    { item: 'back', score: 7, angle: 'Back' },
+    { item: 'front-best', score: 9, angle: 'front ' },
+    { item: 'close-up', score: 5, angle: 'Close-up' },
+    { item: 'side', score: 8, angle: 'Left side' },
+    { item: 'unlabelled', score: 4 },
+  ];
+  assert.deepEqual(pickGuidePhotos(photos), ['front-best', 'side', 'back', 'close-up']);
+  assert.deepEqual(pickGuidePhotos(photos, 6), ['front-best', 'side', 'back', 'close-up', 'unlabelled', 'front-ok']);
+  assert.deepEqual(pickGuidePhotos(photos.slice(0, 1)), ['front-ok']);
+  assert.deepEqual(pickGuidePhotos([]), []);
+  // With no views given, it is simply best first.
+  assert.deepEqual(pickGuidePhotos([{ item: 'a', score: 1 }, { item: 'b', score: 3 }]), ['b', 'a']);
+});
+
+test('sharpening strengthens an edge and leaves flat colour and transparency alone', () => {
+  const width = 6;
+  const height = 3;
+  // Left half dark, right half light, on every row.
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i += 1) {
+    const value = i % width < 3 ? 100 : 160;
+    pixels.set([value, value, value, 200], i * 4);
+  }
+  sharpen(pixels, width, height, 0.25);
+  const row = (x: number) => pixels[(1 * width + x) * 4];
+  assert.equal(row(1), 100, 'flat area untouched');
+  assert.ok(row(2) < 100, 'dark side of the edge gets darker');
+  assert.ok(row(3) > 160, 'light side gets lighter');
+  assert.equal(row(4), 160);
+  assert.equal(pixels[(1 * width + 2) * 4 + 3], 200, 'alpha untouched');
+
+  const before = pixels.slice();
+  sharpen(pixels, width, height, 0);
+  assert.deepEqual(pixels, before, 'an amount of 0 does nothing');
 });

@@ -82,9 +82,9 @@ test('sparse model JSON falls back to safe defaults instead of throwing', () => 
   assert.throws(() => buildGuideFromModelJson('not json', { fileName: 'x', mimeType: 'video/mp4', fileSize: 1 }, []));
 });
 
-test('showcase timestamps are clamped, capped at four, and fall back to a closing frame', () => {
-  const many = Array.from({ length: 6 }, (_, i) => ({ timestamp: `0:0${i}`, angle: 'Front', caption: 'c' }));
-  assert.equal(buildShowcaseCandidates(many, 60).length, 4);
+test('showcase timestamps are clamped, capped at six, and fall back to a closing frame', () => {
+  const many = Array.from({ length: 9 }, (_, i) => ({ timestamp: `0:0${i}`, angle: 'Front', caption: 'c' }));
+  assert.equal(buildShowcaseCandidates(many, 60).length, 6);
   assert.equal(buildShowcaseCandidates([{ timestamp: '5:00', angle: '', caption: '' }], 60)[0].seconds, 59.5);
   const fallback = buildShowcaseCandidates([{ timestamp: 'at the end' }], 100);
   assert.equal(fallback.length, 1);

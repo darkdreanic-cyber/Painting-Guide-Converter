@@ -11,7 +11,6 @@ import {
   candidateToImage,
 } from './guideExtraction';
 import { extractGuideWithGemini, videoMimeType } from './geminiExtraction';
-import { bestFrameIndex, frameScore, toGray } from '../utils/photoQuality';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import {
   GeminiKeyMissingError,
@@ -65,51 +64,27 @@ async function captureShowcaseFrames(
     const ctx = canvas.getContext('2d');
     if (!ctx) {return [];}
 
-    const sample = document.createElement('canvas');
-    sample.width = 160;
-    sample.height = 90;
-    const sampleCtx = sample.getContext('2d', { willReadFrequently: true });
-
     const seekTo = async (seconds: number) => {
       const seeked = waitForEvent(el, 'seeked', 10_000);
       el.currentTime = seconds;
       return seeked;
     };
-    /** Scores the frame now showing, or null if it cannot be read. */
-    const scoreNow = () => {
-      if (!sampleCtx) {return null;}
-      sampleCtx.drawImage(el, 0, 0, sample.width, sample.height);
-      return frameScore(
-        toGray(sampleCtx.getImageData(0, 0, sample.width, sample.height).data),
-        sample.width,
-        sample.height
-      );
+    const grab = () => {
+      ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.85);
     };
 
+    // Seeking is the slow part in a browser, so each moment costs three seeks: the named
+    // frame and one a few seconds either side. Photo clean-up has Gemini score all three
+    // and keeps the best, which also covers glare and title cards at the named moment.
     const images: Array<FinishedModelImage> = [];
-    for (let i = 0; i < candidates.length; i += 1) {
-      // Glare moves as the model turns, so a frame just before or after is often cleaner.
-      const named = candidates[i].seconds;
-      const moments = [named - 0.6, named, named + 0.6].map((t) =>
-        Math.min(Math.max(0, t), duration === null ? t : Math.max(0, duration - 0.3))
-      );
-      const scores: Array<number> = [];
-      for (const moment of moments) {
-        scores.push((await seekTo(moment)) ? (scoreNow() ?? 0) : 0);
-      }
-      if (!(await seekTo(moments[bestFrameIndex(scores, 1)]))) {continue;}
-      ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
-      images.push(
-        candidateToImage(candidates[i], i, canvas.toDataURL('image/jpeg', 0.85))
-      );
-      // Stand-ins from a few seconds either side, in case this moment is under a title
-      // card or mid-transition. Photo clean-up picks the first clear one and drops the rest.
+    for (const candidate of candidates) {
+      if (!(await seekTo(candidate.seconds))) {continue;}
+      images.push(candidateToImage(candidate, images.length, grab()));
       for (const offset of ALTERNATE_OFFSETS) {
-        const at = named + offset;
+        const at = candidate.seconds + offset;
         if (at < 0 || (duration !== null && at > duration - 0.3)) {continue;}
-        if (!(await seekTo(at))) {continue;}
-        ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
-        images.push(alternateImage(candidates[i], canvas.toDataURL('image/jpeg', 0.85)));
+        if (await seekTo(at)) {images.push(alternateImage(candidate, grab()));}
       }
     }
     return images;

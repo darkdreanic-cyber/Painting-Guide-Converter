@@ -10,6 +10,7 @@ import {
   candidateToImage,
 } from '../src/services/guideExtraction.ts';
 import type { CapturedStills } from '../src/services/geminiExtraction.ts';
+import type { ShowcaseCandidate } from '../src/services/guideExtraction.ts';
 import type { FinishedModelImage } from '../src/types/paintingGuide.ts';
 import { bestFrameIndex, frameScore } from '../src/utils/photoQuality.ts';
 
@@ -53,6 +54,8 @@ export async function getVideoDurationSeconds(
 
 /** Stills are captured larger than they are stored, so cropping to the model keeps detail. */
 const CAPTURE_WIDTH = 1600;
+/** How many moments are captured side by side. */
+const MOMENTS_AT_ONCE = 3;
 const SAMPLE_WIDTH = 160;
 const SAMPLE_HEIGHT = 90;
 /** Frames per second sampled around each moment when looking for the best one. */
@@ -180,52 +183,63 @@ export async function extractFinishedModelFrames(
   const candidates = buildShowcaseCandidates(showcaseList, duration);
   const images: Array<FinishedModelImage> = [];
   let lastDetail = '';
-  let photoCount = 0;
 
   const deinterlace =
     candidates.length > 0 && (await isInterlaced(videoPath, candidates[0].seconds, ffmpegPath));
 
-  const tryCapture = async (index: number): Promise<'ok' | 'failed' | 'no-ffmpeg'> => {
-    const moment = await bestMomentNear(videoPath, candidates[index].seconds, {
-      deinterlace,
-      duration,
-      ffmpegPath,
-    });
-    const shot = await captureFrameAtSecond(videoPath, moment, ffmpegPath, deinterlace);
-    if (shot.missingFfmpeg) {return 'no-ffmpeg';}
-    if (!shot.dataUrl) {
-      lastDetail = shot.detail || '';
-      return 'failed';
-    }
-    images.push(candidateToImage(candidates[index], photoCount, shot.dataUrl));
-    photoCount += 1;
-    // Stand-ins from a few seconds either side, in case this moment is under a title
-    // card or mid-transition. Photo clean-up picks the first clear one and drops the rest.
-    for (const offset of ALTERNATE_OFFSETS) {
-      const at = candidates[index].seconds + offset;
-      if (at < 0 || (duration !== null && at > duration - 0.5)) {continue;}
-      const alt = await captureFrameAtSecond(videoPath, at, ffmpegPath, deinterlace);
-      if (alt.dataUrl) {images.push(alternateImage(candidates[index], alt.dataUrl));}
-    }
-    return 'ok';
+  /** The sharpest frame near `seconds`, or why there is none. */
+  const frameNear = async (seconds: number) => {
+    const moment = await bestMomentNear(videoPath, seconds, { deinterlace, duration, ffmpegPath });
+    return captureFrameAtSecond(videoPath, moment, ffmpegPath, deinterlace);
   };
 
-  for (let i = 0; i < candidates.length; i += 1) {
-    if ((await tryCapture(i)) === 'no-ffmpeg') {
-      return {
-        images: [],
-        problem:
-          'No finished-model photos: ffmpeg was not found. Install ffmpeg, open a new terminal, and restart the app.',
-      };
+  /** One moment's photo, followed by its stand-ins. All of its frames are grabbed at once. */
+  const captureMoment = async (
+    candidate: ShowcaseCandidate
+  ): Promise<{ frames: Array<FinishedModelImage>; noFfmpeg?: boolean; detail?: string }> => {
+    // Stand-ins come from a few seconds either side, in case the named moment is under a
+    // title card or mid-transition. Photo clean-up keeps the best frame and drops the rest.
+    const offsets = ALTERNATE_OFFSETS.filter((offset) => {
+      const at = candidate.seconds + offset;
+      return at >= 0 && (duration === null || at <= duration - 0.5);
+    });
+    const [shot, ...alternates] = await Promise.all(
+      [0, ...offsets].map((offset) => frameNear(candidate.seconds + offset))
+    );
+    if (shot.missingFfmpeg) {return { frames: [], noFfmpeg: true };}
+    if (!shot.dataUrl) {return { frames: [], detail: shot.detail };}
+    return {
+      frames: [
+        candidateToImage(candidate, 0, shot.dataUrl),
+        ...alternates.flatMap((alt) => (alt.dataUrl ? [alternateImage(candidate, alt.dataUrl)] : [])),
+      ],
+    };
+  };
+
+  /** Captures moments a few at a time: quick, without starting dozens of ffmpeg runs at once. */
+  const captureAll = async (moments: Array<ShowcaseCandidate>): Promise<boolean> => {
+    for (let start = 0; start < moments.length; start += MOMENTS_AT_ONCE) {
+      const batch = await Promise.all(moments.slice(start, start + MOMENTS_AT_ONCE).map(captureMoment));
+      for (const result of batch) {
+        if (result.noFfmpeg) {return false;}
+        if (result.detail) {lastDetail = result.detail;}
+        images.push(...result.frames);
+      }
     }
+    return true;
+  };
+
+  if (!(await captureAll(candidates))) {
+    return {
+      images: [],
+      problem:
+        'No finished-model photos: ffmpeg was not found. Install ffmpeg, open a new terminal, and restart the app.',
+    };
   }
 
   if (images.length === 0 && duration !== null && duration >= 2) {
     // Gemini's timestamps were unusable; take the closing shot instead.
-    const fallback = buildShowcaseCandidates([], duration);
-    candidates.length = 0;
-    candidates.push(...fallback);
-    if (candidates.length > 0) {await tryCapture(0);}
+    await captureAll(buildShowcaseCandidates([], duration));
   }
 
   if (images.length > 0) {return { images };}

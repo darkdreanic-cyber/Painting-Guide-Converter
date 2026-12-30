@@ -92,8 +92,8 @@ Treat variations of the same scheme on the same model as one guide. Split guides
 For each guide, extract:
 1. The author or instructor (from the cover, header, footer, watermark or credits; use "Unknown Instructor" only if genuinely absent).
 2. The exact miniature model, unit type, scale, game system, faction, and subfaction.
-3. Every paint listed or shown for that guide, with exact brand, range, finish, an accurate hex swatch (#RRGGBB) representing the real pigment, and which part of the miniature it is applied to.
-4. Every step in the order written, grouped by section (Priming, Armor, Metallics, Details, Weathering, Basing, etc.), with the page it is on, dilution/thinning ratios, techniques, and tips.
+3. Every paint that guide applies, once each, with the exact name as printed, brand and range as printed (give the brand as "Unknown" if it is never stated, rather than guessing), finish, a hex swatch (#RRGGBB), and every part of the miniature it goes on. For a mix, list each paint separately and give the ratio in the step.
+4. Every step in the order written, one action per step, grouped by section (Priming, Armor, Metallics, Details, Weathering, Basing, etc.), with the page it is on, dilution/thinning ratios, techniques, and tips. Spell paint names in paintsUsed exactly as in the paint list.
 5. Up to ${MAX_PAGES_PER_GUIDE} page numbers in finishedModelPages where a photo of the finished miniature for that guide appears. Count pages from 1 at the start of the file, ignoring any numbers printed on the pages.
 6. Preparation details including primer, brushes/tools, sub-assembly advice, basing notes, and varnish notes.
 Do not invent paints or steps that are not in the PDF. If the PDF contains no painting guide, return an empty guides list. Return strictly valid JSON matching the schema.`;
@@ -198,6 +198,9 @@ function buildPdfContextPrompt(source: GuideSourceParams): string {
     `Source PDF filename: ${source.fileName}`,
     source.folderPath ? `Folder context: ${source.folderPath}` : '',
     source.instructorHint ? `User-provided instructor hint: ${source.instructorHint}` : '',
+    source.libraryContext
+      ? `Already in this painter's library. Where the PDF means one of these, use exactly this spelling; do not use any of them unless the PDF does:\n${source.libraryContext}`
+      : '',
     'Find every miniature painting guide in this PDF and extract each one in full.',
   ]
     .filter(Boolean)

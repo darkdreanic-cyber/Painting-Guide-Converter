@@ -37,6 +37,8 @@ import { compressVideoForUpload } from './server/videoCompression.ts';
 import { extractFinishedModelFrames } from './server/videoFrames.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
+/** Longest library summary accepted from the browser. */
+const LIBRARY_CONTEXT_LIMIT = 2500;
 const INLINE_VIDEO_LIMIT_BYTES = 14 * 1024 * 1024; // 14 MB inline threshold; larger files use Gemini Files API
 
 function createGeminiClient(): GoogleGenAI {
@@ -168,6 +170,7 @@ interface DriveVideoRequest {
   webViewLink?: unknown;
   durationLabel?: unknown;
   instructorHint?: unknown;
+  libraryContext?: unknown;
   lowDetail?: unknown;
 }
 
@@ -228,6 +231,7 @@ async function startServer() {
       webViewLink,
       durationLabel,
       instructorHint,
+      libraryContext,
       lowDetail,
     } = (req.body ?? {}) as DriveVideoRequest;
 
@@ -301,6 +305,8 @@ async function startServer() {
             : driveRes.headers.get('content-type') || 'video/mp4',
         fileName: safeFileName,
         folderPath: typeof folderPath === 'string' ? folderPath : undefined,
+        libraryContext:
+          typeof libraryContext === 'string' ? libraryContext.slice(0, LIBRARY_CONTEXT_LIMIT) : undefined,
         instructorHint:
           typeof instructorHint === 'string' ? instructorHint : undefined,
         driveFileId: fileId,
@@ -334,6 +340,9 @@ async function startServer() {
       const folderPath = req.headers['x-folder-path']
         ? decodeURIComponent(String(req.headers['x-folder-path'])).slice(0, 300)
         : undefined;
+      const libraryContext = req.headers['x-library-context']
+        ? decodeURIComponent(String(req.headers['x-library-context'])).slice(0, LIBRARY_CONTEXT_LIMIT)
+        : undefined;
       const mimeType = req.headers['content-type'] || 'video/mp4';
 
       const tmpFilePath = path.join(
@@ -357,6 +366,7 @@ async function startServer() {
           fileName,
           folderPath,
           instructorHint,
+          libraryContext,
           signal: report.signal,
           onProgress: report.progress,
           onWarning: report.warn,
@@ -381,8 +391,8 @@ async function startServer() {
   app.post('/api/locate-models', photoJson, asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as { photos?: unknown; subject?: unknown };
     const photos = Array.isArray(body.photos) ? body.photos.map(asPhotoInput) : [];
-    if (photos.length === 0 || photos.length > 16 || photos.includes(null)) {
-      res.status(400).json({ error: 'Send between one and sixteen photos.' });
+    if (photos.length === 0 || photos.length > 24 || photos.includes(null)) {
+      res.status(400).json({ error: 'Send between one and 24 photos.' });
       return;
     }
     try {
@@ -448,6 +458,7 @@ async function startServer() {
           source: {
             fileName,
             folderPath: header('x-folder-path', 300),
+            libraryContext: header('x-library-context', LIBRARY_CONTEXT_LIMIT),
             instructorHint: header('x-instructor-hint', 120),
             mimeType: PDF_MIME_TYPE,
             fileSize: size,

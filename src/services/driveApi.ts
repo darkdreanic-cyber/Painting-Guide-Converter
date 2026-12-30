@@ -421,6 +421,8 @@ export async function exportGuideMarkdownToDrive(
 
 export interface AnalyzeOptions extends AnalysisCallbacks {
   instructorHint?: string;
+  /** What is already in the library, so names come out consistent with it. */
+  libraryContext?: string;
 }
 
 /**
@@ -524,6 +526,7 @@ export async function analyzeDriveVideoOnServer(
         ? formatDurationMillisSimple(params.video.videoMediaMetadata.durationMillis)
         : undefined,
       instructorHint: params.instructorHint,
+      libraryContext: params.libraryContext,
       lowDetail: params.lowDetail,
     }),
   });
@@ -544,6 +547,7 @@ export async function analyzeLocalVideoOnServer(
         fileName: params.file.name,
         folderPath: params.folderPath,
         instructorHint: params.instructorHint,
+        libraryContext: params.libraryContext,
       },
       params
     );
@@ -563,6 +567,9 @@ export async function analyzeLocalVideoOnServer(
         : null),
       ...(params.instructorHint
         ? { 'X-Instructor-Hint': encodeURIComponent(params.instructorHint) }
+        : null),
+      ...(params.libraryContext
+        ? { 'X-Library-Context': encodeURIComponent(params.libraryContext) }
         : null),
       ...(params.lowDetail ? { 'X-Detail': 'low' } : null),
     },
@@ -620,6 +627,7 @@ async function analyzeDriveVideoInBrowser(
       mimeType: params.video.mimeType,
       folderPath: params.folderPath,
       instructorHint: params.instructorHint,
+      libraryContext: params.libraryContext,
       driveFileId: params.video.id,
       webViewLink: params.video.webViewLink,
       durationLabel: params.video.videoMediaMetadata?.durationMillis

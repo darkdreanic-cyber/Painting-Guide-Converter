@@ -16,6 +16,7 @@ import { analyzePdf } from '../services/pdfAnalysis';
 import { isRetryableErrorMessage } from '../services/guideExtraction';
 import { GeminiRateLimitError, RATE_LIMIT_NOTICE } from '../services/geminiRetry';
 import { generateId } from '../utils/guideDb';
+import { buildLibraryContext } from '../utils/guideConsistency';
 import {
   enterStage,
   findExistingGuide,
@@ -211,6 +212,8 @@ export function useExtractionQueue(options: QueueOptions) {
           const from = {
             folderPath: next.folderPath,
             instructorHint: source.instructorHint || undefined,
+            // So instructors, factions and paints are spelled as they already are in the library.
+            libraryContext: buildLibraryContext(opts().guides) || undefined,
           };
           let guides: Array<PaintingGuide>;
           if (source.kind === 'drive' && next.kind === 'pdf') {

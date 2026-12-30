@@ -17,10 +17,11 @@ interface PdfSource {
   file: File;
   folderPath?: string;
   instructorHint?: string;
+  libraryContext?: string;
 }
 
 async function scanOnServer(
-  { file, folderPath, instructorHint }: PdfSource,
+  { file, folderPath, instructorHint, libraryContext }: PdfSource,
   { onProgress, signal }: AnalysisCallbacks
 ): Promise<Array<PdfGuideDraft>> {
   onProgress?.('Sending PDF to the app...', 'fetch');
@@ -33,6 +34,7 @@ async function scanOnServer(
       'X-File-Name': encodeURIComponent(file.name),
       ...(folderPath ? { 'X-Folder-Path': encodeURIComponent(folderPath) } : null),
       ...(instructorHint ? { 'X-Instructor-Hint': encodeURIComponent(instructorHint) } : null),
+      ...(libraryContext ? { 'X-Library-Context': encodeURIComponent(libraryContext) } : null),
     },
     body: file,
   });
@@ -45,7 +47,7 @@ async function scanOnServer(
 }
 
 async function scanInBrowser(
-  { file, folderPath, instructorHint }: PdfSource,
+  { file, folderPath, instructorHint, libraryContext }: PdfSource,
   callbacks: AnalysisCallbacks
 ): Promise<Array<PdfGuideDraft>> {
   const apiKey = getStoredGeminiKey();
@@ -62,6 +64,7 @@ async function scanInBrowser(
       fileName: file.name,
       folderPath,
       instructorHint,
+      libraryContext,
       mimeType: PDF_MIME_TYPE,
       fileSize: file.size,
     },
