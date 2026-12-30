@@ -1,6 +1,5 @@
 import type {
   DriveFileItem,
-  GoogleApiErrorBody,
   PaintingGuide,
   PaintingGuideDatabase,
 } from '../types/paintingGuide';
@@ -9,26 +8,11 @@ import {
   exportGuideToMarkdown,
 } from '../utils/guideDb';
 import { parseDatabaseJson } from '../utils/parseDatabase';
-import { analyzeVideoInBrowser, hasAnalysisServer } from './browserAnalysis';
+import { describeDriveVideoRefusal, parseGoogleApiError } from './googleApiError';
 
 interface DriveFileListResponse {
   files?: Array<DriveFileItem>;
   nextPageToken?: string;
-}
-
-/** Body returned by this app's /api/analyze-* endpoints. */
-interface AnalysisResponse {
-  guide?: PaintingGuide;
-  code?: string;
-  error?: string;
-}
-
-async function readAnalysisResponse(res: Response): Promise<AnalysisResponse> {
-  try {
-    return (await res.json()) as AnalysisResponse;
-  } catch {
-    return {};
-  }
 }
 
 export class DriveAuthError extends Error {
@@ -98,23 +82,6 @@ export async function fetchGrantedDriveScopes(
   } catch (error) {
     if (error instanceof DriveAuthError) {throw error;}
     return UNVERIFIED_SCOPES;
-  }
-}
-
-async function parseGoogleApiError(
-  res: Response
-): Promise<{ reason?: string; message?: string }> {
-  try {
-    const text = await res.text();
-    const parsed = JSON.parse(text) as GoogleApiErrorBody | null;
-    const reason =
-      parsed?.error?.errors?.[0]?.reason ||
-      parsed?.error?.details?.[0]?.reason ||
-      parsed?.error?.status;
-    const message = parsed?.error?.message;
-    return { reason, message };
-  } catch {
-    return {};
   }
 }
 
@@ -434,116 +401,17 @@ export async function exportGuideMarkdownToDrive(
   return { fileId: saved.id, webViewLink: saved.webViewLink };
 }
 
-export async function analyzeDriveVideoOnServer(params: {
-  accessToken: string;
-  video: DriveFileItem;
-  folderPath?: string;
-  instructorHint?: string;
-  onProgress?: (message: string) => void;
-}): Promise<PaintingGuide> {
-  if (!(await hasAnalysisServer())) {
-    return analyzeDriveVideoInBrowser(params);
-  }
-  const res = await fetch('/api/analyze-drive-video', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${params.accessToken}`,
-    },
-    body: JSON.stringify({
-      fileId: params.video.id,
-      fileName: params.video.name,
-      mimeType: params.video.mimeType,
-      folderPath: params.folderPath,
-      webViewLink: params.video.webViewLink,
-      durationLabel: params.video.videoMediaMetadata?.durationMillis
-        ? formatDurationMillisSimple(params.video.videoMediaMetadata.durationMillis)
-        : undefined,
-      instructorHint: params.instructorHint,
-    }),
-  });
-
-  if (res.status === 401) {
-    throw new DriveAuthError();
-  }
-
-  const data = await readAnalysisResponse(res);
-  if (res.status === 403 || data.code === 'DRIVE_PERMISSION_REQUIRED') {
-    throw new DrivePermissionError(
-      data.error ||
-        'Google Drive has not granted access to this video file yet. Click "Pick Videos from Drive" to authorize just the videos you want to extract.'
-    );
-  }
-  if (!res.ok) {
-    throw new Error(data.error || `Video analysis failed (${res.status}).`);
-  }
-  if (!data.guide) {
-    throw new Error('Video analysis returned no painting guide.');
-  }
-  return data.guide;
-}
-
-export async function analyzeLocalVideoOnServer(params: {
-  file: File;
-  instructorHint?: string;
-  onProgress?: (message: string) => void;
-}): Promise<PaintingGuide> {
-  if (!(await hasAnalysisServer())) {
-    return analyzeVideoInBrowser(
-      params.file,
-      { fileName: params.file.name, instructorHint: params.instructorHint },
-      params.onProgress
-    );
-  }
-  const res = await fetch('/api/analyze-uploaded-video', {
-    method: 'POST',
-    headers: {
-      'Content-Type': params.file.type || 'video/mp4',
-      'X-File-Name': encodeURIComponent(params.file.name),
-      ...(params.instructorHint
-        ? { 'X-Instructor-Hint': encodeURIComponent(params.instructorHint) }
-        : null),
-    },
-    body: params.file,
-  });
-
-  const data = await readAnalysisResponse(res);
-  if (!res.ok) {
-    throw new Error(data.error || `Video analysis failed (${res.status}).`);
-  }
-  if (!data.guide) {
-    throw new Error('Video analysis returned no painting guide.');
-  }
-  return data.guide;
-}
-
-/** Static-hosting path: download the Drive video in the browser, then analyze it client-side. */
-async function analyzeDriveVideoInBrowser(params: {
-  accessToken: string;
-  video: DriveFileItem;
-  folderPath?: string;
-  instructorHint?: string;
-  onProgress?: (message: string) => void;
-}): Promise<PaintingGuide> {
-  params.onProgress?.('Downloading video from Google Drive...');
-  const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(params.video.id)}?alt=media&supportsAllDrives=true`,
-    { headers: { Authorization: `Bearer ${params.accessToken}` } }
+export async function downloadDriveVideo(
+  accessToken: string,
+  fileId: string
+): Promise<Blob> {
+  const res = await driveFetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+    accessToken
   );
-  if (res.status === 401) {
-    throw new DriveAuthError();
-  }
   if (res.status === 403) {
-    const { reason = '', message } = await parseGoogleApiError(res);
-    throw new DrivePermissionError(
-      reason === 'appNotAuthorizedToFile'
-        ? 'This video has not been unlocked via Google Picker yet. Click "Pick Painting Videos from Drive", open your folder, and select this video to authorize it.'
-        : reason === 'insufficientPermissions' ||
-            reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'
-          ? 'Google Drive file access was not checked on the Google sign-in screen. Sign in again and check the box to allow access to specific files you use with this app.'
-          : `Google Drive refused access to this video (${reason || '403'}). ${message || 'Click "Pick Painting Videos from Drive" to authorize this video.'}`,
-      reason
-    );
+    const detail = await parseGoogleApiError(res);
+    throw new DrivePermissionError(describeDriveVideoRefusal(detail), detail.reason);
   }
   if (!res.ok) {
     throw new Error(`Could not download video from Google Drive (${res.status}).`);
@@ -552,27 +420,5 @@ async function analyzeDriveVideoInBrowser(params: {
   if (blob.size === 0) {
     throw new Error('The selected Google Drive video file is empty.');
   }
-  return analyzeVideoInBrowser(
-    blob,
-    {
-      fileName: params.video.name,
-      mimeType: params.video.mimeType,
-      folderPath: params.folderPath,
-      instructorHint: params.instructorHint,
-      driveFileId: params.video.id,
-      webViewLink: params.video.webViewLink,
-      durationLabel: params.video.videoMediaMetadata?.durationMillis
-        ? formatDurationMillisSimple(params.video.videoMediaMetadata.durationMillis)
-        : undefined,
-    },
-    params.onProgress
-  );
-}
-
-function formatDurationMillisSimple(ms: string): string {
-  const totalSec = Math.floor(Number(ms) / 1000);
-  if (!Number.isFinite(totalSec) || totalSec <= 0) {return '';}
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `${mins}:${String(secs).padStart(2, '0')}`;
+  return blob;
 }

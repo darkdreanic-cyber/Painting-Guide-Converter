@@ -5,11 +5,8 @@ import type {
   PaintingGuide,
 } from '../types/paintingGuide';
 import { generateId } from '../utils/guideDb';
-import {
-  analyzeDriveVideoOnServer,
-  analyzeLocalVideoOnServer,
-  DriveAuthError,
-} from '../services/driveApi';
+import { DriveAuthError } from '../services/driveApi';
+import { getVideoAnalyzer } from '../services/videoAnalyzer';
 
 type JobResult = { guide: PaintingGuide } | { error: unknown };
 
@@ -86,8 +83,8 @@ export function useExtractionJobs(onGuideExtracted: (guide: PaintingGuide) => vo
       const result = await runJob(
         jobIds[i],
         'Downloading from Google Drive & extracting steps, paints, model, and faction...',
-        (onProgress) =>
-          analyzeDriveVideoOnServer({
+        async (onProgress) =>
+          (await getVideoAnalyzer()).analyzeDriveVideo({
             accessToken: params.accessToken,
             video,
             folderPath: video.folderPath || params.folderPath,
@@ -115,8 +112,8 @@ export function useExtractionJobs(onGuideExtracted: (guide: PaintingGuide) => vo
     return runJob(
       jobId,
       'Uploading video & extracting instructor steps, paint colours, model, and faction...',
-      (onProgress) =>
-        analyzeLocalVideoOnServer({
+      async (onProgress) =>
+        (await getVideoAnalyzer()).analyzeLocalVideo({
           file,
           instructorHint: instructorHint || undefined,
           onProgress,

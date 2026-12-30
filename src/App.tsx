@@ -55,10 +55,10 @@ import { GeminiKeyDialog } from './components/GeminiKeyDialog';
 import {
   GeminiKeyMissingError,
   getStoredGeminiKey,
-  hasAnalysisServer,
 } from './services/browserAnalysis';
 import { useExtractionJobs } from './hooks/useExtractionJobs';
 import { useGuideLibrary } from './hooks/useGuideLibrary';
+import { hasAnalysisServer } from './services/videoAnalyzer';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { withoutDeletedGuides } from './utils/cloudSync';
 import { parseDatabaseJson } from './utils/parseDatabase';

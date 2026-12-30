@@ -12,18 +12,18 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { GoogleGenAI } from '@google/genai';
 import {
-  buildContextPrompt,
-  buildGuideFromModelJson,
   buildShowcaseCandidates,
   candidateToImage,
   DEFAULT_GEMINI_MODEL,
-  GUIDE_EXTRACTION_SCHEMA,
-  SYSTEM_INSTRUCTION,
 } from './src/services/guideExtraction.ts';
-import type { GeneratedGuideJson, GuideSourceParams } from './src/services/guideExtraction.ts';
+import type { GuideSourceParams } from './src/services/guideExtraction.ts';
+import { extractGuideWithGemini, videoMimeType } from './src/services/geminiExtraction.ts';
+import {
+  describeDriveVideoRefusal,
+  parseGoogleApiError,
+} from './src/services/googleApiError.ts';
 import type {
   FinishedModelImage,
-  GoogleApiErrorBody,
   PaintingGuide,
 } from './src/types/paintingGuide.ts';
 
@@ -121,107 +121,17 @@ async function extractFinishedModelFrames(
 async function analyzeVideoFileWithGemini(
   params: GuideSourceParams & { filePath: string }
 ): Promise<PaintingGuide> {
-  const ai = createGeminiClient();
-  const safeMime =
-    params.mimeType.startsWith('video/') ? params.mimeType : 'video/mp4';
-
-  let uploadedGeminiFileName: string | null = null;
-
-  try {
-    let videoBlock:
-      | { type: 'video'; mime_type: string; data: string }
-      | { type: 'video'; mime_type: string; uri: string };
-
-    if (params.fileSize <= INLINE_VIDEO_LIMIT_BYTES) {
-      const fileBuffer = await fs.promises.readFile(params.filePath);
-      videoBlock = {
-        type: 'video',
-        mime_type: safeMime,
-        data: fileBuffer.toString('base64'),
-      };
-    } else {
-      const uploaded = await ai.files.upload({
-        file: params.filePath,
-        config: {
-          mimeType: safeMime,
-          displayName: params.fileName.slice(0, 120),
-        },
-      });
-      uploadedGeminiFileName = uploaded.name || null;
-
-      // Poll until the uploaded video is processed and ACTIVE
-      let currentFile = uploaded;
-      const maxWaitMs = 180_000;
-      const started = Date.now();
-      while (currentFile.state === 'PROCESSING') {
-        if (Date.now() - started > maxWaitMs) {
-          throw new Error(
-            'Timed out waiting for Gemini to process the uploaded video.'
-          );
-        }
-        await new Promise((r) => {
-          setTimeout(r, 2500);
-        });
-        if (!currentFile.name) {break;}
-        currentFile = await ai.files.get({ name: currentFile.name });
-      }
-      if (currentFile.state === 'FAILED') {
-        throw new Error(
-          'Gemini could not process this video file format. Try an MP4 or WebM video.'
-        );
-      }
-      if (!currentFile.uri) {
-        throw new Error('Uploaded video did not return a playable URI.');
-      }
-
-      videoBlock = {
-        type: 'video',
-        mime_type: currentFile.mimeType || safeMime,
-        uri: currentFile.uri,
-      };
-    }
-
-    const interaction = await ai.interactions.create({
-      model: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
-      system_instruction: SYSTEM_INSTRUCTION,
-      input: [
-        videoBlock,
-        {
-          type: 'text',
-          text: buildContextPrompt(params),
-        },
-      ],
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: GUIDE_EXTRACTION_SCHEMA,
-      },
-      store: false,
-    });
-
-    const rawJson = interaction.output_text?.trim();
-    if (!rawJson) {
-      throw new Error('Gemini returned an empty response for this video.');
-    }
-
-    const finishedImages = await extractFinishedModelFrames(
-      params.filePath,
-      (JSON.parse(rawJson) as GeneratedGuideJson).finishedModelShowcase
-    );
-    return buildGuideFromModelJson(
-      rawJson,
-      { ...params, mimeType: safeMime },
-      finishedImages
-    );
-  } finally {
-    if (uploadedGeminiFileName) {
-      try {
-        await ai.files.delete({ name: uploadedGeminiFileName });
-      } catch {
-        // Ignore cleanup failure on temporary Gemini file
-      }
-    }
-  }
+  const sendInline = params.fileSize <= INLINE_VIDEO_LIMIT_BYTES;
+  return extractGuideWithGemini({
+    ai: createGeminiClient(),
+    model: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
+    source: { ...params, mimeType: videoMimeType(params.mimeType) },
+    video: sendInline
+      ? { data: await fs.promises.readFile(params.filePath, 'base64') }
+      : { file: params.filePath },
+    captureStills: (showcaseList) =>
+      extractFinishedModelFrames(params.filePath, showcaseList),
+  });
 }
 
 /** Untrusted request body; each field is checked before use. */
@@ -302,31 +212,11 @@ async function startServer() {
       }
 
       if (driveRes.status === 403) {
-        const rawErr = await driveRes.text().catch(() => '');
-        let reason = '';
-        let detailMsg = '';
-        try {
-          const parsed = JSON.parse(rawErr) as GoogleApiErrorBody | null;
-          reason =
-            parsed?.error?.errors?.[0]?.reason ||
-            parsed?.error?.details?.[0]?.reason ||
-            '';
-          detailMsg = parsed?.error?.message || '';
-        } catch {
-          // ignore JSON parse failure
-        }
-        const friendlyMsg =
-          reason === 'appNotAuthorizedToFile'
-            ? 'This video has not been unlocked via Google Picker yet. Click "Pick Painting Videos from Drive", open your folder, and select this video to authorize it.'
-            : reason === 'insufficientPermissions' ||
-                reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'
-              ? 'Google Drive file access was not checked on the Google sign-in screen. Sign in again and check the box to allow access to specific files you use with this app.'
-              : `Google Drive refused access to this video (${reason || '403'}). ${detailMsg || 'Click "Pick Painting Videos from Drive" to authorize this video.'}`;
-
+        const detail = await parseGoogleApiError(driveRes);
         res.status(403).json({
           code: 'DRIVE_PERMISSION_REQUIRED',
-          reason,
-          error: friendlyMsg,
+          reason: detail.reason,
+          error: describeDriveVideoRefusal(detail),
         });
         return;
       }
