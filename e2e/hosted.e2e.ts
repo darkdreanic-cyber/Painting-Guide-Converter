@@ -918,3 +918,77 @@ test('a paint written wrongly in several guides is put right in all of them at o
   await page.getByRole('button', { name: /Guide Library/ }).first().click();
   await expect(page.getByRole('button', { name: /with paints to check/ })).toHaveCount(0);
 });
+
+test('two guides for the same model are set side by side, paint by paint and part by part', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  const guidesToMake = [
+    {
+      ...GUIDE, title: 'Captain, the quick way', instructor: 'Ann',
+      paints: [
+        { name: 'Macragge Blue', brand: 'Citadel', finish: 'Matte', hexColor: '#888888', areaApplied: 'Armour', evidence: 'label' },
+        { name: 'Retributor Armour', brand: 'Citadel', finish: 'Metallic', hexColor: '#888888', areaApplied: 'Trim', evidence: 'label' },
+        { name: 'Mephiston Red', brand: 'Citadel', finish: 'Matte', hexColor: '#888888', areaApplied: 'Cloak', evidence: 'label' },
+      ],
+      steps: [
+        { section: 'Armour', title: 'Basecoat the armour', instruction: 'Two thin coats.', paintsUsed: ['Macragge Blue'], timestamp: '0:05' },
+        { section: 'Gold trim', title: 'Pick out the trim', instruction: 'Carefully.', paintsUsed: ['Retributor Armour'], timestamp: '0:12' },
+        { section: 'Cloak', title: 'Red cloak', instruction: 'Smooth coats.', paintsUsed: ['Mephiston Red'], timestamp: '0:16' },
+      ],
+    },
+    {
+      ...GUIDE, title: 'Captain, for display', instructor: 'Ben',
+      paints: [
+        { name: 'Macragge Blue', brand: 'Citadel', finish: 'Matte', hexColor: '#888888', areaApplied: 'Armour', evidence: 'label' },
+        { name: 'Homebrew Gold', brand: 'Other', finish: 'Metallic', hexColor: '#C4873E', areaApplied: 'Trim', evidence: 'label' },
+        { name: 'Bright Green', brand: 'Other', finish: 'Matte', hexColor: '#00C040', areaApplied: 'Base', evidence: 'label' },
+      ],
+      steps: [
+        { section: 'Armour', title: 'Airbrush the armour', instruction: 'Thin layers.', paintsUsed: ['Macragge Blue'], timestamp: '0:05' },
+        { section: 'Gold', title: 'Gold details', instruction: 'Edge them.', paintsUsed: ['Homebrew Gold'], timestamp: '0:12' },
+        { section: 'Base', title: 'Texture the base', instruction: 'Stipple.', paintsUsed: ['Bright Green'], timestamp: '0:16' },
+      ],
+    },
+  ];
+  let made = 0;
+  gemini.respond = (ask) => {
+    if (ask.kind === 'photos') {return answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });}
+    made += 1;
+    return answer(guidesToMake[made - 1] ?? guidesToMake[1]);
+  };
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: 'Clear finished' }).click();
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(SMALL_VIDEO);
+  await page.getByRole('checkbox', { name: /already has a guide/ }).check();
+  await page.getByRole('button', { name: /^Make/ }).click();
+  await finishedRow(page);
+
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Captain, the quick way').first().click();
+  await page.getByRole('button', { name: 'More actions for Captain, the quick way' }).click();
+  await page.getByRole('button', { name: 'Compare with another guide' }).click();
+  const compare = page.getByRole('dialog', { name: 'Compare guides' });
+  // The other guide of the same model is chosen without being asked for.
+  await expect(compare.getByRole('combobox', { name: 'Compare with' })).toHaveValue(/.+/);
+  await expect(compare.getByRole('region', { name: 'The two guides' })).toContainText('Captain, for display');
+
+  const paints = compare.getByRole('region', { name: 'Paints' });
+  await expect(paints.getByRole('list', { name: 'In both' })).toContainText('Macragge Blue');
+  await expect(paints.getByRole('list', { name: 'A different paint for the same job' })).toContainText('Retributor Armour');
+  await expect(paints.getByRole('list', { name: 'A different paint for the same job' })).toContainText('Homebrew Gold');
+  await expect(paints.getByRole('list', { name: 'Only in this guide' })).toContainText('Mephiston Red');
+  await expect(paints.getByRole('list', { name: 'Only in the other' })).toContainText('Bright Green');
+
+  // Part by part: each guide's way, or that it has none.
+  const gold = compare.getByRole('region', { name: 'Gold, brass & bronze' });
+  await expect(gold).toContainText('Pick out the trim');
+  await expect(gold).toContainText('Gold details');
+  await expect(compare.getByRole('region', { name: 'Bases' })).toContainText('This guide does not paint it as a part of its own.');
+  await expect(compare.locator('.swatch.plate').first()).toBeVisible();
+
+  // A step of the other guide opens that guide at it.
+  await gold.getByRole('button', { name: 'Open at step 2' }).last().click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Gold details' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('Captain, for display');
+});

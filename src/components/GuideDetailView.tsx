@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { CompareGuides } from './CompareGuides';
 import { lookOf } from '../paints/look';
 import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
@@ -47,6 +48,7 @@ import {
   UploadCloud,
   X,
   Brush,
+  Columns2,
 } from 'lucide-react';
 import type { FinishedModelImage, GuideStep, PaintColor, PaintingGuide } from '../types/paintingGuide';
 import type { Paint } from '../paints/core';
@@ -82,6 +84,10 @@ interface GuideDetailViewProps {
   onFixPaints: (guide: PaintingGuide, message: string) => void;
   /** How many other guides write this paint the same wrong way. */
   otherGuidesWith: (paint: PaintColor) => number;
+  /** The whole library, for comparing this guide with another. */
+  allGuides: Array<PaintingGuide>;
+  /** Opens any guide step by step, at the step chosen. */
+  onOpenGuideStep: (guide: PaintingGuide, stepIndex: number) => void;
   /** Puts a paint right, or with null keeps it as written, in every guide that writes it the same way. */
   onFixPaintEverywhere: (key: string, to: Paint | null, name: string) => void;
   /** Finds a guide's video among the folders the app remembers. */
@@ -162,6 +168,8 @@ export function GuideDetailView({
   onSetImages,
   onFixPaints,
   otherGuidesWith,
+  allGuides,
+  onOpenGuideStep,
   onFixPaintEverywhere,
   findVideo,
   onFilterByPaint,
@@ -176,6 +184,7 @@ export function GuideDetailView({
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   // Sharing to a tablet over Wi-Fi is the local app's to do: only it runs on this computer.
   const [isSharing, setIsSharing] = useState(false);
+  const [isComparing, setIsComparing] = useState(false);
   const [isLocalApp, setIsLocalApp] = useState(false);
   useEffect(() => {
     void getServerInfo().then((info) => setIsLocalApp(info.local));
@@ -406,6 +415,7 @@ export function GuideDetailView({
                 icon: FolderPlus,
                 onSelect: () => setCollectionsOpen(true),
               },
+              ...(allGuides.length > 1 ? [{ label: 'Compare with another guide', icon: Columns2, onSelect: () => setIsComparing(true) }] : []),
               { label: 'Download as Markdown', icon: Download, onSelect: handleDownloadMarkdown },
               { label: 'Save as a dashboard scheme', icon: Palette, onSelect: handleSaveScheme },
               ...(isLocalApp ? [{ label: 'Open on a tablet', icon: TabletSmartphone, onSelect: () => setIsSharing(true) }] : []),
@@ -1200,6 +1210,17 @@ export function GuideDetailView({
         )}
       </Presence>
 
+      <Presence show={isComparing} resetOnReopen>
+        <CompareGuides
+          guide={guide}
+          guides={allGuides}
+          onClose={() => setIsComparing(false)}
+          onOpenStep={(which, index) => {
+            setIsComparing(false);
+            onOpenGuideStep(which, index);
+          }}
+        />
+      </Presence>
       <Presence show={isSharing} resetOnReopen>
         <ShareToTablet guide={guide} onClose={() => setIsSharing(false)} />
       </Presence>

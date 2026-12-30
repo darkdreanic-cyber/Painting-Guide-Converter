@@ -1319,6 +1319,11 @@ export default function App() {
                 showToast('success', message);
               }}
               otherGuidesWith={(paint) => alsoMismatchedIn(guides, selectedGuide, paint)}
+              allGuides={guides}
+              onOpenGuideStep={(guide, index) => {
+                setOpenStep({ guideId: guide.id, at: index });
+                setSelectedGuideId(guide.id);
+              }}
               onFixPaintEverywhere={fixPaintEverywhere}
               findVideo={(guide) => findGuideVideo(guide, device.folders)}
               onFilterByPaint={(paintName) => {
