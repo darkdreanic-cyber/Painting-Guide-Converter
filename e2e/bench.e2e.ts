@@ -13,6 +13,13 @@ test.use({
   launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
 });
 
+declare global {
+  interface Window {
+    /** What the page asked the speaker to say, written down by the test. */
+    saidAloud?: Array<string>;
+  }
+}
+
 const stops: Array<() => Promise<void>> = [];
 test.afterEach(async () => {
   for (const stop of stops.splice(0).reverse()) {await stop();}
@@ -40,12 +47,12 @@ test('a step is read aloud, a timer counts down, and a spoken "next" turns the p
   // What the page asks the speaker to say is written down instead.
   await page.addInitScript(() => {
     const said: Array<string> = [];
-    Object.assign(window, { saidAloud: said });
+    window.saidAloud = said;
     window.speechSynthesis.speak = (utterance: SpeechSynthesisUtterance) => {
       said.push(utterance.text);
     };
   });
-  const saidAloud = () => page.evaluate(() => Reflect.get(window, 'saidAloud') as Array<string>);
+  const saidAloud = () => page.evaluate(() => window.saidAloud ?? []);
 
   await openLocalApp(page, app);
   await makeGuidesFrom(page, SMALL_VIDEO);
