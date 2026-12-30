@@ -113,6 +113,7 @@ export function toCloudForm(
       driveFileId: clipOpt(img.driveFileId, 128),
     })),
     tags: clipAll(full.tags, 20, 80),
+    collections: clipAll(full.collections || [], 20, 80),
   });
 
   const missing: Array<string> = [];

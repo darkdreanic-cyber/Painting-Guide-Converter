@@ -45,6 +45,7 @@ import { useGuideLibrary } from './library/useGuideLibrary';
 import { SyncStatus } from './components/SyncStatus';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
+import { listCollections, readRecentGuideIds, rememberRecentGuide } from './utils/libraryView';
 import { Presence } from './components/Presence';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { GeminiKeyDialog } from './components/GeminiKeyDialog';
@@ -176,6 +177,7 @@ export default function App() {
     sortBy: 'updatedDesc',
   });
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
+  const [recentGuideIds, setRecentGuideIds] = useState(readRecentGuideIds);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingGuide, setEditingGuide] = useState<PaintingGuide | null>(null);
@@ -438,9 +440,28 @@ export default function App() {
     );
   };
 
+  const handleSetProgress = (guide: PaintingGuide, stepNumber: number | null) => {
+    library.save({
+      ...guide,
+      progress:
+        stepNumber === null ? undefined : { stepNumber, at: new Date().toISOString() },
+    });
+  };
+
+  const handleSetCollections = (guide: PaintingGuide, names: Array<string>) => {
+    library.save({ ...guide, collections: names });
+  };
+
+  const openGuide = (guide: PaintingGuide) => {
+    setRecentGuideIds(rememberRecentGuide(guide.id));
+    setSelectedGuideId(guide.id);
+  };
+
   const handleMarkReviewed = (guide: PaintingGuide) => {
     library.save(withReviewFlag(guide, false));
   };
+
+  const collections = useMemo(() => listCollections(guides), [guides]);
 
   const reviewCount = useMemo(
     () => guides.filter(needsReview).length,
@@ -930,17 +951,23 @@ export default function App() {
                 setSelectedGuideId(null);
                 setFilters({ faction: factionName, sortBy: 'updatedDesc' });
               }}
+              collections={collections}
+              onSetCollections={handleSetCollections}
+              onSetProgress={handleSetProgress}
             />
           ) : activeTab === 'library' ? (
             <GuideLibraryView
               guides={filteredGuides}
-              totalGuideCount={guides.length}
+              allGuides={guides}
+              recentGuideIds={recentGuideIds}
               reviewCount={reviewCount}
               facets={facets}
               filters={filters}
               onFiltersChange={setFilters}
               onResetFilters={() => setFilters({ sortBy: 'updatedDesc' })}
-              onOpenGuide={(guide) => setSelectedGuideId(guide.id)}
+              onOpenGuide={openGuide}
+              onSetCollections={handleSetCollections}
+              onStopTracking={(guide) => handleSetProgress(guide, null)}
               onEditGuide={(guide) => {
                 setEditingGuide(guide);
                 setEditorOpen(true);

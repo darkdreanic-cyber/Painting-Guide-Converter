@@ -60,9 +60,14 @@ function withoutUndefined<T extends object>(value: T): T {
   return JSON.parse(json) as T;
 }
 
+/** Fields a guide may go without. */
+const OPTIONAL = ['progress', 'collections'] as const;
+
 function toFields(guide: PaintingGuide): DocumentData {
   const { title, instructor, sourceVideo, model, faction, metadata, paints, steps, tags } = guide;
   const fields = {
+    progress: guide.progress,
+    collections: guide.collections?.length ? guide.collections : undefined,
     title,
     instructor,
     sourceVideo,
@@ -213,7 +218,12 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
         await runTransaction(db, async (tx) => {
           const snap = await tx.get(guideRef(guide.id));
           if (isoOf(snap.data()?.updatedAt) !== expected) {throw new CloudError('conflict');}
-          tx.update(guideRef(guide.id), toFields(guide));
+          const fields = toFields(guide);
+          // An update keeps whatever it doesn't mention, so a cleared field must be removed.
+          for (const key of OPTIONAL) {
+            if (!(key in fields) && snap.data()?.[key] !== undefined) {fields[key] = deleteField();}
+          }
+          tx.update(guideRef(guide.id), fields);
         });
         return revisionOf(guide.id);
       }),

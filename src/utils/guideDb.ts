@@ -176,6 +176,18 @@ export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
       driveFileId: img.driveFileId?.trim() || undefined,
     }));
 
+  const collections = Array.from(
+    new Set((raw.collections || []).map((c) => c.trim()).filter(Boolean))
+  );
+  const stepsDone = Math.floor(Number(raw.progress?.stepNumber));
+  const progress =
+    raw.progress && Number.isFinite(stepsDone)
+      ? {
+          stepNumber: Math.min(Math.max(stepsDone, 0), steps.length),
+          at: raw.progress.at || now,
+        }
+      : undefined;
+
   return {
     id: raw.id?.trim() || generateId('guide'),
     title: raw.title.trim(),
@@ -214,6 +226,8 @@ export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
     steps,
     finishedImages,
     tags: Array.from(new Set((raw.tags || []).map((t) => t.trim()).filter(Boolean))),
+    ...(progress ? { progress } : null),
+    ...(collections.length > 0 ? { collections } : null),
     createdAt: raw.createdAt || now,
     updatedAt: raw.updatedAt || now,
   };
@@ -609,6 +623,9 @@ export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
         { name: 'metadata.primer', type: 'string', required: true, indexed: false, description: 'Undercoat or zenithal priming recipe.' },
         { name: 'metadata.techniques', type: 'string[]', required: false, indexed: true, description: 'Key painting methods demonstrated.' },
         { name: 'metadata.brushesAndTools', type: 'string[]', required: false, indexed: false, description: 'Brushes, airbrush needles, and mediums.' },
+        { name: 'progress.stepNumber', type: 'integer', required: false, indexed: false, description: 'Last step finished while the guide is being painted; absent otherwise.' },
+        { name: 'progress.at', type: 'ISO-8601 timestamp', required: false, indexed: false, description: 'When the painting progress last changed.' },
+        { name: 'collections', type: 'string[]', required: false, indexed: true, description: 'The owner\'s own sets this guide belongs to.' },
         { name: 'updatedAt', type: 'ISO-8601 timestamp', required: true, indexed: true, description: 'Last modification timestamp.' },
       ],
     },
