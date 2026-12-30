@@ -221,7 +221,7 @@ export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
     finishedImages,
     tags: Array.from(new Set((raw.tags || []).map((t) => t.trim()).filter(Boolean))),
     createdAt: raw.createdAt || now,
-    updatedAt: now,
+    updatedAt: raw.updatedAt || now,
   };
 }
 
@@ -229,7 +229,8 @@ export function upsertGuideInDb(
   db: PaintingGuideDatabase,
   guide: PaintingGuide
 ): PaintingGuideDatabase {
-  const clean = sanitizeGuide(guide);
+  // Cleaning keeps the edit time; only an actual edit moves it forward.
+  const clean = { ...sanitizeGuide(guide), updatedAt: new Date().toISOString() };
   const existingIdx = db.guides.findIndex((g) => g.id === clean.id);
   const nextGuides = [...db.guides];
 

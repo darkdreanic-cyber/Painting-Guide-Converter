@@ -14,6 +14,7 @@ import {
   getDatabaseSchemaSpec,
   normalizeHexColor,
   parseTimestampToSeconds,
+  sanitizeGuide,
   upsertGuideInDb,
   validateGuide,
 } from './guideDb';
@@ -237,6 +238,12 @@ test('database upsert, update, and delete preserve integrity', () => {
   db = deleteGuideFromDb(db, sampleGuideB.id);
   assert.equal(db.guides.length, 1);
   assert.equal(db.guides[0].id, sampleGuideA.id);
+});
+
+test('cleaning a guide keeps its edit time, and saving it moves the edit time forward', () => {
+  assert.equal(sanitizeGuide(sampleGuideA).updatedAt, sampleGuideA.updatedAt);
+  const saved = upsertGuideInDb(createEmptyDatabase(), sampleGuideA).guides[0];
+  assert.ok(saved.updatedAt > sampleGuideA.updatedAt);
 });
 
 test('filterGuides searches accurately by model, faction, paint colour, brand, and color family', () => {
