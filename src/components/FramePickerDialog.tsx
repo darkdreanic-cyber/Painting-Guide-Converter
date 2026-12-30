@@ -108,7 +108,7 @@ export function FramePickerDialog({ guide, step, onPick, onClose }: FramePickerD
       aria-modal="true"
       aria-labelledby="frame-picker-title"
     >
-      <div className="dialog-panel flex max-h-full w-full max-w-3xl flex-col rounded-lg border border-slate-200 bg-surface shadow-lg">
+      <div className="dialog-panel flex max-h-full w-full max-w-3xl flex-col rounded-md bg-surface shadow-lg">
         <div className="flex items-start justify-between gap-4 pl-6 pr-3 pt-4">
           <div className="min-w-0 pt-2">
             <h2 id="frame-picker-title" className="text-base font-semibold text-slate-900">
@@ -135,8 +135,8 @@ export function FramePickerDialog({ guide, step, onPick, onClose }: FramePickerD
           />
 
           {!url ? (
-            <div className="rounded-lg border border-dashed border-slate-300 px-6 py-10 text-center">
-              <Film className="mx-auto size-8 text-slate-400" aria-hidden="true" />
+            <div className="rounded-md bg-page/40 px-6 py-10 text-center">
+              <Film className="mx-auto size-8 text-slate-500" aria-hidden="true" />
               <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-600">
                 Videos are not kept once a guide is made, so choose it from this device again
                 {made ? (
@@ -160,7 +160,7 @@ export function FramePickerDialog({ guide, step, onPick, onClose }: FramePickerD
                 muted
                 playsInline
                 preload="auto"
-                className="max-h-[52vh] w-full rounded-lg bg-slate-950"
+                className="max-h-[52vh] w-full rounded-sm bg-plinth"
                 onLoadedMetadata={(e) => {
                   const video = e.currentTarget;
                   // Open where the photo is most likely wanted: at the step, or at the reveal near the end.
@@ -194,7 +194,7 @@ export function FramePickerDialog({ guide, step, onPick, onClose }: FramePickerD
                 </span>
               </div>
               {isOtherFile && (
-                <p className="mt-3 text-xs leading-relaxed text-slate-600">
+                <p className="mt-3 text-[13px] leading-relaxed text-slate-600">
                   This is not the file the guide was made from ({made}). A frame can be picked from it all the same.
                 </p>
               )}
@@ -202,7 +202,7 @@ export function FramePickerDialog({ guide, step, onPick, onClose }: FramePickerD
           )}
 
           {problem && (
-            <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
               {problem}
             </p>
           )}

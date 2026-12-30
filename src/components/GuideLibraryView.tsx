@@ -1,3 +1,4 @@
+import { rearrange } from '../utils/carry';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
@@ -216,7 +217,7 @@ export function GuideLibraryView({
         aria-pressed={prefs.view === 'gallery'}
         aria-label="Photo gallery"
         title="Photo gallery"
-        onClick={() => setPrefs((was) => ({ ...was, view: 'gallery' }))}
+        onClick={() => rearrange(() => setPrefs((was) => ({ ...was, view: 'gallery' })))}
         className={segment(prefs.view === 'gallery')}
       >
         <LayoutGrid className="size-4" aria-hidden="true" />
@@ -226,7 +227,7 @@ export function GuideLibraryView({
         aria-pressed={prefs.view === 'list'}
         aria-label="Compact list"
         title="Compact list"
-        onClick={() => setPrefs((was) => ({ ...was, view: 'list' }))}
+        onClick={() => rearrange(() => setPrefs((was) => ({ ...was, view: 'list' })))}
         className={segment(prefs.view === 'list')}
       >
         <List className="size-4" aria-hidden="true" />

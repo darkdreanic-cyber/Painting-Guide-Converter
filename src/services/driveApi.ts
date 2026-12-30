@@ -1,5 +1,6 @@
 import type {
   DriveFileItem,
+  ExtractionReader,
   ExtractionStage,
   PaintingGuide,
 } from '../types/paintingGuide';
@@ -36,6 +37,8 @@ interface AnalysisResponse {
   progress?: string;
   /** The stage a progress line belongs to. */
   stage?: ExtractionStage;
+  /** Sent with a progress line once the model on this computer is doing the reading. */
+  reader?: ExtractionReader;
   /** Reply of /api/analyze-uploaded-pdf: the guides found, before photos are added. */
   pdfGuides?: Array<PdfGuideDraft>;
   /**
@@ -450,7 +453,7 @@ export async function readAnalysisStream(
   const handleLine = (line: string) => {
     if (!line.trim()) {return;}
     const msg = JSON.parse(line) as AnalysisResponse;
-    if (typeof msg.progress === 'string') {onProgress?.(msg.progress, msg.stage);}
+    if (typeof msg.progress === 'string') {onProgress?.(msg.progress, msg.stage, msg.reader);}
     else {final = msg;}
   };
   for (;;) {

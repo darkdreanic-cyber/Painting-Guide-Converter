@@ -367,6 +367,8 @@ When guides fail because there is no Gemini key, one amber notice says so in pla
 - **Folding.** Folders and shelf groups fold open and shut over 220ms (`.fold`), never snapping.
 - **"/" for search.** Pressing "/" focuses the search field of the page showing; the header field shows the key on wide screens.
 - **The address keeps your place.** Each page, open guide and step view has its own address, so Back and reload return to it.
+- **The shelf rearranges.** Switching between gallery and list glides the guides in view to their new places (`rearrange` in `src/utils/carry.ts`); the rest change at once.
+- **The progress bar names the reader.** Stage labels say "Gemini" only while Gemini is reading. Once the model on this computer takes a job over, the Gemini-only stages are dropped and the reading stage says "Local model reading".
 
 ### Fonts
 Julius Sans One and Public Sans ship with the app from `src/assets/fonts`, so the lettering holds offline.

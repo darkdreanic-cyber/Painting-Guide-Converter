@@ -18,12 +18,37 @@ const PDF_LABELS: Record<ExtractionStage, string> = {
   photos: 'Page photos',
 };
 
+/** Stages that only happen when the file is sent to Gemini. */
+const GEMINI_ONLY = new Set<ExtractionStage>(['upload', 'process']);
+
+/**
+ * What each stage is called for this job. Once the model on this computer has taken the job
+ * over, nothing is sent to Gemini, so the bar must not say it is.
+ */
+export function stageLabels(job: Pick<ExtractionJob, 'kind' | 'reader'>): Record<ExtractionStage, string> {
+  const labels = job.kind === 'pdf' ? PDF_LABELS : LABELS;
+  if (job.reader !== 'local') {return labels;}
+  return {
+    ...labels,
+    process: job.kind === 'pdf' ? 'Draw pages' : 'Prepare',
+    extract: 'Local model reading',
+  };
+}
+
+/** The stages to show: those Gemini alone needs are dropped once the local model has the job. */
+export function shownStages(job: Pick<ExtractionJob, 'kind' | 'reader' | 'stages'>): Array<ExtractionStage> {
+  const stages = job.stages ?? [];
+  if (job.reader !== 'local') {return stages;}
+  // A PDF's pages are drawn in the "process" stage before the local model reads them.
+  return stages.filter((stage) => !GEMINI_ONLY.has(stage) || (job.kind === 'pdf' && stage === 'process'));
+}
+
 /** One segment per stage. The app can't tell how far through a stage it is, so none part-fill. */
 export function StageBar({ job, title }: { job: ExtractionJob; title: string }) {
-  const stages = job.stages ?? [];
+  const stages = shownStages(job);
   if (stages.length === 0) {return null;}
   const current = job.stage ? stages.indexOf(job.stage) : -1;
-  const labels = job.kind === 'pdf' ? PDF_LABELS : LABELS;
+  const labels = stageLabels(job);
 
   return (
     <div

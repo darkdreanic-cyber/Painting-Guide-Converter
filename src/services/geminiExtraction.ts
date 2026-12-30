@@ -2,6 +2,7 @@
 // the in-browser analyzer (browserAnalysis.ts). Must stay free of Node-only and DOM-only APIs.
 import type {
   FinishedModelImage,
+  ExtractionReader,
   ExtractionStage,
   PaintingGuide,
 } from '../types/paintingGuide.ts';
@@ -87,7 +88,8 @@ export type GeminiVideo = { mimeType: string } & (
 );
 
 export interface AnalysisCallbacks {
-  onProgress?: (message: string, stage?: ExtractionStage) => void;
+  /** `reader` is given when the model on this computer has taken the job over. */
+  onProgress?: (message: string, stage?: ExtractionStage, reader?: ExtractionReader) => void;
   /** Something non-fatal the user should know about (e.g. photos skipped). */
   onWarning?: (message: string) => void;
   signal?: AbortSignal;
