@@ -156,7 +156,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
 
   const allowedDifficulties = ['Beginner', 'Intermediate', 'Advanced', 'Display'] as const;
   const safeDifficulty = allowedDifficulties.includes(
-    clean.metadata.difficulty as (typeof allowedDifficulties)[number]
+    clean.metadata.difficulty
   )
     ? clean.metadata.difficulty
     : 'Intermediate';
@@ -427,7 +427,7 @@ export async function saveGuideToFirestore(
       } else {
         const allowedSources = ['video-frame', 'uploaded', 'drive', 'url'] as const;
         const safeSource = allowedSources.includes(
-          img.source as (typeof allowedSources)[number]
+          img.source
         )
           ? img.source
           : 'uploaded';
