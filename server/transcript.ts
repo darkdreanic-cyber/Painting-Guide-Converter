@@ -1,6 +1,7 @@
 // Turns a video's speech into timed text with Whisper, running on this computer. Only
 // the local model needs this: Gemini listens to the video itself.
 import fs from 'node:fs';
+import { findWhisperServer, hearWithServer, stopWhisperServer } from './whisperServer.ts';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -135,6 +136,8 @@ export function findTranscriber(ffmpegPath = 'ffmpeg'): Promise<Transcriber | nu
 /** For tests: look for the tools again. */
 export function resetTranscriber(): void {
   transcriber = null;
+  serverFailed = false;
+  stopWhisperServer();
 }
 
 /** The speech model's file, downloaded on first use (about 550 MB, once). */
@@ -315,6 +318,12 @@ export async function transcribeVideo(
   }
 }
 
+/** Whisper writes what it takes for noise in brackets: "[BLANK_AUDIO]", "(music)". */
+const tidy = (text: string) => text.replaceAll(/[[(][^\])]*[\])]/g, ' ').replaceAll(/\s+/g, ' ').trim();
+
+/** Set when whisper-server would not start or answer: whisper-cli is used for the rest of this run. */
+let serverFailed = false;
+
 /** What the workbench listens for, to steer the reader towards those words. */
 const COMMAND_PROMPT = 'Next step. Go back. Repeat. What paints? Watch this step. Set a timer for two minutes. Stop.';
 
@@ -327,18 +336,30 @@ export async function hearClip(wav: Buffer, options: { signal?: AbortSignal } = 
   const tool = await findTranscriber();
   if (tool?.kind !== 'whisper-cli') {return null;}
   const model = await speechModelPath(undefined, options.signal);
+  const language = process.env.WHISPER_LANGUAGE || 'en';
+
+  // With whisper-server the model stays loaded between commands; without it, or if it fails, each clip loads it afresh.
+  const server = serverFailed ? null : findWhisperServer(tool.command);
+  if (server) {
+    try {
+      return tidy(await hearWithServer(server, model, wav, { language, prompt: COMMAND_PROMPT, signal: options.signal }));
+    } catch (error) {
+      if (options.signal?.aborted) {throw error;}
+      console.warn('whisper-server could not be used; hearing commands with whisper-cli instead.', error instanceof Error ? error.message : error);
+      serverFailed = true;
+    }
+  }
+
   const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'brushwork_hear_'));
   try {
     const clip = path.join(workDir, 'clip.wav');
     await fs.promises.writeFile(clip, wav);
     await execFileAsync(
       tool.command,
-      ['-m', model, '-f', clip, '-l', process.env.WHISPER_LANGUAGE || 'en', '--prompt', COMMAND_PROMPT, '-otxt', '-of', path.join(workDir, 'heard'), '-np', '-nt'],
+      ['-m', model, '-f', clip, '-l', language, '--prompt', COMMAND_PROMPT, '-otxt', '-of', path.join(workDir, 'heard'), '-np', '-nt'],
       { timeout: 60_000, signal: options.signal, maxBuffer: 8 * 1024 * 1024 }
     );
-    const text = await fs.promises.readFile(path.join(workDir, 'heard.txt'), 'utf8').catch(() => '');
-    // Whisper writes what it takes for noise in brackets: "[BLANK_AUDIO]", "(music)".
-    return text.replaceAll(/[[(][^\])]*[\])]/g, ' ').replaceAll(/\s+/g, ' ').trim();
+    return tidy(await fs.promises.readFile(path.join(workDir, 'heard.txt'), 'utf8').catch(() => ''));
   } finally {
     await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
   }

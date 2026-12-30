@@ -26,6 +26,7 @@ import {
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
 import { isUnnamed, joinParts, linesWithin, partCount, partRanges, screenText, settleIdentity, shortTip, showcaseTimes, spelledAsOnScreen, withoutRepeats } from './localParts.ts';
 import { awayFromCuts, cutsNear, detectCuts, settledMoments, shotsWithin } from './videoShots.ts';
+import { findWhisperServer, whisperServerRunning } from './whisperServer.ts';
 import { canHearCommands, downloadFile, hearClip, parseSrt, readEmbeddedSubtitles, resetTranscriber, transcribeVideo, transcriptText, whisperPrompt } from './transcript.ts';
 
 const GB = 1024 ** 3;
@@ -1056,6 +1057,65 @@ test('a step photo that does not show the miniature is swapped for a nearby fram
     assert.equal(ollama.chats.length, 10);
   } finally {
     await ollama.close();
+  }
+});
+
+test('with whisper-server beside it, the speech model is loaded once and kept for the next command', { skip: process.platform === 'win32' }, async () => {
+  const folder = fs.mkdtempSync(path.join(dir, 'whisper-kept-'));
+  const cli = path.join(folder, 'whisper-cli');
+  const server = path.join(folder, 'whisper-server');
+  const log = path.join(folder, 'log.txt');
+  // The one-clip program, which must not be needed while the server answers.
+  fs.writeFileSync(cli, `#!/bin/sh\nif [ "$1" = "--help" ]; then exit 0; fi\necho cli >> "${log}"\nwhile [ $# -gt 0 ]; do if [ "$1" = "-of" ]; then out="$2"; fi; shift; done\necho "Go back." > "$out.txt"\n`);
+  // A stand-in for whisper-server: "loads the model" as it starts, then answers clips. FAIL in the clip makes it die.
+  fs.writeFileSync(
+    server,
+    `#!/usr/bin/env node
+const http = require('node:http'); const fs = require('node:fs');
+const args = process.argv.slice(2); const port = Number(args[args.indexOf('--port') + 1]);
+fs.appendFileSync(${JSON.stringify(log)}, 'loaded ' + args.join(' ') + '\\n');
+http.createServer((req, res) => {
+  if (req.method !== 'POST') { res.end('ok'); return; }
+  const parts = []; req.on('data', (part) => parts.push(part)); req.on('end', () => {
+    const body = Buffer.concat(parts).toString('latin1');
+    if (body.includes('FAIL')) { process.exit(3); }
+    fs.appendFileSync(${JSON.stringify(log)}, 'heard ' + (body.includes('name="response_format"') ? 'json' : '?') + ' ' + (/RIFF[^\\r]*/.exec(body) || [''])[0] + '\\n');
+    res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ text: ' [BLANK_AUDIO] Next step.\\n' }));
+  });
+}).listen(port, '127.0.0.1');
+`
+  );
+  fs.chmodSync(cli, 0o755);
+  fs.chmodSync(server, 0o755);
+  const model = path.join(folder, 'speech-model.bin');
+  fs.writeFileSync(model, 'model');
+  process.env.WHISPER_CLI = cli;
+  process.env.WHISPER_MODEL = model;
+  resetTranscriber();
+  try {
+    assert.equal(findWhisperServer(cli), server, 'found beside whisper-cli');
+    assert.equal(await hearClip(Buffer.from('RIFF one')), 'Next step.');
+    assert.equal(await hearClip(Buffer.from('RIFF two')), 'Next step.');
+    assert.equal(whisperServerRunning(), true);
+    const lines = fs.readFileSync(log, 'utf8').trim().split('\n');
+    assert.equal(lines.filter((line) => line.startsWith('loaded')).length, 1, 'the model was loaded once for both');
+    assert.match(lines[0], new RegExp(`^loaded -m ${model} --host 127\\.0\\.0\\.1 --port \\d+ -l en -nt --prompt Next step\\. Go back\\.`));
+    assert.deepEqual(lines.slice(1), ['heard json RIFF one', 'heard json RIFF two']);
+
+    // The server dies under a clip: that command is still heard, by the one-clip program, and so are the rest.
+    assert.equal(await hearClip(Buffer.from('RIFF FAIL')), 'Go back.');
+    assert.equal(await hearClip(Buffer.from('RIFF four')), 'Go back.');
+    assert.equal(fs.readFileSync(log, 'utf8').trim().split('\n').filter((line) => line === 'cli').length, 2);
+    assert.equal(whisperServerRunning(), false);
+
+    // Switched off by name, it is not looked for.
+    process.env.WHISPER_SERVER = 'off';
+    assert.equal(findWhisperServer(cli), null);
+  } finally {
+    delete process.env.WHISPER_CLI;
+    delete process.env.WHISPER_MODEL;
+    delete process.env.WHISPER_SERVER;
+    resetTranscriber();
   }
 });
 
