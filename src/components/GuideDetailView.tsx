@@ -55,10 +55,6 @@ export function GuideDetailView({
   const activeImage = images[safeIndex] || null;
 
   useEffect(() => {
-    setActiveImageIndex(0);
-  }, [guide.id]);
-
-  useEffect(() => {
     if (!lightboxOpen) {return;}
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {setLightboxOpen(false);}

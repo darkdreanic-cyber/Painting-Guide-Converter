@@ -182,11 +182,8 @@ export default function App() {
   }, [db, isIdbHydrated]);
 
   useEffect(() => {
-    if (autostart) {
-      setIsCheckingAuth(false);
-      setNeedsAuth(false);
-      return;
-    }
+    // Both auth flags already start out false in autostart mode.
+    if (autostart) {return;}
 
     const unsubscribe = initAuth(
       (signedInUser, accessToken) => {
@@ -1011,6 +1008,7 @@ export default function App() {
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6">
           {activeTab === 'library' && selectedGuide ? (
             <GuideDetailView
+              key={selectedGuide.id}
               guide={selectedGuide}
               canExportToDrive={Boolean(token)}
               onBack={() => setSelectedGuideId(null)}
@@ -1107,11 +1105,12 @@ export default function App() {
         />
       )}
 
-      <GeminiKeyDialog
-        open={geminiKeyDialogOpen}
-        onClose={() => setGeminiKeyDialogOpen(false)}
-        onSaved={() => showToast('success', 'Gemini settings saved in this browser.')}
-      />
+      {geminiKeyDialogOpen && (
+        <GeminiKeyDialog
+          onClose={() => setGeminiKeyDialogOpen(false)}
+          onSaved={() => showToast('success', 'Gemini settings saved in this browser.')}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(pendingConfirm)}

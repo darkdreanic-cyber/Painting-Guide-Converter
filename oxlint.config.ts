@@ -9,7 +9,6 @@ export default defineConfig({
     // Temporarily disabled while migrating; evaluated one rule per commit.
     'quality/no-chained-type-assertions': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
-    'react/set-state-in-effect': 'off',
     'typescript/no-unsafe-argument': 'off',
     'typescript/no-unsafe-assignment': 'off',
     'typescript/no-unsafe-call': 'off',
@@ -17,6 +16,17 @@ export default defineConfig({
     'typescript/no-unsafe-type-assertion': 'off',
   },
   overrides: [
+    {
+      files: [
+        // Resets Drive state and starts a scope check whenever the access token changes.
+        'src/components/DriveVideosView.tsx',
+        // Mirrors the browser's external wake lock state into React.
+        'src/hooks/useScreenWakeLock.ts',
+      ],
+      rules: {
+        'react/set-state-in-effect': 'off',
+      },
+    },
     {
       files: ['src/services/firestoreGuides.ts'],
       rules: {
