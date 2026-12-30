@@ -655,7 +655,9 @@ export function DriveVideosView({
                 {job.status === 'completed' && job.guideId && (
                   <button
                     type="button"
-                    onClick={() => onOpenGuideById(job.guideId!)}
+                    onClick={() => {
+                      if (job.guideId) {onOpenGuideById(job.guideId);}
+                    }}
                     className="px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-md whitespace-nowrap"
                   >
                     Open Extracted Guide

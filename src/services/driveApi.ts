@@ -278,7 +278,8 @@ export async function listVideosRecursivelyInFolder(
       break;
     }
 
-    const current = queue.shift()!;
+    const current = queue.shift();
+    if (!current) {break;}
     foldersScanned += 1;
     options?.onProgress?.({
       foldersScanned,
