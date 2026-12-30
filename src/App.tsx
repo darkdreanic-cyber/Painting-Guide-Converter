@@ -97,6 +97,15 @@ function ViewLoading() {
 
 type ActiveTab = 'library' | 'steps' | 'drive' | 'paints' | 'schema';
 
+/** The colour each section goes by, as named in index.css. */
+const SECTION_OF: Record<ActiveTab, string> = {
+  library: 'library',
+  steps: 'steps',
+  drive: 'videos',
+  paints: 'paints',
+  schema: 'schema',
+};
+
 interface ToastBanner {
   id: string;
   tone: 'success' | 'error';
@@ -185,6 +194,10 @@ export default function App() {
   /** A step chosen in Find a Step: its guide opens step by step, there. */
   const [openStep, setOpenStep] = useState<{ guideId: string; index: number } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // On the page itself, so dialogs and the workbench, which sit outside the app's own box, follow it.
+  useEffect(() => {
+    document.documentElement.dataset.section = SECTION_OF[activeTab];
+  }, [activeTab]);
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
   });
@@ -771,6 +784,8 @@ export default function App() {
     { id: 'schema', label: 'Database Schema', icon: Database },
   ];
 
+  const ActiveIcon = navItems.find((item) => item.id === activeTab)?.icon ?? BookOpen;
+
   const breadcrumbLabel =
     selectedGuide && activeTab === 'library'
       ? `Guide Library / ${selectedGuide.title}`
@@ -812,7 +827,11 @@ export default function App() {
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Icon
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: `var(--hue-${SECTION_OF[item.id]}-link)` }}
+                    aria-hidden="true"
+                  />
                   <span>{item.label}</span>
                 </span>
                 {typeof item.count === 'number' && (
@@ -920,7 +939,11 @@ export default function App() {
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <Icon className="w-4 h-4" />
+                      <Icon
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: `var(--hue-${SECTION_OF[item.id]}-link)` }}
+                    aria-hidden="true"
+                  />
                       <span>{item.label}</span>
                     </span>
                     {typeof item.count === 'number' && (
@@ -978,6 +1001,9 @@ export default function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-blue-50 text-link max-sm:hidden">
+              <ActiveIcon className="size-4" aria-hidden="true" />
+            </span>
             <span className="text-sm font-semibold text-slate-900 truncate">
               {breadcrumbLabel}
             </span>

@@ -19,6 +19,22 @@ interface PaintIndexViewProps {
   onSelectPaint: (paintName: string) => void;
 }
 
+/** A colour to stand for each family, beside its name. */
+const FAMILY_COLOR: Record<ColorFamily, string> = {
+  Red: '#c23b2e',
+  Orange: '#e07b28',
+  Yellow: '#e3c02f',
+  Green: '#4f9d4a',
+  Cyan: '#3fb3b8',
+  Blue: '#3a66c4',
+  Purple: '#7c4bb0',
+  Brown: '#7a5234',
+  'Neutral / Grey': '#8d8c88',
+  // Two halves, not a blend: the family holds both.
+  'Black & White': 'linear-gradient(90deg, #111111 50%, #f2f2f2 50%)',
+  Metallic: '#b9b4a3',
+};
+
 const COLOR_FAMILIES: Array<ColorFamily> = [
   'Red',
   'Orange',
@@ -373,7 +389,14 @@ export function PaintIndexView({
                       {entry.range ? ` · ${entry.range}` : ''}
                     </td>
                     <td className="py-3 px-3 text-xs text-slate-600">
-                      {entry.finish} · {entry.colorFamily}
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className="size-2.5 shrink-0 rounded-full border border-slate-300"
+                          style={{ background: FAMILY_COLOR[entry.colorFamily] }}
+                          aria-hidden="true"
+                        />
+                        {entry.finish} · {entry.colorFamily}
+                      </span>
                     </td>
                     <td className="py-3 px-3 font-mono text-xs text-slate-600 tabular-nums">
                       {entry.hexColor}

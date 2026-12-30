@@ -18,6 +18,14 @@ colors:
   warning-amber: "#e8b65a"
   danger-coral: "#f08a80"
   done-green: "#6cc795"
+  violet: "#8b57c6"
+  pale-violet: "#cdb3f3"
+  teal: "#08817e"
+  pale-teal: "#9cccc9"
+  magenta: "#bf4483"
+  pale-magenta: "#f1a8c7"
+  brass: "#81733d"
+  pale-brass: "#c9c1a3"
 typography:
   display:
     fontFamily: "Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif"
@@ -120,7 +128,7 @@ components:
 
 **Creative North Star: "The Neutral Workbench"**
 
-A grey cutting mat under a daylight lamp. The interface is the mat: neutral, matte, and out of the way, so that the things laid on it, paint swatches and photos of finished models, are seen in their true colour. Every surface is a warm-leaning charcoal with almost no chroma, and the only saturated colour the interface owns is one cobalt blue for the action to take next.
+A grey cutting mat under a daylight lamp. The interface is the mat: neutral, matte, and out of the way, so that the things laid on it, paint swatches and photos of finished models, are seen in their true colour. Every surface is a warm-leaning charcoal with almost no chroma, and the only saturated colour the interface owns is the hue of the section you are in, kept for the action to take next and for marking where you are.
 
 It is a tool for one expert who uses it at the bench, so density is welcome and patterns are familiar: a sidebar, bordered panels, compact rows, small labels. Structure comes from one-pixel seams between surfaces of slightly different lightness, with shadow kept for the few things that float. Motion is physical and short: controls sink under the finger, sheets and dialogs settle on a spring without overshoot, and leaving is quicker than arriving.
 
@@ -128,14 +136,14 @@ This must not become a generic SaaS dashboard: no big shadowed cards, hero metri
 
 **Key Characteristics:**
 - Neutral charcoal chrome; colour belongs to paint and photos.
-- One cobalt accent, used for the primary action and the current place.
+- One hue per section, used for the primary action and the current place; Cobalt is the Guide Library's.
 - Seams and tonal steps instead of shadows.
 - Dense, small type with tabular figures and monospaced hex codes.
 - Dark on screen, light on paper: the same classes print on white.
 
 ## Colors
 
-A near-achromatic warm charcoal scale with a single cobalt accent and three muted status hues.
+A near-achromatic warm charcoal scale, one hue for each section, and three muted status hues.
 
 ### Primary
 - **Cobalt** (`cobalt`): fill of the one primary action in a view, with white text. Hover and pressed use **Cobalt Deep** (`cobalt-deep`).
@@ -152,6 +160,13 @@ A near-achromatic warm charcoal scale with a single cobalt accent and three mute
 - **Seam** (`seam`): the one-pixel border between panels and the divider between rows.
 - **Seam Strong** (`seam-strong`): borders of things you can type in or press: inputs, secondary buttons, swatches.
 
+### Section hues
+- **Violet** (`violet`, tint `pale-violet`): Find a Step.
+- **Teal** (`teal`, tint `pale-teal`): Add Videos.
+- **Magenta** (`magenta`, tint `pale-magenta`): Paint Index.
+- **Brass** (`brass`, tint `pale-brass`): Database Schema.
+- Cobalt and Pale Cobalt above are the Guide Library's, and the default for anything outside a section. Every tint is at least 7:1 on a panel and white on every fill is at least 4.5:1. The hues stay clear of the three status colours.
+
 ### Status
 - **Warning Amber** (`warning-amber`): guides that need review; shown as amber text and border on a dark amber wash (#3a3020).
 - **Danger Coral** (`danger-coral`): errors and destructive actions; text on a dark red wash (#3d2826).
@@ -160,7 +175,9 @@ A near-achromatic warm charcoal scale with a single cobalt accent and three mute
 ### Named Rules
 **The True Colour Rule.** Chrome is never tinted. Backgrounds, borders, and text stay on the charcoal scale so a swatch or photo is judged against neutral grey.
 
-**The One Cobalt Rule.** Cobalt fill appears on one action per view. Everything else that needs blue uses Pale Cobalt as text or outline.
+**The Section Colour Rule.** Each section has one hue, and where you are is told by it: Cobalt for the Guide Library, Violet for Find a Step, Teal for Add Videos, Magenta for Paint Index, Brass for Database Schema. In a section, that hue's fill is the main button and its pale tint is links, focus, selection, the current navigation item and progress lines. A section never borrows another section's hue. The hues are defined once in `src/index.css` and applied by remapping the action and selection tokens, so components keep using `accent`, `link` and the `blue` washes.
+
+**The One Fill Rule.** The section's fill appears on one action per view. Everything else that needs the hue uses its pale tint as text or outline.
 
 **The Swapped Greys Rule.** The grey scale swaps ends between screen and print, so components use the scale names (`slate-900` for text, `slate-200` for seams) and never a fixed hex. The frontmatter records the screen values.
 
@@ -239,7 +256,7 @@ Plain and compact; the label does the work.
 Slate Panel fill, Seam Strong border, 6px corners, 12px by 8px padding, 14px text, Stone Label placeholder. A 12px medium label sits 4px above. Focus turns the border Pale Cobalt and adds a soft 2px Pale Cobalt ring at 20%.
 
 ### Navigation
-Sidebar items are full-width rows: 16px icon, 14px medium label, and an optional mono count at the right. Resting is Bone Muted; hover adds a faint grey fill; the current item is Pale Cobalt text on Pale Cobalt at 10%. A thin progress line can run along an item while its work is under way.
+Sidebar items are full-width rows: 16px icon, 14px medium label, and an optional mono count at the right. Each icon is always in its own section's pale tint, so the sidebar doubles as the key to the section colours; the header repeats the current section's icon in a tinted square. Resting is Bone Muted; hover adds a faint grey fill; the current item is Pale Cobalt text on Pale Cobalt at 10%. A thin progress line can run along an item while its work is under way.
 
 ### Panels and rows
 A panel is Slate Panel with a Seam border and 8px corners. Lists live inside one panel as rows divided by faint seams, 20px padded, with a barely-there hover fill. In the compact list a guide row leads with an 80px-wide 4:3 thumbnail of the finished model, or its swatches when there is no photo.
@@ -248,7 +265,7 @@ A panel is Slate Panel with a Seam border and 8px corners. Lists live inside one
 The first panel in the Guide Library: the guide being painted, with its photo, model, faction and colour scheme, the step reached, a thin Pale Cobalt progress line, and the view's one Cobalt button ("Continue at step N"); while it shows, the header's New Guide button drops to the secondary style. Other guides in progress follow as compact rows named by model and faction. A guide with every step done never leads, and its status reads in Done Green. Stopping tracking is done from the guide itself, not from the strip. With nothing in progress the panel lists recently opened guides instead.
 
 ### Photo card
-A guide as a panel led by a 4:3 photo of the finished model, then title, model and faction, colour scheme (two lines), a row of 16px swatches, and counts. The whole card opens the guide. Guides without a photo show their swatches in the photo's place.
+A guide as a panel led by a 4:3 photo of the finished model, then title, model and faction, colour scheme (two lines), a row of 16px swatches, and counts. The whole card opens the guide. A guide without a photo fills the photo's place with its own paints as edge-to-edge bands, so it is still recognised by its colours.
 
 ### Segmented control
 A row of choices on the page colour inside a Seam border; the chosen segment is a Raised Panel with the small shadow and semibold text. Used for grouping and for gallery or list.
@@ -281,7 +298,7 @@ Dialogs are 448px-wide panels over a blurred scrim, scaling in from 0.96. The ed
 
 ### Do:
 - **Do** keep every background, border, and text colour on the charcoal scale so swatches and photos read true.
-- **Do** use Cobalt fill for one primary action per view, and Pale Cobalt for links, focus, and the current item.
+- **Do** use the section's fill for one primary action per view, and its pale tint for links, focus, and the current item.
 - **Do** separate surfaces with a 1px Seam border and a step in lightness.
 - **Do** show lists as divided rows inside one panel.
 - **Do** set hex codes and counts in JetBrains Mono with tabular figures.
@@ -294,7 +311,7 @@ Dialogs are 448px-wide panels over a blurred scrim, scaling in from 0.96. The ed
 - **Don't** tint the chrome or add gradients or glows.
 - **Don't** put a shadow or blur on anything that content does not scroll beneath.
 - **Don't** lay one see-through material over another.
-- **Don't** use Cobalt as text on charcoal; use Pale Cobalt.
+- **Don't** use a section's fill as text on charcoal; use its pale tint.
 - **Don't** set labels in uppercase or add tracking classes to headings.
 - **Don't** part-fill a stage bar segment.
 - **Don't** let anything overshoot on the way out; only gesture-thrown motion may overshoot on the way in.

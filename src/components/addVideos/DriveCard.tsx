@@ -82,7 +82,7 @@ export function DriveCard({
 
       <div className="flex shrink-0 flex-wrap gap-1 max-sm:-ml-3">
         {!isConnected ? (
-          <button type="button" onClick={onConnect} className={rootFolder ? secondaryButton : primaryButton}>
+          <button type="button" onClick={onConnect} className={secondaryButton}>
             Connect Google Drive
           </button>
         ) : needsPermission ? (

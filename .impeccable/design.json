@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-30T15:03:29.891Z",
+  "generatedAt": "2026-12-30T17:06:18.667Z",
   "title": "Design System: Brushwork Codex",
   "extensions": {
     "colorMeta": {
@@ -420,10 +420,10 @@
   ],
   "narrative": {
     "northStar": "The Neutral Workbench",
-    "overview": "A grey cutting mat under a daylight lamp. The interface is the mat: neutral, matte, and out of the way, so that the things laid on it, paint swatches and photos of finished models, are seen in their true colour. Every surface is a warm-leaning charcoal with almost no chroma, and the only saturated colour the interface owns is one cobalt blue for the action to take next.\n\nIt is a tool for one expert who uses it at the bench, so density is welcome and patterns are familiar: a sidebar, bordered panels, compact rows, small labels. Structure comes from one-pixel seams between surfaces of slightly different lightness, with shadow kept for the few things that float. Motion is physical and short: controls sink under the finger, sheets and dialogs settle on a spring without overshoot, and leaving is quicker than arriving.\n\nThis must not become a generic SaaS dashboard: no big shadowed cards, hero metrics, gradient buttons, or decorative illustration.",
+    "overview": "A grey cutting mat under a daylight lamp. The interface is the mat: neutral, matte, and out of the way, so that the things laid on it, paint swatches and photos of finished models, are seen in their true colour. Every surface is a warm-leaning charcoal with almost no chroma, and the only saturated colour the interface owns is the hue of the section you are in, kept for the action to take next and for marking where you are.\n\nIt is a tool for one expert who uses it at the bench, so density is welcome and patterns are familiar: a sidebar, bordered panels, compact rows, small labels. Structure comes from one-pixel seams between surfaces of slightly different lightness, with shadow kept for the few things that float. Motion is physical and short: controls sink under the finger, sheets and dialogs settle on a spring without overshoot, and leaving is quicker than arriving.\n\nThis must not become a generic SaaS dashboard: no big shadowed cards, hero metrics, gradient buttons, or decorative illustration.",
     "keyCharacteristics": [
       "Neutral charcoal chrome; colour belongs to paint and photos.",
-      "One cobalt accent, used for the primary action and the current place.",
+      "One hue per section, used for the primary action and the current place; Cobalt is the Guide Library's.",
       "Seams and tonal steps instead of shadows.",
       "Dense, small type with tabular figures and monospaced hex codes.",
       "Dark on screen, light on paper: the same classes print on white."
@@ -435,8 +435,13 @@
         "section": "colors"
       },
       {
-        "name": "The One Cobalt Rule",
-        "body": "Cobalt fill appears on one action per view. Everything else that needs blue uses Pale Cobalt as text or outline.",
+        "name": "The Section Colour Rule",
+        "body": "Each section has one hue, and where you are is told by it: Cobalt for the Guide Library, Violet for Find a Step, Teal for Add Videos, Magenta for Paint Index, Brass for Database Schema. In a section, that hue's fill is the main button and its pale tint is links, focus, selection, the current navigation item and progress lines. A section never borrows another section's hue. The hues are defined once in `src/index.css` and applied by remapping the action and selection tokens, so components keep using `accent`, `link` and the `blue` washes.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Fill Rule",
+        "body": "The section's fill appears on one action per view. Everything else that needs the hue uses its pale tint as text or outline.",
         "section": "colors"
       },
       {
@@ -462,7 +467,7 @@
     ],
     "dos": [
       "Do keep every background, border, and text colour on the charcoal scale so swatches and photos read true.",
-      "Do use Cobalt fill for one primary action per view, and Pale Cobalt for links, focus, and the current item.",
+      "Do use the section's fill for one primary action per view, and its pale tint for links, focus, and the current item.",
       "Do separate surfaces with a 1px Seam border and a step in lightness.",
       "Do show lists as divided rows inside one panel.",
       "Do set hex codes and counts in JetBrains Mono with tabular figures.",
@@ -475,7 +480,7 @@
       "Don't tint the chrome or add gradients or glows.",
       "Don't put a shadow or blur on anything that content does not scroll beneath.",
       "Don't lay one see-through material over another.",
-      "Don't use Cobalt as text on charcoal; use Pale Cobalt.",
+      "Don't use a section's fill as text on charcoal; use its pale tint.",
       "Don't set labels in uppercase or add tracking classes to headings.",
       "Don't part-fill a stage bar segment.",
       "Don't let anything overshoot on the way out; only gesture-thrown motion may overshoot on the way in."
@@ -484,6 +489,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "14fd71f4544a4f89beb6f1b4384043d37f5bbda5f2a2bb15f84e640f5adb8097"
+    "digest": "cda07513838e597926db7757dde66563b089366a510ef56638124216a3992f64"
   }
 }

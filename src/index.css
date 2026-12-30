@@ -85,6 +85,94 @@
     --color-emerald-600: #6cc795;
     --color-emerald-700: #8ad6ac;
     --color-emerald-900: #bfe8cf;
+
+    /*
+     * One hue for each section, so where you are is told by colour. Each has a fill for
+     * the main button, a pale tint for links, selection and progress, and three washes.
+     * The surfaces stay neutral; only these roles change. Every tint is at least 7:1 on a
+     * panel, and white on every fill is at least 4.5:1.
+     */
+    /* Cobalt: the Guide Library, and anything outside a section. */
+    --hue-library-accent: #3b63e0;
+    --hue-library-accent-strong: #2f55cf;
+    --hue-library-link: #a9bffb;
+    --hue-library-link-strong: #c9d7ff;
+    --hue-library-wash-50: #2b3346;
+    --hue-library-wash-100: #36415a;
+    --hue-library-wash-200: #465475;
+    /* Violet: Find a Step. */
+    --hue-steps-accent: #8b57c6;
+    --hue-steps-accent-strong: #7e49b7;
+    --hue-steps-link: #cdb3f3;
+    --hue-steps-link-strong: #e1cffd;
+    --hue-steps-wash-50: #382f44;
+    --hue-steps-wash-100: #493e58;
+    --hue-steps-wash-200: #5e5072;
+    /* Teal: Add Videos. */
+    --hue-videos-accent: #08817e;
+    --hue-videos-accent-strong: #007371;
+    --hue-videos-link: #9cccc9;
+    --hue-videos-link-strong: #c0e1df;
+    --hue-videos-wash-50: #283837;
+    --hue-videos-wash-100: #344847;
+    --hue-videos-wash-200: #445e5c;
+    /* Magenta: Paint Index. */
+    --hue-paints-accent: #bf4483;
+    --hue-paints-accent-strong: #b03576;
+    --hue-paints-link: #f1a8c7;
+    --hue-paints-link-strong: #fcc8de;
+    --hue-paints-wash-50: #432c36;
+    --hue-paints-wash-100: #573946;
+    --hue-paints-wash-200: #714b5b;
+    /* Brass: Database Schema. */
+    --hue-schema-accent: #81733d;
+    --hue-schema-accent-strong: #746630;
+    --hue-schema-link: #c9c1a3;
+    --hue-schema-link-strong: #dfd9c5;
+    --hue-schema-wash-50: #37342b;
+    --hue-schema-wash-100: #474438;
+    --hue-schema-wash-200: #5c5849;
+  }
+
+  /* In a section, the action and selection colours are that section's. Cobalt is the default. */
+  :root[data-section='steps'] {
+    --color-accent: var(--hue-steps-accent);
+    --color-accent-strong: var(--hue-steps-accent-strong);
+    --color-link: var(--hue-steps-link);
+    --color-link-strong: var(--hue-steps-link-strong);
+    --color-blue-50: var(--hue-steps-wash-50);
+    --color-blue-100: var(--hue-steps-wash-100);
+    --color-blue-200: var(--hue-steps-wash-200);
+  }
+
+  :root[data-section='videos'] {
+    --color-accent: var(--hue-videos-accent);
+    --color-accent-strong: var(--hue-videos-accent-strong);
+    --color-link: var(--hue-videos-link);
+    --color-link-strong: var(--hue-videos-link-strong);
+    --color-blue-50: var(--hue-videos-wash-50);
+    --color-blue-100: var(--hue-videos-wash-100);
+    --color-blue-200: var(--hue-videos-wash-200);
+  }
+
+  :root[data-section='paints'] {
+    --color-accent: var(--hue-paints-accent);
+    --color-accent-strong: var(--hue-paints-accent-strong);
+    --color-link: var(--hue-paints-link);
+    --color-link-strong: var(--hue-paints-link-strong);
+    --color-blue-50: var(--hue-paints-wash-50);
+    --color-blue-100: var(--hue-paints-wash-100);
+    --color-blue-200: var(--hue-paints-wash-200);
+  }
+
+  :root[data-section='schema'] {
+    --color-accent: var(--hue-schema-accent);
+    --color-accent-strong: var(--hue-schema-accent-strong);
+    --color-link: var(--hue-schema-link);
+    --color-link-strong: var(--hue-schema-link-strong);
+    --color-blue-50: var(--hue-schema-wash-50);
+    --color-blue-100: var(--hue-schema-wash-100);
+    --color-blue-200: var(--hue-schema-wash-200);
   }
 }
 
