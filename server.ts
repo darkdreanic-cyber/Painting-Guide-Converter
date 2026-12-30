@@ -1,13 +1,13 @@
 import 'dotenv/config';
 import express from 'express';
-import http from 'http';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
-import { pipeline } from 'stream/promises';
-import { Readable } from 'stream';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
 import { GoogleGenAI } from '@google/genai';
 import {
   buildContextPrompt,
@@ -327,7 +327,7 @@ async function startServer() {
       }
 
       const nodeStream = Readable.fromWeb(
-        driveRes.body as unknown as import('stream/web').ReadableStream
+        driveRes.body as unknown as import('node:stream/web').ReadableStream
       );
       await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
 
