@@ -12,6 +12,7 @@ import {
   Plus,
   X,
   AlertCircle,
+  Search,
 } from 'lucide-react';
 import type {
   FinishedModelImage,
@@ -70,6 +71,9 @@ const DriveVideosView = lazy(() =>
 const PaintIndexView = lazy(() =>
   import('./components/PaintIndexView').then((m) => ({ default: m.PaintIndexView }))
 );
+const StepSearchView = lazy(() =>
+  import('./components/StepSearchView').then((m) => ({ default: m.StepSearchView }))
+);
 const SchemaView = lazy(() =>
   import('./components/SchemaView').then((m) => ({ default: m.SchemaView }))
 );
@@ -85,7 +89,7 @@ function ViewLoading() {
   );
 }
 
-type ActiveTab = 'library' | 'drive' | 'paints' | 'schema';
+type ActiveTab = 'library' | 'steps' | 'drive' | 'paints' | 'schema';
 
 interface ToastBanner {
   id: string;
@@ -172,6 +176,8 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
+  /** A step chosen in Find a Step: its guide opens step by step, there. */
+  const [openStep, setOpenStep] = useState<{ guideId: string; index: number } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
@@ -441,8 +447,20 @@ export default function App() {
     );
   };
 
+  /** Marks a guide as checked and moves straight on to the next one that is not. */
   const handleMarkReviewed = (guide: PaintingGuide) => {
     library.save(withReviewFlag(guide, false));
+    const waiting = guides.filter((g) => g.id !== guide.id && needsReview(g));
+    // The one after this in the library's order, or back round to the first.
+    const after = guides.findIndex((g) => g.id === guide.id);
+    const next = waiting.find((g) => guides.indexOf(g) > after) ?? waiting[0];
+    if (next) {
+      setOpenStep(null);
+      setSelectedGuideId(next.id);
+      window.scrollTo({ top: 0 });
+    } else {
+      showToast('success', 'Every guide has been checked.');
+    }
   };
 
   const reviewCount = useMemo(
@@ -701,6 +719,7 @@ export default function App() {
       icon: BookOpen,
       count: guides.length,
     },
+    { id: 'steps', label: 'Find a Step', icon: Search },
     {
       id: 'drive',
       label: 'Add Videos',
@@ -950,10 +969,15 @@ export default function App() {
           <Suspense fallback={<ViewLoading />}>
           {activeTab === 'library' && selectedGuide ? (
             <GuideDetailView
-              key={selectedGuide.id}
+              key={`${selectedGuide.id}:${openStep?.guideId === selectedGuide.id ? openStep.index : ''}`}
               guide={selectedGuide}
+              openAtStep={openStep?.guideId === selectedGuide.id ? openStep.index : undefined}
+              reviewLeft={reviewCount}
               canExportToDrive={Boolean(token)}
-              onBack={() => setSelectedGuideId(null)}
+              onBack={() => {
+                setSelectedGuideId(null);
+                setOpenStep(null);
+              }}
               onEdit={(g) => {
                 setEditingGuide(g);
                 setEditorOpen(true);
@@ -1015,6 +1039,15 @@ export default function App() {
               onToggleKeepScreenAwake={setKeepScreenAwake}
               wakeLockActive={wakeLock.active}
               wakeLockBlocked={wakeLock.blocked}
+            />
+          ) : activeTab === 'steps' ? (
+            <StepSearchView
+              guides={guides}
+              onOpenStep={(guide, index) => {
+                setOpenStep({ guideId: guide.id, index });
+                setSelectedGuideId(guide.id);
+                setActiveTab('library');
+              }}
             />
           ) : activeTab === 'paints' ? (
             <PaintIndexView

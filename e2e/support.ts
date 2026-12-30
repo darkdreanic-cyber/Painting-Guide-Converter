@@ -105,9 +105,10 @@ export const GUIDE = {
   faction: { name: 'Ultramarines', colorSchemeSummary: 'Blue and gold' },
   metadata: { difficulty: 'Intermediate', primer: 'Chaos Black', brushesAndTools: ['Medium Layer brush'], techniques: ['Edge Highlighting'] },
   paints: [
-    { name: 'macragge blue', brand: 'Citadel', range: 'Layer', finish: 'Gloss', hexColor: '#FF0000', areaApplied: 'Armour' },
-    { name: 'Retributor Armor', brand: 'Unknown', finish: 'Matte', hexColor: '#888888', areaApplied: 'Trim' },
-    { name: 'Macragge Blue', brand: 'Citadel', finish: 'Matte', hexColor: '#0000FF', areaApplied: 'Shoulder pads' },
+    { name: 'macragge blue', brand: 'Citadel', range: 'Layer', finish: 'Gloss', hexColor: '#FF0000', areaApplied: 'Armour', evidence: 'label' },
+    // Only said aloud, and misspelt: the name is put right, and flagged for whoever reviews the guide.
+    { name: 'Retributor Armor', brand: 'Unknown', finish: 'Matte', hexColor: '#888888', areaApplied: 'Trim', evidence: 'spoken' },
+    { name: 'Macragge Blue', brand: 'Citadel', finish: 'Matte', hexColor: '#0000FF', areaApplied: 'Shoulder pads', evidence: 'label' },
   ],
   steps: [
     { stepNumber: 1, section: 'Armour', title: 'Basecoat', instruction: 'Two thin coats.', paintsUsed: ['macragge blue', 'water'], timestamp: '0:05' },

@@ -65,6 +65,19 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   Until someone has checked it, adding its video again makes the guide again,
   and replaces it only if a better model made the new one. The library has a
   chip to find these and a button to queue them.
+- **A photo for every step.** A small frame is captured for each step, just
+  before the next one starts, and shown beside it. They are stored as one or
+  two sheets (grids of up to nine frames), so they cost a guide only one or
+  two of the ten images it may keep in the cloud. Up to 18 steps get one.
+- **Workbench view.** "Start painting" opens a guide one step at a time: its
+  photo, large text, the paints as swatches, and a link to the Drive video at
+  that step. Swipe, the arrow keys or the buttons move on; the screen stays
+  on; your place is remembered.
+- **Find a Step.** Search the steps of every guide by what is being painted, a
+  paint or a technique, and open any result at that step.
+- **Quicker checking.** Gemini says how it knows each paint's name; ones it
+  only heard or judged by eye are flagged. An unchecked guide lists what to
+  look at, and marking it reviewed moves straight to the next.
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
   detail and half as many frames, with the least reasoning: faster and lighter
   on rate limits, but small text such as paint pot labels can be missed.

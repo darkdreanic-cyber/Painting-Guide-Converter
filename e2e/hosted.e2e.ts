@@ -157,3 +157,65 @@ test('a video still waiting when the page is closed is offered again, and carrie
   await expect(page.getByRole('region', { name: 'This device' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Left over from last time' })).toHaveCount(0);
 });
+
+test('a guide is checked, followed step by step, and its steps found by search', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  let guidesAsked = 0;
+  gemini.respond = (ask) => {
+    if (ask.kind === 'photos') {return answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });}
+    guidesAsked += 1;
+    return answer(guidesAsked === 1 ? GUIDE : { ...GUIDE, title: 'A second guide', model: { ...GUIDE.model, name: 'Lieutenant' } });
+  };
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  // A second guide from the same video, so there are two to review.
+  await page.getByRole('button', { name: 'Clear finished' }).click();
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(SMALL_VIDEO);
+  await page.getByRole('checkbox', { name: /already has a guide/ }).check();
+  await page.getByRole('button', { name: /^Make/ }).click();
+  await finishedRow(page);
+
+  // Reviewing: the guide says what to look at, and each step has its photo.
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByRole('list', { name: 'What to check' })).toContainText(
+    'Retributor Armour: this name was only heard or judged by eye'
+  );
+  await expect(page.getByText('Name only heard: check it')).toHaveCount(1);
+  await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
+  // The sheets of step photos are not counted or shown as photos of the finished model.
+  await expect(page.getByText('4 reference photos')).toBeVisible();
+
+  // At the workbench: one step at a time, and the place is remembered.
+  await page.getByRole('button', { name: 'Start painting' }).click();
+  const workbench = page.getByRole('dialog');
+  await expect(workbench).toContainText('Step 1 of 2');
+  await expect(workbench.getByRole('heading', { name: 'Basecoat' })).toBeVisible();
+  await expect(workbench.getByRole('list', { name: 'Paints for this step' })).toContainText('Macragge Blue');
+  await expect(workbench.getByRole('img', { name: 'The model after step 1' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(workbench).toContainText('Step 2 of 2');
+  await page.keyboard.press('Escape');
+  await expect(workbench).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start painting' }).click();
+  await expect(workbench).toContainText('Step 2 of 2');
+  await workbench.getByRole('button', { name: 'Finished' }).click();
+
+  // Marking it reviewed goes straight to the next guide nobody has checked.
+  await page.getByRole('button', { name: 'Looks right — next (1 left)' }).click();
+  await expect(page.getByRole('heading', { name: 'A second guide' })).toBeVisible();
+  await page.getByRole('button', { name: 'Looks right — mark reviewed' }).click();
+  await expect(page.getByText('Every guide has been checked.')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'What to check' })).toHaveCount(0);
+
+  // A step found by search opens its guide at that step.
+  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  await page.getByRole('searchbox').fill('recesses');
+  const hits = page.getByRole('list', { name: 'Matching steps' }).getByRole('listitem');
+  await expect(hits).toHaveCount(2);
+  await expect(page.getByText('2 steps in 2 guides')).toBeVisible();
+  await hits.filter({ hasText: 'Lieutenant' }).getByRole('button').click();
+  await expect(page.getByRole('dialog')).toContainText('A second guide');
+  await expect(page.getByRole('dialog')).toContainText('Step 2 of 2');
+});
