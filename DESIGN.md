@@ -216,7 +216,8 @@ Flat with tonal layering. Depth is read from lightness: page, then panel, then r
 
 Small, even corners and hairline borders.
 
-- **Controls** (6px): buttons, inputs, navigation items, thumbnails, toasts. The shared button set in the Add Videos flow uses 8px.
+- **Controls** (6px): buttons, inputs, navigation items, thumbnails, toasts.
+- **Open decision:** the shared button and input set in the Add Videos flow (`src/components/addVideos/styles.ts`) uses 8px corners and a 44px minimum height, unlike the 6px controls elsewhere. Not yet unified; new controls follow 6px until this is decided.
 - **Panels and dialogs** (8px); the floating dock is 12px.
 - **Pills** (full): filter chips, progress tracks, avatars.
 - **Swatches** (2px at 12px size, 4px at 20px): nearly square, like a dab of paint on a card, always with a Seam Strong border so dark paints stay visible on charcoal.
