@@ -36,7 +36,16 @@ import {
 import { compressImageFileToDataUrl } from '../utils/imageUtils';
 import { describeProgress, nextStepNumber } from '../utils/libraryView';
 import { Presence } from './Presence';
+import { ActionMenu } from './library/ActionMenu';
 import { CollectionsDialog } from './library/CollectionsDialog';
+import { PaintsSheet } from './library/PaintsSheet';
+import { PotRow } from './library/PotRow';
+
+/**
+ * Where the step-by-step view opens: a step (counted from 0), 'resume' for the next step
+ * not yet done, or 'saved' for wherever this device last had it open.
+ */
+export type StepViewAt = number | 'resume' | 'saved';
 
 interface GuideDetailViewProps {
   guide: PaintingGuide;
@@ -55,9 +64,11 @@ interface GuideDetailViewProps {
   collections: Array<string>;
   onSetCollections: (guide: PaintingGuide, names: Array<string>) => void;
   /** The last step finished, or null to stop tracking this guide. */
-  onSetProgress: (guide: PaintingGuide, stepNumber: number | null) => void;
-  /** Open straight into the step-by-step view at this step (counting from 0). */
-  openAtStep?: number;
+  /** `offerUndo` when a deliberate tap may have thrown away steps already marked done. */
+  onSetProgress: (guide: PaintingGuide, stepNumber: number | null, offerUndo?: boolean) => void;
+  /** The step the step-by-step view is open on; null when it is shut. */
+  workbenchAt: StepViewAt | null;
+  onWorkbench: (at: StepViewAt | null) => void;
   /** How many guides, this one included, nobody has checked yet. */
   reviewLeft: number;
 }
@@ -116,7 +127,8 @@ export function GuideDetailView({
   collections,
   onSetCollections,
   onSetProgress,
-  openAtStep,
+  workbenchAt,
+  onWorkbench: setWorkbenchAt,
   reviewLeft,
 }: GuideDetailViewProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
@@ -160,8 +172,7 @@ export function GuideDetailView({
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  /** The step the workbench is open on; 'resume' for wherever they left off; null when shut. */
-  const [workbenchAt, setWorkbenchAt] = useState<number | 'resume' | null>(openAtStep ?? null);
+  const [paintsOpen, setPaintsOpen] = useState(false);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
@@ -286,6 +297,9 @@ export function GuideDetailView({
 
   return (
     <div className="space-y-6">
+      <Presence show={paintsOpen}>
+        <PaintsSheet guide={guide} onClose={() => setPaintsOpen(false)} />
+      </Presence>
       {workbenchAt !== null && (
         <WorkbenchView
           guide={guide}
@@ -294,7 +308,9 @@ export function GuideDetailView({
               ? guide.progress
                 ? Math.min(stepsDone, guide.steps.length - 1)
                 : undefined
-              : workbenchAt
+              : workbenchAt === 'saved'
+                ? undefined
+                : workbenchAt
           }
           // Looking a step up from Find a Step is not painting; Start painting is.
           onPlace={workbenchAt === 'resume' || guide.progress ? recordPlace : undefined}
@@ -302,84 +318,44 @@ export function GuideDetailView({
           onClose={() => setWorkbenchAt(null)}
         />
       )}
-      <div className="no-print flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="no-print flex flex-wrap items-center justify-between gap-4">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-2 min-h-11 text-sm font-medium text-slate-800 hover:text-slate-900 transition-colors whitespace-nowrap"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Guide Library
         </button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {guide.steps.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setWorkbenchAt('resume')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
-            >
-              <Brush className="w-3.5 h-3.5" />
-              {guide.progress && nextStep !== null && nextStep > 1
-                ? `Continue at step ${nextStep}`
-                : 'Start painting'}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setCollectionsOpen(true)}
-            aria-haspopup="dialog"
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap"
-          >
-            <FolderPlus className="w-3.5 h-3.5" />
-            Collections
-            {guide.collections && guide.collections.length > 0 && (
-              <span className="font-mono tabular-nums text-slate-500">{guide.collections.length}</span>
-            )}
-          </button>
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => onEdit(guide)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 min-h-11 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap"
           >
-            <Pencil className="w-3.5 h-3.5" />
+            <Pencil className="size-4" aria-hidden="true" />
             Edit
           </button>
-          <button
-            type="button"
-            onClick={handleDownloadMarkdown}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Download Markdown
-          </button>
-          {canExportToDrive && (
-            <button
-              type="button"
-              onClick={() => onExportToDrive(guide)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
-            >
-              <UploadCloud className="w-3.5 h-3.5" />
-              Save to Drive
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Print
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(guide)}
-            aria-label={`Delete guide ${guide.title}`}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-surface border border-red-200 rounded-md hover:bg-red-50 press whitespace-nowrap"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            Delete
-          </button>
+          <ActionMenu
+            label={`More actions for ${guide.title}`}
+            actions={[
+              {
+                label:
+                  guide.collections && guide.collections.length > 0
+                    ? `Collections (${guide.collections.length})`
+                    : 'Collections',
+                icon: FolderPlus,
+                onSelect: () => setCollectionsOpen(true),
+              },
+              { label: 'Download as Markdown', icon: Download, onSelect: handleDownloadMarkdown },
+              ...(canExportToDrive
+                ? [{ label: 'Save to Drive', icon: UploadCloud, onSelect: () => onExportToDrive(guide) }]
+                : []),
+              { label: 'Print', icon: Printer, onSelect: () => window.print() },
+              { label: 'Delete guide', icon: Trash2, onSelect: () => onDelete(guide), danger: true },
+            ]}
+          />
         </div>
       </div>
 
@@ -414,7 +390,7 @@ export function GuideDetailView({
             <button
               type="button"
               onClick={() => onMarkReviewed(guide)}
-              className="px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+              className="px-3 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
             >
               {reviewLeft > 1 ? `Looks right — next (${reviewLeft - 1} left)` : 'Looks right — mark reviewed'}
             </button>
@@ -422,8 +398,54 @@ export function GuideDetailView({
         </div>
       )}
 
-      <div className="bg-surface border border-slate-200 rounded-lg p-6">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+      {/* The guide as the model on its plinth, with what it is and how to begin beside it. */}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:items-stretch lg:gap-7">
+        <div
+          className="flex flex-col max-md:mx-auto max-md:w-full max-md:max-w-80"
+          // The plinth tapped on the shelf lands here. Not while the step view covers it.
+          data-carried={workbenchAt === null ? '' : undefined}
+        >
+          <div className="mx-5 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
+            {images[0] ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveImageIndex(0);
+                  setLightboxOpen(true);
+                }}
+                aria-label={`Look closely at the finished ${guide.model.name}`}
+                className="block size-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plinth"
+              >
+                <img src={images[0].dataUrl} alt="" className="size-full object-cover" />
+              </button>
+            ) : (
+              <span className="flex size-full items-center justify-center px-4 text-center text-sm text-slate-600">
+                No photo of the finished model yet
+              </span>
+            )}
+          </div>
+          <div className="on-plinth stand flex-1 bg-surface px-3.5 pt-3.5 pb-4 rounded-xs">
+            <div className="nameplate rounded-xs px-3 py-2 text-center">
+              <p className="plate text-lg leading-tight">{guide.model.name}</p>
+              <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">
+                {guide.faction.subfaction
+                  ? `${guide.faction.name} · ${guide.faction.subfaction}`
+                  : guide.faction.name}
+              </p>
+            </div>
+            <PotRow paints={guide.paints} label={`Paints for ${guide.model.name}`} />
+          </div>
+        </div>
+
+        <div className="stand min-w-0 rounded-md bg-surface p-6">
+        <h1
+          className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
+          style={{ textWrap: 'balance' }}
+        >
+          {guide.title}
+        </h1>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-slate-600">
           <span>{guide.model.gameSystem}</span>
           <span aria-hidden="true">·</span>
           <button
@@ -442,13 +464,6 @@ export function GuideDetailView({
           <span aria-hidden="true">·</span>
           <span>Instructor: {guide.instructor}</span>
         </div>
-
-        <h1
-          className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
-          style={{ textWrap: 'balance' }}
-        >
-          {guide.title}
-        </h1>
 
         {guide.faction.colorSchemeSummary && (
           <p className="mt-2 text-sm text-slate-600 max-w-3xl leading-relaxed">
@@ -505,11 +520,35 @@ export function GuideDetailView({
             )}
           </div>
         </dl>
+        {guide.steps.length > 0 && (
+          <div className="no-print mt-6 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setWorkbenchAt('resume')}
+              className="inline-flex items-center gap-2 min-h-12 px-5 text-base font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+            >
+              <Brush className="size-4" />
+              {guide.progress && nextStep !== null && nextStep > 1
+                ? `Continue at step ${nextStep}`
+                : 'Start painting'}
+            </button>
+            {guide.paints.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPaintsOpen(true)}
+                className="inline-flex items-center min-h-12 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap"
+              >
+                Lay out the {guide.paints.length} paints
+              </button>
+            )}
+          </div>
+        )}
+        </div>
       </div>
 
       <section
         aria-label="Finished model images"
-        className="bg-surface border border-slate-200 rounded-lg overflow-hidden"
+        className="bg-surface rounded-md stand overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -565,7 +604,7 @@ export function GuideDetailView({
 
         {activeImage ? (
           <div className="p-6 space-y-4">
-            <div className="relative w-full h-[300px] sm:h-[420px] rounded-lg overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center">
+            <div className="relative w-full h-[300px] sm:h-[420px] rounded-sm overflow-hidden bg-page flex items-center justify-center">
               <img
                 src={activeImage.dataUrl}
                 alt={`${guide.model.name} — ${activeImage.caption}`}
@@ -585,29 +624,30 @@ export function GuideDetailView({
                 </button>
               </div>
 
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/65 to-transparent pt-10 px-5 pb-4 flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium text-white">
-                    {activeImage.caption}
-                  </p>
-                  <p className="text-xs text-white/80 mt-0.5">
-                    {activeImage.angle || 'Showcase'}
-                    {activeImage.timestamp
-                      ? ` · Captured at ${activeImage.timestamp}`
-                      : ''}
-                    {activeImage.source === 'video-frame'
-                      ? ' · Auto-captured from video'
-                      : activeImage.source === 'drive'
-                      ? ' · From Google Drive'
-                      : ''}
-                  </p>
-                </div>
-                {images.length > 1 && (
-                  <span className="text-xs font-mono text-white/80 tabular-nums">
-                    {safeIndex + 1} / {images.length}
-                  </span>
-                )}
+            </div>
+
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium text-slate-900">
+                  {activeImage.caption}
+                </p>
+                <p className="text-[13px] text-slate-600 mt-0.5">
+                  {activeImage.angle || 'Showcase'}
+                  {activeImage.timestamp
+                    ? ` · Captured at ${activeImage.timestamp}`
+                    : ''}
+                  {activeImage.source === 'video-frame'
+                    ? ' · Auto-captured from video'
+                    : activeImage.source === 'drive'
+                    ? ' · From Google Drive'
+                    : ''}
+                </p>
               </div>
+              {images.length > 1 && (
+                <span className="text-[13px] text-slate-600 tabular-nums">
+                  {safeIndex + 1} / {images.length}
+                </span>
+              )}
             </div>
 
             {images.length > 1 && (
@@ -668,7 +708,7 @@ export function GuideDetailView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-6">
-          <section className="bg-surface border border-slate-200 rounded-lg divide-y divide-slate-200">
+          <section className="bg-surface rounded-md stand divide-y divide-slate-200">
             <div className="px-6 py-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
                 Instructor Steps
@@ -686,7 +726,7 @@ export function GuideDetailView({
                 {guide.progress && (
                   <button
                     type="button"
-                    onClick={() => onSetProgress(guide, null)}
+                    onClick={() => onSetProgress(guide, null, true)}
                     className="no-print inline-flex items-center justify-center min-h-11 px-4 text-sm font-medium rounded-md press whitespace-nowrap text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50"
                   >
                     Stop tracking
@@ -713,42 +753,37 @@ export function GuideDetailView({
                     onClick={() =>
                       onSetProgress(
                         guide,
-                        step.stepNumber === stepsDone ? stepsDone - 1 : step.stepNumber
+                        step.stepNumber === stepsDone ? stepsDone - 1 : step.stepNumber,
+                        true
                       )
                     }
                     className={`no-print order-last shrink-0 -mt-1.5 -mr-1.5 inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 text-sm font-medium rounded-md border press whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
                       step.stepNumber <= stepsDone
                         ? 'text-link bg-blue-50 border-blue-200'
                         : step.stepNumber === nextStep
-                          ? 'text-white bg-accent border-accent hover:bg-accent-strong hover:border-accent-strong'
+                          ? 'text-on-accent bg-accent border-accent hover:bg-accent-strong hover:border-accent-strong'
                           : 'text-slate-700 bg-surface border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    <Check className="size-4" aria-hidden="true" />
+                    {/* Remade when the step is ticked, so the tick draws itself in. */}
+                    <Check
+                      key={step.stepNumber <= stepsDone ? 'done' : 'todo'}
+                      className={`size-4 ${step.stepNumber <= stepsDone ? 'tick-draw' : ''}`}
+                      aria-hidden="true"
+                    />
                     {step.stepNumber <= stepsDone ? 'Done' : 'Mark done'}
                   </button>
                 )}
                 <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="flex items-baseline gap-3">
-                    <span className="text-xs font-mono font-semibold text-slate-400 tabular-nums">
-                      {String(step.stepNumber).padStart(2, '0')}.
-                    </span>
-                    <h3 className="text-base font-semibold text-slate-900">
-                      {step.title}
-                    </h3>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <span>{step.section}</span>
-                    {step.timestamp && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">
-                          {step.timestamp}
-                        </span>
-                      </>
-                    )}
-                  </div>
+                <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-baseline gap-x-0">
+                  <span className="text-sm font-semibold text-slate-500 tabular-nums">
+                    {String(step.stepNumber).padStart(2, '0')}
+                  </span>
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {step.title}
+                    <span className="ml-2 text-[13px] font-normal text-slate-500">{step.section}</span>
+                  </h3>
+                  <span className="pl-3 text-[13px] text-slate-500 tabular-nums">{step.timestamp ?? ''}</span>
                 </div>
 
                 <StepBody
@@ -770,10 +805,10 @@ export function GuideDetailView({
                             key={paintName}
                             type="button"
                             onClick={() => onFilterByPaint(paintName)}
-                            className="inline-flex items-center gap-1.5 text-slate-800 hover:text-link transition-colors"
+                            className="inline-flex items-center gap-2 min-h-9 text-sm text-slate-900 hover:text-link transition-colors"
                           >
                             <span
-                              className="w-3 h-3 rounded-xs border border-slate-300 shrink-0"
+                              className="dab size-7"
                               style={{
                                 backgroundColor: matched?.hexColor || '#94A3B8',
                               }}
@@ -825,7 +860,7 @@ export function GuideDetailView({
           </section>
 
           {(guide.metadata.basingNotes || guide.metadata.additionalNotes) && (
-            <section className="bg-surface border border-slate-200 rounded-lg p-6 space-y-4">
+            <section className="bg-surface rounded-md stand p-6 space-y-4">
               <h2 className="text-base font-bold text-slate-900">
                 Basing & Additional Information
               </h2>
@@ -854,7 +889,7 @@ export function GuideDetailView({
         </div>
 
         <aside className="lg:col-span-4 space-y-6">
-          <section className="bg-surface border border-slate-200 rounded-lg overflow-hidden">
+          <section className="bg-surface rounded-md stand overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
                 Paint Colours
@@ -869,21 +904,21 @@ export function GuideDetailView({
                 <li key={paint.id} className="px-5 py-3.5 hover:bg-slate-50/70">
                   <div className="flex items-start gap-3">
                     <span
-                      className="w-5 h-5 mt-0.5 rounded-sm border border-slate-300 shrink-0"
+                      className="dab size-9"
                       style={{ backgroundColor: paint.hexColor }}
                       title={paint.hexColor}
                       aria-hidden="true"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                         <button
                           type="button"
                           onClick={() => onFilterByPaint(paint.name)}
-                          className="text-sm font-semibold text-slate-900 hover:text-link text-left truncate"
+                          className="text-[15px] font-semibold text-slate-900 hover:text-link text-left"
                         >
                           {paint.name}
                         </button>
-                        <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                        <span className="text-xs font-mono text-slate-500 shrink-0">
                           {paint.hexColor}
                         </span>
                       </div>
@@ -911,7 +946,7 @@ export function GuideDetailView({
             </ul>
           </section>
 
-          <section className="bg-surface border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="bg-surface rounded-md stand p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900">
               Tools, Techniques & Tags
             </h2>

@@ -17,20 +17,28 @@ export function GuideThumb({ guide, swatches = 8 }: { guide: PaintingGuide; swat
     );
   }
   const paints = guide.paints.slice(0, swatches);
+  if (paints.length === 0) {
+    return (
+      <span className="size-full flex items-center justify-center p-2 text-xs font-medium text-slate-500">
+        {swatches > 4 ? 'No model photo' : ''}
+      </span>
+    );
+  }
+  // No photo yet: the scheme's own paints stand in for the model, as dabs on the backdrop.
   return (
-    <span className="size-full flex flex-col items-center justify-center gap-2 p-2">
-      {paints.length > 0 && (
-        <span className="flex flex-wrap items-center justify-center gap-1">
-          {paints.map((p) => (
-            <span
-              key={p.id}
-              className="size-4 rounded-xs border border-slate-300"
-              style={{ backgroundColor: p.hexColor }}
-            />
-          ))}
-        </span>
-      )}
-      {swatches > 4 && <span className="text-xs font-medium text-slate-500">No model photo</span>}
+    <span
+      className={`size-full flex flex-wrap content-center justify-center bg-page ${
+        swatches > 4 ? 'gap-1.5 p-3' : 'gap-0.5 p-1'
+      }`}
+      title="No model photo yet: these are the guide's paints"
+    >
+      {paints.map((p) => (
+        <span
+          key={p.id}
+          className={`dab ${swatches > 4 ? 'size-9' : 'size-3.5 border'}`}
+          style={{ backgroundColor: p.hexColor }}
+        />
+      ))}
     </span>
   );
 }

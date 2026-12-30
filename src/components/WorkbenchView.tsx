@@ -3,9 +3,11 @@ import { createPortal, flushSync } from 'react-dom';
 import { ArrowLeft, ArrowRight, ExternalLink, X } from 'lucide-react';
 import type { GuideStep, PaintingGuide } from '../types/paintingGuide';
 import { parseTimestampToSeconds } from '../utils/guideDb';
-import { findStepPhoto } from '../utils/stepPhotos';
+import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
+import { PaintsSheet } from './library/PaintsSheet';
+import { Presence } from './Presence';
 import { StepPhoto } from './StepPhoto';
 import { iconButton, primaryButton, secondaryButton } from './addVideos/styles';
 
@@ -55,6 +57,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
     startAt !== undefined && startAt >= 0 && startAt < guide.steps.length ? startAt : savedPlace(guide)
   );
   const last = guide.steps.length - 1;
+  const [paintsOpen, setPaintsOpen] = useState(false);
   const step = guide.steps[Math.min(index, last)];
   useScreenWakeLock(true);
 
@@ -102,6 +105,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
   const photo = findStepPhoto(guide, step);
   const paintByName = new Map(guide.paints.map((p) => [p.name.toLowerCase(), p]));
   const watch = watchLink(guide, step);
+  const finished = finishedPhotos(guide)[0];
 
   // On the page's own layer, clear of the spacing and stacking of wherever it was opened from.
   return createPortal(
@@ -111,33 +115,82 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
       aria-label={`${guide.title}, step by step`}
       className="fixed inset-0 z-50 flex flex-col bg-surface"
     >
-      <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-2">
+      <header className="on-plinth flex items-center gap-3 bg-surface px-4 py-2">
         <button type="button" onClick={onClose} aria-label="Close" className={iconButton}>
           <X className="size-5" aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-slate-900">{guide.title}</p>
+          <p className="plate truncate text-sm text-brass-pale">{guide.model.name}</p>
           <p className="text-[13px] text-slate-600 tabular-nums" aria-live="polite">
             Step {index + 1} of {guide.steps.length}
+            <span className="max-sm:hidden">
+              <span aria-hidden="true"> · </span>
+              {guide.title}
+            </span>
           </p>
         </div>
+        {guide.paints.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setPaintsOpen(true)}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-slate-300 px-3.5 text-sm font-medium text-slate-900 press hover:bg-slate-100"
+          >
+            All paints
+          </button>
+        )}
+        {finished && (
+          // The finished model stays in sight, to check the work against.
+          <img
+            src={finished.dataUrl}
+            alt={`The finished ${guide.model.name}`}
+            className="h-12 w-16 shrink-0 rounded-xs object-cover lg:hidden"
+          />
+        )}
       </header>
       <div
         role="progressbar"
         aria-label="Steps done"
         aria-valuemin={0}
         aria-valuemax={guide.steps.length}
-        aria-valuenow={index + 1}
-        className="h-1 bg-slate-200"
+        aria-valuenow={index}
+        className="h-1.5 bg-slate-200"
       >
         <div
-          className="h-full origin-left bg-link transition-transform duration-300"
-          style={{ transform: `scaleX(${(index + 1) / guide.steps.length})` }}
+          className="h-full origin-left bg-plinth transition-transform duration-300"
+          style={{ transform: `scaleX(${index / guide.steps.length})` }}
         />
       </div>
 
+      <Presence show={paintsOpen}>
+        <PaintsSheet guide={guide} onClose={() => setPaintsOpen(false)} />
+      </Presence>
+
+      {guide.steps.length > 1 && (
+        <nav aria-label="Jump to a step" className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 py-1.5">
+          {guide.steps.map((each, i) => (
+            <button
+              key={each.stepNumber}
+              type="button"
+              aria-label={`Step ${i + 1}: ${each.title}`}
+              aria-current={i === index ? 'step' : undefined}
+              onClick={() => setIndex(i)}
+              className={`flex size-11 shrink-0 items-center justify-center rounded-md text-sm font-semibold tabular-nums press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
+                i === index
+                  ? 'bg-plinth text-brass-pale'
+                  : i < index
+                    ? 'bg-slate-100 text-slate-900 hover:bg-slate-200'
+                    : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </nav>
+      )}
+
       <div className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
-        <article ref={swipeRef} key={index} className="mx-auto w-full max-w-3xl px-5 py-6">
+        <div className="mx-auto flex w-full max-w-6xl items-start">
+        <article ref={swipeRef} key={index} className="min-w-0 flex-1 px-5 py-6 lg:px-8">
           {photo && (
             <StepPhoto
               photo={photo}
@@ -145,37 +198,37 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
               className="mx-auto mb-5 w-full max-w-xl"
             />
           )}
-          <p className="text-sm text-slate-600">
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">{step.title}</h2>
+          <p className="mt-1.5 text-sm text-slate-600">
             {step.section}
             {step.timestamp && (
               <>
                 {' '}
                 <span aria-hidden="true">·</span>{' '}
-                <span className="font-mono tabular-nums">{step.timestamp}</span>
+                <span className="font-mono tabular-nums">{step.timestamp} in the video</span>
               </>
             )}
           </p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 text-balance">{step.title}</h2>
           <p className="mt-4 text-lg leading-relaxed text-slate-800">{step.instruction}</p>
 
           {step.paintsUsed.length > 0 && (
-            <ul aria-label="Paints for this step" className="mt-6 flex flex-wrap gap-2">
-              {step.paintsUsed.map((name) => {
+            <ul aria-label="Paints for this step" className="mt-7 flex flex-wrap gap-x-8 gap-y-5">
+              {step.paintsUsed.map((name, order) => {
                 const paint = paintByName.get(name.toLowerCase());
                 return (
                   <li
                     key={name}
-                    className="flex items-center gap-2.5 rounded-lg border border-slate-200 py-2 pr-3.5 pl-2"
+                    className="flex items-center gap-4"
                   >
                     <span
                       aria-hidden="true"
-                      className="size-8 shrink-0 rounded-md border border-slate-300"
-                      style={{ backgroundColor: paint?.hexColor ?? 'transparent' }}
+                      className="dab dab-in size-20 border-4"
+                      style={{ backgroundColor: paint?.hexColor ?? 'transparent', transitionDelay: `${120 + order * 70}ms` }}
                     />
-                    <span className="text-base leading-tight text-slate-900">
+                    <span className="text-xl font-semibold leading-tight text-slate-900">
                       {name}
                       {paint && (
-                        <span className="block text-[13px] text-slate-600">
+                        <span className="mt-0.5 block text-sm font-normal text-slate-600">
                           {[paint.brand, paint.range].filter(Boolean).join(' · ')}
                         </span>
                       )}
@@ -219,6 +272,23 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
             </a>
           )}
         </article>
+        {finished && (
+          // On a wide screen the finished model stays beside the step, large enough to check the work against.
+          <aside
+            className="sticky top-0 w-80 shrink-0 py-6 pr-8 max-lg:hidden"
+            data-carried=""
+          >
+            <img
+              src={finished.dataUrl}
+              alt={`The finished ${guide.model.name}`}
+              className="mx-4 block aspect-4/3 w-[calc(100%-2rem)] rounded-t-xs object-cover"
+            />
+            <div className="on-plinth stand rounded-xs bg-surface px-3 py-2.5 text-center">
+              <p className="plate text-xs text-brass-pale">Finished model</p>
+            </div>
+          </aside>
+        )}
+        </div>
       </div>
 
       <footer className="flex gap-3 border-t border-slate-200 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

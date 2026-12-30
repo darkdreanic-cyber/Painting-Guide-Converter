@@ -46,6 +46,10 @@ import { useGuideLibrary } from './library/useGuideLibrary';
 import { SyncStatus } from './components/SyncStatus';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
+import { carry } from './utils/carry';
+import { formatRoute, parseRoute } from './utils/route';
+import type { Tab } from './utils/route';
+import type { StepViewAt } from './components/GuideDetailView';
 import {
   listCollections,
   nextStepNumber,
@@ -99,12 +103,14 @@ function ViewLoading() {
   );
 }
 
-type ActiveTab = 'library' | 'steps' | 'drive' | 'paints' | 'schema';
+type ActiveTab = Tab;
 
 interface ToastBanner {
   id: string;
   tone: 'success' | 'error';
   message: string;
+  /** A way to take back what the notice reports, offered while it shows. */
+  action?: { label: string; run: () => void };
 }
 
 interface PendingConfirm {
@@ -185,14 +191,77 @@ export default function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('library');
+  // Where the address says to begin, so a reload or a link lands in the same place.
+  const [startAt] = useState(() => parseRoute(window.location.hash));
+  const [activeTab, setActiveTab] = useState<ActiveTab>(startAt.tab);
   /** A step chosen in Find a Step: its guide opens step by step, there. */
-  const [openStep, setOpenStep] = useState<{ guideId: string; index: number } | null>(null);
+  /** The guide open in its step-by-step view, and the step to open it at. */
+  const [openStep, setOpenStep] = useState<{ guideId: string; at: StepViewAt } | null>(
+    startAt.guideId && startAt.painting ? { guideId: startAt.guideId, at: 'saved' } : null
+  );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
   });
-  const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
+  const [selectedGuideId, setSelectedGuideId] = useState<string | null>(startAt.guideId);
+
+  // Each place has its own address: moving on adds a step to the browser's history, and Back
+  // (or a swipe back on a tablet) returns through them instead of leaving the app.
+  // Fetched ahead of need, so the first guide opened is there for its plinth to land on.
+  useEffect(() => {
+    void import('./components/GuideDetailView');
+  }, []);
+
+  // "/" goes to the search field of whichever page is showing, as it does on most sites.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) {return;}
+      const at = document.activeElement;
+      if (at?.closest('input, textarea, select, [contenteditable], [role="dialog"]')) {return;}
+      if (document.querySelector('[role="dialog"]')) {return;}
+      const fields = document.querySelectorAll<HTMLInputElement>('input[type="search"]');
+      const field = [...fields].find((each) => each.offsetParent !== null);
+      if (!field) {return;}
+      e.preventDefault();
+      field.focus();
+      field.select();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const addressNamed = useRef(false);
+  useEffect(() => {
+    const address = formatRoute({
+      tab: activeTab,
+      guideId: selectedGuideId,
+      painting: openStep !== null && openStep.guideId === selectedGuideId,
+    });
+    if (!addressNamed.current) {
+      // The first address only names where the app opened; it is not a step to go back to.
+      addressNamed.current = true;
+      window.history.replaceState(null, '', address);
+      return;
+    }
+    if (window.location.hash !== address) {window.history.pushState(null, '', address);}
+  }, [activeTab, selectedGuideId, openStep]);
+
+  useEffect(() => {
+    const follow = () => {
+      const route = parseRoute(window.location.hash);
+      setActiveTab(route.tab);
+      setSelectedGuideId(route.guideId);
+      setOpenStep((was) =>
+        route.guideId && route.painting
+          ? was?.guideId === route.guideId
+            ? was
+            : { guideId: route.guideId, at: 'saved' }
+          : null
+      );
+    };
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, []);
   const [recentGuideIds, setRecentGuideIds] = useState(readRecentGuideIds);
 
   const [editorOpen, setEditorOpen] = useState(false);
@@ -231,12 +300,20 @@ export default function App() {
     return true;
   };
 
-  const showToast = (tone: 'success' | 'error', message: string) => {
+  const showToast = (
+    tone: 'success' | 'error',
+    message: string,
+    action?: ToastBanner['action']
+  ) => {
     const id = generateId('toast');
-    setToast({ id, tone, message });
-    window.setTimeout(() => {
-      setToast((current) => (current?.id === id ? null : current));
-    }, 4500);
+    setToast({ id, tone, message, action });
+    // Something that can be undone stays up longer, so there is time to reach it.
+    window.setTimeout(
+      () => {
+        setToast((current) => (current?.id === id ? null : current));
+      },
+      action ? 9000 : 4500
+    );
   };
 
   const isSignedOut = needsAuth && !(isLocalApp && signInSkipped);
@@ -463,29 +540,68 @@ export default function App() {
     showToast('success', message);
   };
 
-  const handleSetProgress = (guide: PaintingGuide, stepNumber: number | null) => {
+  const handleSetProgress = (
+    guide: PaintingGuide,
+    stepNumber: number | null,
+    offerUndo = false
+  ) => {
+    const before = guide.progress;
     library.save({
       ...guide,
       progress:
         stepNumber === null ? undefined : { stepNumber, at: new Date().toISOString() },
     });
+    // Going backwards throws away steps that were marked done, so it can be taken back.
+    if (!offerUndo || !before || (stepNumber !== null && stepNumber >= before.stepNumber)) {return;}
+    showToast(
+      'success',
+      stepNumber === null
+        ? `Stopped tracking ${guide.model.name}.`
+        : `${guide.model.name}: back to ${stepNumber} of ${guide.steps.length} steps done.`,
+      {
+        label: 'Undo',
+        run: () => {
+          const latest = library.getState().guides.find((g) => g.id === guide.id);
+          if (latest) {library.save({ ...latest, progress: before });}
+        },
+      }
+    );
   };
 
   const handleSetCollections = (guide: PaintingGuide, names: Array<string>) => {
     library.save({ ...guide, collections: names });
   };
 
-  const openGuide = (guide: PaintingGuide) => {
-    setRecentGuideIds(rememberRecentGuide(guide.id));
-    setOpenStep(null);
-    setSelectedGuideId(guide.id);
+  /** `from` is the plinth that was tapped; it is carried across into the guide. */
+  const openGuide = (guide: PaintingGuide, from?: Element | null) => {
+    carry(from, () => {
+      setRecentGuideIds(rememberRecentGuide(guide.id));
+      setOpenStep(null);
+      setSelectedGuideId(guide.id);
+    });
   };
 
   /** Opens a guide being painted straight into the step-by-step view, at the step reached. */
-  const resumeGuide = (guide: PaintingGuide) => {
+  const resumeGuide = (guide: PaintingGuide, from?: Element | null) => {
     const next = nextStepNumber(guide);
-    openGuide(guide);
-    if (next !== null) {setOpenStep({ guideId: guide.id, index: next - 1 });}
+    carry(from, () => {
+      setRecentGuideIds(rememberRecentGuide(guide.id));
+      setSelectedGuideId(guide.id);
+      setOpenStep(next === null ? null : { guideId: guide.id, at: next - 1 });
+    });
+  };
+
+  /** Back to the shelf, with the guide's plinth returning to its place there. */
+  const closeGuide = () => {
+    const id = selectedGuideId;
+    carry(
+      document.querySelector('[data-carried]'),
+      () => {
+        setSelectedGuideId(null);
+        setOpenStep(null);
+      },
+      () => (id ? document.querySelector(`[data-guide="${CSS.escape(id)}"]`) : null)
+    );
   };
 
   /** Marks a guide as checked and moves straight on to the next one that is not. */
@@ -795,31 +911,29 @@ export default function App() {
       icon: Palette,
       count: paintCatalog.length,
     },
-    { id: 'schema', label: 'Database Schema', icon: Database },
+    { id: 'schema', label: 'Backups', icon: Database },
   ];
 
-  const breadcrumbLabel =
-    selectedGuide && activeTab === 'library'
-      ? `Guide Library / ${selectedGuide.title}`
-      : navItems.find((item) => item.id === activeTab)?.label || 'Guide Library';
+  // The guide's own title lives on its page; the bar only says which place this is.
+  const breadcrumbLabel = navItems.find((item) => item.id === activeTab)?.label || 'Guide Library';
 
   return (
     <div className="min-h-screen bg-page text-slate-900 flex">
-      <aside className="no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-64 shrink-0 bg-surface border-r border-slate-200">
-        <div className="h-16 px-6 flex items-center border-b border-slate-200">
+      <aside className="on-plinth no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-[5.5rem] xl:w-60 shrink-0 bg-surface">
+        <div className="h-16 px-2 xl:px-5 flex items-center lg:max-xl:justify-center">
           <button
             type="button"
             onClick={() => {
               setActiveTab('library');
               setSelectedGuideId(null);
             }}
-            className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap"
+            className="plate text-[11px] leading-snug text-brass lg:max-xl:text-center xl:text-sm xl:whitespace-nowrap"
           >
-            Brushwork Codex
+            Brush<br className="xl:hidden" />work <br className="xl:hidden" />Codex
           </button>
         </div>
 
-        <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
+        <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto p-2 xl:p-3 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -832,18 +946,18 @@ export default function App() {
                   if (item.id !== 'library') {setSelectedGuideId(null);}
                 }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors lg:max-xl:flex-col lg:max-xl:justify-center lg:max-xl:gap-1.5 lg:max-xl:px-1 lg:max-xl:py-3 lg:max-xl:text-xs lg:max-xl:leading-tight xl:whitespace-nowrap ${
                   isActive
-                    ? 'bg-link/10 text-link'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 active:bg-slate-200/60'
+                    ? 'bg-brass text-plinth font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-200'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="flex items-center gap-2.5 lg:max-xl:flex-col lg:max-xl:gap-1.5 lg:max-xl:text-center">
+                  <Icon className="size-5 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
                 </span>
                 {typeof item.count === 'number' && (
-                  <span className="text-xs font-mono tabular-nums opacity-75">
+                  <span className="text-xs font-mono tabular-nums opacity-75 lg:max-xl:hidden">
                     {item.count}
                   </span>
                 )}
@@ -853,22 +967,24 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 space-y-3">
+        <div className="p-2 xl:p-4 border-t border-slate-200 space-y-2 xl:space-y-3">
           {needsOwnGeminiKey && (
             <button
               type="button"
               onClick={() => {
                 setGeminiKeyDialogOpen(true);
               }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+              aria-label="Gemini API key"
+              title="Gemini API key"
+              className="w-full flex items-center gap-2 min-h-11 px-3 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors lg:max-xl:justify-center"
             >
-              <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Gemini API key
+              <KeyRound className="size-4 shrink-0" aria-hidden="true" />
+              <span className="lg:max-xl:hidden">Gemini API key</span>
             </button>
           )}
           {user ? (
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 lg:max-xl:justify-center">
+              <div className="min-w-0 lg:max-xl:hidden">
                 <p className="text-xs font-semibold text-slate-900 truncate">
                   {user.displayName || 'Google Account'}
                 </p>
@@ -890,9 +1006,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleLogin(false)}
-              className="w-full px-3 py-2 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press"
+              className="w-full min-h-11 px-2 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press leading-tight"
             >
-              Connect Google Drive
+              Sign in<span className="lg:max-xl:hidden"> with Google</span>
             </button>
           )}
         </div>
@@ -912,10 +1028,10 @@ export default function App() {
           />
           <div
             ref={drawerRef}
-            className="sheet-left relative w-64 max-w-[80vw] bg-surface h-full flex flex-col border-r border-slate-200 z-10"
+            className="on-plinth sheet-left relative w-64 max-w-[80vw] bg-surface h-full flex flex-col z-10"
           >
             <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
-              <span className="font-[family-name:var(--font-display)] text-base font-bold text-slate-900">
+              <span className="plate text-sm text-brass">
                 Brushwork Codex
               </span>
               <button
@@ -947,7 +1063,7 @@ export default function App() {
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <Icon className="w-4 h-4" />
+                      <Icon className="size-5 shrink-0" aria-hidden="true" />
                       <span>{item.label}</span>
                     </span>
                     {typeof item.count === 'number' && (
@@ -995,7 +1111,7 @@ export default function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Stays put while the page scrolls underneath it. */}
-        <header className="material no-print sticky top-0 z-30 h-16 border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
+        <header className="no-print sticky top-0 z-30 h-16 bg-page px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1005,10 +1121,34 @@ export default function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="text-sm font-semibold text-slate-900 truncate">
-              {breadcrumbLabel}
-            </span>
+            <span className="plate text-[13px] text-slate-800 whitespace-nowrap">{breadcrumbLabel}</span>
           </div>
+
+          {activeTab === 'library' && !selectedGuide && guides.length > 0 && (
+            <div className="relative min-w-0 flex-1 max-w-md max-sm:hidden">
+              <Search
+                className="size-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search guides"
+                value={filters.searchText || ''}
+                onChange={(e) => setFilters((was) => ({ ...was, searchText: e.target.value }))}
+                aria-keyshortcuts="/"
+                placeholder="Search guides, models, paints"
+                className="w-full min-h-11 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
+              />
+              {!filters.searchText && (
+                <kbd
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm border border-slate-300 font-sans text-xs text-slate-600 max-lg:hidden"
+                >
+                  /
+                </kbd>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center gap-4 shrink-0">
             <SyncStatus library={libraryState} onRetry={() => void library.sync()} />
@@ -1018,12 +1158,7 @@ export default function App() {
                 setEditingGuide(null);
                 setEditorOpen(true);
               }}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs rounded-md press whitespace-nowrap shrink-0 ${
-                // The library's own Continue button is the one filled action while a guide is on the bench.
-                activeTab === 'library' && guides.some((g) => g.progress)
-                  ? 'font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50'
-                  : 'font-semibold text-white bg-accent hover:bg-accent-strong'
-              }`}
+              className="inline-flex items-center gap-1.5 min-h-11 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               New Guide
@@ -1035,15 +1170,15 @@ export default function App() {
           <Suspense fallback={<ViewLoading />}>
           {activeTab === 'library' && selectedGuide ? (
             <GuideDetailView
-              key={`${selectedGuide.id}:${openStep?.guideId === selectedGuide.id ? openStep.index : ''}`}
+              key={selectedGuide.id}
               guide={selectedGuide}
-              openAtStep={openStep?.guideId === selectedGuide.id ? openStep.index : undefined}
+              workbenchAt={openStep?.guideId === selectedGuide.id ? openStep.at : null}
+              onWorkbench={(at) =>
+                setOpenStep(at === null ? null : { guideId: selectedGuide.id, at })
+              }
               reviewLeft={reviewCount}
               canExportToDrive={Boolean(token)}
-              onBack={() => {
-                setSelectedGuideId(null);
-                setOpenStep(null);
-              }}
+              onBack={closeGuide}
               onEdit={(g) => {
                 setEditingGuide(g);
                 setEditorOpen(true);
@@ -1118,7 +1253,7 @@ export default function App() {
             <StepSearchView
               guides={guides}
               onOpenStep={(guide, index) => {
-                setOpenStep({ guideId: guide.id, index });
+                setOpenStep({ guideId: guide.id, at: index });
                 setSelectedGuideId(guide.id);
                 setActiveTab('library');
               }}
@@ -1170,6 +1305,18 @@ export default function App() {
                 )}
                 <span>{toast.message}</span>
               </div>
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.run();
+                    setToast(null);
+                  }}
+                  className="-my-1.5 inline-flex min-h-11 shrink-0 items-center px-3 font-semibold underline underline-offset-4"
+                >
+                  {toast.action.label}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setToast(null)}

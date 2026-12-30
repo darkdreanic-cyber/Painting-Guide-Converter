@@ -40,7 +40,7 @@ test('a video becomes a guide, with its paints put right and its best frames kep
   expect(photoRequests(gemini.asked)).toEqual([19]);
 
   await page.getByRole('button', { name: /Paint Index/ }).first().click();
-  const paints = page.locator('main tbody tr');
+  const paints = page.locator('main [data-paint]');
   await expect(paints).toHaveCount(3);
   // Name, range, finish and swatch all come from the catalogue, not from the mistakes in the answer.
   await expect(paints.filter({ hasText: 'Macragge Blue' })).toContainText('Base');

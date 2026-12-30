@@ -24,8 +24,8 @@ export function StepSearchView({ guides, onOpenStep }: StepSearchViewProps) {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Find a step</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="sr-only">Find a step</h1>
+        <p className="text-sm text-slate-700">
           Search the {stepCount} {stepCount === 1 ? 'step' : 'steps'} in your guides by what is being
           painted, a paint or a technique.
         </p>
@@ -66,7 +66,7 @@ export function StepSearchView({ guides, onOpenStep }: StepSearchViewProps) {
       )}
 
       {hits.length > 0 && (
-        <ul aria-label="Matching steps" className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-surface">
+        <ul aria-label="Matching steps" className="divide-y divide-slate-200 rounded-md bg-surface stand">
           {hits.map(({ guide, step, index }) => {
             const photo = findStepPhoto(guide, step);
             const hexByName = new Map(guide.paints.map((p) => [p.name.toLowerCase(), p.hexColor]));
@@ -98,7 +98,7 @@ export function StepSearchView({ guides, onOpenStep }: StepSearchViewProps) {
                           <span key={name} className="inline-flex items-center gap-1.5">
                             <span
                               aria-hidden="true"
-                              className="size-3 rounded-sm border border-slate-300"
+                              className="dab size-5"
                               style={{ backgroundColor: hexByName.get(name.toLowerCase()) ?? 'transparent' }}
                             />
                             {name}

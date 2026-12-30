@@ -1,333 +1,642 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-30T15:03:29.891Z",
+  "generatedAt": "2026-12-30T17:43:18.363Z",
   "title": "Design System: Brushwork Codex",
   "extensions": {
     "colorMeta": {
-      "charcoal-primer": {
+      "backdrop-grey": {
         "role": "neutral",
-        "displayName": "Charcoal Primer",
-        "canonical": "#21201e",
+        "displayName": "Backdrop Grey",
+        "canonical": "#a9abad",
         "tonalRamp": [
-          "oklch(15% 0.002 85)",
-          "oklch(25% 0.003 85)",
-          "oklch(35% 0.004 85)",
-          "oklch(48% 0.004 85)",
-          "oklch(60% 0.004 85)",
-          "oklch(72% 0.003 85)",
-          "oklch(84% 0.002 85)",
-          "oklch(95% 0.001 85)"
+          "oklch(15% 0.002 248)",
+          "oklch(25% 0.003 248)",
+          "oklch(35% 0.004 248)",
+          "oklch(48% 0.004 248)",
+          "oklch(60% 0.004 248)",
+          "oklch(72% 0.003 248)",
+          "oklch(84% 0.002 248)",
+          "oklch(95% 0.001 248)"
         ]
       },
-      "slate-panel": {
+      "card-white": {
         "role": "neutral",
-        "displayName": "Slate Panel",
-        "canonical": "#2b2a27",
+        "displayName": "Card White",
+        "canonical": "#f4f3ef",
         "tonalRamp": [
-          "oklch(15% 0.003 90)",
-          "oklch(25% 0.005 90)",
-          "oklch(35% 0.005 90)",
-          "oklch(48% 0.006 90)",
-          "oklch(60% 0.006 90)",
-          "oklch(72% 0.005 90)",
-          "oklch(84% 0.004 90)",
-          "oklch(95% 0.002 90)"
+          "oklch(15% 0.003 95)",
+          "oklch(25% 0.004 95)",
+          "oklch(35% 0.005 95)",
+          "oklch(48% 0.005 95)",
+          "oklch(60% 0.005 95)",
+          "oklch(72% 0.005 95)",
+          "oklch(84% 0.003 95)",
+          "oklch(95% 0.002 95)"
         ]
       },
-      "raised-panel": {
+      "raised-white": {
         "role": "neutral",
-        "displayName": "Raised Panel",
-        "canonical": "#3d3b36",
+        "displayName": "Raised White",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "oklch(15% 0.004 90)",
-          "oklch(25% 0.007 90)",
-          "oklch(35% 0.008 90)",
-          "oklch(48% 0.009 90)",
-          "oklch(60% 0.009 90)",
-          "oklch(72% 0.008 90)",
-          "oklch(84% 0.005 90)",
-          "oklch(95% 0.003 90)"
+          "oklch(15% 0.000 90)",
+          "oklch(25% 0.000 90)",
+          "oklch(35% 0.000 90)",
+          "oklch(48% 0.000 90)",
+          "oklch(60% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
         ]
       },
-      "bone-white": {
-        "role": "neutral",
-        "displayName": "Bone White",
-        "canonical": "#f4f2ed",
+      "plinth-black": {
+        "role": "primary",
+        "displayName": "Plinth Black",
+        "canonical": "#141414",
         "tonalRamp": [
-          "oklch(15% 0.004 90)",
-          "oklch(25% 0.006 90)",
-          "oklch(35% 0.007 90)",
-          "oklch(48% 0.008 90)",
-          "oklch(60% 0.008 90)",
-          "oklch(72% 0.007 90)",
-          "oklch(84% 0.005 90)",
-          "oklch(95% 0.002 90)"
+          "oklch(15% 0.000 90)",
+          "oklch(25% 0.000 90)",
+          "oklch(35% 0.000 90)",
+          "oklch(48% 0.000 90)",
+          "oklch(60% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
         ]
       },
-      "bone-muted": {
-        "role": "neutral",
-        "displayName": "Bone Muted",
-        "canonical": "#c9c5bb",
+      "plinth-soft": {
+        "role": "primary",
+        "displayName": "Plinth Soft",
+        "canonical": "#262626",
         "tonalRamp": [
-          "oklch(15% 0.007 90)",
-          "oklch(25% 0.011 90)",
-          "oklch(35% 0.013 90)",
-          "oklch(48% 0.014 90)",
-          "oklch(60% 0.014 90)",
-          "oklch(72% 0.012 90)",
-          "oklch(84% 0.008 90)",
-          "oklch(95% 0.004 90)"
+          "oklch(15% 0.000 90)",
+          "oklch(25% 0.000 90)",
+          "oklch(35% 0.000 90)",
+          "oklch(48% 0.000 90)",
+          "oklch(60% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
         ]
       },
-      "stone-label": {
-        "role": "neutral",
-        "displayName": "Stone Label",
-        "canonical": "#b0aca1",
+      "pressed-black": {
+        "role": "primary",
+        "displayName": "Pressed Black",
+        "canonical": "#2e2e2e",
         "tonalRamp": [
-          "oklch(15% 0.008 90)",
-          "oklch(25% 0.012 90)",
-          "oklch(35% 0.014 90)",
-          "oklch(48% 0.016 90)",
-          "oklch(60% 0.016 90)",
-          "oklch(72% 0.014 90)",
-          "oklch(84% 0.010 90)",
-          "oklch(95% 0.005 90)"
+          "oklch(15% 0.000 90)",
+          "oklch(25% 0.000 90)",
+          "oklch(35% 0.000 90)",
+          "oklch(48% 0.000 90)",
+          "oklch(60% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
         ]
       },
-      "seam": {
-        "role": "neutral",
-        "displayName": "Seam",
-        "canonical": "#45433e",
+      "brass": {
+        "role": "secondary",
+        "displayName": "Brass",
+        "canonical": "#c7a45c",
         "tonalRamp": [
-          "oklch(15% 0.004 90)",
-          "oklch(25% 0.007 90)",
-          "oklch(35% 0.008 90)",
-          "oklch(48% 0.009 90)",
-          "oklch(60% 0.009 90)",
-          "oklch(72% 0.008 90)",
-          "oklch(84% 0.005 90)",
-          "oklch(95% 0.003 90)"
+          "oklch(15% 0.050 84)",
+          "oklch(25% 0.080 84)",
+          "oklch(35% 0.100 84)",
+          "oklch(48% 0.100 84)",
+          "oklch(60% 0.100 84)",
+          "oklch(72% 0.090 84)",
+          "oklch(84% 0.060 84)",
+          "oklch(95% 0.030 84)"
         ]
       },
-      "seam-strong": {
+      "brass-pale": {
+        "role": "secondary",
+        "displayName": "Pale Brass",
+        "canonical": "#e9cf91",
+        "tonalRamp": [
+          "oklch(15% 0.042 88)",
+          "oklch(25% 0.068 88)",
+          "oklch(35% 0.085 88)",
+          "oklch(48% 0.085 88)",
+          "oklch(60% 0.085 88)",
+          "oklch(72% 0.076 88)",
+          "oklch(84% 0.051 88)",
+          "oklch(95% 0.025 88)"
+        ]
+      },
+      "brass-deep": {
+        "role": "secondary",
+        "displayName": "Deep Brass",
+        "canonical": "#9a7a36",
+        "tonalRamp": [
+          "oklch(15% 0.047 84)",
+          "oklch(25% 0.076 84)",
+          "oklch(35% 0.095 84)",
+          "oklch(48% 0.095 84)",
+          "oklch(60% 0.095 84)",
+          "oklch(72% 0.085 84)",
+          "oklch(84% 0.057 84)",
+          "oklch(95% 0.028 84)"
+        ]
+      },
+      "nameplate-light": {
+        "role": "secondary",
+        "displayName": "Nameplate Light",
+        "canonical": "#d8b970",
+        "tonalRamp": [
+          "oklch(15% 0.049 87)",
+          "oklch(25% 0.079 87)",
+          "oklch(35% 0.099 87)",
+          "oklch(48% 0.099 87)",
+          "oklch(60% 0.099 87)",
+          "oklch(72% 0.089 87)",
+          "oklch(84% 0.059 87)",
+          "oklch(95% 0.030 87)"
+        ]
+      },
+      "nameplate-shade": {
+        "role": "secondary",
+        "displayName": "Nameplate Shade",
+        "canonical": "#b08d4a",
+        "tonalRamp": [
+          "oklch(15% 0.048 82)",
+          "oklch(25% 0.076 82)",
+          "oklch(35% 0.095 82)",
+          "oklch(48% 0.095 82)",
+          "oklch(60% 0.095 82)",
+          "oklch(72% 0.086 82)",
+          "oklch(84% 0.057 82)",
+          "oklch(95% 0.029 82)"
+        ]
+      },
+      "nameplate-ink": {
+        "role": "secondary",
+        "displayName": "Nameplate Ink",
+        "canonical": "#231b08",
+        "tonalRamp": [
+          "oklch(15% 0.017 87)",
+          "oklch(25% 0.027 87)",
+          "oklch(35% 0.034 87)",
+          "oklch(48% 0.034 87)",
+          "oklch(60% 0.034 87)",
+          "oklch(72% 0.031 87)",
+          "oklch(84% 0.020 87)",
+          "oklch(95% 0.010 87)"
+        ]
+      },
+      "bronze-ink": {
+        "role": "tertiary",
+        "displayName": "Bronze Ink",
+        "canonical": "#4f3505",
+        "tonalRamp": [
+          "oklch(15% 0.035 77)",
+          "oklch(25% 0.056 77)",
+          "oklch(35% 0.070 77)",
+          "oklch(48% 0.070 77)",
+          "oklch(60% 0.070 77)",
+          "oklch(72% 0.063 77)",
+          "oklch(84% 0.042 77)",
+          "oklch(95% 0.021 77)"
+        ]
+      },
+      "bronze-ink-deep": {
+        "role": "tertiary",
+        "displayName": "Deep Bronze Ink",
+        "canonical": "#2f1f02",
+        "tonalRamp": [
+          "oklch(15% 0.025 79)",
+          "oklch(25% 0.040 79)",
+          "oklch(35% 0.050 79)",
+          "oklch(48% 0.050 79)",
+          "oklch(60% 0.050 79)",
+          "oklch(72% 0.045 79)",
+          "oklch(84% 0.030 79)",
+          "oklch(95% 0.015 79)"
+        ]
+      },
+      "brass-wash": {
+        "role": "tertiary",
+        "displayName": "Brass Wash",
+        "canonical": "#efe6cf",
+        "tonalRamp": [
+          "oklch(15% 0.016 89)",
+          "oklch(25% 0.026 89)",
+          "oklch(35% 0.032 89)",
+          "oklch(48% 0.032 89)",
+          "oklch(60% 0.032 89)",
+          "oklch(72% 0.029 89)",
+          "oklch(84% 0.019 89)",
+          "oklch(95% 0.010 89)"
+        ]
+      },
+      "brass-wash-mid": {
+        "role": "tertiary",
+        "displayName": "Brass Wash Mid",
+        "canonical": "#e6d9b6",
+        "tonalRamp": [
+          "oklch(15% 0.024 90)",
+          "oklch(25% 0.039 90)",
+          "oklch(35% 0.048 90)",
+          "oklch(48% 0.048 90)",
+          "oklch(60% 0.048 90)",
+          "oklch(72% 0.044 90)",
+          "oklch(84% 0.029 90)",
+          "oklch(95% 0.015 90)"
+        ]
+      },
+      "brass-wash-edge": {
+        "role": "tertiary",
+        "displayName": "Brass Wash Edge",
+        "canonical": "#cdb97e",
+        "tonalRamp": [
+          "oklch(15% 0.040 91)",
+          "oklch(25% 0.064 91)",
+          "oklch(35% 0.080 91)",
+          "oklch(48% 0.080 91)",
+          "oklch(60% 0.080 91)",
+          "oklch(72% 0.072 91)",
+          "oklch(84% 0.048 91)",
+          "oklch(95% 0.024 91)"
+        ]
+      },
+      "ink": {
         "role": "neutral",
-        "displayName": "Seam Strong",
-        "canonical": "#6a675f",
+        "displayName": "Ink",
+        "canonical": "#17181a",
+        "tonalRamp": [
+          "oklch(15% 0.002 264)",
+          "oklch(25% 0.003 264)",
+          "oklch(35% 0.004 264)",
+          "oklch(48% 0.004 264)",
+          "oklch(60% 0.004 264)",
+          "oklch(72% 0.004 264)",
+          "oklch(84% 0.003 264)",
+          "oklch(95% 0.001 264)"
+        ]
+      },
+      "ink-body": {
+        "role": "neutral",
+        "displayName": "Body Ink",
+        "canonical": "#2f3134",
+        "tonalRamp": [
+          "oklch(15% 0.003 258)",
+          "oklch(25% 0.005 258)",
+          "oklch(35% 0.006 258)",
+          "oklch(48% 0.006 258)",
+          "oklch(60% 0.006 258)",
+          "oklch(72% 0.005 258)",
+          "oklch(84% 0.004 258)",
+          "oklch(95% 0.002 258)"
+        ]
+      },
+      "ink-quiet": {
+        "role": "neutral",
+        "displayName": "Quiet Ink",
+        "canonical": "#34363a",
+        "tonalRamp": [
+          "oklch(15% 0.004 264)",
+          "oklch(25% 0.006 264)",
+          "oklch(35% 0.008 264)",
+          "oklch(48% 0.008 264)",
+          "oklch(60% 0.008 264)",
+          "oklch(72% 0.007 264)",
+          "oklch(84% 0.005 264)",
+          "oklch(95% 0.002 264)"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Faint Ink",
+        "canonical": "#3c3e42",
+        "tonalRamp": [
+          "oklch(15% 0.004 264)",
+          "oklch(25% 0.006 264)",
+          "oklch(35% 0.007 264)",
+          "oklch(48% 0.007 264)",
+          "oklch(60% 0.007 264)",
+          "oklch(72% 0.007 264)",
+          "oklch(84% 0.004 264)",
+          "oklch(95% 0.002 264)"
+        ]
+      },
+      "edge-grey": {
+        "role": "neutral",
+        "displayName": "Edge Grey",
+        "canonical": "#8a8c8e",
+        "tonalRamp": [
+          "oklch(15% 0.002 248)",
+          "oklch(25% 0.003 248)",
+          "oklch(35% 0.004 248)",
+          "oklch(48% 0.004 248)",
+          "oklch(60% 0.004 248)",
+          "oklch(72% 0.003 248)",
+          "oklch(84% 0.002 248)",
+          "oklch(95% 0.001 248)"
+        ]
+      },
+      "rule-grey": {
+        "role": "neutral",
+        "displayName": "Rule Grey",
+        "canonical": "#d2d0c8",
+        "tonalRamp": [
+          "oklch(15% 0.006 95)",
+          "oklch(25% 0.009 95)",
+          "oklch(35% 0.011 95)",
+          "oklch(48% 0.011 95)",
+          "oklch(60% 0.011 95)",
+          "oklch(72% 0.010 95)",
+          "oklch(84% 0.007 95)",
+          "oklch(95% 0.003 95)"
+        ]
+      },
+      "hover-grey": {
+        "role": "neutral",
+        "displayName": "Hover Grey",
+        "canonical": "#e2e0d9",
+        "tonalRamp": [
+          "oklch(15% 0.005 94)",
+          "oklch(25% 0.008 94)",
+          "oklch(35% 0.010 94)",
+          "oklch(48% 0.010 94)",
+          "oklch(60% 0.010 94)",
+          "oklch(72% 0.009 94)",
+          "oklch(84% 0.006 94)",
+          "oklch(95% 0.003 94)"
+        ]
+      },
+      "tint-grey": {
+        "role": "neutral",
+        "displayName": "Tint Grey",
+        "canonical": "#ebe9e3",
+        "tonalRamp": [
+          "oklch(15% 0.004 91)",
+          "oklch(25% 0.007 91)",
+          "oklch(35% 0.008 91)",
+          "oklch(48% 0.008 91)",
+          "oklch(60% 0.008 91)",
+          "oklch(72% 0.007 91)",
+          "oklch(84% 0.005 91)",
+          "oklch(95% 0.002 91)"
+        ]
+      },
+      "plinth-lettering": {
+        "role": "neutral",
+        "displayName": "Plinth Lettering",
+        "canonical": "#f4f3ef",
+        "tonalRamp": [
+          "oklch(15% 0.003 95)",
+          "oklch(25% 0.004 95)",
+          "oklch(35% 0.005 95)",
+          "oklch(48% 0.005 95)",
+          "oklch(60% 0.005 95)",
+          "oklch(72% 0.005 95)",
+          "oklch(84% 0.003 95)",
+          "oklch(95% 0.002 95)"
+        ]
+      },
+      "plinth-lettering-quiet": {
+        "role": "neutral",
+        "displayName": "Quiet Plinth Lettering",
+        "canonical": "#c9c6be",
         "tonalRamp": [
           "oklch(15% 0.006 90)",
-          "oklch(25% 0.010 90)",
+          "oklch(25% 0.009 90)",
           "oklch(35% 0.012 90)",
-          "oklch(48% 0.013 90)",
-          "oklch(60% 0.013 90)",
-          "oklch(72% 0.011 90)",
-          "oklch(84% 0.008 90)",
-          "oklch(95% 0.004 90)"
+          "oklch(48% 0.012 90)",
+          "oklch(60% 0.012 90)",
+          "oklch(72% 0.010 90)",
+          "oklch(84% 0.007 90)",
+          "oklch(95% 0.003 90)"
         ]
       },
-      "cobalt": {
-        "role": "primary",
-        "displayName": "Cobalt",
-        "canonical": "#3b63e0",
+      "warning-wash": {
+        "role": "status",
+        "displayName": "Warning Wash",
+        "canonical": "#f3d7b0",
         "tonalRamp": [
-          "oklch(15% 0.095 265)",
-          "oklch(25% 0.143 265)",
-          "oklch(35% 0.171 265)",
-          "oklch(48% 0.190 265)",
-          "oklch(60% 0.190 265)",
-          "oklch(72% 0.162 265)",
-          "oklch(84% 0.114 265)",
-          "oklch(95% 0.057 265)"
+          "oklch(15% 0.030 76)",
+          "oklch(25% 0.048 76)",
+          "oklch(35% 0.060 76)",
+          "oklch(48% 0.060 76)",
+          "oklch(60% 0.060 76)",
+          "oklch(72% 0.054 76)",
+          "oklch(84% 0.036 76)",
+          "oklch(95% 0.018 76)"
         ]
       },
-      "cobalt-deep": {
-        "role": "primary",
-        "displayName": "Cobalt Deep",
-        "canonical": "#2f55cf",
+      "warning-ink": {
+        "role": "status",
+        "displayName": "Warning Ink",
+        "canonical": "#553005",
         "tonalRamp": [
-          "oklch(15% 0.095 265)",
-          "oklch(25% 0.143 265)",
-          "oklch(35% 0.171 265)",
-          "oklch(48% 0.190 265)",
-          "oklch(60% 0.190 265)",
-          "oklch(72% 0.162 265)",
-          "oklch(84% 0.114 265)",
-          "oklch(95% 0.057 265)"
+          "oklch(15% 0.038 63)",
+          "oklch(25% 0.060 63)",
+          "oklch(35% 0.075 63)",
+          "oklch(48% 0.075 63)",
+          "oklch(60% 0.075 63)",
+          "oklch(72% 0.068 63)",
+          "oklch(84% 0.045 63)",
+          "oklch(95% 0.023 63)"
         ]
       },
-      "pale-cobalt": {
-        "role": "primary",
-        "displayName": "Pale Cobalt",
-        "canonical": "#a9bffb",
+      "warning-mark": {
+        "role": "status",
+        "displayName": "Warning Mark",
+        "canonical": "#9a5a0c",
         "tonalRamp": [
-          "oklch(15% 0.045 268)",
-          "oklch(25% 0.068 268)",
-          "oklch(35% 0.081 268)",
-          "oklch(48% 0.090 268)",
-          "oklch(60% 0.090 268)",
-          "oklch(72% 0.076 268)",
-          "oklch(84% 0.054 268)",
-          "oklch(95% 0.027 268)"
+          "oklch(15% 0.058 63)",
+          "oklch(25% 0.093 63)",
+          "oklch(35% 0.117 63)",
+          "oklch(48% 0.117 63)",
+          "oklch(60% 0.117 63)",
+          "oklch(72% 0.105 63)",
+          "oklch(84% 0.070 63)",
+          "oklch(95% 0.035 63)"
         ]
       },
-      "pale-cobalt-bright": {
-        "role": "primary",
-        "displayName": "Pale Cobalt Bright",
-        "canonical": "#c9d7ff",
+      "danger": {
+        "role": "status",
+        "displayName": "Danger",
+        "canonical": "#a31616",
         "tonalRamp": [
-          "oklch(15% 0.030 270)",
-          "oklch(25% 0.045 270)",
-          "oklch(35% 0.054 270)",
-          "oklch(48% 0.060 270)",
-          "oklch(60% 0.060 270)",
-          "oklch(72% 0.051 270)",
-          "oklch(84% 0.036 270)",
-          "oklch(95% 0.018 270)"
+          "oklch(15% 0.080 28)",
+          "oklch(25% 0.128 28)",
+          "oklch(35% 0.160 28)",
+          "oklch(48% 0.160 28)",
+          "oklch(60% 0.160 28)",
+          "oklch(72% 0.144 28)",
+          "oklch(84% 0.096 28)",
+          "oklch(95% 0.048 28)"
         ]
       },
-      "cobalt-wash": {
-        "role": "primary",
-        "displayName": "Cobalt Wash",
-        "canonical": "#2b3346",
+      "danger-ink": {
+        "role": "status",
+        "displayName": "Danger Ink",
+        "canonical": "#7a0f0f",
         "tonalRamp": [
-          "oklch(15% 0.020 265)",
-          "oklch(25% 0.030 265)",
-          "oklch(35% 0.036 265)",
-          "oklch(48% 0.040 265)",
-          "oklch(60% 0.040 265)",
-          "oklch(72% 0.034 265)",
-          "oklch(84% 0.024 265)",
-          "oklch(95% 0.012 265)"
+          "oklch(15% 0.070 27)",
+          "oklch(25% 0.112 27)",
+          "oklch(35% 0.140 27)",
+          "oklch(48% 0.140 27)",
+          "oklch(60% 0.140 27)",
+          "oklch(72% 0.126 27)",
+          "oklch(84% 0.084 27)",
+          "oklch(95% 0.042 27)"
         ]
       },
-      "warning-amber": {
-        "role": "tertiary",
-        "displayName": "Warning Amber",
-        "canonical": "#e8b65a",
+      "danger-wash": {
+        "role": "status",
+        "displayName": "Danger Wash",
+        "canonical": "#f6e3e0",
         "tonalRamp": [
-          "oklch(15% 0.060 80)",
-          "oklch(25% 0.090 80)",
-          "oklch(35% 0.108 80)",
-          "oklch(48% 0.120 80)",
-          "oklch(60% 0.120 80)",
-          "oklch(72% 0.102 80)",
-          "oklch(84% 0.072 80)",
-          "oklch(95% 0.036 80)"
-        ]
-      },
-      "danger-coral": {
-        "role": "tertiary",
-        "displayName": "Danger Coral",
-        "canonical": "#f08a80",
-        "tonalRamp": [
-          "oklch(15% 0.065 25)",
-          "oklch(25% 0.098 25)",
-          "oklch(35% 0.117 25)",
-          "oklch(48% 0.130 25)",
-          "oklch(60% 0.130 25)",
-          "oklch(72% 0.111 25)",
-          "oklch(84% 0.078 25)",
-          "oklch(95% 0.039 25)"
+          "oklch(15% 0.011 28)",
+          "oklch(25% 0.017 28)",
+          "oklch(35% 0.021 28)",
+          "oklch(48% 0.021 28)",
+          "oklch(60% 0.021 28)",
+          "oklch(72% 0.019 28)",
+          "oklch(84% 0.013 28)",
+          "oklch(95% 0.006 28)"
         ]
       },
       "done-green": {
-        "role": "tertiary",
+        "role": "status",
         "displayName": "Done Green",
-        "canonical": "#6cc795",
+        "canonical": "#175a31",
         "tonalRamp": [
-          "oklch(15% 0.060 155)",
-          "oklch(25% 0.090 155)",
-          "oklch(35% 0.108 155)",
-          "oklch(48% 0.120 155)",
-          "oklch(60% 0.120 155)",
-          "oklch(72% 0.102 155)",
-          "oklch(84% 0.072 155)",
-          "oklch(95% 0.036 155)"
+          "oklch(15% 0.047 152)",
+          "oklch(25% 0.076 152)",
+          "oklch(35% 0.095 152)",
+          "oklch(48% 0.095 152)",
+          "oklch(60% 0.095 152)",
+          "oklch(72% 0.085 152)",
+          "oklch(84% 0.057 152)",
+          "oklch(95% 0.028 152)"
+        ]
+      },
+      "done-wash": {
+        "role": "status",
+        "displayName": "Done Wash",
+        "canonical": "#dfeee3",
+        "tonalRamp": [
+          "oklch(15% 0.011 154)",
+          "oklch(25% 0.017 154)",
+          "oklch(35% 0.022 154)",
+          "oklch(48% 0.022 154)",
+          "oklch(60% 0.022 154)",
+          "oklch(72% 0.019 154)",
+          "oklch(84% 0.013 154)",
+          "oklch(95% 0.006 154)"
         ]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The page title and large stat figures."
+        "purpose": "The step in hand: the next step on the bench and the current step at the workbench."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Section headings and empty-state titles."
+        "purpose": "A guide's title on its own page; the name of a screen."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Dialog titles and card headings."
+        "purpose": "Panel headings and step titles inside panels."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Rows, buttons, inputs, descriptions."
+        "purpose": "Instructions and descriptions."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Field labels, captions, chips, metadata."
+        "purpose": "Captions, counts, badges and small buttons."
       },
-      "mono": {
-        "displayName": "Mono",
-        "purpose": "Hex codes and counts, always with tabular figures."
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Step numbers, video times, hex codes and counts, in tabular numerals."
+      },
+      "plate": {
+        "displayName": "Plate",
+        "purpose": "Engraved capitals for model names on black, the app name and the names of places."
       }
     },
     "shadows": [
       {
-        "name": "small",
-        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
-        "purpose": "The selected segment in a segmented control."
+        "name": "cast-shelf",
+        "value": "0 8px 16px rgb(0 0 0 / 0.16)",
+        "purpose": "A guide card on the shelf. The Recently opened card uses the same offset at 0.14."
       },
       {
-        "name": "large",
-        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
-        "purpose": "Dialogs and toasts."
+        "name": "cast-bench-card",
+        "value": "0 10px 18px rgb(0 0 0 / 0.16)",
+        "purpose": "The entry card holding the next step."
       },
       {
-        "name": "extra-large",
-        "value": "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)",
-        "purpose": "The full-height guide editor sheet."
+        "name": "cast-bench-plinth",
+        "value": "0 12px 22px rgb(0 0 0 / 0.2)",
+        "purpose": "The large plinth on the bench."
       },
       {
-        "name": "raised-material",
+        "name": "lid-ring",
+        "value": "0 0 0 1px rgb(0 0 0 / 0.22)",
+        "purpose": "The hairline outside a paint dab's white rim."
+      },
+      {
+        "name": "dock",
         "value": "inset 0 1px 0 rgb(255 255 255 / 0.07), 0 12px 32px rgb(0 0 0 / 0.28)",
-        "purpose": "The floating dock, with its bright top edge."
+        "purpose": "The floating make-guides bar (material-raised)."
+      },
+      {
+        "name": "overlay",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Menus, dialogs and toasts (Tailwind shadow-lg). Side sheets use shadow-xl; the selected segment uses shadow-sm."
       }
     ],
     "motion": [
       {
         "name": "ease-out",
         "value": "cubic-bezier(0.23, 1, 0.32, 1)",
-        "purpose": "Entrances, exits, and the press scale."
-      },
-      {
-        "name": "ease-drawer",
-        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
-        "purpose": "Drawer movement."
+        "purpose": "Entrances, exits and the press return (160ms)."
       },
       {
         "name": "spring-settle",
-        "value": "600ms, CSS linear() sampled spring (damping 1, response 0.38s)",
-        "purpose": "Default arrival for dialogs, sheets, toasts, dock; no overshoot."
+        "value": "linear() sampled spring, damping 1, response 0.38s; see --spring-settle in src/index.css",
+        "purpose": "Dialogs, sheets, toasts and the dock arriving, without overshoot."
       },
       {
-        "name": "spring-thrown",
-        "value": "700ms, CSS linear() sampled spring (damping 0.8, response 0.32s)",
-        "purpose": "Only for motion that follows a gesture's momentum; slight overshoot."
+        "name": "spring-settle-time",
+        "value": "600ms",
+        "purpose": "The duration that must accompany spring-settle."
+      },
+      {
+        "name": "colour-change",
+        "value": "150ms ease",
+        "purpose": "Colour, background, border and opacity changes on pressable things."
       },
       {
         "name": "press",
-        "value": "scale 0.97; 60ms down, 160ms back",
-        "purpose": "Every pressable control."
+        "value": "scale 0.97, 60ms in, 160ms out",
+        "purpose": "Everything pressable sinks slightly under the finger."
+      },
+      {
+        "name": "fade",
+        "value": "250ms ease-out in, 200ms out",
+        "purpose": "Scrims and things that come and go (fade-in-out)."
       },
       {
         "name": "exit",
-        "value": "200ms ease-out (dock 150ms)",
+        "value": "200ms ease-out; 150ms for the dock",
         "purpose": "Leaving is quicker than arriving and never overshoots."
       },
       {
-        "name": "colour",
-        "value": "150ms ease",
-        "purpose": "Colour, background, border and opacity changes."
+        "name": "stage-pulse",
+        "value": "opacity 0.6 to 0.25, 2s ease-in-out, infinite",
+        "purpose": "The processing stage under way."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "no scale or transform; sheets fade over 200ms",
+        "purpose": "Under prefers-reduced-motion nothing moves or changes size; fades and colour changes stay."
       }
     ],
     "breakpoints": [
@@ -336,12 +645,12 @@
         "value": "640px"
       },
       {
-        "name": "md",
-        "value": "768px"
-      },
-      {
         "name": "lg",
         "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
       }
     ]
   },
@@ -350,140 +659,155 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one main action in a view.",
-      "html": "<button class=\"ds-btn-primary\">Make guides</button>",
-      "css": ".ds-btn-primary{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,scale 160ms cubic-bezier(0.23,1,0.32,1);cursor:pointer;font-weight:600;color:#fff;background:#3b63e0;border:none;border-radius:6px;padding:8px 16px;white-space:nowrap;} .ds-btn-primary:hover{background:#2f55cf;} .ds-btn-primary:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-btn-primary:active{scale:0.97;}"
+      "description": "The one filled action in a view: a black block with brass lettering.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"6 3 20 12 6 21 6 3\"/></svg>Continue at step 3</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-family: 'Public Sans', ui-sans-serif, system-ui, sans-serif; font-size: 14px; border-radius: 6px; white-space: nowrap; cursor: pointer; transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, scale 160ms cubic-bezier(0.23, 1, 0.32, 1); padding: 0 20px; font-weight: 600; color: #e9cf91; background: #141414; border: none; } .ds-btn-primary:hover { background: #2e2e2e; } .ds-btn-primary:focus-visible { outline: 2px solid #4f3505; outline-offset: 2px; } .ds-btn-primary:active { scale: 0.97; } .ds-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Alternative and cancel actions.",
-      "html": "<button class=\"ds-btn-secondary\">Add by hand</button>",
-      "css": ".ds-btn-secondary{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,scale 160ms cubic-bezier(0.23,1,0.32,1);cursor:pointer;font-weight:500;color:#e8e5dd;background:#2b2a27;border:1px solid #6a675f;border-radius:6px;padding:8px 16px;white-space:nowrap;} .ds-btn-secondary:hover{background:#33322e;} .ds-btn-secondary:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-btn-secondary:active{scale:0.97;}"
+      "description": "An ordinary action on a card or the backdrop.",
+      "html": "<button class=\"ds-btn-secondary\">Stop tracking</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-family: 'Public Sans', ui-sans-serif, system-ui, sans-serif; font-size: 14px; border-radius: 6px; white-space: nowrap; cursor: pointer; transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, scale 160ms cubic-bezier(0.23, 1, 0.32, 1); padding: 0 16px; font-weight: 500; color: #232527; background: #f4f3ef; border: 1px solid #8a8c8e; } .ds-btn-secondary:hover { background: #ebe9e3; } .ds-btn-secondary:focus-visible { outline: 2px solid #4f3505; outline-offset: 2px; } .ds-btn-secondary:active { scale: 0.97; }"
     },
     {
-      "name": "Quiet Icon Button",
+      "name": "Quiet Button",
       "kind": "button",
       "refersTo": "button-quiet",
-      "description": "A 44px square button holding one icon.",
-      "html": "<button class=\"ds-btn-icon\" aria-label=\"Close\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M18 6 6 18M6 6l12 12\"/></svg></button>",
-      "css": ".ds-btn-icon{transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,scale 160ms cubic-bezier(0.23,1,0.32,1);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;color:#c9c5bb;background:transparent;border:none;border-radius:8px;} .ds-btn-icon:hover{color:#f4f2ed;background:#393733;} .ds-btn-icon:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-btn-icon:active{scale:0.97;}"
+      "description": "A low-emphasis action with no fill until hovered.",
+      "html": "<button class=\"ds-btn-quiet\">Clear filters</button>",
+      "css": ".ds-btn-quiet { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-family: 'Public Sans', ui-sans-serif, system-ui, sans-serif; font-size: 14px; border-radius: 6px; white-space: nowrap; cursor: pointer; transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, scale 160ms cubic-bezier(0.23, 1, 0.32, 1); padding: 0 12px; font-weight: 500; color: #34363a; background: transparent; border: none; } .ds-btn-quiet:hover { color: #17181a; background: #e2e0d9; } .ds-btn-quiet:focus-visible { outline: 2px solid #4f3505; outline-offset: 2px; } .ds-btn-quiet:active { scale: 0.97; }"
     },
     {
-      "name": "Text Input",
+      "name": "Text Field",
       "kind": "input",
-      "refersTo": "input-text",
-      "description": "Labelled field for search and filters.",
-      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Paint</span><input class=\"ds-input\" placeholder=\"Search paints\"></label>",
-      "css": ".ds-field{display:block;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;} .ds-field-label{display:block;font-size:12px;line-height:16px;font-weight:500;color:#c9c5bb;margin-bottom:4px;} .ds-input{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;width:100%;box-sizing:border-box;padding:8px 12px;color:#f4f2ed;background:#2b2a27;border:1px solid #6a675f;border-radius:6px;outline:none;} .ds-input::placeholder{color:#a09c91;} .ds-input:focus{border-color:#a9bffb;box-shadow:0 0 0 2px rgb(169 191 251 / 0.2);}"
+      "refersTo": "input",
+      "description": "Search and form fields on a card or the backdrop.",
+      "html": "<input class=\"ds-field\" type=\"search\" placeholder=\"Search title, model, faction, paint, instructor\" />",
+      "css": ".ds-field { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; font-family: 'Public Sans', ui-sans-serif, system-ui, sans-serif; font-size: 14px; color: #17181a; background: #f4f3ef; border: 1px solid #8a8c8e; border-radius: 6px; } .ds-field::placeholder { color: #3c3e42; } .ds-field:focus { outline: none; border-color: #4f3505; box-shadow: 0 0 0 2px rgb(79 53 5 / 0.2); }"
     },
     {
-      "name": "Navigation Item",
-      "kind": "nav",
-      "refersTo": "nav-item",
-      "description": "Sidebar row with icon, label and mono count; second item shown active.",
-      "html": "<nav class=\"ds-nav\"><button class=\"ds-nav-item\"><span>Drive Videos</span><span class=\"ds-nav-count\">12</span></button><button class=\"ds-nav-item ds-nav-item-active\" aria-current=\"page\"><span>Guide Library</span><span class=\"ds-nav-count\">48</span></button></nav>",
-      "css": ".ds-nav{display:grid;gap:4px;width:232px;padding:12px;background:#2b2a27;} .ds-nav-item{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px 12px;font-weight:500;color:#c9c5bb;background:transparent;border:none;border-radius:6px;cursor:pointer;transition:color 150ms ease,background-color 150ms ease;} .ds-nav-item:hover{color:#f4f2ed;background:rgb(57 55 51 / 0.8);} .ds-nav-item:active{background:rgb(69 67 62 / 0.6);} .ds-nav-item:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-nav-item-active,.ds-nav-item-active:hover{color:#a9bffb;background:rgb(169 191 251 / 0.1);} .ds-nav-count{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums;opacity:0.75;}"
-    },
-    {
-      "name": "Review Chip",
+      "name": "Filter Chip",
       "kind": "chip",
       "refersTo": "chip-filter",
-      "description": "Pill filter toggle; amber when guides need review.",
-      "html": "<button class=\"ds-chip\" aria-pressed=\"false\">3 to review</button>",
-      "css": ".ds-chip{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:500;transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,scale 160ms cubic-bezier(0.23,1,0.32,1);cursor:pointer;padding:4px 10px;color:#f3d9a4;background:#2b2a27;border:1px solid #7d673a;border-radius:9999px;} .ds-chip:hover{background:#3a3020;} .ds-chip[aria-pressed=\"true\"]{background:#4a3d26;color:#f7e4bf;} .ds-chip:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-chip:active{scale:0.97;}"
+      "description": "A quick filter above the shelf; brass wash when selected.",
+      "html": "<span class=\"ds-chips\"><button class=\"ds-chip\">3 in progress</button><button class=\"ds-chip ds-chip-on\" aria-pressed=\"true\">22 to review</button><span class=\"ds-badge\">Needs review</span></span>",
+      "css": ".ds-chips { display: inline-flex; align-items: center; gap: 12px; font-family: 'Public Sans', ui-sans-serif, system-ui, sans-serif; } .ds-chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; font: inherit; font-size: 12px; font-weight: 500; color: #4f3505; background: #f4f3ef; border: 1px solid #cdb97e; border-radius: 9999px; cursor: pointer; transition: background-color 150ms ease, scale 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-chip:hover { background: #efe6cf; } .ds-chip:focus-visible { outline: 2px solid #4f3505; outline-offset: 2px; } .ds-chip:active { scale: 0.97; } .ds-chip-on, .ds-chip-on:hover { color: #2f1f02; background: #e6d9b6; } .ds-badge { padding: 2px 6px; font-size: 12px; font-weight: 500; color: #553005; background: #f3d7b0; border-radius: 4px; }"
     },
     {
-      "name": "Stat Panel",
+      "name": "Plinth Card",
       "kind": "card",
-      "refersTo": "panel",
-      "description": "One panel split into cells by one-pixel seams.",
-      "html": "<div class=\"ds-stats\"><div class=\"ds-stat\"><p class=\"ds-stat-label\">Saved Guides</p><p class=\"ds-stat-value\">48</p></div><div class=\"ds-stat\"><p class=\"ds-stat-label\">Unique Paint Colours</p><p class=\"ds-stat-value\">212</p></div></div>",
-      "css": ".ds-stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#45433e;border:1px solid #45433e;border-radius:8px;overflow:hidden;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;} .ds-stat{background:#2b2a27;padding:16px 20px;} .ds-stat-label{margin:0;font-size:12px;line-height:16px;color:#b0aca1;} .ds-stat-value{margin:4px 0 0;font-size:24px;line-height:32px;font-weight:700;color:#f4f2ed;font-variant-numeric:tabular-nums;}"
+      "refersTo": "plinth",
+      "description": "A guide on the shelf: photo above, black block below with the model name in brass capitals and its paints as pot lids.",
+      "html": "<article class=\"ds-plinth\"><div class=\"ds-plinth-photo\"><span style=\"background-color:#02134E\"></span><span style=\"background-color:#63C7B7\"></span><span style=\"background-color:#493435\"></span><span style=\"background-color:#DBD1B2\"></span><span style=\"background-color:#9E915C\"></span><span style=\"background-color:#FDB825\"></span><span style=\"background-color:#9A1115\"></span><span style=\"background-color:#4A1F5E\"></span></div><div class=\"ds-plinth-block\"><span class=\"ds-plinth-name\">Death Company Marine</span><span class=\"ds-plinth-line\">Blood Angels</span><span class=\"ds-plinth-sub\">How to paint Death Company</span><span class=\"ds-plinth-pots\"><span class=\"ds-plinth-dab\" style=\"background-color:#02134E\"></span><span class=\"ds-plinth-dab\" style=\"background-color:#63C7B7\"></span><span class=\"ds-plinth-dab\" style=\"background-color:#493435\"></span><span class=\"ds-plinth-dab\" style=\"background-color:#DBD1B2\"></span><span class=\"ds-plinth-dab\" style=\"background-color:#9E915C\"></span><span class=\"ds-plinth-dab\" style=\"background-color:#FDB825\"></span><span class=\"ds-plinth-dab\" style=\"background-color:#9A1115\"></span><span class=\"ds-plinth-dab\" style=\"background-color:#4A1F5E\"></span></span><span class=\"ds-plinth-meta\">13 paints · 9 steps</span></div></article>",
+      "css": ".ds-plinth { display: flex; flex-direction: column; width: 240px; box-shadow: 0 8px 16px rgb(0 0 0 / 0.16); font-family: 'Public Sans', ui-sans-serif, system-ui, sans-serif; } .ds-plinth-photo { display: flex; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 4px 4px 0 0; background: #e2e0d9; } .ds-plinth-photo span { flex: 1; height: 100%; } .ds-plinth-block { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 10px; background: #141414; border-radius: 0 0 4px 4px; } .ds-plinth-name { font-family: 'Julius Sans One', 'Public Sans', ui-sans-serif, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; line-height: 1.375; color: #e9cf91; } .ds-plinth-line { font-size: 12px; color: #dcd9d1; } .ds-plinth-sub { font-size: 12px; color: #c9c6be; } .ds-plinth-pots { display: flex; gap: 4px; padding-top: 6px; } .ds-plinth-dab { display: block; flex-shrink: 0; border-radius: 9999px; border: 2px solid #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.22); width: 16px; height: 16px; } .ds-plinth-meta { font-size: 12px; color: #b3b0a8; font-variant-numeric: tabular-nums; } .ds-plinth:hover { cursor: pointer; } .ds-plinth:focus-visible { outline: 2px solid #141414; outline-offset: 2px; }"
     },
     {
-      "name": "Paint Swatch Row",
+      "name": "Bench Nameplate",
       "kind": "custom",
-      "refersTo": "swatch",
-      "description": "Signature: the paint's own colour, its name, and its hex code in mono.",
-      "html": "<div class=\"ds-paint\"><span class=\"ds-swatch\" style=\"background:#1E3F7F\"></span><div class=\"ds-paint-text\"><div class=\"ds-paint-head\"><span class=\"ds-paint-name\">Macragge Blue</span><span class=\"ds-paint-hex\">#1E3F7F</span></div><p class=\"ds-paint-meta\">Citadel · Base</p></div></div>",
-      "css": ".ds-paint{display:flex;align-items:flex-start;gap:12px;padding:14px 20px;background:#2b2a27;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;} .ds-paint:hover{background:rgb(51 50 46 / 0.7);} .ds-swatch{width:20px;height:20px;margin-top:2px;border:1px solid #6a675f;border-radius:4px;flex-shrink:0;box-sizing:border-box;} .ds-paint-text{flex:1;min-width:0;} .ds-paint-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;} .ds-paint-name{font-size:14px;line-height:20px;font-weight:600;color:#f4f2ed;} .ds-paint-hex{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:#a09c91;} .ds-paint-meta{margin:2px 0 0;font-size:12px;line-height:16px;color:#b0aca1;}"
+      "refersTo": "nameplate",
+      "description": "The engraved brass plate on the large bench plinth, with the guide's paints beneath.",
+      "html": "<div class=\"ds-bench\"><div class=\"ds-nameplate\"><p class=\"ds-nameplate-name\">Death Company Marine</p><p class=\"ds-nameplate-sub\">Blood Angels</p></div><div class=\"ds-bench-pots\"><span class=\"ds-bench-dab\" style=\"background-color:#02134E\"></span><span class=\"ds-bench-dab\" style=\"background-color:#63C7B7\"></span><span class=\"ds-bench-dab\" style=\"background-color:#493435\"></span><span class=\"ds-bench-dab\" style=\"background-color:#DBD1B2\"></span><span class=\"ds-bench-dab\" style=\"background-color:#9E915C\"></span><span class=\"ds-bench-dab\" style=\"background-color:#FDB825\"></span><span class=\"ds-bench-dab\" style=\"background-color:#9A1115\"></span><span class=\"ds-bench-dab\" style=\"background-color:#4A1F5E\"></span></div></div>",
+      "css": ".ds-bench { width: 300px; padding: 14px 14px 16px; background: #141414; border-radius: 4px; box-shadow: 0 12px 22px rgb(0 0 0 / 0.2); font-family: 'Public Sans', ui-sans-serif, system-ui, sans-serif; } .ds-nameplate { padding: 8px 12px; text-align: center; color: #231b08; background: linear-gradient(#d8b970, #b08d4a); border-radius: 2px; } .ds-nameplate-name { margin: 0; font-family: 'Julius Sans One', 'Public Sans', ui-sans-serif, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.12em; font-size: 18px; line-height: 1.25; } .ds-nameplate-sub { margin: 2px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; } .ds-bench-pots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; } .ds-bench-dab { display: block; flex-shrink: 0; border-radius: 9999px; border: 2px solid #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.22); width: 24px; height: 24px; }"
     },
     {
-      "name": "Stage Bar",
+      "name": "Entry Card",
+      "kind": "card",
+      "refersTo": "entry-card",
+      "description": "The off-white card holding the next step, its paint as a large dab, and the primary action.",
+      "html": "<section class=\"ds-entry\"><p class=\"ds-entry-meta\">Step 3 of 9</p><p class=\"ds-entry-title\">Basecoat the armour</p><p class=\"ds-entry-body\">Thin the paint two to one with water and apply two even coats, letting each dry fully before the next.</p><div class=\"ds-entry-paint\"><span class=\"ds-entry-dab\" style=\"background-color:#493435\"></span><span><span class=\"ds-entry-paint-name\">Rhinox Hide</span><span class=\"ds-entry-paint-sub\">Citadel · Matte</span></span></div><div class=\"ds-entry-foot\"><span class=\"ds-entry-count\">2 of 9 steps done</span><span class=\"ds-entry-track\"><span></span></span></div></section>",
+      "css": ".ds-entry { max-width: 520px; padding: 20px 24px; background: #f4f3ef; border-radius: 6px; box-shadow: 0 10px 18px rgb(0 0 0 / 0.16); font-family: 'Public Sans', ui-sans-serif, system-ui, sans-serif; color: #17181a; } .ds-entry-meta { margin: 0; font-size: 14px; color: #34363a; font-variant-numeric: tabular-nums; } .ds-entry-title { margin: 4px 0 0; font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.025em; } .ds-entry-body { margin: 6px 0 0; font-size: 15px; line-height: 1.625; color: #2f3134; } .ds-entry-paint { display: flex; align-items: center; gap: 12px; margin-top: 16px; } .ds-entry-dab { display: block; flex-shrink: 0; border-radius: 9999px; border: 2px solid #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.22); width: 56px; height: 56px; border-width: 3px; } .ds-entry-paint-name { display: block; font-size: 15px; font-weight: 600; } .ds-entry-paint-sub { display: block; font-size: 13px; color: #34363a; } .ds-entry-foot { margin-top: 20px; } .ds-entry-count { display: block; margin-bottom: 6px; font-size: 13px; color: #34363a; font-variant-numeric: tabular-nums; } .ds-entry-track { display: block; height: 6px; overflow: hidden; background: #d2d0c8; border-radius: 9999px; } .ds-entry-track span { display: block; width: 22%; height: 100%; background: #141414; border-radius: 9999px; }"
+    },
+    {
+      "name": "Navigation Rail",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "The matte black rail: app name in brass capitals, the current place as a solid brass block.",
+      "html": "<nav class=\"ds-rail\"><span class=\"ds-rail-name\">Brushwork Codex</span><button class=\"ds-rail-item ds-rail-current\" aria-current=\"page\"><span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/></svg>Guide Library</span><span class=\"ds-rail-count\">240</span></button><button class=\"ds-rail-item\"><span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg>Find a Step</span></button></nav>",
+      "css": ".ds-rail { display: flex; flex-direction: column; gap: 4px; width: 240px; padding: 12px; background: #141414; font-family: 'Public Sans', ui-sans-serif, system-ui, sans-serif; } .ds-rail-name { padding: 12px 8px 16px; font-family: 'Julius Sans One', 'Public Sans', ui-sans-serif, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.12em; font-size: 14px; color: #c7a45c; } .ds-rail-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 12px; font: inherit; font-size: 14px; font-weight: 500; color: #c9c6be; background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color 150ms ease, background-color 150ms ease; } .ds-rail-item > span:first-child { display: flex; align-items: center; gap: 10px; } .ds-rail-item:hover { color: #f4f3ef; background: #262626; } .ds-rail-item:active { background: #333333; } .ds-rail-item:focus-visible { outline: 2px solid #e9cf91; outline-offset: 2px; } .ds-rail-current, .ds-rail-current:hover { font-weight: 600; color: #141414; background: #c7a45c; } .ds-rail-count { font-size: 12px; opacity: 0.75; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Paint Dab",
       "kind": "custom",
-      "description": "Signature: one segment per extraction stage; the current one pulses, none part-fill.",
-      "html": "<div class=\"ds-stages\"><div class=\"ds-stage\"><div class=\"ds-stage-track\"><div class=\"ds-stage-fill\"></div></div><span class=\"ds-stage-label\">Upload</span></div><div class=\"ds-stage\"><div class=\"ds-stage-track\"><div class=\"ds-stage-fill ds-stage-current\"></div></div><span class=\"ds-stage-label ds-stage-label-current\">Extract</span></div><div class=\"ds-stage\"><div class=\"ds-stage-track\"></div><span class=\"ds-stage-label\">Photos</span></div></div>",
-      "css": ".ds-stages{display:flex;gap:6px;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;} .ds-stage{flex:1;min-width:0;} .ds-stage-track{height:4px;border-radius:9999px;background:#45433e;overflow:hidden;} .ds-stage-fill{height:100%;border-radius:9999px;background:#a9bffb;} .ds-stage-current{opacity:0.6;animation:ds-stage-pulse 2s ease-in-out infinite;} @keyframes ds-stage-pulse{50%{opacity:0.25;}} .ds-stage-label{display:block;margin-top:4px;font-size:12px;line-height:16px;color:#b0aca1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .ds-stage-label-current{color:#f4f2ed;} @media (prefers-reduced-motion: reduce){.ds-stage-current{animation:none;}}"
+      "refersTo": "plinth",
+      "description": "A paint as a dab on a pot lid: round, white rim, hairline ring, in the paint's own hex.",
+      "html": "<span class=\"ds-dabs\"><span class=\"ds-dab ds-dab-16\" style=\"background-color:#02134E\"></span><span class=\"ds-dab ds-dab-28\" style=\"background-color:#63C7B7\"></span><span class=\"ds-dab ds-dab-36\" style=\"background-color:#DBD1B2\"></span><span class=\"ds-dab ds-dab-56\" style=\"background-color:#493435\"></span><span class=\"ds-dab ds-dab-80\" style=\"background-color:#FDB825\"></span></span>",
+      "css": ".ds-dabs { display: inline-flex; align-items: center; gap: 12px; } .ds-dab { display: block; flex-shrink: 0; border-radius: 9999px; border: 2px solid #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.22); } .ds-dab-16 { width: 16px; height: 16px; } .ds-dab-28 { width: 28px; height: 28px; } .ds-dab-36 { width: 36px; height: 36px; } .ds-dab-56 { width: 56px; height: 56px; border-width: 3px; } .ds-dab-80 { width: 80px; height: 80px; border-width: 4px; }"
     }
   ],
   "narrative": {
-    "northStar": "The Neutral Workbench",
-    "overview": "A grey cutting mat under a daylight lamp. The interface is the mat: neutral, matte, and out of the way, so that the things laid on it, paint swatches and photos of finished models, are seen in their true colour. Every surface is a warm-leaning charcoal with almost no chroma, and the only saturated colour the interface owns is one cobalt blue for the action to take next.\n\nIt is a tool for one expert who uses it at the bench, so density is welcome and patterns are familiar: a sidebar, bordered panels, compact rows, small labels. Structure comes from one-pixel seams between surfaces of slightly different lightness, with shadow kept for the few things that float. Motion is physical and short: controls sink under the finger, sheets and dialogs settle on a spring without overshoot, and leaving is quicker than arriving.\n\nThis must not become a generic SaaS dashboard: no big shadowed cards, hero metrics, gradient buttons, or decorative illustration.",
+    "northStar": "The Display Table",
+    "overview": "On screen the app is a display table. The page is a flat mid-grey photo backdrop, the grey that models are photographed against, so dark and light paints both read true on it. Every guide is a model on its plinth: the photo above, a matte black block below, engraved with the model's name and set with its paints as pot lids. Off-white entry cards are what the owner reads from. The navigation rail is the same black as the plinths, with brass for the app's name and the current place.\n\nThere is one material vocabulary and it is small: grey backdrop, off-white card, black block, brass. The paints and the model photos bring all the other colour, and nothing in the interface competes with them. The world refuses the dark admin console of bordered grey panels, and it dropped the previous design's per-section hues. The backdrop is one flat field with no gradient.\n\nThe screen theme is light. Printing uses a separate, plainer set of values kept in the `@theme` block (white page, white surfaces, blue accent and links), so a printed guide does not carry the backdrop or the black blocks' colours as tokens.",
     "keyCharacteristics": [
-      "Neutral charcoal chrome; colour belongs to paint and photos.",
-      "One cobalt accent, used for the primary action and the current place.",
-      "Seams and tonal steps instead of shadows.",
-      "Dense, small type with tabular figures and monospaced hex codes.",
-      "Dark on screen, light on paper: the same classes print on white."
+      "A flat mid-grey page (#a9abad) with off-white reading cards (#f4f3ef) and matte black blocks (#141414).",
+      "Brass is lettering and plates on black: the app name, the current rail item, model names on plinths, the nameplate on the bench.",
+      "Paints are always round dabs with a white rim, from 16px on a shelf card to 80px at the workbench.",
+      "One filled action: a black block with pale brass lettering.",
+      "Links, focus, selection and progress are bronze ink, never blue.",
+      "Engraved capitals (Julius Sans One) for nameplates and the names of places; Public Sans for everything read.",
+      "44px minimum targets, for a tablet at the painting bench."
     ],
     "rules": [
       {
-        "name": "The True Colour Rule",
-        "body": "Chrome is never tinted. Backgrounds, borders, and text stay on the charcoal scale so a swatch or photo is judged against neutral grey.",
+        "name": "The Backdrop Ink Rule",
+        "body": "Text placed straight on the backdrop uses Faint Ink (`slate-500`, 4.65:1) or darker. `slate-400` reaches only 3.4:1 there and is for cards alone.",
         "section": "colors"
       },
       {
-        "name": "The One Cobalt Rule",
-        "body": "Cobalt fill appears on one action per view. Everything else that needs blue uses Pale Cobalt as text or outline.",
+        "name": "The One Scope Rule",
+        "body": "Black blocks carry the `on-plinth` class, which re-points the same surface, slate, link, wash and status tokens to light-on-black values. Components placed in the rail or on a plinth keep their ordinary classes; there is no second set of colours to write.",
         "section": "colors"
       },
       {
-        "name": "The Swapped Greys Rule",
-        "body": "The grey scale swaps ends between screen and print, so components use the scale names (`slate-900` for text, `slate-200` for seams) and never a fixed hex. The frontmatter records the screen values.",
+        "name": "The Borrowed Colour Rule",
+        "body": "Saturated colour belongs to the paints and the photos. Interface colour stays within grey, black, brass and bronze, plus the three status hues.",
         "section": "colors"
       },
       {
-        "name": "The Tracking By Size Rule",
-        "body": "Tracking and leading are set on the heading elements, tighter as type grows. Do not add tracking or leading classes to headings.",
+        "name": "The Engraving Rule",
+        "body": "Julius Sans One is for names: a model on its plinth, the app, a place. It has one weight and thin strokes, so it never sets a sentence, an instruction, a button or a figure.",
         "section": "typography"
       },
       {
-        "name": "The Floating Only Rule",
-        "body": "A surface gets a shadow or a see-through material only if content scrolls underneath it. Structural surfaces (sidebar, panels, rows) are solid and flat.",
-        "section": "elevation"
+        "name": "The Sized Tracking Rule",
+        "body": "Headings are tightened by element, not by class: h1 -0.022em at 1.1, h2 -0.014em at 1.2, h3 -0.008em at 1.3, all balanced. Small type is left open.",
+        "section": "typography"
       },
       {
-        "name": "The Single Material Rule",
-        "body": "One material is never laid over another, and materials turn solid when blur is unsupported or the person asks for less transparency or more contrast.",
+        "name": "The Solid Table Rule",
+        "body": "Structural surfaces (the rail, plinths, cards, panels) are solid. See-through material is only for chrome that floats over content, and one material is never laid over another.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do keep every background, border, and text colour on the charcoal scale so swatches and photos read true.",
-      "Do use Cobalt fill for one primary action per view, and Pale Cobalt for links, focus, and the current item.",
-      "Do separate surfaces with a 1px Seam border and a step in lightness.",
-      "Do show lists as divided rows inside one panel.",
-      "Do set hex codes and counts in JetBrains Mono with tabular figures.",
-      "Do give every swatch a Seam Strong border.",
-      "Do use the grey scale names so the same markup prints light.",
-      "Do respect reduced motion, reduced transparency, and increased contrast, as the stylesheet already does."
+      "Do keep the page a flat Backdrop Grey (#a9abad) and put reading matter on Card White (#f4f3ef).",
+      "Do use `slate-500` (#3c3e42) or darker for any text placed straight on the backdrop, so it reaches 4.5:1.",
+      "Do make the filled action a black block with brass lettering (`bg-accent text-on-accent`), and keep it to one per view.",
+      "Do use Bronze Ink (`link`, #4f3505) for links, focus outlines, selection and progress.",
+      "Do wrap any black block in `on-plinth` and reuse the ordinary classes inside it.",
+      "Do show every paint as a `dab`: round, white rim, hairline ring, in the paint's own hex.",
+      "Do set model names, the app name and place names in the `plate` utility (Julius Sans One, uppercase, 0.12em).",
+      "Do keep every control at least 44px tall, and larger where the owner presses it mid-painting.",
+      "Do keep model photos at 4:3 and fall back to the guide's paints as bands when there is no photo.",
+      "Do use British spelling in the interface (\"colour\")."
     ],
     "donts": [
-      "Don't drift toward a generic SaaS dashboard: big shadowed cards, hero metrics, gradient buttons, or decorative illustration.",
-      "Don't tint the chrome or add gradients or glows.",
-      "Don't put a shadow or blur on anything that content does not scroll beneath.",
-      "Don't lay one see-through material over another.",
-      "Don't use Cobalt as text on charcoal; use Pale Cobalt.",
-      "Don't set labels in uppercase or add tracking classes to headings.",
-      "Don't part-fill a stage bar segment.",
-      "Don't let anything overshoot on the way out; only gesture-thrown motion may overshoot on the way in."
+      "Don't treat `blue-50`, `blue-100` or `blue-200` as blue. They are brass washes for selected and pointed-at states.",
+      "Don't add section hues or any accent beyond brass and bronze; saturated colour belongs to paints and photos.",
+      "Don't put a gradient on the backdrop, a card or a button. The nameplate's brass sheen is the only gradient.",
+      "Don't set sentences, instructions, buttons or figures in Julius Sans One, and don't use plate capitals as a small label above a heading.",
+      "Don't use `slate-400` or lighter for text on the backdrop (3.4:1), or `slate-300` for text anywhere.",
+      "Don't give a plinth card a border, or a flat panel a cast shadow. Objects cast shadows; panels have edges.",
+      "Don't lay see-through material on structural surfaces, or one material over another.",
+      "Don't show a paint as a square swatch or without its white rim.",
+      "Don't return to a dark page of bordered grey panels.",
+      "Don't take the 6px or the 8px button set as settled; the two are waiting on a decision."
     ]
   },
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "14fd71f4544a4f89beb6f1b4384043d37f5bbda5f2a2bb15f84e640f5adb8097"
+    "digest": "e726966c42da3f52882cfdb77010f3b869afe2b3d3734fea4ae4d485b8b6ce5f"
   }
 }

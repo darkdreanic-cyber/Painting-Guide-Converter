@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import type { LocalModelInfo } from '../../services/analysisMode';
 import { formatBytes } from '../../utils/guideDb';
 import { checkbox, primaryButton, quietButton, secondaryButton, textInput } from './styles';
@@ -70,6 +71,10 @@ export function MakeGuidesBar({
     : selectedCount - withGuideCount + (redoBackups ? redoCount : 0);
   const noun = pdfCount === 0 ? 'video' : pdfCount === selectedCount ? 'PDF' : 'file';
   const skipCount = selectedCount - makeCount;
+  const optionsOn = [
+    quickScan && pdfCount < selectedCount ? 'quick scan' : '',
+    repairGlare ? 'glare repair' : '',
+  ].filter(Boolean);
   // With Drive not connected, only what is on this device can be made now.
   const nowCount = Math.max(0, makeCount - driveBlockedCount);
 
@@ -116,38 +121,55 @@ export function MakeGuidesBar({
           </span>
         </label>
       )}
-      {pdfCount < selectedCount && (
+      {/* Settings that rarely change stay folded away, and say what is on while they are. */}
+      <details className="group mb-2">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm text-slate-700 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link [&::-webkit-details-marker]:hidden">
+          <ChevronDown
+            className="size-4 -rotate-90 transition-transform duration-200 ease-out group-open:rotate-0"
+            aria-hidden="true"
+          />
+          <span>
+            Options
+            <span className="text-slate-600">
+              {optionsOn.length > 0 ? `: ${optionsOn.join(' and ')} on` : ': none on'}
+            </span>
+          </span>
+        </summary>
+        <div className="pt-2">
+        {pdfCount < selectedCount && (
+          <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={quickScan}
+              onChange={(e) => onQuickScanChange(e.target.checked)}
+              className={`${checkbox} mt-px`}
+            />
+            <span>
+              Quick scan.{' '}
+              <span className="text-slate-600">
+                Gemini watches at low detail: faster, and lighter on rate limits, but small text such
+                as paint pot labels can be missed.
+              </span>
+            </span>
+          </label>
+        )}
         <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
           <input
             type="checkbox"
-            checked={quickScan}
-            onChange={(e) => onQuickScanChange(e.target.checked)}
+            checked={repairGlare}
+            onChange={(e) => onRepairGlareChange(e.target.checked)}
             className={`${checkbox} mt-px`}
           />
           <span>
-            Quick scan.{' '}
+            Repair glare with AI.{' '}
             <span className="text-slate-600">
-              Gemini watches at low detail: faster, and lighter on rate limits, but small text such
-              as paint pot labels can be missed.
+              An image model paints over bright reflections, so colours there are its guess. Photos it
+              changes are marked AI-edited.
             </span>
           </span>
         </label>
-      )}
-      <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          checked={repairGlare}
-          onChange={(e) => onRepairGlareChange(e.target.checked)}
-          className={`${checkbox} mt-px`}
-        />
-        <span>
-          Repair glare with AI.{' '}
-          <span className="text-slate-600">
-            An image model paints over bright reflections, so colours there are its guess. Photos it
-            changes are marked AI-edited.
-          </span>
-        </span>
-      </label>
+        </div>
+      </details>
       {localModel && pdfCount < selectedCount && (
         <p className="mb-3 text-sm text-slate-600">
           <span className="text-slate-700">Backup model ready.</span> If Gemini’s daily limit runs

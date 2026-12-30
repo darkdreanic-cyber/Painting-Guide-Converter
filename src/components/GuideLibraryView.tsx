@@ -50,15 +50,19 @@ interface GuideLibraryViewProps {
   filters: GuideFilterQuery;
   onFiltersChange: (next: GuideFilterQuery) => void;
   onResetFilters: () => void;
-  onOpenGuide: (guide: PaintingGuide) => void;
+  onOpenGuide: (guide: PaintingGuide, from?: Element | null) => void;
   /** Opens a guide being painted at the step reached. */
-  onResumeGuide: (guide: PaintingGuide) => void;
+  onResumeGuide: (guide: PaintingGuide, from?: Element | null) => void;
   onEditGuide: (guide: PaintingGuide) => void;
   onDeleteGuide: (guide: PaintingGuide) => void;
   onSetCollections: (guide: PaintingGuide, names: Array<string>) => void;
   onCreateGuide: () => void;
   onGoToDriveVideos: () => void;
 }
+
+/** A drop-down sized to its own words, for a row of controls. */
+const select =
+  'min-h-11 pl-3 pr-8 text-base sm:text-sm text-slate-900 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link';
 
 type ViewMode = 'gallery' | 'list';
 
@@ -113,7 +117,7 @@ const SHEET_FILTERS = [
 const segment = (selected: boolean) =>
   `inline-flex items-center justify-center gap-1.5 min-h-11 px-2 sm:px-3 text-sm rounded whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
     selected
-      ? 'bg-raised text-slate-900 font-semibold shadow-sm'
+      ? 'bg-plinth text-brass-pale font-semibold'
       : 'font-medium text-slate-600 hover:text-slate-900'
   }`;
 
@@ -205,7 +209,7 @@ export function GuideLibraryView({
     <div
       role="group"
       aria-label="Layout"
-      className="flex items-center p-0.5 gap-0.5 bg-page border border-slate-200 rounded-md shrink-0"
+      className="flex items-center p-0.5 gap-0.5 bg-surface border border-slate-300 rounded-md shrink-0"
     >
       <button
         type="button"
@@ -232,13 +236,13 @@ export function GuideLibraryView({
 
   const renderGuides = (list: Array<PaintingGuide>) =>
     prefs.view === 'gallery' ? (
-      <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-3 gap-y-5">
         {list.map((guide) => (
           <GuideCard key={guide.id} guide={guide} onOpen={onOpenGuide} menu={menuFor(guide)} />
         ))}
       </div>
     ) : (
-      <div className="bg-surface border border-slate-200 rounded-lg divide-y divide-slate-100">
+      <div className="bg-surface rounded-md stand divide-y divide-slate-100">
         {list.map((guide) => (
           <GuideRow key={guide.id} guide={guide} onOpen={onOpenGuide} menu={menuFor(guide)} />
         ))}
@@ -247,7 +251,7 @@ export function GuideLibraryView({
 
   if (allGuides.length === 0) {
     return (
-      <div className="bg-surface border border-slate-200 rounded-lg px-6 py-14 text-center">
+      <div className="bg-surface rounded-md stand px-6 py-14 text-center">
         <div className="w-11 h-11 rounded-lg bg-slate-100 text-slate-600 mx-auto flex items-center justify-center">
           <BookOpen className="w-5 h-5" aria-hidden="true" />
         </div>
@@ -274,7 +278,7 @@ export function GuideLibraryView({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <ResumeStrip
         inProgress={inProgress}
         recent={recent}
@@ -283,22 +287,25 @@ export function GuideLibraryView({
       />
 
       <section aria-label="Find a guide" className="space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Search
-              className="size-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              id="filter-search-input"
-              type="search"
-              aria-label="Search guides"
-              value={filters.searchText || ''}
-              onChange={(e) => updateFilter('searchText', e.target.value)}
-              placeholder="Search title, model, faction, paint, instructor"
-              className={`${field} pl-10`}
-            />
-          </div>
+        {/* On a phone the search sits here; from tablet up it is in the bar at the top of the page. */}
+        <div className="relative sm:hidden">
+          <Search
+            className="size-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            id="filter-search-input"
+            type="search"
+            aria-label="Search guides"
+            value={filters.searchText || ''}
+            onChange={(e) => updateFilter('searchText', e.target.value)}
+            placeholder="Search guides, models, paints"
+            className={`${field} pl-10`}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="plate mr-auto text-[13px] text-slate-800">The shelf</h2>
           <button
             type="button"
             onClick={() => setFiltersOpen(true)}
@@ -313,52 +320,40 @@ export function GuideLibraryView({
               </span>
             )}
           </button>
-          <div className="max-sm:hidden">{layoutToggle}</div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex max-sm:flex-col sm:items-center gap-x-2.5 gap-y-1 min-w-0 max-w-full">
-            <span id="group-by-label" className="text-xs font-medium text-slate-600 shrink-0">
-              Group by
-            </span>
-            <div
-              role="radiogroup"
-              aria-labelledby="group-by-label"
-              className="flex items-center p-0.5 gap-0.5 bg-page border border-slate-200 rounded-md overflow-x-auto"
-            >
-              {GROUP_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={prefs.groupBy === option}
-                  onClick={() => setPrefs((was) => ({ ...was, groupBy: option }))}
-                  className={segment(prefs.groupBy === option)}
-                >
-                  {option === 'none' ? 'None' : GROUP_LABELS[option]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="filter-sort-select" className="sr-only">
-              Sort guides
-            </label>
-            <select
-              id="filter-sort-select"
-              value={filters.sortBy || 'updatedDesc'}
-              onChange={(e) => updateFilter('sortBy', e.target.value as GuideSortOption)}
-              className={`${field} w-auto`}
-            >
-              {Object.entries(SORT_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <div className="sm:hidden">{layoutToggle}</div>
-          </div>
+          <label htmlFor="library-group-select" className="sr-only">
+            Group guides by
+          </label>
+          <select
+            id="library-group-select"
+            value={prefs.groupBy}
+            onChange={(e) => {
+              const groupBy = GROUP_OPTIONS.find((option) => option === e.target.value) ?? 'none';
+              setPrefs((was) => ({ ...was, groupBy }));
+            }}
+            className={select}
+          >
+            {GROUP_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option === 'none' ? 'Not grouped' : `By ${GROUP_LABELS[option].toLowerCase()}`}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="filter-sort-select" className="sr-only">
+            Sort guides
+          </label>
+          <select
+            id="filter-sort-select"
+            value={filters.sortBy || 'updatedDesc'}
+            onChange={(e) => updateFilter('sortBy', e.target.value as GuideSortOption)}
+            className={select}
+          >
+            {Object.entries(SORT_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {layoutToggle}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-3 text-xs text-slate-500">
@@ -460,7 +455,7 @@ export function GuideLibraryView({
       </section>
 
       {guides.length === 0 ? (
-        <div className="bg-surface border border-slate-200 rounded-lg px-6 py-12 text-center">
+        <div className="bg-surface rounded-md stand px-6 py-12 text-center">
           <h2 className="text-base font-bold text-slate-900">No guides match your current search</h2>
           <p className="mt-1 text-sm text-slate-600">
             Try clearing a model, faction, or paint colour filter to broaden the results.
@@ -500,7 +495,14 @@ export function GuideLibraryView({
                     </span>
                   </button>
                 </h2>
-                {!folded && <div className="pt-1 pb-4">{renderGuides(group.guides)}</div>}
+                <Presence show={!folded} exitMs={220}>
+                  <div className="fold">
+                    {/* Room inside the clip for the plinths' shadows. */}
+                    <div className="-mx-5 min-h-0 overflow-hidden px-5 pt-1 pb-7">
+                      {renderGuides(group.guides)}
+                    </div>
+                  </div>
+                </Presence>
               </section>
             );
           })}

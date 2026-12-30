@@ -118,7 +118,7 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
           </button>
           <button
             type="submit"
-            className="px-4 py-2 text-sm font-semibold text-white rounded-md press bg-accent hover:bg-accent-strong"
+            className="px-4 py-2 text-sm font-semibold text-on-accent rounded-md press bg-accent hover:bg-accent-strong"
           >
             Save
           </button>

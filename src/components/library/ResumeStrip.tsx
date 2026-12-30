@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import { Play } from 'lucide-react';
-import type { PaintingGuide } from '../../types/paintingGuide';
+import type { PaintColor, PaintingGuide } from '../../types/paintingGuide';
 import { describeProgress, nextStepNumber } from '../../utils/libraryView';
 import { GuideThumb } from './GuideThumb';
+import { PotRow } from './PotRow';
 import { primaryButton } from './styles';
 
 interface ResumeStripProps {
@@ -9,32 +11,17 @@ interface ResumeStripProps {
   inProgress: Array<PaintingGuide>;
   /** Guides last opened on this device, shown when nothing is being painted. */
   recent: Array<PaintingGuide>;
-  onOpen: (guide: PaintingGuide) => void;
-  /** Opens the leading guide at the step reached. */
-  onResume: (guide: PaintingGuide) => void;
+  onOpen: (guide: PaintingGuide, from?: Element | null) => void;
+  /** Opens the leading guide at the step reached. `from` is its plinth. */
+  onResume: (guide: PaintingGuide, from?: Element | null) => void;
 }
 
 const MAX_OTHERS = 3;
 
-function ProgressBar({ guide }: { guide: PaintingGuide }) {
-  const total = guide.steps.length;
-  const done = Math.min(guide.progress?.stepNumber ?? 0, total);
-  return (
-    <div
-      role="progressbar"
-      aria-label={`Steps done in ${guide.title}`}
-      aria-valuemin={0}
-      aria-valuemax={total}
-      aria-valuenow={done}
-      className="h-1 rounded-full bg-slate-200 overflow-hidden"
-    >
-      <div
-        className="h-full rounded-full bg-link transition-[width] duration-300 ease-out"
-        style={{ width: total > 0 ? `${(done / total) * 100}%` : '0%' }}
-      />
-    </div>
-  );
-}
+const factionOf = (guide: PaintingGuide) =>
+  guide.faction.subfaction
+    ? `${guide.faction.name} · ${guide.faction.subfaction}`
+    : guide.faction.name;
 
 function SmallGuide({
   guide,
@@ -49,30 +36,39 @@ function SmallGuide({
     <button
       type="button"
       onClick={() => onOpen(guide)}
-      aria-label={`${guide.title}. ${detail}`}
-      className="w-full flex items-center gap-3 p-2 text-left rounded-md hover:bg-slate-100 press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+      aria-label={`${guide.model.name}, ${guide.faction.name}. ${detail}`}
+      className="w-full flex items-center gap-3 p-1.5 text-left rounded-md hover:bg-slate-100 press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
     >
-      <span className="block w-16 aspect-4/3 shrink-0 overflow-hidden rounded-md bg-slate-100 border border-slate-200">
+      <span className="block w-14 aspect-4/3 shrink-0 overflow-hidden rounded-sm bg-slate-100">
         <GuideThumb guide={guide} swatches={4} />
       </span>
       <span className="min-w-0">
         <span className="block text-sm font-semibold text-slate-900 truncate">{guide.model.name}</span>
-        <span className="block text-xs text-slate-600 truncate">{guide.faction.name}</span>
-        <span className="block text-xs text-slate-500 truncate">{detail}</span>
+        <span className="block text-xs text-slate-600 truncate">{detail}</span>
       </span>
     </button>
   );
 }
 
-/** First thing on screen: the guide on the bench, one tap from the step reached. */
+/** The paints a step calls for, matched to the guide's own paints for their colour. */
+function paintsFor(guide: PaintingGuide, names: Array<string>): Array<Pick<PaintColor, 'name' | 'hexColor' | 'brand' | 'finish'>> {
+  const byName = new Map(guide.paints.map((p) => [p.name.toLowerCase(), p]));
+  return names.flatMap((name) => byName.get(name.toLowerCase()) ?? []);
+}
+
+/**
+ * The bench: the model being painted on its plinth, and beside it the next step with the
+ * paints it needs, one tap from carrying on.
+ */
 export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStripProps) {
   const [lead, ...others] = inProgress;
+  const plinthRef = useRef<HTMLDivElement | null>(null);
 
   if (!lead) {
     if (recent.length === 0) {return null;}
     return (
-      <section aria-labelledby="recent-heading" className="bg-surface border border-slate-200 rounded-lg p-3">
-        <h2 id="recent-heading" className="px-2 pt-1 pb-1.5 text-sm font-semibold text-slate-900">
+      <section aria-labelledby="recent-heading" className="stand bg-surface rounded-md p-3">
+        <h2 id="recent-heading" className="plate px-1.5 pt-1 pb-1.5 text-xs text-slate-700">
           Recently opened
         </h2>
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1">
@@ -86,74 +82,114 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
     );
   }
 
+  const total = lead.steps.length;
+  const done = Math.min(lead.progress?.stepNumber ?? 0, total);
   const next = nextStepNumber(lead);
-  const nextStep = next === null ? undefined : lead.steps[next - 1];
+  const step = next === null ? undefined : lead.steps[next - 1];
+  const paints = step ? paintsFor(lead, step.paintsUsed) : [];
 
   return (
     <section
       aria-labelledby="resume-heading"
-      className="bg-surface border border-slate-200 rounded-lg grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_18rem]"
+      className="grid grid-cols-1 gap-5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:items-stretch lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-7"
     >
-      <div className="flex gap-3.5 sm:gap-5 p-3.5 sm:p-4">
-        <div className="w-24 sm:w-36 lg:w-28 xl:w-52 aspect-4/3 self-start shrink-0 overflow-hidden rounded-md bg-slate-100 border border-slate-200">
+      <h2 id="resume-heading" className="sr-only">
+        On the bench
+      </h2>
+
+      <div ref={plinthRef} className="flex flex-col max-sm:mx-auto max-sm:w-full max-sm:max-w-72">
+        <div className="mx-5 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
           <GuideThumb guide={lead} />
         </div>
-        <div className="min-w-0 flex-1 flex flex-col">
-          <h2
-            id="resume-heading"
-            className="text-base sm:text-lg font-bold leading-snug text-slate-900 line-clamp-2"
-          >
-            <span className="sr-only">Painting now: </span>
-            {lead.title}
-          </h2>
-          <p className="mt-1 text-xs text-slate-600 leading-relaxed line-clamp-2">
-            <span className="font-medium text-slate-800">{lead.model.name}</span>
-            <span aria-hidden="true"> · </span>
-            {lead.faction.subfaction
-              ? `${lead.faction.name} (${lead.faction.subfaction})`
-              : lead.faction.name}
-            {lead.faction.colorSchemeSummary && (
-              <span className="text-slate-500">
-                <span aria-hidden="true"> · </span>
-                {lead.faction.colorSchemeSummary}
-              </span>
-            )}
-          </p>
-          <div className="mt-auto pt-2.5 xl:pt-4 flex max-sm:flex-col sm:items-end gap-3 sm:gap-4 lg:max-xl:gap-3">
-            <div className="min-w-0 flex-1 sm:pb-1.5">
-              <p className="mb-2 text-sm text-slate-800 truncate">
-                <span className="font-semibold tabular-nums">{describeProgress(lead)}</span>
-                {nextStep && next !== 1 && (
-                  <span className="text-slate-600 lg:max-xl:hidden">
-                    <span aria-hidden="true"> · </span>
-                    {nextStep.title}
-                  </span>
-                )}
-              </p>
-              <ProgressBar guide={lead} />
-            </div>
-            <button type="button" onClick={() => onResume(lead)} className={`${primaryButton} shrink-0 max-sm:px-3 lg:max-xl:px-3.5`}>
-              <Play className="size-4" aria-hidden="true" />
-              {next === null ? 'Open guide' : next === 1 ? 'Start painting' : `Continue at step ${next}`}
-            </button>
+        <div className="on-plinth stand flex-1 bg-surface px-3.5 pt-3.5 pb-4 rounded-xs">
+          <div className="nameplate rounded-xs px-3 py-2 text-center">
+            <p className="plate text-base leading-tight sm:text-lg">{lead.model.name}</p>
+            <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">{factionOf(lead)}</p>
           </div>
+          <PotRow paints={lead.paints.slice(0, 12)} label={`Paints for ${lead.model.name}`} />
         </div>
       </div>
 
-      {others.length > 0 && (
-        <div className="border-t lg:border-t-0 lg:border-l border-slate-200 p-2">
-          <h3 className="px-2 pt-1 pb-0.5 text-xs font-medium font-sans text-slate-500">
-            Also on the bench
-          </h3>
-          <ul className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-0.5">
-            {others.slice(0, MAX_OTHERS).map((guide) => (
-              <li key={guide.id} className="min-w-0">
-                <SmallGuide guide={guide} detail={describeProgress(guide)} onOpen={onOpen} />
-              </li>
-            ))}
-          </ul>
+      <div className="stand flex min-w-0 flex-col rounded-md bg-surface">
+        <div className="flex-1 px-5 pt-5 pb-5 sm:px-6">
+          <p className="text-2xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[1.75rem] text-balance">
+            {step ? step.title : lead.title}
+          </p>
+          {step ? (
+            <p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-slate-700 line-clamp-3">
+              {step.instruction}
+            </p>
+          ) : (
+            <p className="mt-1.5 text-[15px] text-slate-700">Every step is done.</p>
+          )}
+
+          {paints.length > 0 && (
+            <ul aria-label="Paints for this step" className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+              {paints.slice(0, 4).map((paint) => (
+                <li key={paint.name} className="flex min-w-0 items-center gap-3">
+                  <span className="dab size-12 border-[3px] sm:size-14" style={{ backgroundColor: paint.hexColor }} />
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-semibold text-slate-900">{paint.name}</span>
+                    <span className="block text-[13px] text-slate-600">
+                      {paint.brand}
+                      <span aria-hidden="true"> · </span>
+                      {paint.finish}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <button
+              type="button"
+              onClick={() => onResume(lead, plinthRef.current)}
+              className={`${primaryButton} min-h-13 px-6 text-base max-sm:w-full`}
+            >
+              <Play className="size-4" aria-hidden="true" />
+              {next === null ? 'Open guide' : next === 1 ? 'Start painting' : `Continue at step ${next}`}
+            </button>
+            <div className="min-w-40 flex-1">
+              <p className="mb-1.5 text-[13px] text-slate-600 tabular-nums">
+                {done} of {total} steps done
+                {step?.timestamp && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    next is at {step.timestamp} in the video
+                  </>
+                )}
+              </p>
+              <div
+                role="progressbar"
+                aria-label={`Steps done in ${lead.title}`}
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={done}
+                className="h-1.5 rounded-full bg-slate-200 overflow-hidden"
+              >
+                <div
+                  className="h-full rounded-full bg-plinth transition-[width] duration-300 ease-out"
+                  style={{ width: total > 0 ? `${(done / total) * 100}%` : '0%' }}
+                />
+              </div>
+            </div>
+          </div>
         </div>
-      )}
+
+        {others.length > 0 && (
+          <div className="border-t border-slate-200 px-3.5 py-2.5 sm:px-4">
+            <h3 className="plate px-1.5 pb-1 text-[11px] text-slate-600">Also on the bench</h3>
+            <ul className="grid grid-cols-1 gap-x-2 sm:grid-cols-3">
+              {others.slice(0, MAX_OTHERS).map((guide) => (
+                <li key={guide.id} className="min-w-0">
+                  <SmallGuide guide={guide} detail={describeProgress(guide)} onOpen={onOpen} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -45,7 +45,7 @@ Guides come from the owner's own video library. Gemini extracts the instructor, 
 
 ## Evidence on Hand
 
-- Workbench photo: `src/assets/images/workbench_painting_studio_1798582205059.jpg`.
+- No photographs ship with the app; the sign-in page is drawn in code. The owner's own model photos live in their guides.
 - No testimonials, usage figures, or press. Do not invent any.
 
 ## Product Principles
