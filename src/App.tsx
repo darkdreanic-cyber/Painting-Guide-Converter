@@ -161,7 +161,7 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    loadIndexedDbDatabase()
+    void loadIndexedDbDatabase()
       .then((idbDb) => {
         if (cancelled) {return;}
         if (idbDb && idbDb.guides.length > 0) {
@@ -320,7 +320,7 @@ export default function App() {
         showToast('success', 'Google Drive connected.');
       }
       // Quietly check if an existing library file is already saved in Drive
-      syncFromDriveWithToken(result.accessToken, true);
+      void syncFromDriveWithToken(result.accessToken, true);
     } catch (error) {
       const details = getGoogleAuthErrorDetails(error);
       if (!details.isUserCancellation) {
@@ -1077,7 +1077,7 @@ export default function App() {
               canSyncDrive={Boolean(token)}
               isSyncingDrive={isSyncingDrive}
               onSyncFromDrive={() => {
-                if (token) {syncFromDriveWithToken(token, false);}
+                if (token) {void syncFromDriveWithToken(token, false);}
               }}
               onRequestSaveToDrive={requestSaveLibraryToDrive}
               onImportDatabaseJson={handleImportDatabaseJson}

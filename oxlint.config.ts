@@ -21,10 +21,17 @@ export default defineConfig({
   },
   overrides: [
     {
-      // The preset re-enables this rule in a TypeScript override.
-      files: ['**/*.{ts,tsx,mts,cts}'],
+      files: ['**/*.test.ts'],
       rules: {
-        'typescript/no-floating-promises': 'off',
+        // node:test tracks the promises returned by test() itself.
+        'typescript/no-floating-promises': [
+          'error',
+          {
+            allowForKnownSafeCalls: [
+              { from: 'package', name: 'test', package: 'node:test' },
+            ],
+          },
+        ],
       },
     },
   ],
