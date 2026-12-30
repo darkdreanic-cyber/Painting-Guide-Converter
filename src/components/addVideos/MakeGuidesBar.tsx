@@ -20,6 +20,9 @@ interface MakeGuidesBarProps {
   includeExisting: boolean;
   repairGlare: boolean;
   quickScan: boolean;
+  /** A time of day to start at, or empty to start at once. */
+  startAt: string;
+  onStartAtChange: (startAt: string) => void;
   /** The model on this computer that stands in when Gemini's daily limit runs out, if any. */
   localModel?: LocalModelInfo | null;
   instructor: string;
@@ -52,6 +55,8 @@ export function MakeGuidesBar({
   includeExisting,
   repairGlare,
   quickScan,
+  startAt,
+  onStartAtChange,
   localModel,
   instructor,
   driveBlockedCount,
@@ -73,6 +78,7 @@ export function MakeGuidesBar({
   const skipCount = selectedCount - makeCount;
   const optionsOn = [
     quickScan && pdfCount < selectedCount ? 'quick scan' : '',
+    startAt ? `starting at ${startAt}` : '',
     repairGlare ? 'glare repair' : '',
   ].filter(Boolean);
   // With Drive not connected, only what is on this device can be made now.
@@ -136,6 +142,19 @@ export function MakeGuidesBar({
           </span>
         </summary>
         <div className="pt-2">
+        <label className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700">
+          <span>Start at</span>
+          <input
+            type="time"
+            value={startAt}
+            onChange={(e) => onStartAtChange(e.target.value)}
+            aria-label="Time to start making guides"
+            className="min-h-11 rounded-lg border border-slate-300 bg-surface px-3 text-sm text-slate-900"
+          />
+          <span className="text-slate-600">
+            {startAt ? 'The queue waits until then, with this page left open: for running overnight.' : 'Leave empty to start at once.'}
+          </span>
+        </label>
         {pdfCount < selectedCount && (
           <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
             <input

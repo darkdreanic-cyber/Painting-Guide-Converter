@@ -1,15 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PaintSwatch } from './PaintSwatch';
 import { createPortal, flushSync } from 'react-dom';
-import { ArrowLeft, ArrowRight, ExternalLink, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Film, X } from 'lucide-react';
 import type { GuideStep, PaintingGuide } from '../types/paintingGuide';
 import { parseTimestampToSeconds } from '../utils/guideDb';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
+import { optionGroups, pathThrough, sectionLabel } from '../utils/variations';
+import { useChoices } from '../hooks/useChoices';
+import { useOwnedPaints } from '../hooks/useOwnedPaints';
+import { useShowIn } from '../hooks/useShowIn';
+import type { SwapTarget } from '../paints/swap';
+import { PaintSwapLine } from './PaintSwapLine';
+import { StepMixChip } from './StepMixChip';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { PaintsSheet } from './library/PaintsSheet';
 import { Presence } from './Presence';
 import { StepPhoto } from './StepPhoto';
+import { StepVideo } from './StepVideo';
+import { BenchTools } from './BenchTools';
+import { isFromVideo, rememberedVideo } from '../services/guideVideo';
 import { iconButton, primaryButton, secondaryButton } from './addVideos/styles';
 
 const PLACE_KEY = 'brushwork_codex_workbench_place_';
@@ -46,6 +56,8 @@ interface WorkbenchViewProps {
   onPlace?: (index: number) => void;
   /** Told when "Finished" is pressed on the last step, before the view closes. */
   onFinished?: () => void;
+  /** Finds the guide's video among the folders the app remembers. Call it from a click. */
+  findVideo?: (guide: PaintingGuide) => Promise<File | null>;
   onClose: () => void;
 }
 
@@ -53,13 +65,45 @@ interface WorkbenchViewProps {
  * The guide one step at a time, for following with a brush in hand: large text, the
  * step's photo and paints, the screen kept on, and a swipe or an arrow key to move on.
  */
-export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: WorkbenchViewProps) {
+export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, onClose }: WorkbenchViewProps) {
   const [index, setIndex] = useState(() =>
     startAt !== undefined && startAt >= 0 && startAt < guide.steps.length ? startAt : savedPlace(guide)
   );
-  const last = guide.steps.length - 1;
   const [paintsOpen, setPaintsOpen] = useState(false);
-  const step = guide.steps[Math.min(index, last)];
+  // The tutorial itself in place of the photo: null while it is not being watched.
+  const [watching, setWatching] = useState<{ file: File | null } | null>(null);
+  const watchStep = async () => {
+    if (watching) {
+      setWatching(null);
+      return;
+    }
+    const file = rememberedVideo(guide.id) ?? (await findVideo?.(guide).catch(() => null)) ?? null;
+    setWatching({ file });
+  };
+  // The paints to reach for, when the guide is being shown in another range or in the painter's own.
+  const { owned } = useOwnedPaints();
+  const [showIn] = useShowIn();
+  const swapTarget = useMemo<SwapTarget | null>(
+    () => (showIn === '' ? null : showIn === 'owned' ? { kind: 'owned', keys: owned } : { kind: 'range', range: showIn }),
+    [showIn, owned]
+  );
+  // Where the guide shows a part painted more than one way, one way is followed and the others skipped.
+  const [choices, choose] = useChoices(guide.id);
+  const forks = useMemo(() => optionGroups(guide.steps), [guide.steps]);
+  const path = useMemo(() => pathThrough(guide.steps, choices), [guide.steps, choices]);
+  /** The step after this one on the path, or before it; the same step at either end. */
+  const along = useCallback(
+    (from: number, direction: 1 | -1) =>
+      (direction === 1 ? path.find((i) => i > from) : path.filter((i) => i < from).at(-1)) ?? from,
+    [path]
+  );
+  const step = guide.steps[Math.min(index, guide.steps.length - 1)];
+  const isLast = along(index, 1) === index;
+  const isFirst = along(index, -1) === index;
+  /** How far along the path this step is, counting from 1. A step off the path counts as the last one before it. */
+  const place = Math.max(1, path.filter((i) => i <= index).length);
+  const fork = forks.find((group) => group.steps.some((each) => each.index === index));
+  const way = fork?.steps.find((each) => each.index === index)?.option;
   useScreenWakeLock(true);
 
   useEffect(() => {
@@ -77,8 +121,8 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {onClose();}
-      if (e.key === 'ArrowRight') {setIndex((i) => Math.min(last, i + 1));}
-      if (e.key === 'ArrowLeft') {setIndex((i) => Math.max(0, i - 1));}
+      if (e.key === 'ArrowRight') {setIndex((i) => along(i, 1));}
+      if (e.key === 'ArrowLeft') {setIndex((i) => along(i, -1));}
     };
     window.addEventListener('keydown', onKey);
     // The page behind must not scroll under the workbench.
@@ -88,7 +132,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
     };
-  }, [last, onClose]);
+  }, [along, onClose]);
 
   // The step follows the finger sideways; a flick left brings the next one in from the right.
   const swipeRef = useDragToDismiss({
@@ -96,10 +140,10 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
     towards: 0,
     touchAction: 'pan-y',
     reenter: true,
-    canLeave: (direction) => (direction === -1 ? index < last : index > 0),
+    canLeave: (direction) => (direction === -1 ? !isLast : !isFirst),
     onDismiss: (direction) =>
       // Flushed, so the new step is in place before it slides in.
-      flushSync(() => setIndex((i) => Math.min(last, Math.max(0, i - direction)))),
+      flushSync(() => setIndex((i) => along(i, direction === -1 ? 1 : -1))),
   });
 
   if (!step) {return null;}
@@ -123,7 +167,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
         <div className="min-w-0 flex-1">
           <p className="plate truncate text-sm text-brass-pale">{guide.model.name}</p>
           <p className="text-[13px] text-slate-600 tabular-nums" aria-live="polite">
-            Step {index + 1} of {guide.steps.length}
+            Step {place} of {path.length}
             <span className="max-sm:hidden">
               <span aria-hidden="true"> · </span>
               {guide.title}
@@ -152,13 +196,13 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
         role="progressbar"
         aria-label="Steps done"
         aria-valuemin={0}
-        aria-valuemax={guide.steps.length}
-        aria-valuenow={index}
+        aria-valuemax={path.length}
+        aria-valuenow={place - 1}
         className="h-1.5 bg-slate-200"
       >
         <div
           className="h-full origin-left bg-plinth transition-transform duration-300"
-          style={{ transform: `scaleX(${index / guide.steps.length})` }}
+          style={{ transform: `scaleX(${(place - 1) / path.length})` }}
         />
       </div>
 
@@ -168,7 +212,8 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
 
       {guide.steps.length > 1 && (
         <nav aria-label="Jump to a step" className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 py-1.5">
-          {guide.steps.map((each, i) => (
+          {/* The steps of the ways not taken are left out; the one on show always has its place. */}
+          {guide.steps.flatMap((each, i) => (path.includes(i) || i === index ? [{ each, i }] : [])).map(({ each, i }) => (
             <button
               key={each.stepNumber}
               type="button"
@@ -189,19 +234,65 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
         </nav>
       )}
 
+      <BenchTools
+        step={step}
+        place={{ number: place, of: path.length }}
+        onNext={() => setIndex((i) => along(i, 1))}
+        onBack={() => setIndex((i) => along(i, -1))}
+        onShowPaints={() => setPaintsOpen(true)}
+        onWatch={isFromVideo(guide) ? () => void watchStep() : undefined}
+      />
+
       <div className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-6xl items-start">
         <article ref={swipeRef} key={index} className="min-w-0 flex-1 px-5 py-6 lg:px-8">
-          {photo && (
-            <StepPhoto
-              photo={photo}
-              label={`The model after step ${step.stepNumber}`}
-              className="mx-auto mb-5 w-full max-w-xl"
-            />
+          {watching ? (
+            <StepVideo guide={guide} index={index} file={watching.file} onFile={(file) => setWatching({ file })} />
+          ) : (
+            photo && (
+              <StepPhoto
+                photo={photo}
+                label={`The model after step ${step.stepNumber}`}
+                className="mx-auto mb-5 w-full max-w-xl"
+              />
+            )
+          )}
+          {isFromVideo(guide) && (
+            <button
+              type="button"
+              aria-pressed={watching !== null}
+              onClick={() => void watchStep()}
+              className="press mb-3 inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-300 px-3.5 text-sm font-medium text-slate-900 hover:bg-slate-100"
+            >
+              <Film className="size-4" aria-hidden="true" />
+              {watching ? 'Back to the photo' : 'Watch this step'}
+            </button>
+          )}
+          {fork && (
+            // A fork: the same part painted more than one way. One is followed; the others are skipped.
+            <div role="group" aria-label={`Ways to paint: ${fork.part}`} className="mb-4 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-slate-600">{fork.part}, painted {fork.options.length} ways:</span>
+              {fork.options.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={option === way}
+                  onClick={() => {
+                    choose(fork.steps[0].index, option);
+                    setIndex(fork.steps.find((each) => each.option === option)?.index ?? index);
+                  }}
+                  className={`press inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${
+                    option === way ? 'border-accent bg-accent font-medium text-on-accent' : 'border-slate-300 text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
           )}
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">{step.title}</h2>
           <p className="mt-1.5 text-sm text-slate-600">
-            {step.section}
+            {sectionLabel(step.section)}
             {step.timestamp && (
               <>
                 {' '}
@@ -234,10 +325,12 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
                           {[paint.brand, paint.range].filter(Boolean).join(' · ')}
                         </span>
                       )}
+                      {swapTarget && <PaintSwapLine paint={paint ?? { name }} target={swapTarget} className="mt-1 font-normal" />}
                     </span>
                   </li>
                 );
               })}
+              <StepMixChip step={step} paints={guide.paints} large />
             </ul>
           )}
 
@@ -296,17 +389,17 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
       <footer className="flex gap-3 border-t border-slate-200 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
-          disabled={index === 0}
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
+          disabled={isFirst}
+          onClick={() => setIndex((i) => along(i, -1))}
           className={`${secondaryButton} min-h-14 flex-1 text-base`}
         >
           <ArrowLeft className="size-5" aria-hidden="true" />
           Back
         </button>
-        {index < last ? (
+        {!isLast ? (
           <button
             type="button"
-            onClick={() => setIndex((i) => Math.min(last, i + 1))}
+            onClick={() => setIndex((i) => along(i, 1))}
             className={`${primaryButton} min-h-14 flex-[2] text-base`}
           >
             Next step

@@ -1,6 +1,8 @@
 import { isRedoCandidate } from './guideMaker';
 import { colourFamily } from '../paints/colour.ts';
 import { lookOf } from '../paints/look.ts';
+import { sectionLabel } from './variations.ts';
+import { paintMismatches } from '../paints/mismatch.ts';
 import type {
   ColorFamily,
   FacetItem,
@@ -36,7 +38,7 @@ export function normalizeHexColor(input: string | undefined): string {
 /** What each of the colour words stands under in the Paint Index, first match first. */
 const FAMILY_OF: Array<[RegExp, ColorFamily]> = [
   [/black|white/, 'Black & White'],
-  [/^grey|bone|cream/, 'Neutral / Grey'],
+  [/^grey$|bone|cream/, 'Neutral / Grey'],
   [/flesh|khaki|sand|brown|ochre/, 'Brown'],
   [/orange/, 'Orange'],
   [/yellow/, 'Yellow'],
@@ -262,6 +264,7 @@ export function filterGuides(
       return false;
     }
     if (query.backupModel && !isRedoCandidate(guide)) {return false;}
+    if (query.paintMismatch && paintMismatches(guide).length === 0) {return false;}
 
     if (modelToken) {
       const modelHaystack = [
@@ -526,7 +529,7 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
   for (const step of guide.steps) {
     const timeTag = step.timestamp ? ` (${step.timestamp})` : '';
     lines.push(
-      `### ${step.stepNumber}. ${step.section}: ${step.title}${timeTag}`,
+      `### ${step.stepNumber}. ${sectionLabel(step.section)}: ${step.title}${timeTag}`,
       '',
       step.instruction
     );

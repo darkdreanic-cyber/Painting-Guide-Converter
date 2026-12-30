@@ -16,6 +16,8 @@ import {
   buildGuideFromModelJson,
   buildShowcaseCandidates,
   buildSpareCandidates,
+  GUIDE_EXTRACTION_SCHEMA,
+  SYSTEM_INSTRUCTION,
   describeGeminiError,
   isAlternateImage,
   isModelNotFoundError,
@@ -290,4 +292,27 @@ test('the progress bar names whoever is reading', async () => {
   const pdf = { kind: 'pdf' as const, reader: 'local' as const, stages };
   assert.equal(shownStages(pdf).includes('process'), true);
   assert.equal(Object.values(stageLabels(pdf)).some((label) => label.includes('Gemini')), false);
+});
+
+test('alternative ways of painting a part are kept apart, as options of that part', () => {
+  const guide = buildGuideFromModelJson(
+    JSON.stringify({
+      title: 'Faces',
+      model: { name: 'Sergeant' },
+      paints: [{ name: 'Cadian Fleshtone', brand: 'Citadel' }, { name: 'Catachan Fleshtone', brand: 'Citadel' }],
+      steps: [
+        { section: 'Priming', title: 'Prime', instruction: 'Black.', paintsUsed: [], variation: '' },
+        { section: 'Skin', title: 'Basecoat', instruction: 'Light.', paintsUsed: ['Cadian Fleshtone'], variation: 'Light skin' },
+        { section: 'Skin', title: 'Basecoat', instruction: 'Dark.', paintsUsed: ['Catachan Fleshtone'], variation: ' Dark skin ' },
+        { section: 'Eyes', title: 'Dot the eyes', instruction: 'White.', paintsUsed: [], variation: 7 },
+      ],
+    }),
+    { fileName: 'faces.mp4', mimeType: 'video/mp4', fileSize: 1 },
+    []
+  );
+  assert.deepEqual(guide.steps.map((step) => step.section), ['Priming', 'Skin (option: Light skin)', 'Skin (option: Dark skin)', 'Eyes']);
+  // The models are asked for it, and told what it is for.
+  assert.match(GUIDE_EXTRACTION_SCHEMA.properties.steps.items.properties.variation.description, /alternative ways to paint this same part/);
+  assert.match(SYSTEM_INSTRUCTION, /never blend two ways into one sequence/);
+  assert.equal(GUIDE_EXTRACTION_SCHEMA.properties.steps.items.required.includes('variation'), false, 'most steps have none');
 });

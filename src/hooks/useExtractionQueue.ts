@@ -58,6 +58,8 @@ export type QueuePauseReason =
   | 'rate-limit'
   /** The key's daily allowance is used up. Waiting a few minutes will not help. */
   | 'daily-limit'
+  /** Held to start at a time of day, `resumeAt`: an overnight run. */
+  | 'scheduled'
   | null;
 
 /** Minutes to hold the queue after Gemini keeps refusing: longer each time in a row. */
@@ -741,6 +743,17 @@ export function useExtractionQueue(options: QueueOptions) {
     commit(keep);
   }, [commit]);
 
+  /** Holds the queue until a moment (epoch ms), then starts it by itself: for running overnight. */
+  const holdUntil = useCallback(
+    (at: number) => {
+      window.clearTimeout(resumeTimerRef.current);
+      pause('scheduled');
+      setResumeAt(at);
+      resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), Math.max(0, at - Date.now()));
+    },
+    [pause]
+  );
+
   /** Call once the thing the queue was waiting for (Drive access, Gemini key) is back. */
   const resume = useCallback(() => {
     if (!pausedRef.current) {return;}
@@ -767,6 +780,7 @@ export function useExtractionQueue(options: QueueOptions) {
     jobs,
     pauseReason,
     resumeAt,
+    holdUntil,
     enqueueDriveVideos,
     enqueueLocalFiles,
     enqueuePdfFiles,

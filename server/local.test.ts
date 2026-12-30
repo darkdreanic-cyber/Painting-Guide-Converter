@@ -26,7 +26,7 @@ import {
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
 import { isUnnamed, joinParts, linesWithin, partCount, partRanges, screenText, settleIdentity, shortTip, showcaseTimes, spelledAsOnScreen, withoutRepeats } from './localParts.ts';
 import { awayFromCuts, cutsNear, detectCuts, settledMoments, shotsWithin } from './videoShots.ts';
-import { downloadFile, parseSrt, readEmbeddedSubtitles, resetTranscriber, transcribeVideo, transcriptText, whisperPrompt } from './transcript.ts';
+import { canHearCommands, downloadFile, hearClip, parseSrt, readEmbeddedSubtitles, resetTranscriber, transcribeVideo, transcriptText, whisperPrompt } from './transcript.ts';
 
 const GB = 1024 ** 3;
 
@@ -1056,5 +1056,42 @@ test('a step photo that does not show the miniature is swapped for a nearby fram
     assert.equal(ollama.chats.length, 10);
   } finally {
     await ollama.close();
+  }
+});
+
+test('a spoken command is heard by the whisper.cpp program, and its noise marks are dropped', { skip: process.platform === 'win32' }, async () => {
+  // A stand-in program: it writes what it "heard" where it was told to, and records how it was asked.
+  const program = path.join(dir, 'whisper-cli');
+  const asked = path.join(dir, 'whisper-asked.txt');
+  fs.writeFileSync(
+    program,
+    `#!/bin/sh\nif [ "$1" = "--help" ]; then exit 0; fi\necho "$@" > "${asked}"\nwhile [ $# -gt 0 ]; do if [ "$1" = "-of" ]; then out="$2"; fi; if [ "$1" = "-f" ]; then cp "$2" "${asked}.wav"; fi; shift; done\nprintf ' [BLANK_AUDIO]\\n Next step. (music)\\n' > "$out.txt"\n`
+  );
+  fs.chmodSync(program, 0o755);
+  const model = path.join(dir, 'speech-model.bin');
+  fs.writeFileSync(model, 'model');
+  process.env.WHISPER_CLI = program;
+  process.env.WHISPER_MODEL = model;
+  resetTranscriber();
+  try {
+    assert.equal(await canHearCommands(), true);
+    assert.equal(await hearClip(Buffer.from('RIFF....WAVE the sound')), 'Next step.');
+    const how = fs.readFileSync(asked, 'utf8');
+    assert.match(how, new RegExp(`-m ${model} -f \\S+clip\\.wav -l en --prompt Next step\\. Go back\\.`));
+    assert.match(how, /-otxt -of \S+heard -np -nt/);
+    assert.equal(fs.readFileSync(`${asked}.wav`, 'utf8'), 'RIFF....WAVE the sound', 'the clip it was sent');
+  } finally {
+    delete process.env.WHISPER_CLI;
+    delete process.env.WHISPER_MODEL;
+    resetTranscriber();
+  }
+  // With no such program there is no hearing, and the app says so rather than failing.
+  process.env.WHISPER_CLI = path.join(dir, 'no-such-whisper');
+  resetTranscriber();
+  try {
+    if (!(await canHearCommands())) {assert.equal(await hearClip(Buffer.from('x')), null);}
+  } finally {
+    delete process.env.WHISPER_CLI;
+    resetTranscriber();
   }
 });

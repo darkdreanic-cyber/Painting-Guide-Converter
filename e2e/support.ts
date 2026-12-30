@@ -272,6 +272,21 @@ export async function fakeOllama(
       // "Does this step's photo show the miniature?"
       const sorting = body.messages?.[0].content.startsWith('You sort frames') ?? false;
       asked.push(judging ? 'photo' : sorting ? 'step photo' : pdfPages > 0 ? `pdf in ${pdfPages} pictures` : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
+      // A question about the library, with the steps found for it.
+      const asking = body.messages?.[0].content.startsWith('You answer a miniature painter') ?? false;
+      if (asking) {
+        asked.push(`question: ${/^Question: (.*)$/m.exec(body.messages?.[1].content ?? '')?.[1] ?? ''}`);
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+        res.write(`${JSON.stringify({ message: { content: JSON.stringify({ answer: 'Two thin coats of Macragge Blue [1].', used: [1] }) } })}\n`);
+        return res.end(`${JSON.stringify({ done: true })}\n`);
+      }
+      // A photo of a shelf of paints, to have its labels read.
+      if (body.messages?.[0].content.startsWith('You read the labels of hobby paint pots')) {
+        asked.push('shelf photo');
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+        res.write(`${JSON.stringify({ message: { content: JSON.stringify({ paints: [{ name: 'Macragge Blue', brand: 'Citadel' }, { name: 'Bone White', brand: 'Vallejo Game Color' }, { name: 'Leadbelchr', brand: '' }, { name: 'Wonder Glue', brand: '' }] }) } })}\n`);
+        return res.end(`${JSON.stringify({ done: true })}\n`);
+      }
       const reply = judging
         ? judge()
         : sorting
@@ -299,7 +314,7 @@ export interface LocalApp {
 /** Starts the local app (bun run app, without the build) pointed at the stand-ins. */
 export async function startLocalApp(
   ports: ReturnType<typeof portsFor>,
-  options: { ollama?: boolean; keptWorkFile?: string } = {}
+  options: { ollama?: boolean; keptWorkFile?: string; env?: { [name: string]: string } } = {}
 ): Promise<LocalApp> {
   let output = '';
   const child: ChildProcess = spawn('npx', ['tsx', 'server.ts', '--local', '--no-open'], {
@@ -313,6 +328,7 @@ export async function startLocalApp(
       OLLAMA_MODEL: '',
       LOCAL_MODEL: options.ollama ? 'fallback' : 'off',
       BRUSHWORK_KEPT_FILE: options.keptWorkFile ?? path.join(os.tmpdir(), `brushwork_e2e_kept_${ports.app}_${Date.now()}.json`),
+      ...options.env,
     },
     detached: true,
   });

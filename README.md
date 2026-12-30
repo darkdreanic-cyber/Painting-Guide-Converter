@@ -22,6 +22,32 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **Pick a better frame yourself.** *Pick from Video* on a guide's photos, and
   *Change photo* on any step, open the video so you can scrub to the right
   moment and keep that frame. Videos are not kept, so you choose the file again.
+- **Recipe book.** Every guide's steps regrouped by what is being painted
+  (armour, gold, leather, skin, cloth, bases), each recipe with its paints in
+  order as swatches, its steps and the photo of its result. It can also be
+  arranged by technique: what each is, and every step that uses it.
+- **Ask your guides.** A question in plain words on the *Find a Step* page is
+  answered from your guides alone, naming the steps it used. In the local app
+  the model on your computer answers, at no cost to Gemini's allowance.
+- **More than one way.** When a tutorial shows a part painted two ways (light
+  skin, then dark skin), the ways are kept apart: the guide shows the fork,
+  the workbench follows the way you pick, and each way is its own recipe.
+- **Paint it with what you own.** Tick your paints in the Paint Index (or have
+  them read off a photo of the shelf), and each guide says how much of it you
+  have. *Show what to use from* rewrites a guide in your own paints, or in any
+  maker's range, with how close each swap is.
+- **Paint library mismatches.** A paint a guide names that the paint library
+  does not hold, spells differently, or has from another maker is flagged with
+  *Did you mean*: one tap puts it right in the list and in every step.
+- **Mixes.** A step that mixes paints shows roughly the mixed colour.
+- **Overnight.** *Start at* holds a batch until a time of day, and guides a
+  backup model made can be made again by themselves when Gemini's allowance
+  returns. Both need the page left open.
+- **Photos in Google Drive.** A choice on the Backups page: full-size photos
+  are copied to a folder in your Drive and only small previews are kept in
+  the app's own cloud.
+- **Kill Team dashboard.** A guide can be saved as a colour scheme for the
+  dashboard's painting pages, which keep the same paints.
 - **Paints as painted swatches.** The app knows some three thousand paints from
   eighteen ranges (Citadel, Vallejo, AK, The Army Painter, Pro Acryl, Scale75
   and more). A paint a guide names is filed under its maker and line, and drawn
@@ -91,6 +117,20 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   sheets of four, sharp enough to work from, so they cost a guide only a few
   of the thirty images it may keep in the cloud. Up to 60 steps get one, which
   is every step of the longest guide the cloud keeps.
+- **Hands-free at the workbench.** *Read aloud* speaks each step as you reach
+  it, and *Timer* counts a drying time down and chimes. In the local app, with
+  whisper.cpp installed, *Voice* listens for "next", "back", "repeat", "what
+  paints", "watch this step", "timer two minutes" and "stop". What you say is
+  worked out on your own computer and goes nowhere else.
+- **The tutorial itself, step by step.** *Watch this step* plays the original
+  video from where the step starts to where the next begins, on repeat, opened
+  from the folder the app remembers.
+- **Open on a tablet.** In the local app, a guide's *More* menu has *Open on a
+  tablet*: it shows a QR code, and a tablet or phone on the same Wi-Fi that
+  scans it gets that guide and its workbench. Only the guide and the app's
+  pages are reachable from the network, not the app itself or your key.
+- **Projects.** Take a squad through a guide model by model, log the time, and
+  put your own photos beside the tutorial's. Kept in the browser only.
 - **Workbench view.** "Start painting" opens a guide one step at a time: its
   photo, large text, the paints as swatches, and a link to the Drive video at
   that step. Swipe, the arrow keys or the buttons move on; the screen stays
@@ -243,6 +283,27 @@ bun run test:e2e     # the built app in a real browser (needs ffmpeg)
 The browser tests replace Gemini and Ollama with stand-ins, so they need no key
 and make no real requests. The first time, install the browser they drive:
 `npx playwright install chromium`.
+
+## Measuring changes: the scored test set
+
+`bun run eval` makes a few videos into guides again and scores each against a
+guide you have corrected by hand, so a change to a prompt, a model or a setting
+is measured rather than judged by eye.
+
+1. Open a guide you have checked and put right, and choose *More*, *Save as
+   answer key*. Put the file in `eval/cases/` (the folder is yours alone: it
+   is not committed).
+2. Start the app, set up the way you want to measure: `bun run app`.
+3. Say where the videos are and run it:
+
+   ```
+   EVAL_VIDEOS="D:/Painting videos" bun run eval
+   ```
+
+Each guide gets a score out of 100 (paints 35, steps 35, the paints within
+steps 10, model, faction and instructor 15, step times 5), with the paints and
+steps it missed named, and how the score moved since the last run. Three to
+five videos of different kinds is plenty.
 
 ## Backup model on your own computer
 

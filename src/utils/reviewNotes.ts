@@ -1,8 +1,9 @@
 // What a person should look at before trusting a guide Gemini made. Kept within the
 // guide's existing tags, so nothing new is stored. Shared by the server and the browser.
 import type { PaintingGuide } from '../types/paintingGuide.ts';
+import { paintMismatches } from '../paints/mismatch.ts';
 import { madeBy, makerLabel } from './guideMaker.ts';
-import { findKnownPaint, paintKey } from './paintCatalog.ts';
+import { paintKey } from './paintCatalog.ts';
 import { finishedPhotos } from './stepPhotos.ts';
 
 const REVIEW_TAG = 'needs-review';
@@ -17,7 +18,7 @@ export type PaintEvidence = (typeof PAINT_EVIDENCE)[number];
 
 /** Tags the app keeps for its own notes, which are not shown as the guide's tags. */
 export function isAppTag(tag: string): boolean {
-  return tag === REVIEW_TAG || tag.startsWith(UNSEEN_PAINT_TAG);
+  return tag === REVIEW_TAG || tag.startsWith(UNSEEN_PAINT_TAG) || tag.startsWith('kept-paint:');
 }
 
 /**
@@ -76,12 +77,10 @@ export function reviewPoints(guide: PaintingGuide): Array<string> {
       `${list(unseen)}: ${unseen.length === 1 ? 'this name was' : 'these names were'} only heard or judged by eye, never read off a pot or the screen.`
     );
   }
-  const unknown = guide.paints
-    .filter((paint) => /citadel|games workshop/i.test(paint.brand) && !findKnownPaint(paint.name, paint.brand))
-    .map((paint) => paint.name);
-  if (unknown.length > 0) {
+  const mismatched = paintMismatches(guide).map((each) => each.paint.name);
+  if (mismatched.length > 0) {
     points.push(
-      `${list(unknown)}: listed as Citadel, but not ${unknown.length === 1 ? 'a paint' : 'paints'} in the app’s catalogue. Check the spelling${unknown.length === 1 ? '' : 's'}.`
+      `${list(mismatched)}: ${mismatched.length === 1 ? 'does' : 'do'} not match the paint library. See “Did you mean” in the paint list.`
     );
   }
   const unlisted = Array.from(

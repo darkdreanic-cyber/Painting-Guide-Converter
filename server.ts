@@ -44,10 +44,14 @@ import { captureStepFrames, extractFinishedModelFrames } from './server/videoFra
 import { extractGuideFromFramesWithGemini, NoTranscriptError } from './server/geminiFrames.ts';
 import { extractGuideWithLocalModel, locateModelsLocally } from './server/localExtraction.ts';
 import { scanPdfPagesLocally } from './server/localPdf.ts';
+import { shareGuide } from './server/share.ts';
+import { ASK_SCHEMA, ASK_SYSTEM } from './src/services/askLibrary.ts';
+import { askGeminiJson } from './src/services/smallAsk.ts';
+import { SHELF_MESSAGE, SHELF_SCHEMA, SHELF_SYSTEM } from './src/services/shelfPhoto.ts';
 import type { PdfPage } from './server/localPdf.ts';
-import { findLocalModel } from './server/localModel.ts';
+import { askLocalModel, findLocalModel } from './server/localModel.ts';
 import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
-import { findTranscriber } from './server/transcript.ts';
+import { canHearCommands, findTranscriber, hearClip } from './server/transcript.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 /** Longest library summary accepted from the browser. */
@@ -461,6 +465,8 @@ async function startServer() {
       localModel: model
         ? { name: model.name, hearsSpeech: (await findTranscriber()) !== null }
         : null,
+      // Spoken commands at the workbench, heard by Whisper on this computer.
+      hearsCommands: await canHearCommands(),
     });
   }));
 
@@ -788,6 +794,154 @@ async function startServer() {
       }
     })
   );
+
+  // A question about the library, answered from the steps the browser found for it. The
+  // model on this computer answers when there is one: it costs none of Gemini's allowance.
+  app.post(
+    '/api/ask-library',
+    express.json({ limit: '2mb' }),
+    asyncHandler(async (req, res) => {
+      const message = shortText((req.body as { message?: unknown } | null)?.message, 80_000);
+      if (!message) {
+        res.status(400).json({ error: 'No question was sent.' });
+        return;
+      }
+      const abort = new AbortController();
+      res.on('close', () => {
+        if (!res.writableEnded) {abort.abort();}
+      });
+      const local = LOCAL_MODEL_MODE === 'off' ? null : (await getLocalModelStatus()).model;
+      try {
+        if (local) {
+          try {
+            const answer = await inLocalTurn(() =>
+              askLocalModel({
+                model: local,
+                messages: [{ role: 'system', content: ASK_SYSTEM }, { role: 'user', content: message }],
+                schema: ASK_SCHEMA,
+                contextTokens: 16_384,
+                answerTokens: 1500,
+                signal: abort.signal,
+              })
+            );
+            res.json({ reply: JSON.parse(answer) as unknown, by: local.name });
+            return;
+          } catch (error) {
+            if (abort.signal.aborted || !process.env.GEMINI_API_KEY) {throw error;}
+            // The local model could not answer: Gemini is asked instead.
+          }
+        }
+        if (!process.env.GEMINI_API_KEY) {
+          res.status(500).json({ error: 'There is no model to answer with: add a Gemini key, or install a local model.' });
+          return;
+        }
+        const reply = await askGeminiJson({
+          ai: createGeminiClient(),
+          model: activeModel,
+          whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+          system: ASK_SYSTEM,
+          parts: [{ type: 'text', text: message }],
+          schema: ASK_SCHEMA,
+          signal: abort.signal,
+        });
+        res.json({ reply, by: 'Gemini' });
+      } catch (error) {
+        if (abort.signal.aborted || isAbortError(error)) {return;}
+        res.status(500).json(failureBody(error, 'The question could not be answered.'));
+      }
+    })
+  );
+
+  // Opens a guide on a tablet on the same Wi-Fi: the guide is handed to a second, small
+  // server the network can reach. Only this computer can ask for that.
+  app.post(
+    '/api/share-guide',
+    express.json({ limit: '80mb' }),
+    asyncHandler(async (req, res) => {
+      const guide = (req.body as { guide?: unknown } | null)?.guide;
+      if (!IS_LOCAL_APP || !guide || typeof guide !== 'object') {
+        res.status(400).json({ error: 'A guide can only be shared from the app running on this computer.' });
+        return;
+      }
+      const shared = await shareGuide(guide, path.resolve(process.cwd(), 'dist'), PORT + 1);
+      if (shared.urls.length === 0) {
+        res.status(500).json({ error: 'This computer is not on a network a tablet could reach it over.' });
+        return;
+      }
+      res.json(shared);
+    })
+  );
+
+  // A few words spoken at the workbench, as a short WAV: what was said.
+  app.post(
+    '/api/hear-command',
+    express.raw({ type: ['audio/wav', 'audio/x-wav'], limit: '4mb' }),
+    asyncHandler(async (req, res) => {
+      if (!Buffer.isBuffer(req.body) || req.body.length < 100) {
+        res.status(400).json({ error: 'No sound was sent.' });
+        return;
+      }
+      const heard = await hearClip(req.body);
+      if (heard === null) {
+        res.status(501).json({ error: 'No speech-to-text program is installed on this computer.' });
+        return;
+      }
+      res.json({ heard });
+    })
+  );
+
+  // A photo of the paint shelf: the labels are read, by the local model that looks at photos when there is one.
+  app.post('/api/read-paint-shelf', photoJson, asyncHandler(async (req, res) => {
+    const photo = asPhotoInput((req.body as { photo?: unknown } | null)?.photo);
+    if (!photo) {
+      res.status(400).json({ error: 'No photo was sent.' });
+      return;
+    }
+    const abort = new AbortController();
+    res.on('close', () => {
+      if (!res.writableEnded) {abort.abort();}
+    });
+    const status = LOCAL_MODEL_MODE === 'off' ? null : await getLocalModelStatus();
+    const local = status ? photoJudge(status) : null;
+    try {
+      if (local) {
+        try {
+          const answer = await inLocalTurn(() =>
+            askLocalModel({
+              model: local,
+              messages: [{ role: 'system', content: SHELF_SYSTEM }, { role: 'user', content: SHELF_MESSAGE, images: [photo.data] }],
+              schema: SHELF_SCHEMA,
+              contextTokens: 12_288,
+              answerTokens: 3000,
+              signal: abort.signal,
+            })
+          );
+          res.json({ read: JSON.parse(answer) as unknown, by: local.name });
+          return;
+        } catch (error) {
+          if (abort.signal.aborted || !process.env.GEMINI_API_KEY) {throw error;}
+          // The local model could not read it: Gemini is asked instead.
+        }
+      }
+      if (!process.env.GEMINI_API_KEY) {
+        res.status(500).json({ error: 'There is no model to read the photo with: add a Gemini key, or install a local model.' });
+        return;
+      }
+      const read = await askGeminiJson({
+        ai: createGeminiClient(),
+        model: activeModel,
+        whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+        system: SHELF_SYSTEM,
+        parts: [{ type: 'image', mime_type: photo.mimeType, data: photo.data }, { type: 'text', text: SHELF_MESSAGE }],
+        schema: SHELF_SCHEMA,
+        signal: abort.signal,
+      });
+      res.json({ read, by: 'Gemini' });
+    } catch (error) {
+      if (abort.signal.aborted || isAbortError(error)) {return;}
+      res.status(500).json(failureBody(error, 'The photo could not be read.'));
+    }
+  }));
 
   // A PDF's pages, drawn by the browser, read by the model on this computer.
   app.post(

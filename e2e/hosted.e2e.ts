@@ -476,3 +476,354 @@ function storedSheetSizes(page: Page): Promise<Array<string>> {
     );
   });
 }
+
+test('a part shown painted two ways stays two ways, in the guide, at the workbench and in the recipe book', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  const steps = [
+    { section: 'Armour', title: 'Basecoat the armour', instruction: 'Two thin coats.', paintsUsed: ['Macragge Blue'], timestamp: '0:02' },
+    { section: 'Skin', variation: 'Light skin', title: 'Light basecoat', instruction: 'Cadian Fleshtone all over.', paintsUsed: ['Cadian Fleshtone'], timestamp: '0:06' },
+    { section: 'Skin', variation: 'Light skin', title: 'Light shade', instruction: 'Wash with Reikland Fleshshade.', paintsUsed: ['Reikland Fleshshade'], timestamp: '0:10' },
+    { section: 'Skin', variation: 'Dark skin', title: 'Dark basecoat', instruction: 'Catachan Fleshtone all over.', paintsUsed: ['Catachan Fleshtone'], timestamp: '0:14' },
+    { section: 'Trim', title: 'Gold trim', instruction: 'Pick out the trim.', paintsUsed: ['Retributor Armour'], timestamp: '0:20' },
+  ];
+  const paints = ['Macragge Blue', 'Cadian Fleshtone', 'Reikland Fleshshade', 'Catachan Fleshtone', 'Retributor Armour'].map((name) => ({
+    name, brand: 'Citadel', finish: 'Matte', hexColor: '#888888', areaApplied: 'General', evidence: 'label',
+  }));
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer({ ...GUIDE, paints, steps });
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+
+  // The guide: every way is there to read, until one is picked.
+  const fork = page.getByRole('group', { name: 'Ways to paint: Skin' });
+  await expect(fork).toContainText('Skin is shown painted 2 ways');
+  await expect(page.getByRole('heading', { name: 'Light basecoat' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();
+  await fork.getByRole('button', { name: 'Dark skin' }).click();
+  await expect(page.getByRole('heading', { name: 'Light basecoat' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Light shade' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();
+
+  // The workbench follows the way picked: three steps, not five.
+  await page.getByRole('button', { name: 'Start painting' }).click();
+  const bench = page.getByRole('dialog');
+  await expect(bench).toContainText('Step 1 of 3');
+  await page.keyboard.press('ArrowRight');
+  await expect(bench.getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();
+  await expect(bench).toContainText('Step 2 of 3');
+  // At the fork the other way is one tap away, and the path changes with it.
+  await bench.getByRole('group', { name: 'Ways to paint: Skin' }).getByRole('button', { name: 'Light skin' }).click();
+  await expect(bench.getByRole('heading', { name: 'Light basecoat' })).toBeVisible();
+  await expect(bench).toContainText('Step 2 of 4');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(bench.getByRole('heading', { name: 'Gold trim' })).toBeVisible();
+  await expect(bench.getByRole('button', { name: 'Finished' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // The recipe book: each way is a recipe of its own, under what is being painted.
+  await page.getByRole('button', { name: /Recipe Book/ }).first().click();
+  await expect(page.getByText('4 recipes from 1 guide')).toBeVisible();
+  const subjects = page.getByRole('group', { name: 'What is being painted' });
+  await expect(subjects.getByRole('button', { name: /Skin & flesh/ })).toContainText('2');
+  await subjects.getByRole('button', { name: /Skin & flesh/ }).click();
+  const recipes = page.getByRole('list', { name: 'Recipes' }).getByRole('listitem').filter({ has: page.getByRole('heading') });
+  await expect(recipes).toHaveCount(2);
+  await expect(recipes.first()).toContainText('Skin · Light skin');
+  await expect(recipes.first().getByRole('list', { name: 'Paints, in the order they are used' })).toContainText('Cadian Fleshtone');
+  await expect(recipes.first().getByRole('list', { name: 'Paints, in the order they are used' })).toContainText('Reikland Fleshshade');
+  // A recipe opens the guide at its first step.
+  await recipes.nth(1).getByRole('button', { name: 'Open at step 4' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();
+});
+
+test('a guide is shown in the paints on your shelf, or in another maker\'s range', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  // The shelf: a paint the guide uses, ticked where it is listed, and one from another maker found in the whole catalogue.
+  await page.getByRole('button', { name: /Paint Index/ }).first().click();
+  await page.getByRole('checkbox', { name: 'I own Macragge Blue (Citadel)' }).check();
+  const mine = page.getByRole('region', { name: 'My paints' });
+  await mine.getByLabel('Find a paint to add').fill('vallejo game black wash');
+  await mine.getByRole('checkbox', { name: /^I own Black Wash \(Vallejo Game Color\)/ }).check();
+  await expect(mine).toContainText('2 owned');
+
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  // One of its three paints is owned; the black wash will do for Nuln Oil; the gold is to buy.
+  await expect(page.getByLabel('How much of this guide you own')).toHaveText('On your shelf: 1 of 3 · 1 close match · 1 to buy');
+
+  const paints = page.getByRole('heading', { name: 'Paint Colours' }).locator('xpath=ancestor::section[1]');
+  await paints.getByLabel('Show what to use from').selectOption('owned');
+  await expect(paints.getByRole('listitem').filter({ hasText: 'Macragge Blue' }).first()).toContainText('On your shelf');
+  await expect(paints.getByRole('listitem').filter({ hasText: 'Nuln Oil' }).first()).toContainText('Black Wash');
+  await expect(paints.getByRole('listitem').filter({ hasText: 'Retributor Armour' }).first()).toContainText('Nothing on your shelf does this job');
+
+  // In another maker's range every paint gets its nearest, and the workbench shows it beside the one named.
+  await paints.getByLabel('Show what to use from').selectOption('army-painter');
+  await expect(paints.getByRole('listitem').filter({ hasText: 'Retributor Armour' }).first()).toContainText(/→.*Army Painter/);
+  await page.getByRole('button', { name: 'Start painting' }).click();
+  await expect(page.getByRole('dialog').getByRole('list', { name: 'Paints for this step' })).toContainText(/Macragge Blue.*→.*Army Painter/s);
+  await page.keyboard.press('Escape');
+
+  // The choice is kept for the next visit.
+  await page.reload();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByLabel('Show what to use from')).toHaveValue('army-painter');
+});
+
+test('the workbench plays the tutorial itself for the step on show, from a folder the app remembers', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, ports.site);
+  await chooseFolderWith(page, `http://127.0.0.1:${ports.site}/fixtures`, 'Painting a Captain.webm');
+  await page.getByRole('button', { name: /^Make/ }).click();
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await page.getByRole('button', { name: 'Start painting' }).click();
+  const bench = page.getByRole('dialog');
+
+  // The video is found in the remembered folder: nothing has to be chosen.
+  await bench.getByRole('button', { name: 'Watch this step' }).click();
+  const video = bench.getByLabel('The tutorial, at step 1');
+  const now = () => video.evaluate((el: HTMLVideoElement) => el.currentTime);
+  // Step 1 starts at 0:05 and step 2 at 0:12: it plays within that stretch, and round again.
+  await expect.poll(now).toBeGreaterThanOrEqual(5);
+  await video.evaluate((el: HTMLVideoElement) => {
+    el.currentTime = 11.8;
+  });
+  await expect.poll(now, { timeout: 15_000 }).toBeLessThan(11);
+  expect(await now()).toBeGreaterThanOrEqual(5);
+
+  // The next step: its own stretch, in the same player.
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => bench.getByLabel('The tutorial, at step 2').evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThanOrEqual(12);
+  await bench.getByRole('button', { name: 'Back to the photo' }).click();
+  await expect(bench.getByRole('img', { name: 'The model after step 2' })).toBeVisible();
+});
+
+test('a question is answered from the guides, with the steps it came from, and techniques have pages of their own', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) => {
+    if (ask.kind === 'photos') {return answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });}
+    // The question arrives with the steps found for it, numbered.
+    if (ask.prompt.startsWith('Question:')) {return answer({ answer: 'Wash the recesses with Nuln Oil [1].', used: [1] });}
+    return answer(GUIDE);
+  };
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  const ask = page.getByRole('region', { name: 'Ask your guides' });
+  await ask.getByLabel('Your question').fill('How are the recesses shaded?');
+  await ask.getByRole('button', { name: 'Ask' }).click();
+  await expect(ask).toContainText('Wash the recesses with Nuln Oil [1].');
+  await expect(ask).toContainText('Answered by Gemini');
+  // Gemini was sent the step that bears on it, not the whole library.
+  const sent = gemini.asked.flatMap((each) => (each.kind === 'guide' && each.prompt.startsWith('Question:') ? [each.prompt] : []));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain('Question: How are the recesses shaded?');
+  expect(sent[0]).toMatch(/\[1\] From "Primaris Captain in blue and gold" \(Primaris Captain, Ultramarines; instructor: Duncan Rhodes\), step 2: Shade/);
+  // The source opens the guide at that step.
+  await ask.getByRole('list', { name: 'Where this comes from' }).getByRole('button').first().click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Shade' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Something no guide mentions is not sent to a model at all.
+  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  await ask.getByLabel('Your question').fill('zenithal airbrushing?');
+  await ask.getByRole('button', { name: 'Ask' }).click();
+  await expect(ask).toContainText('None of your guides has a step that mentions any of that');
+  expect(gemini.asked.filter((each) => each.kind === 'guide' && each.prompt.startsWith('Question:'))).toHaveLength(1);
+
+  // Techniques: what each is, and the steps that use it.
+  await page.getByRole('button', { name: /Recipe Book/ }).first().click();
+  await page.getByRole('button', { name: 'By technique' }).click();
+  const techniques = page.getByRole('group', { name: 'Techniques' });
+  await techniques.getByRole('button', { name: /Shade & wash/ }).click();
+  await expect(page.getByRole('region', { name: 'Shade & wash' })).toContainText('runs into recesses and darkens them');
+  await expect(page.getByRole('list', { name: 'Steps that use Shade & wash' }).getByRole('listitem')).toHaveCount(1);
+});
+
+test('a paint that does not match the paint library is flagged, and put right with "did you mean"', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  const paints = [
+    { name: 'Macragge Blue', brand: 'Citadel', finish: 'Matte', hexColor: '#888888', areaApplied: 'Armour', evidence: 'label' },
+    // A Citadel paint the model filed under another maker, and a paint that does not exist.
+    { name: 'Mournfang Brown', brand: 'Vallejo', finish: 'Matte', hexColor: '#888888', areaApplied: 'Leather', evidence: 'label' },
+    { name: 'Sunburst Zest', brand: 'Citadel', finish: 'Matte', hexColor: '#F2C12E', areaApplied: 'Lenses', evidence: 'label' },
+  ];
+  const steps = [
+    { section: 'Armour', title: 'Basecoat', instruction: 'Two thin coats.', paintsUsed: ['Macragge Blue'], timestamp: '0:05' },
+    { section: 'Leather', title: 'Belts', instruction: 'Pick out the belts.', paintsUsed: ['Mournfang Brown'], timestamp: '0:12' },
+  ];
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer({ ...GUIDE, paints, steps });
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  // The library says how many guides have such a paint, and narrows to them.
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  const chip = page.getByRole('button', { name: '1 with paints to check' });
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByRole('list', { name: 'What to check' })).toContainText('Mournfang Brown and Sunburst Zest: do not match the paint library');
+
+  // By name: the library has it from another maker.
+  const brown = page.getByRole('group', { name: 'Mournfang Brown does not match the paint library' });
+  await expect(brown).toContainText('Did you mean:');
+  await brown.getByRole('button', { name: 'Use Mournfang Brown (Citadel Colour) instead of Mournfang Brown' }).click();
+  await expect(page.getByText('“Mournfang Brown” is now Mournfang Brown.')).toBeVisible();
+  await expect(brown).toHaveCount(0);
+  const list = page.getByRole('heading', { name: 'Paint Colours' }).locator('xpath=ancestor::section[1]');
+  await expect(list.getByRole('listitem').filter({ hasText: 'Mournfang Brown' }).first()).toContainText('Citadel · Base');
+
+  // By colour: no such paint, so the maker's nearest colours are offered; it can also be kept.
+  const zest = page.getByRole('group', { name: 'Sunburst Zest does not match the paint library' });
+  await expect(zest).toContainText('Nearest in colour:');
+  await expect(zest.getByRole('button', { name: /^Use / })).toHaveCount(3);
+  await zest.getByRole('button', { name: 'Keep as written' }).click();
+  await expect(page.getByText('“Sunburst Zest” is kept as written.')).toBeVisible();
+  await expect(zest).toHaveCount(0);
+
+  // Nothing left to check: the library's count is gone, and stays gone.
+  await page.reload();
+  await expect(page.getByText('Primaris Captain in blue and gold').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /with paints to check/ })).toHaveCount(0);
+});
+
+test('a squad is taken through a guide as a project, with its time and its own photo', async ({ page, browser }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  await page.getByRole('button', { name: /^Projects/ }).first().click();
+  const form = page.getByRole('form', { name: 'New project' });
+  await form.getByLabel('Project name').fill('First squad');
+  await form.getByLabel('Models').fill('3');
+  await form.getByRole('button', { name: 'Start project' }).click();
+  const project = page.getByRole('list', { name: 'Projects' }).getByRole('listitem', { name: 'First squad' });
+  await expect(project).toContainText('0% · 0 of 3 finished');
+
+  // One step across the whole squad, then one model on its own.
+  await project.getByRole('button', { name: 'Step 1 done on the squad' }).click();
+  await expect(project).toContainText('50% · 0 of 3 finished');
+  await project.getByRole('button', { name: 'Model 2: one step done' }).click();
+  await expect(project).toContainText('67% · 1 of 3 finished');
+  await expect(project.getByLabel('Model 2: 2 of 2 steps done')).toBeVisible();
+
+  // The clock, and a photo of one's own beside the tutorial's.
+  await project.getByRole('button', { name: 'Start the clock' }).click();
+  await expect(project.getByRole('button', { name: 'Stop the clock' })).toHaveAttribute('aria-pressed', 'true');
+  const shot = await browser.newPage({ viewport: { width: 320, height: 240 } });
+  await shot.setContent('<body style="background:#264">mine</body>');
+  const mine = path.join(os.tmpdir(), `brushwork_e2e_${portsFor(testInfo).site}_mine.jpg`);
+  fs.writeFileSync(mine, await shot.screenshot({ type: 'jpeg' }));
+  await shot.close();
+  await project.locator('input[aria-label="Photo of your First squad"]').setInputFiles(mine);
+  await expect(project.getByRole('img', { name: /^Your First squad/ })).toBeVisible();
+  await expect(project.getByRole('img', { name: 'The tutorial’s finished Primaris Captain' })).toBeVisible();
+
+  // It opens the guide where the squad has got to, and is still there on the next visit.
+  await project.getByRole('button', { name: /^Open step 2: Shade/ }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Shade' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.getByRole('button', { name: /^Projects/ }).first().click();
+  await expect(page.getByRole('listitem', { name: 'First squad' })).toContainText('67% · 1 of 3 finished');
+  await expect(page.getByRole('listitem', { name: 'First squad' }).getByRole('button', { name: 'Stop the clock' })).toBeVisible();
+});
+
+test('keeping photos in Google Drive is a choice, off until switched on, and asks for Drive to be connected', async ({ page }, testInfo) => {
+  await fakeGeminiInBrowser(page);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  const drive = page.getByRole('group', { name: 'Photos in Google Drive' });
+  const choice = drive.getByRole('checkbox', { name: 'Keep full-size photos in Google Drive' });
+  await expect(choice).not.toBeChecked();
+  await expect(drive).not.toContainText('Connect Google Drive');
+  await choice.check();
+  await expect(drive).toContainText('Connect Google Drive, in the sidebar, to copy photos there.');
+  // The choice is remembered.
+  await page.reload();
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  await expect(page.getByRole('checkbox', { name: 'Keep full-size photos in Google Drive' })).toBeChecked();
+});
+
+test('a batch can be set to start at a time of day, and started early by hand', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(SMALL_VIDEO);
+
+  // Two minutes ago by the clock is tomorrow: the queue must wait, not start.
+  const earlier = await page.evaluate(() => {
+    const at = new Date(Date.now() - 2 * 60_000);
+    return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  });
+  await page.getByText('Options', { exact: false }).first().click();
+  await page.getByLabel('Time to start making guides').fill(earlier);
+  await page.getByRole('button', { name: /^Make/ }).click();
+
+  await expect(page.getByText(/^Waiting until .* to start\. Leave this page open\.$/)).toBeVisible();
+  await expect(jobRows(page).first()).not.toContainText('Check guide');
+  expect(gemini.asked).toHaveLength(0);
+
+  // Started by hand, it runs as usual.
+  await page.getByRole('button', { name: 'Start now' }).click();
+  expect(await finishedRow(page)).toContain('for Primaris Captain (Ultramarines)');
+  // The time was for that batch: the next one starts at once.
+  await expect(page.getByLabel('Time to start making guides')).toHaveCount(0);
+});
+
+test('guides a backup model made are made again by themselves when Gemini\'s allowance returns', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) => {
+    if (ask.kind === 'photos') {return answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });}
+    return ask.model === 'gemini-helium' ? dailyLimit() : answer(GUIDE);
+  };
+  await openHostedSite(page, ports.site);
+  // From a folder the app remembers, so the video can be opened again without being asked for.
+  await chooseFolderWith(page, `http://127.0.0.1:${ports.site}/fixtures`, 'Painting a Captain.webm');
+  await page.getByRole('button', { name: /^Make/ }).click();
+  expect(await finishedRow(page)).toContain('Made with gemini-flash-latest');
+
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.clock.install();
+  await page.getByRole('button', { name: '1 by a backup model' }).click();
+  await page.getByRole('checkbox', { name: 'Do this by itself when Gemini’s allowance is back' }).check();
+
+  // The next day, with the page left open: the allowance is back, and nobody presses anything.
+  gemini.respond = (ask) =>
+    ask.kind === 'guide'
+      ? answer({ ...GUIDE, title: 'Primaris Captain, made by the main model' })
+      : answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });
+  await page.clock.fastForward('25:00:00');
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  // The new guide took the old one's place: none is left from a backup model.
+  await expect(page.getByRole('button', { name: '0 by a backup model' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reset filters' }).first().click();
+  await expect(page.getByRole('main').getByText('Primaris Captain, made by the main model').first()).toBeVisible();
+  await expect(page.getByText(/^Showing 1 of 1 guide|^1 guide\b/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /by a backup model/ })).toHaveCount(0);
+});

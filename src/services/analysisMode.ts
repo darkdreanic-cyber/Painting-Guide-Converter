@@ -49,6 +49,8 @@ export interface ServerInfo {
   local: boolean;
   /** The model on this computer that reads videos when Gemini cannot be used today, if one is set up. */
   localModel: LocalModelInfo | null;
+  /** Spoken commands can be heard on this computer (Whisper is installed). */
+  hearsCommands: boolean;
 }
 
 export interface LocalModelInfo {
@@ -61,6 +63,7 @@ interface HealthReply {
   ok?: boolean;
   local?: boolean;
   localModel?: { name?: unknown; hearsSpeech?: unknown } | null;
+  hearsCommands?: boolean;
 }
 
 let serverProbe: Promise<ServerInfo> | null = null;
@@ -81,9 +84,10 @@ export function getServerInfo(): Promise<ServerInfo> {
             typeof model?.name === 'string' && model.name
               ? { name: model.name, hearsSpeech: model.hearsSpeech === true }
               : null,
+          hearsCommands: available && data.hearsCommands === true,
         };
       })
-      .catch(() => ({ available: false, local: false, localModel: null }));
+      .catch(() => ({ available: false, local: false, localModel: null, hearsCommands: false }));
   }
   return serverProbe;
 }

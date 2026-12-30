@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { PaintingGuide } from '../types/paintingGuide';
 import { cleanGuide } from './cleanGuide';
-import { createGuideLibrary } from './guideLibrary';
+import { createGuideLibrary, DRIVE_PREVIEW_CHARS } from './guideLibrary';
 import type { GuideLibrary } from './guideLibrary';
 import { MemoryCloud, MemoryDevice } from './memoryStores';
 import { UNCLAIMED } from './ports';
@@ -555,4 +555,50 @@ test('an older edit that uploads late does not replace a newer one', async () =>
   await laptop.sync();
   expect(titles(laptop)).toEqual(['newer']);
   expect(cloud.guidesOf('ann')[0].title).toBe('newer');
+});
+
+test('a photo whose full size is in Drive goes to the cloud as a preview, and stays whole here', async () => {
+  const cloud = new MemoryCloud();
+  const device = new MemoryDevice();
+  let previews = true;
+  const library = createGuideLibrary({
+    device,
+    cloud,
+    // A stand-in for shrinking: the size asked for is written into what comes back.
+    shrinkPhoto: async (_dataUrl, maxChars) => `small:${maxChars}`,
+    previewsForDrivePhotos: () => previews,
+  });
+  await library.open('ann');
+  await library.sync();
+  const inDrive = { ...photo('in-drive', 200_000), driveFileId: 'drive-file-1' };
+  const notInDrive = photo('not-in-drive', 200_000);
+  library.save(guide('g', { finishedImages: [inDrive, notInDrive] }));
+  await library.sync();
+
+  const sent = () => cloud.guidesOf('ann')[0].finishedImages.map((img) => (img.dataUrl.length > 100 ? `whole (${img.dataUrl.length})` : img.dataUrl));
+  // Only the photo that is in Drive is cut down, and only for the cloud.
+  expect(sent()).toEqual([`small:${DRIVE_PREVIEW_CHARS}`, 'whole (200000)']);
+  expect(library.getState().guides[0].finishedImages.map((img) => img.dataUrl.length)).toEqual([200_000, 200_000]);
+  expect(library.getState().unsyncedCount).toBe(0);
+
+  // Another device gets the preview, and sending it back changes nothing: no tug of war.
+  const phone = await browser(cloud).open();
+  expect(phone.getState().guides[0].finishedImages[0].dataUrl).toBe(`small:${DRIVE_PREVIEW_CHARS}`);
+  phone.save({ ...phone.getState().guides[0], title: 'renamed on the phone' });
+  await phone.sync();
+  await library.sync();
+  expect(library.getState().guides[0].title).toBe('renamed on the phone');
+  expect(library.getState().guides[0].finishedImages[0].dataUrl.length).toBe(200_000);
+  expect(sent()[0]).toBe(`small:${DRIVE_PREVIEW_CHARS}`);
+
+  // Switched off, the whole photo goes back to the cloud from the device that has it.
+  previews = false;
+  library.photoPolicyChanged();
+  await library.sync();
+  expect(sent()).toEqual(['whole (200000)', 'whole (200000)']);
+  // And on again, it is a preview once more.
+  previews = true;
+  library.photoPolicyChanged();
+  await library.sync();
+  expect(sent()).toEqual([`small:${DRIVE_PREVIEW_CHARS}`, 'whole (200000)']);
 });

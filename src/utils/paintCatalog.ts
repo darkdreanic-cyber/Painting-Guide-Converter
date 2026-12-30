@@ -82,7 +82,8 @@ function finishOf(paint: Paint): PaintFinish {
   return paint.type === 'Technical' ? 'Technical' : 'Matte';
 }
 
-const asKnown = (paint: Paint): KnownPaint => ({
+/** A catalogue paint in the words a guide files a paint under. */
+export const asKnown = (paint: Paint): KnownPaint => ({
   name: paint.name,
   brand: brandOf(paint),
   range: lineOf(paint),
@@ -238,6 +239,43 @@ function nearestPaint(name: string, pool: Array<Paint>): Paint | undefined {
     if (best !== undefined && !tied) {return pick(byCompact.get(best) ?? [], name.toLowerCase(), name);}
   }
   return undefined;
+}
+
+/** Whether the catalogue holds the paints of a maker a guide names. False for no maker at all. */
+export function holdsMaker(brand: string | undefined, line?: string): boolean {
+  return (poolFor(`${lower(brand)} ${lower(line)}`.trim())?.length ?? 0) > 0;
+}
+
+/**
+ * The catalogue paints whose names are nearest a name, of any maker, nearest first: for
+ * asking "did you mean?". A third of the letters may differ; more than that is another paint.
+ */
+export function nearNames(name: string, count = 3): Array<Paint> {
+  const key = compactKey(name);
+  if (key.length < 4) {return [];}
+  const limit = Math.max(2, Math.floor(key.length / 3));
+  const scored: Array<{ paint: Paint; distance: number }> = [];
+  const taken = new Set<string>();
+  for (const paint of PAINTS) {
+    // One of each name from each maker: the pot, not also its spray and its airbrush twin.
+    const once = `${paint.brand}|${paint.name}`;
+    if (taken.has(once)) {continue;}
+    const distance = editDistance(key, compactKey(paint.name), limit);
+    if (distance <= limit) {
+      taken.add(once);
+      scored.push({ paint: pick(PAINTS.filter((p) => p.brand === paint.brand && p.name === paint.name), '', paint.name) ?? paint, distance });
+    }
+  }
+  // Nearest first; among equals Citadel, which most tutorials use.
+  return scored
+    .sort((a, b) => a.distance - b.distance || Number(b.paint.range === 'citadel') - Number(a.paint.range === 'citadel'))
+    .slice(0, count)
+    .map(({ paint }) => paint);
+}
+
+/** The paints of the maker a guide names, for matching by colour. Empty for a maker the catalogue lacks. */
+export function makerPaints(brand: string | undefined, line?: string): Array<Paint> {
+  return poolFor(`${lower(brand)} ${lower(line)}`.trim()) ?? [];
 }
 
 /** True when `name` is how the catalogue spells one of its paints, give or take case, brand and range words. */

@@ -1,10 +1,27 @@
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { lookOf } from '../paints/look';
 import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
+import { answerKeyOf } from '../utils/guideScore';
+import { guideAsScheme } from '../utils/schemeExport';
+import { getServerInfo } from '../services/analysisMode';
+import { useFullPhoto } from '../services/drivePhotos';
+import { ShareToTablet } from './ShareToTablet';
+import { PaintSwapLine } from './PaintSwapLine';
+import { StepMixChip } from './StepMixChip';
+import { PaintMismatchBox } from './PaintMismatchBox';
+import { paintMismatches, withPaintFixed, withPaintKept } from '../paints/mismatch';
+import { RANGES, RANGE_NAMES } from '../paints/data/index';
+import { coverageOf } from '../paints/swap';
+import type { SwapTarget } from '../paints/swap';
+import { useOwnedPaints } from '../hooks/useOwnedPaints';
+import { useShowIn } from '../hooks/useShowIn';
+import type { ShowIn } from '../hooks/useShowIn';
 import { isAppTag, reviewPoints, unseenPaints } from '../utils/reviewNotes';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { StepPhoto } from './StepPhoto';
+import { optionGroups, sectionLabel } from '../utils/variations';
+import { useChoices } from '../hooks/useChoices';
 import { FramePickerDialog } from './FramePickerDialog';
 import { WorkbenchView } from './WorkbenchView';
 import { flushSync } from 'react-dom';
@@ -16,10 +33,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ClipboardCheck,
   ExternalLink,
   Film,
   FolderPlus,
   Maximize2,
+  Palette,
+  TabletSmartphone,
   Pencil,
   Printer,
   Trash2,
@@ -61,6 +81,10 @@ interface GuideDetailViewProps {
   onAddFinishedImages: (guide: PaintingGuide, newImages: Array<FinishedModelImage>) => void;
   /** Replaces all the guide's images, after a frame was picked from the video by hand. */
   onSetImages: (guide: PaintingGuide, images: Array<FinishedModelImage>, message: string) => void;
+  /** Saves the guide after one of its paints was put right, or kept as written. */
+  onFixPaints: (guide: PaintingGuide, message: string) => void;
+  /** Finds a guide's video among the folders the app remembers. */
+  findVideo?: (guide: PaintingGuide) => Promise<File | null>;
   onFilterByPaint: (paintName: string) => void;
   onFilterByFaction: (factionName: string) => void;
   /** Every collection already in the library. */
@@ -74,6 +98,16 @@ interface GuideDetailViewProps {
   onWorkbench: (at: StepViewAt | null) => void;
   /** How many guides, this one included, nobody has checked yet. */
   reviewLeft: number;
+}
+
+/** Saves text as a file in the browser's downloads. */
+function download(text: string, type: string, name: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 /** A step's instruction, with its photo beside it when the guide has one. */
@@ -125,6 +159,8 @@ export function GuideDetailView({
   onExportToDrive,
   onAddFinishedImages,
   onSetImages,
+  onFixPaints,
+  findVideo,
   onFilterByPaint,
   onFilterByFaction,
   collections,
@@ -135,6 +171,25 @@ export function GuideDetailView({
   reviewLeft,
 }: GuideDetailViewProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  // Sharing to a tablet over Wi-Fi is the local app's to do: only it runs on this computer.
+  const [isSharing, setIsSharing] = useState(false);
+  const [isLocalApp, setIsLocalApp] = useState(false);
+  useEffect(() => {
+    void getServerInfo().then((info) => setIsLocalApp(info.local));
+  }, []);
+  // The guide rewritten in another range, or in the painter's own paints.
+  const { owned } = useOwnedPaints();
+  const [showIn, setShowIn] = useShowIn();
+  const swapTarget = useMemo<SwapTarget | null>(
+    () => (showIn === '' ? null : showIn === 'owned' ? { kind: 'owned', keys: owned } : { kind: 'range', range: showIn }),
+    [showIn, owned]
+  );
+  const shelf = useMemo(() => coverageOf(guide.paints, owned), [guide.paints, owned]);
+  // Paints that do not agree with the paint library, by the paint's id.
+  const mismatchOf = useMemo(() => new Map(paintMismatches(guide).map((each) => [each.paint.id, each])), [guide]);
+  // Where the guide shows a part painted more than one way (light skin, dark skin), and which way is on show.
+  const forks = useMemo(() => optionGroups(guide.steps), [guide.steps]);
+  const [choices, choose] = useChoices(guide.id);
   /** The frame picker: open for one step, or (step null) for a photo of the finished model. */
   const [framePick, setFramePick] = useState<{ step: GuideStep | null } | null>(null);
   // A frame can only be picked for a guide that came from a video.
@@ -183,6 +238,8 @@ export function GuideDetailView({
   const images = finishedPhotos(guide);
   const safeIndex = images.length > 0 ? Math.min(activeImageIndex, images.length - 1) : 0;
   const activeImage = images[safeIndex] || null;
+  // Where this device has only a preview, the full photo from Drive once it is fetched.
+  const activePicture = useFullPhoto(activeImage ?? undefined);
 
   useEffect(() => {
     if (!lightboxOpen) {return;}
@@ -203,19 +260,13 @@ export function GuideDetailView({
     guide.paints.map((p) => [p.name.toLowerCase(), p])
   );
 
-  const handleDownloadMarkdown = () => {
-    const md = exportGuideToMarkdown(guide);
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${guide.title
-      .toLowerCase()
-      .replaceAll(/[^a-z0-9]+/g, '-')
-      .replaceAll(/(^-|-$)/g, '') || 'painting-guide'}.md`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
+  /** The guide's title as a file name. */
+  const fileStem = guide.title.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/(^-|-$)/g, '') || 'painting-guide';
+  const handleDownloadMarkdown = () => download(exportGuideToMarkdown(guide), 'text/markdown;charset=utf-8', `${fileStem}.md`);
+  // For the scored test set (bun run eval): this guide, as checked, is what its video should make.
+  // For the Kill Team dashboard's painting pages, which keep the same list of paints.
+  const handleSaveScheme = () => download(JSON.stringify(guideAsScheme(guide), null, 2), 'application/json', `${fileStem}.scheme.json`);
+  const handleSaveAnswerKey = () => download(JSON.stringify(answerKeyOf(guide), null, 2), 'application/json', `${fileStem}.case.json`);
 
   const handleQuickPhotoUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -306,6 +357,7 @@ export function GuideDetailView({
       {workbenchAt !== null && (
         <WorkbenchView
           guide={guide}
+          findVideo={findVideo}
           startAt={
             workbenchAt === 'resume'
               ? guide.progress
@@ -352,6 +404,9 @@ export function GuideDetailView({
                 onSelect: () => setCollectionsOpen(true),
               },
               { label: 'Download as Markdown', icon: Download, onSelect: handleDownloadMarkdown },
+              { label: 'Save as a dashboard scheme', icon: Palette, onSelect: handleSaveScheme },
+              ...(isLocalApp ? [{ label: 'Open on a tablet', icon: TabletSmartphone, onSelect: () => setIsSharing(true) }] : []),
+              ...(isFromVideo ? [{ label: 'Save as answer key', icon: ClipboardCheck, onSelect: handleSaveAnswerKey }] : []),
               ...(canExportToDrive
                 ? [{ label: 'Save to Drive', icon: UploadCloud, onSelect: () => onExportToDrive(guide) }]
                 : []),
@@ -609,7 +664,7 @@ export function GuideDetailView({
           <div className="p-6 space-y-4">
             <div className="relative w-full h-[300px] sm:h-[420px] rounded-sm overflow-hidden bg-page flex items-center justify-center">
               <img
-                src={activeImage.dataUrl}
+                src={activePicture ?? activeImage.dataUrl}
                 alt={`${guide.model.name} — ${activeImage.caption}`}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain"
@@ -738,11 +793,38 @@ export function GuideDetailView({
               </div>
             </div>
 
-            {guide.steps.map((step) => (
+            {guide.steps.map((step, stepIndex) => {
+              const fork = forks.find((group) => group.steps.some((each) => each.index === stepIndex));
+              const taken = fork ? choices[fork.steps[0].index] : undefined;
+              const way = fork?.steps.find((each) => each.index === stepIndex)?.option;
+              // Once a way is chosen at a fork, the steps of the other ways are folded away.
+              const isHidden = fork !== undefined && taken !== undefined && taken !== way;
+              return (
+              <Fragment key={step.stepNumber}>
+              {fork && fork.steps[0].index === stepIndex && (
+                <div role="group" aria-label={`Ways to paint: ${fork.part}`} className="no-print flex flex-wrap items-center gap-2 px-6 py-3 bg-slate-50/70">
+                  <span className="text-sm text-slate-700">
+                    <span className="font-semibold text-slate-900">{fork.part}</span> is shown painted {fork.options.length} ways. Show:
+                  </span>
+                  {[...fork.options, undefined].map((option) => (
+                    <button
+                      key={option ?? 'all'}
+                      type="button"
+                      aria-pressed={taken === option}
+                      onClick={() => choose(fork.steps[0].index, option)}
+                      className={`press inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${
+                        taken === option ? 'border-accent bg-accent font-medium text-on-accent' : 'border-slate-300 text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      {option ?? 'All of them'}
+                    </button>
+                  ))}
+                </div>
+              )}
               <article
-                key={step.stepNumber}
                 id={`guide-step-${step.stepNumber}`}
-                className="p-6 scroll-mt-20 flex items-start gap-4"
+                hidden={isHidden}
+                className={`p-6 scroll-mt-20 items-start gap-4 ${isHidden ? '' : 'flex'}`}
               >
                 {guide.progress && (
                   <button
@@ -784,7 +866,7 @@ export function GuideDetailView({
                   </span>
                   <h3 className="text-base font-semibold text-slate-900">
                     {step.title}
-                    <span className="ml-2 text-[13px] font-normal text-slate-500">{step.section}</span>
+                    <span className="ml-2 text-[13px] font-normal text-slate-500">{sectionLabel(step.section)}</span>
                   </h3>
                   <span className="pl-3 text-[13px] text-slate-500 tabular-nums">{step.timestamp ?? ''}</span>
                 </div>
@@ -815,6 +897,7 @@ export function GuideDetailView({
                           </button>
                         );
                       })}
+                      <StepMixChip step={step} paints={guide.paints} />
                     </div>
                   )}
 
@@ -853,7 +936,9 @@ export function GuideDetailView({
                 </div>
                 </div>
               </article>
-            ))}
+              </Fragment>
+              );
+            })}
           </section>
 
           {(guide.metadata.basingNotes || guide.metadata.additionalNotes) && (
@@ -896,6 +981,37 @@ export function GuideDetailView({
               </span>
             </div>
 
+            <div className="no-print space-y-2 border-b border-slate-200 px-5 py-3">
+              <label htmlFor="show-paints-in" className="block text-xs font-medium text-slate-600">
+                Show what to use from
+              </label>
+              <select
+                id="show-paints-in"
+                value={showIn}
+                onChange={(e) => setShowIn(e.target.value as ShowIn)}
+                className="min-h-11 w-full rounded-md border border-slate-300 bg-surface px-3 text-sm"
+              >
+                <option value="">The paints as written</option>
+                <option value="owned">My paints</option>
+                {RANGES.map((range) => (
+                  <option key={range.id} value={range.id}>
+                    {RANGE_NAMES[range.id]}
+                  </option>
+                ))}
+              </select>
+              {owned.size > 0 ? (
+                <p className="text-xs text-slate-700 tabular-nums" aria-label="How much of this guide you own">
+                  On your shelf: <span className="font-semibold text-slate-900">{shelf.have} of {shelf.total}</span>
+                  {shelf.close > 0 && <> · {shelf.close} close {shelf.close === 1 ? 'match' : 'matches'}</>}
+                  {shelf.need > 0 && <> · {shelf.need} to buy</>}
+                </p>
+              ) : (
+                showIn === 'owned' && (
+                  <p className="text-xs text-slate-600">Tick the paints you own in the Paint Index, and they are matched here.</p>
+                )
+              )}
+            </div>
+
             <ul className="divide-y divide-slate-100">
               {guide.paints.map((paint) => (
                 <li key={paint.id} className="px-5 py-3.5 hover:bg-slate-50/70">
@@ -931,6 +1047,14 @@ export function GuideDetailView({
                           Alt: {paint.alternatives.join(', ')}
                         </p>
                       )}
+                      {mismatchOf.get(paint.id) && (
+                        <PaintMismatchBox
+                          mismatch={mismatchOf.get(paint.id)}
+                          onAccept={(to) => onFixPaints(withPaintFixed(guide, paint.id, to), `“${paint.name}” is now ${to.name}.`)}
+                          onKeep={() => onFixPaints(withPaintKept(guide, paint.name), `“${paint.name}” is kept as written.`)}
+                        />
+                      )}
+                      {swapTarget && <PaintSwapLine paint={paint} target={swapTarget} className="mt-1.5" />}
                       <PaintStandIns paint={paint} className="mt-0.5" />
                     </div>
                   </div>
@@ -1024,7 +1148,7 @@ export function GuideDetailView({
               )}
 
               <img
-                src={activeImage.dataUrl}
+                src={activePicture ?? activeImage.dataUrl}
                 alt={`${guide.model.name} — ${activeImage.caption}`}
                 referrerPolicy="no-referrer"
                 ref={photoRef}
@@ -1053,6 +1177,7 @@ export function GuideDetailView({
           <FramePickerDialog
             guide={guide}
             step={framePick.step}
+            findVideo={findVideo}
             onPick={(picked, message) => {
               onSetImages(guide, picked, message);
               // A new finished photo is the last one: show it.
@@ -1061,6 +1186,10 @@ export function GuideDetailView({
             onClose={() => setFramePick(null)}
           />
         )}
+      </Presence>
+
+      <Presence show={isSharing} resetOnReopen>
+        <ShareToTablet guide={guide} onClose={() => setIsSharing(false)} />
       </Presence>
 
       <Presence show={collectionsOpen} resetOnReopen>

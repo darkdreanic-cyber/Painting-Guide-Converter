@@ -314,3 +314,37 @@ export async function transcribeVideo(
     await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
   }
 }
+
+/** What the workbench listens for, to steer the reader towards those words. */
+const COMMAND_PROMPT = 'Next step. Go back. Repeat. What paints? Watch this step. Set a timer for two minutes. Stop.';
+
+/**
+ * The words in a short clip of speech (a WAV file, 16 kHz mono): a command spoken at the
+ * workbench. Null when no whisper.cpp program is installed; this does not use ffmpeg's
+ * own Whisper, which cannot be asked for a clip at a time.
+ */
+export async function hearClip(wav: Buffer, options: { signal?: AbortSignal } = {}): Promise<string | null> {
+  const tool = await findTranscriber();
+  if (tool?.kind !== 'whisper-cli') {return null;}
+  const model = await speechModelPath(undefined, options.signal);
+  const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'brushwork_hear_'));
+  try {
+    const clip = path.join(workDir, 'clip.wav');
+    await fs.promises.writeFile(clip, wav);
+    await execFileAsync(
+      tool.command,
+      ['-m', model, '-f', clip, '-l', process.env.WHISPER_LANGUAGE || 'en', '--prompt', COMMAND_PROMPT, '-otxt', '-of', path.join(workDir, 'heard'), '-np', '-nt'],
+      { timeout: 60_000, signal: options.signal, maxBuffer: 8 * 1024 * 1024 }
+    );
+    const text = await fs.promises.readFile(path.join(workDir, 'heard.txt'), 'utf8').catch(() => '');
+    // Whisper writes what it takes for noise in brackets: "[BLANK_AUDIO]", "(music)".
+    return text.replaceAll(/[[(][^\])]*[\])]/g, ' ').replaceAll(/\s+/g, ' ').trim();
+  } finally {
+    await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/** Whether spoken commands can be heard on this computer. */
+export async function canHearCommands(): Promise<boolean> {
+  return (await findTranscriber())?.kind === 'whisper-cli';
+}

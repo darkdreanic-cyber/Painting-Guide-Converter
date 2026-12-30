@@ -37,6 +37,11 @@ A colour on a screen only comes near a paint. Paint names are trademarks of thei
 Text is read off scanned PDF pages with **Tesseract.js** (https://github.com/naptha/tesseract.js, Apache License 2.0) and its
 English language data (`@tesseract.js-data/eng`).
 
+## QR codes
+
+The code shown for opening a guide on a tablet is made with **qrcode-generator** by Kazuhiko Arase
+(https://github.com/kazuhikoarase/qrcode-generator, MIT licence).
+
 ## MIT licence of miniature-paints
 
 Copyright (c) 2022 Rick Fleuren

@@ -28,6 +28,18 @@ interface SchemaViewProps {
   onRestoreFromFile: (file: File) => void;
   /** Asks, then deletes every guide. */
   onDeleteAll: () => void;
+  /** Photos kept at full size in Google Drive, with only previews in the app's own cloud. */
+  drivePhotos: {
+    on: boolean;
+    /** Photos not in Drive yet. */
+    toCopy: number;
+    /** While copying: how many are done, of how many. */
+    progress: { done: number; of: number } | null;
+    problem: string | null;
+    onToggle: (on: boolean) => void;
+    onCopy: () => void;
+    onStop: () => void;
+  };
 }
 
 export function SchemaView({
@@ -39,6 +51,7 @@ export function SchemaView({
   onDownloadBackup,
   onRestoreFromFile,
   onDeleteAll,
+  drivePhotos,
 }: SchemaViewProps) {
   const [schemaFormat, setSchemaFormat] = useState<'tables' | 'sql' | 'json'>(
     'tables'
@@ -160,6 +173,43 @@ export function SchemaView({
           Your library holds {guides.length} {guides.length === 1 ? 'guide' : 'guides'}, {totalSteps}{' '}
           steps, {totalPaints} paint entries and {totalImages} photos.
         </p>
+
+        <div role="group" aria-labelledby="drive-photos-title" className="border-t border-slate-200 pt-4">
+          <h3 id="drive-photos-title" className="text-sm font-semibold text-slate-900">Photos in Google Drive</h3>
+          <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-slate-600">
+            Keeps each guide’s photos at full size in a folder in your Drive, “Brushwork Codex photos”, and only a small
+            preview of each in the app’s own cloud, so a large library takes little room there. This device keeps its photos
+            whole either way; another device shows the preview and fetches the full photo from Drive when Drive is connected.
+          </p>
+          <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-slate-900">
+            <input type="checkbox" checked={drivePhotos.on} onChange={(e) => drivePhotos.onToggle(e.target.checked)} className="size-[18px] shrink-0 accent-link" />
+            Keep full-size photos in Google Drive
+          </label>
+          {drivePhotos.on && (
+            <div className="mt-1 flex flex-wrap items-center gap-3">
+              {drivePhotos.progress ? (
+                <>
+                  <p role="status" className="text-sm text-slate-800 tabular-nums">
+                    Copying photos to Drive: {drivePhotos.progress.done} of {drivePhotos.progress.of}
+                  </p>
+                  <button type="button" onClick={drivePhotos.onStop} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm text-slate-800 hover:bg-slate-50">
+                    Stop
+                  </button>
+                </>
+              ) : !canUseDrive ? (
+                <p className="text-sm text-slate-700">Connect Google Drive, in the sidebar, to copy photos there.</p>
+              ) : drivePhotos.toCopy > 0 ? (
+                <button type="button" onClick={drivePhotos.onCopy} className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
+                  <CloudUpload className="size-4" aria-hidden="true" />
+                  Copy {drivePhotos.toCopy} {drivePhotos.toCopy === 1 ? 'photo' : 'photos'} to Drive
+                </button>
+              ) : (
+                <p className="text-sm text-emerald-800">Every photo is in Drive.</p>
+              )}
+              {drivePhotos.problem && <p role="alert" className="basis-full text-sm text-red-700">{drivePhotos.problem}</p>}
+            </div>
+          )}
+        </div>
 
         <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

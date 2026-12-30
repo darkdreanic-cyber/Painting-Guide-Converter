@@ -69,7 +69,7 @@ test('a reviewer is told what to look at, likeliest mistakes first', () => {
   );
   const points = reviewPoints({ ...rough, steps: rough.steps.map((s) => ({ ...s, paintsUsed: ['Some Wash'] })) });
   assert.match(points[0], /^Made by a model on this computer/);
-  assert.ok(points.some((p) => /^Zzyzx Purple: listed as Citadel, but not a paint in the app’s catalogue/.test(p)));
+  assert.ok(points.some((p) => /^Zzyzx Purple: does not match the paint library\. See “Did you mean” in the paint list\./.test(p)), points.join(' | '));
   assert.ok(points.some((p) => /^Some Wash: used in a step, but missing from the paint list/.test(p)));
   assert.ok(points.includes('The instructor could not be identified.'));
   assert.ok(points.includes('No photo of the finished model was found.'));

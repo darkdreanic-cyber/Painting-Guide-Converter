@@ -1,5 +1,6 @@
 // The local app (bun run app): its own server holds the Gemini key, compresses videos
 // and captures frames with ffmpeg.
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -209,4 +210,149 @@ test('work in hand survives the app being closed and started again', async ({ pa
   // And it is cleared away once the guide is made.
   const kept = JSON.parse(fs.readFileSync(keptWorkFile, 'utf8')) as { compressed?: Array<unknown> };
   expect(kept.compressed).toEqual([]);
+});
+
+test('a checked guide saved as an answer key scores its own video with bun run eval', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  stops.push(gemini.close);
+  gemini.respond = agreeableGemini();
+  const app = await startLocalApp(ports);
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+
+  // The guide as it stands is the answer key for its video.
+  const cases = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_cases_'));
+  const results = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_results_'));
+  await page.getByRole('button', { name: /^More actions for/ }).click();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save as answer key' }).click();
+  await (await downloading).saveAs(path.join(cases, 'captain.case.json'));
+  const key = JSON.parse(fs.readFileSync(path.join(cases, 'captain.case.json'), 'utf8')) as { video: string; expected: { steps: Array<object>; finishedImages?: unknown } };
+  expect(key.video).toBe('Painting a Captain.webm');
+  expect(key.expected.steps).toHaveLength(2);
+  expect(key.expected.finishedImages).toBeUndefined();
+
+  // The runner finds the video by name, sends it to the app, and scores what comes back.
+  // Not spawnSync: the stand-in Gemini lives in this process and has to keep answering.
+  const run = () =>
+    new Promise<string>((resolve) => {
+      execFile(
+        'npx',
+        ['tsx', 'scripts/eval.ts', '--cases', cases, '--results', results, '--app', app.url],
+        { env: { ...process.env, EVAL_VIDEOS: FIXTURES }, timeout: 90_000 },
+        (_error, stdout) => resolve(stdout)
+      );
+    });
+  const first = await run();
+  expect(first).toMatch(/captain +100\.0 +new +100% +100% +100% +100% +100% +\d+s +main model/);
+  expect(first).toContain('Average 100.0 over 1 guide.');
+  // A worse reading of the same video shows as a drop since the last run, with what went missing.
+  gemini.respond = (ask) => (ask.kind === 'guide' ? answer({ ...GUIDE, steps: [GUIDE.steps[0]], faction: { name: 'Unknown' } }) : agreeableGemini()(ask));
+  const second = await run();
+  expect(second).toMatch(/captain +\d+\.\d +-\d+\.\d /);
+  expect(second).toContain('steps missed: Shade');
+  expect(second).toContain('wrong: faction');
+});
+
+test('in the local app a question about the guides is answered by the model on this computer', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  gemini.respond = agreeableGemini();
+  const app = await startLocalApp(ports, { ollama: true });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  const guidesAsked = gemini.asked.length;
+
+  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  const ask = page.getByRole('region', { name: 'Ask your guides' });
+  await ask.getByLabel('Your question').fill('How is the armour basecoated?');
+  await ask.getByRole('button', { name: 'Ask' }).click();
+  await expect(ask).toContainText('Two thin coats of Macragge Blue [1].');
+  await expect(ask).toContainText('Answered by qwen3-vl:8b-instruct');
+  // It cost Gemini nothing: the local model was asked, with the question as put.
+  expect(ollama.asked).toContain('question: How is the armour basecoated?');
+  expect(gemini.asked).toHaveLength(guidesAsked);
+});
+
+test('owned paints are read off a photo of the shelf, and confirmed before they are added', async ({ page, browser }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  const app = await startLocalApp(ports, { ollama: true });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+
+  const shot = await browser.newPage({ viewport: { width: 400, height: 300 } });
+  await shot.setContent('<body style="background:#345">A shelf of paints</body>');
+  const photo = path.join(os.tmpdir(), `brushwork_e2e_${ports.app}_shelf.jpg`);
+  fs.writeFileSync(photo, await shot.screenshot({ type: 'jpeg' }));
+  await shot.close();
+
+  await page.getByRole('button', { name: /Paint Index/ }).first().click();
+  const mine = page.getByRole('region', { name: 'My paints' });
+  await mine.locator('input[aria-label="Photo of your paints"]').setInputFiles(photo);
+  const read = mine.getByRole('group', { name: 'Paints read from the photo' });
+  await expect(read).toContainText('3 paints read by qwen3-vl:8b-instruct');
+  // Two read cleanly are ticked; the misread label is offered as a guess, unticked; the glue is no paint.
+  await expect(read.getByRole('checkbox', { name: 'Add Macragge Blue (Citadel Colour)' })).toBeChecked();
+  await expect(read.getByRole('checkbox', { name: 'Add Bone White (Vallejo Game Color)' })).toBeChecked();
+  await expect(read.getByRole('checkbox', { name: 'Add Leadbelcher (Citadel Colour)' })).not.toBeChecked();
+  await expect(read).toContainText('Label read as “Leadbelchr”: is this it?');
+  await expect(read).toContainText('Not in the paint library: Wonder Glue.');
+  await read.getByRole('checkbox', { name: 'Add Leadbelcher (Citadel Colour)' }).check();
+  await read.getByRole('button', { name: 'Add 3 to my paints' }).click();
+  await expect(mine).toContainText('3 owned');
+  expect(ollama.asked).toContain('shelf photo');
+  expect(gemini.asked).toHaveLength(0);
+});
+
+test('a guide is opened on a tablet over the network: a code on the computer, the guide and its workbench on the tablet', async ({ page, browser }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  stops.push(gemini.close);
+  gemini.respond = agreeableGemini();
+  const app = await startLocalApp(ports);
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+
+  await page.getByRole('button', { name: /^More actions for/ }).click();
+  await page.getByRole('button', { name: 'Open on a tablet' }).click();
+  const share = page.getByRole('dialog');
+  await expect(share.getByRole('img', { name: /^QR code for http:\/\/\d+\.\d+\.\d+\.\d+:\d+\/#\/shared\// })).toBeVisible();
+  const address = (await share.locator('p.font-mono').innerText()).trim();
+  expect(address).toMatch(/^http:\/\/\d+\.\d+\.\d+\.\d+:\d+\/#\/shared\/[\w-]{24}$/);
+
+  // The tablet: another browser altogether, with nothing stored and nobody signed in.
+  const tablet = await browser.newPage({ viewport: { width: 820, height: 1180 } });
+  await tablet.goto(address);
+  await expect(tablet.getByRole('heading', { name: 'Primaris Captain in blue and gold' })).toBeVisible();
+  await expect(tablet.getByRole('list', { name: 'Paints' })).toContainText('Macragge Blue');
+  await tablet.getByRole('button', { name: 'Start painting' }).click();
+  const bench = tablet.getByRole('dialog');
+  await expect(bench).toContainText('Step 1 of 2');
+  await expect(bench.getByRole('img', { name: 'The model after step 1' })).toBeVisible();
+
+  // What the network can reach is the guide and the pages, not the app: no key, no making of guides.
+  const origin = new URL(address).origin;
+  expect((await tablet.request.get(`${origin}/api/health`)).status()).toBe(404);
+  expect((await tablet.request.post(`${origin}/api/analyze-uploaded-video`, { data: 'x' })).status()).toBe(404);
+  // A name that was never shared opens nothing.
+  await tablet.goto(`${origin}/#/shared/${'x'.repeat(24)}`);
+  await tablet.reload();
+  await expect(tablet.getByRole('alert')).toContainText('no longer shared');
+  await tablet.close();
 });
