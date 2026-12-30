@@ -168,7 +168,7 @@ function loadGooglePickerApi(): Promise<void> {
       pickerLoadPromise = null;
       reject(new Error('Could not load Google Picker script.'));
     };
-    document.head.appendChild(script);
+    document.head.append(script);
   });
 
   return pickerLoadPromise;

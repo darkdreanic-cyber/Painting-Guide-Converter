@@ -27,7 +27,6 @@ export default defineConfig({
     'typescript/use-unknown-in-catch-callback-variable': 'off',
     'unicorn/consistent-function-scoping': 'off',
     'unicorn/prefer-at': 'off',
-    'unicorn/prefer-dom-node-append': 'off',
     'unicorn/prefer-native-coercion-functions': 'off',
     'unicorn/prefer-single-call': 'off',
   },
