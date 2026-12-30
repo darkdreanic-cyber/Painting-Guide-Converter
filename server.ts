@@ -39,7 +39,7 @@ import { allSpent, extractionModels, photoModels } from './src/services/geminiMo
 import { GeminiRateLimitError } from './src/services/geminiRetry.ts';
 import type { RateLimitInfo } from './src/services/geminiRetry.ts';
 import { compressVideoForUpload } from './server/videoCompression.ts';
-import { extractFinishedModelFrames } from './server/videoFrames.ts';
+import { captureStepFrames, extractFinishedModelFrames } from './server/videoFrames.ts';
 import { extractGuideWithLocalModel, locateModelsLocally } from './server/localExtraction.ts';
 import { findLocalModel } from './server/localModel.ts';
 import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
@@ -209,6 +209,16 @@ heldCompressed.attach(keptWorkStorage('compressed'));
 heldDownloads.attach(keptWorkStorage('downloads'));
 persistHeldUploads(keptWorkStorage('uploads'));
 
+/** The finished-model frames, and a small frame for each step, captured side by side. */
+async function captureGuidePhotos(filePath: string, showcaseList: unknown, steps: unknown) {
+  const [stills, stepFrames] = await Promise.all([
+    extractFinishedModelFrames(filePath, showcaseList),
+    // Step photos are a bonus: a guide is never held up or failed for want of them.
+    captureStepFrames(filePath, steps).catch(() => []),
+  ]);
+  return { ...stills, images: [...stills.images, ...stepFrames] };
+}
+
 /** Makes the guide with Gemini, or with the model on this computer when Gemini cannot be used today. */
 async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGuide> {
   const readLocally = (model: LocalModel, because: string) => {
@@ -220,7 +230,7 @@ async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGu
         filePath,
         source: { ...source, mimeType: videoMimeType(source.mimeType) },
         because,
-        captureStills: (showcaseList) => extractFinishedModelFrames(filePath, showcaseList),
+        captureStills: (showcaseList, steps) => captureGuidePhotos(filePath, showcaseList, steps),
         onProgress,
         onWarning,
         signal,
@@ -294,8 +304,7 @@ async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<
               file: upload.path,
               sizeBytes: upload.size,
             },
-      captureStills: (showcaseList) =>
-        extractFinishedModelFrames(filePath, showcaseList),
+      captureStills: (showcaseList, steps) => captureGuidePhotos(filePath, showcaseList, steps),
       onProgress,
       onWarning,
       signal,

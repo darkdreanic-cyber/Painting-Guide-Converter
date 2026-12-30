@@ -20,6 +20,14 @@ import {
 import type { AnalysisCallbacks } from './geminiExtraction';
 import { isAlternateImage, isSpareImage, promotedSpareId } from './guideExtraction';
 import type { LocatedModel, PhotoGeminiClient, PhotoInput } from './photoGemini';
+import {
+  FRAMES_PER_SHEET,
+  isStepFrame,
+  isStepSheet,
+  sheetGrid,
+  STEP_FRAME_WIDTH,
+  stepSheetImage,
+} from '../utils/stepPhotos';
 
 /** Longest side of a stored photo. */
 const MAX_PHOTO_PIXELS = 1200;
@@ -165,6 +173,45 @@ function finishPhoto(ctx: CanvasRenderingContext2D, width: number, height: numbe
   return toGray(data);
 }
 
+/**
+ * Gathers the step frames into sheets: grids of small pictures, nine to an image, so a
+ * photo for every step costs the guide only one or two of the images it may keep.
+ */
+async function buildStepSheets(frames: Array<FinishedModelImage>): Promise<Array<FinishedModelImage>> {
+  const loaded = (
+    await Promise.all(
+      frames.map(async (frame) => ({ frame, img: await loadImage(frame.dataUrl).catch(() => null) }))
+    )
+  ).flatMap(({ frame, img }) => (img && frame.timestamp ? [{ timestamp: frame.timestamp, img }] : []));
+  if (loaded.length === 0) {return [];}
+  // Every frame is from the same video, so the first one's shape is everyone's.
+  const cellWidth = Math.min(STEP_FRAME_WIDTH, loaded[0].img.naturalWidth);
+  const cellHeight = Math.max(1, Math.round((cellWidth * loaded[0].img.naturalHeight) / loaded[0].img.naturalWidth));
+  const sheets: Array<FinishedModelImage> = [];
+  for (let start = 0; start < loaded.length; start += FRAMES_PER_SHEET) {
+    const cells = loaded.slice(start, start + FRAMES_PER_SHEET);
+    const { columns, rows } = sheetGrid(cells.length);
+    const canvas = document.createElement('canvas');
+    canvas.width = columns * cellWidth;
+    canvas.height = rows * cellHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {continue;}
+    cells.forEach(({ img }, i) => {
+      ctx.drawImage(img, (i % columns) * cellWidth, Math.floor(i / columns) * cellHeight, cellWidth, cellHeight);
+    });
+    // Whatever size it had to be encoded at, the cells keep their places and their shape.
+    sheets.push(
+      stepSheetImage(encodeToFit(canvas), {
+        columns,
+        cellWidth,
+        cellHeight,
+        timestamps: cells.map((cell) => cell.timestamp),
+      })
+    );
+  }
+  return sheets;
+}
+
 /** A photo and the stand-in frames that could replace it, best first. */
 interface PhotoGroup {
   photo: FinishedModelImage;
@@ -184,9 +231,13 @@ export async function polishGuidePhotos(
   options: PolishOptions,
   { onProgress, signal }: AnalysisCallbacks = {}
 ): Promise<PolishResult> {
+  // Step frames take no part in what follows: they become sheets, added at the end.
+  const stepSheets = await buildStepSheets(guide.finishedImages.filter(isStepFrame));
   // Stand-in frames are working material: whatever happens below, none are saved.
   const kept = guide.finishedImages.filter((img) => !isAlternateImage(img));
-  const pictures = guide.finishedImages.filter((img) => img.dataUrl.startsWith('data:image/'));
+  const pictures = guide.finishedImages.filter(
+    (img) => img.dataUrl.startsWith('data:image/') && !isStepFrame(img) && !isStepSheet(img)
+  );
   const groups: Array<PhotoGroup> = [];
   pictures.forEach((picture, index) => {
     const last = groups.at(-1);
@@ -195,7 +246,7 @@ export async function polishGuidePhotos(
     } else if (isAlternateImage(picture) && last && !last.spare) {last.candidates.push(index);}
     else if (!isAlternateImage(picture)) {groups.push({ photo: picture, candidates: [index], spare: false });}
   });
-  if (groups.length === 0) {return { guide: { ...guide, finishedImages: kept } };}
+  if (groups.length === 0) {return { guide: { ...guide, finishedImages: [...kept.filter((img) => !isStepSheet(img)), ...stepSheets] } };}
   const problems: Array<string> = [];
 
   const loaded = await Promise.all(
@@ -333,7 +384,7 @@ export async function polishGuidePhotos(
   // Pictures that are not inline images (links) are kept as they are, after the photos.
   const untouched = kept.filter((img) => !img.dataUrl.startsWith('data:image/'));
   return {
-    guide: { ...guide, finishedImages: [...finished, ...untouched] },
+    guide: { ...guide, finishedImages: [...finished, ...untouched, ...stepSheets] },
     problem: problems.length > 0 ? problems.join(' ') : undefined,
   };
 }

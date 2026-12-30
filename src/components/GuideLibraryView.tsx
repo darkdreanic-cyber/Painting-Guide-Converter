@@ -16,6 +16,7 @@ import type {
   PaintingGuide,
 } from '../types/paintingGuide';
 import { needsReview } from '../utils/guideDb';
+import { finishedPhotos } from '../utils/stepPhotos';
 
 interface GuideLibraryViewProps {
   guides: Array<PaintingGuide>;
@@ -423,7 +424,8 @@ export function GuideLibraryView({
           className="bg-surface border border-slate-200 rounded-lg divide-y divide-slate-200"
         >
           {guides.map((guide) => {
-            const primaryImage = guide.finishedImages?.[0];
+            const photos = finishedPhotos(guide);
+            const primaryImage = photos[0];
             return (
               <article
                 key={guide.id}
@@ -545,13 +547,12 @@ export function GuideLibraryView({
                             {guide.steps.length}{' '}
                             {guide.steps.length === 1 ? 'step' : 'steps'}
                           </span>
-                          {guide.finishedImages &&
-                            guide.finishedImages.length > 0 && (
+                          {photos.length > 0 && (
                               <>
                                 <span aria-hidden="true">·</span>
                                 <span>
-                                  {guide.finishedImages.length}{' '}
-                                  {guide.finishedImages.length === 1
+                                  {photos.length}{' '}
+                                  {photos.length === 1
                                     ? 'photo'
                                     : 'photos'}
                                 </span>

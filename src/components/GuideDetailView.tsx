@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
+import { StepPhoto } from './StepPhoto';
+import { WorkbenchView } from './WorkbenchView';
 import { flushSync } from 'react-dom';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import {
@@ -15,9 +18,11 @@ import {
   Upload,
   UploadCloud,
   X,
+  Brush,
 } from 'lucide-react';
 import type {
   FinishedModelImage,
+  GuideStep,
   PaintingGuide,
 } from '../types/paintingGuide';
 import {
@@ -37,6 +42,25 @@ interface GuideDetailViewProps {
   onAddFinishedImages: (guide: PaintingGuide, newImages: Array<FinishedModelImage>) => void;
   onFilterByPaint: (paintName: string) => void;
   onFilterByFaction: (factionName: string) => void;
+  /** Open straight into the step-by-step view at this step (counting from 0). */
+  openAtStep?: number;
+}
+
+/** A step's instruction, with its photo beside it when the guide has one. */
+function StepBody({ guide, step }: { guide: PaintingGuide; step: GuideStep }) {
+  const photo = findStepPhoto(guide, step);
+  return (
+    <div className="mt-2.5 flex flex-col gap-3 pl-7 sm:flex-row sm:items-start">
+      <p className="min-w-0 flex-1 text-sm leading-relaxed text-slate-700">{step.instruction}</p>
+      {photo && (
+        <StepPhoto
+          photo={photo}
+          label={`The model after step ${step.stepNumber}: ${step.title}`}
+          className="w-full shrink-0 sm:w-56"
+        />
+      )}
+    </div>
+  );
 }
 
 export function GuideDetailView({
@@ -50,14 +74,17 @@ export function GuideDetailView({
   onAddFinishedImages,
   onFilterByPaint,
   onFilterByFaction,
+  openAtStep,
 }: GuideDetailViewProps) {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  /** The step the workbench is open on; 'resume' for wherever they left off; null when shut. */
+  const [workbenchAt, setWorkbenchAt] = useState<number | 'resume' | null>(openAtStep ?? null);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
 
-  const images = guide.finishedImages || [];
+  const images = finishedPhotos(guide);
   const safeIndex = images.length > 0 ? Math.min(activeImageIndex, images.length - 1) : 0;
   const activeImage = images[safeIndex] || null;
 
@@ -175,6 +202,13 @@ export function GuideDetailView({
 
   return (
     <div className="space-y-6">
+      {workbenchAt !== null && (
+        <WorkbenchView
+          guide={guide}
+          startAt={workbenchAt === 'resume' ? undefined : workbenchAt}
+          onClose={() => setWorkbenchAt(null)}
+        />
+      )}
       <div className="no-print flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <button
           type="button"
@@ -186,6 +220,16 @@ export function GuideDetailView({
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
+          {guide.steps.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setWorkbenchAt('resume')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+            >
+              <Brush className="w-3.5 h-3.5" />
+              Start painting
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onEdit(guide)}
@@ -534,9 +578,7 @@ export function GuideDetailView({
                   </div>
                 </div>
 
-                <p className="mt-2.5 text-sm text-slate-700 leading-relaxed pl-7">
-                  {step.instruction}
-                </p>
+                <StepBody guide={guide} step={step} />
 
                 <div className="mt-3 pl-7 space-y-2">
                   {step.paintsUsed.length > 0 && (

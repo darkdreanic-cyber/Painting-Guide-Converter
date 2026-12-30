@@ -108,8 +108,11 @@ export interface GeminiExtractionOptions extends AnalysisCallbacks {
   /** Describes the original video. */
   source: GuideSourceParams;
   video: GeminiVideo;
-  /** Grabs stills of the finished model at the moments Gemini picked out. */
-  captureStills: (showcaseList: unknown) => Promise<CapturedStills>;
+  /**
+   * Grabs stills of the finished model at the moments Gemini picked out, and a small
+   * frame for each step.
+   */
+  captureStills: (showcaseList: unknown, steps?: unknown) => Promise<CapturedStills>;
   pollIntervalMs?: number;
   /**
    * Names this video across attempts. With it, an upload survives a failure that is
@@ -323,8 +326,8 @@ export async function extractGuideWithGemini({
 
     throwIfCancelled(signal);
     onProgress?.('Capturing finished model photos...', 'photos');
-    const { finishedModelShowcase } = JSON.parse(rawJson) as GeneratedGuideJson;
-    const stills = await captureStills(finishedModelShowcase);
+    const { finishedModelShowcase, steps } = JSON.parse(rawJson) as GeneratedGuideJson;
+    const stills = await captureStills(finishedModelShowcase, steps);
     if (stills.problem) {onWarning?.(stills.problem);}
     // Marked, so it can be found and made again when the main model is back.
     return withMaker(buildGuideFromModelJson(rawJson, source, stills.images), madeByStandIn ? 'backup' : 'main');

@@ -1,8 +1,6 @@
 // Makes a guide with a model running on this computer (through Ollama) instead of Gemini.
 // A local model cannot watch a video, so it is given what a viewer would get from one:
 // still frames at regular intervals, and a transcript of what is said.
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import {
   buildContextPrompt,
   buildGuideFromModelJson,
@@ -22,9 +20,9 @@ import { withMaker } from '../src/utils/guideMaker.ts';
 import { askLocalModel, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
 import type { LocalMessage, LocalModel } from './localModel.ts';
 import { transcribeVideo, transcriptText } from './transcript.ts';
-import { getVideoDurationSeconds } from './videoFrames.ts';
+import { getVideoDurationSeconds, sampleFrames } from './videoFrames.ts';
 
-const execFileAsync = promisify(execFile);
+export { sampleFrames } from './videoFrames.ts';
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -45,14 +43,7 @@ const OVERHEAD_TOKENS = 2000;
 /** The transcript is the main source, so it is given room before the frames: up to this much. */
 const TRANSCRIPT_TOKENS = 8000;
 const CHARS_PER_TOKEN = 3.5;
-const FRAMES_AT_ONCE = 6;
 const FEWEST_FRAMES = 8;
-
-export interface VideoFrame {
-  seconds: number;
-  /** Base64 JPEG. */
-  data: string;
-}
 
 /** The moments to look at: the middle of each of `count` equal stretches of the video. */
 export function frameTimes(durationSeconds: number, count: number): Array<number> {
@@ -62,44 +53,6 @@ export function frameTimes(durationSeconds: number, count: number): Array<number
 /** One frame for about every 12 seconds: at least 16, and no more than the model can take in. */
 export function frameCountFor(durationSeconds: number, limit: number): number {
   return Math.min(limit, Math.max(16, Math.round(durationSeconds / 12)));
-}
-
-/** Grabs small stills spread evenly through the video. Moments that cannot be read are left out. */
-export async function sampleFrames(
-  videoPath: string,
-  times: Array<number>,
-  options: { ffmpegPath?: string; signal?: AbortSignal; width?: number } = {}
-): Promise<Array<VideoFrame>> {
-  const { ffmpegPath = 'ffmpeg', signal, width = FRAME_WIDTHS[0] } = options;
-  const frames: Array<VideoFrame | null> = Array.from({ length: times.length }, () => null);
-  let next = 0;
-  const worker = async () => {
-    while (next < times.length) {
-      const index = next;
-      next += 1;
-      try {
-        const { stdout } = await execFileAsync(
-          ffmpegPath,
-          [
-            '-loglevel', 'error',
-            '-ss', times[index].toFixed(2),
-            '-i', videoPath,
-            '-frames:v', '1',
-            '-vf', `scale='min(${width},iw)':-2`,
-            '-q:v', '5',
-            '-f', 'image2pipe', '-c:v', 'mjpeg', '-',
-          ],
-          { encoding: 'buffer', timeout: 60_000, maxBuffer: 16 * 1024 * 1024, signal }
-        );
-        if (stdout.length > 0) {frames[index] = { seconds: times[index], data: stdout.toString('base64') };}
-      } catch (error) {
-        if (signal?.aborted) {throw error;}
-        // A moment past the end, or a damaged stretch: the other frames still count.
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: FRAMES_AT_ONCE }, worker));
-  return frames.filter((frame): frame is VideoFrame => frame !== null);
 }
 
 /** What one frame costs each model at each width, measured once and remembered. */
@@ -154,7 +107,7 @@ export interface LocalExtractionOptions extends AnalysisCallbacks {
   source: GuideSourceParams;
   /** Why the local model is being used, for the note on the job. */
   because: string;
-  captureStills: (showcaseList: unknown) => Promise<CapturedStills>;
+  captureStills: (showcaseList: unknown, steps?: unknown) => Promise<CapturedStills>;
   baseUrl?: string;
   ffmpegPath?: string;
   /** Replaceable for tests. */
@@ -263,13 +216,16 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   });
 
   let showcase: unknown;
+  let steps: unknown;
   try {
-    showcase = (JSON.parse(rawJson) as GeneratedGuideJson).finishedModelShowcase;
+    const parsed = JSON.parse(rawJson) as GeneratedGuideJson;
+    showcase = parsed.finishedModelShowcase;
+    steps = parsed.steps;
   } catch {
     throw new Error('The local model’s answer was cut short or malformed. Try again, or use a larger model.');
   }
   onProgress?.('Capturing finished model frames...', 'photos');
-  const stills = await captureStills(showcase);
+  const stills = await captureStills(showcase, steps);
   if (stills.problem) {onWarning?.(stills.problem);}
   if ((await runsOnGraphicsCard(model, baseUrl)) === false) {
     onWarning?.(

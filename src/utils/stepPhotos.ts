@@ -1,0 +1,149 @@
+// A photo for every step. The frames are stored together as one or two "sheets" (a
+// grid of small pictures in a single image), because a guide may only keep a handful
+// of images in the cloud. A sheet is an ordinary guide image whose caption says how it
+// is laid out; nothing new is stored. Shared by the server and the browser.
+import type { FinishedModelImage, GuideStep, PaintingGuide } from '../types/paintingGuide.ts';
+import { generateId, parseTimestampToSeconds } from './guideDb.ts';
+
+/** Raw step frames are working material ("alt_"), dropped wherever stand-in frames are. */
+const STEP_FRAME_PREFIX = 'alt_step';
+const SHEET_PREFIX = 'stepsheet';
+const SHEET_MARK = 'Step photos';
+/** How wide each step frame is captured and kept. */
+export const STEP_FRAME_WIDTH = 480;
+export const FRAMES_PER_SHEET = 9;
+const SHEET_COLUMNS = 3;
+/** Two sheets' worth. A guide with more steps gets photos for an even spread of them. */
+export const MAX_STEP_PHOTOS = FRAMES_PER_SHEET * 2;
+
+export interface StepMoment {
+  /** The step's own timestamp, as written in the guide: what ties a photo to its step. */
+  timestamp: string;
+  /** When to take the picture. */
+  seconds: number;
+}
+
+/**
+ * When to photograph each step: just before the next one starts, when its result is on
+ * the model. The last step is caught a little after it begins.
+ */
+export function stepPhotoMoments(steps: unknown, duration: number | null): Array<StepMoment> {
+  if (!Array.isArray(steps)) {return [];}
+  const timed: Array<{ timestamp: string; start: number }> = [];
+  for (const step of steps as Array<Partial<GuideStep> | null>) {
+    const timestamp = typeof step?.timestamp === 'string' ? step.timestamp.trim() : '';
+    const start = parseTimestampToSeconds(timestamp);
+    if (start === null || (duration !== null && start >= duration)) {continue;}
+    if (!timed.some((t) => t.timestamp === timestamp)) {timed.push({ timestamp, start });}
+  }
+  const end = duration === null ? null : Math.max(0, duration - 1);
+  const moments = timed.map(({ timestamp, start }, i): StepMoment => {
+    const next = timed.slice(i + 1).find((t) => t.start > start)?.start;
+    const wanted = next === undefined ? start + 12 : Math.max(start + 1, next - 2);
+    return { timestamp, seconds: end === null ? wanted : Math.min(wanted, end) };
+  });
+  if (moments.length <= MAX_STEP_PHOTOS) {return moments;}
+  // Too many to keep: an even spread, always with the first and the last.
+  return Array.from({ length: MAX_STEP_PHOTOS }, (_, i) =>
+    moments[Math.round((i * (moments.length - 1)) / (MAX_STEP_PHOTOS - 1))]
+  );
+}
+
+/** A frame for one step, as captured. Photo clean-up gathers these into sheets. */
+export function stepFrameImage(timestamp: string, dataUrl: string): FinishedModelImage {
+  return {
+    id: generateId(STEP_FRAME_PREFIX),
+    dataUrl,
+    caption: 'Step frame',
+    angle: 'Step',
+    timestamp,
+    source: 'video-frame',
+  };
+}
+
+export function isStepFrame(image: FinishedModelImage): boolean {
+  return image.id.startsWith(`${STEP_FRAME_PREFIX}_`);
+}
+
+export interface SheetLayout {
+  columns: number;
+  /** One cell's size in the sheet, for its shape. */
+  cellWidth: number;
+  cellHeight: number;
+  /** The step each cell belongs to, row by row. */
+  timestamps: Array<string>;
+}
+
+/** A sheet of step photos, as a guide image. */
+export function stepSheetImage(dataUrl: string, layout: SheetLayout): FinishedModelImage {
+  return {
+    id: generateId(SHEET_PREFIX),
+    dataUrl,
+    caption: `${SHEET_MARK}|${layout.columns}|${layout.cellWidth}x${layout.cellHeight}|${layout.timestamps.join(',')}`,
+    angle: SHEET_MARK,
+    source: 'video-frame',
+  };
+}
+
+/** How a sheet is laid out, or null if this image is not one. */
+export function readStepSheet(image: FinishedModelImage): SheetLayout | null {
+  const [mark, columns, size, timestamps] = image.caption.split('|');
+  const cell = /^(\d+)x(\d+)$/.exec(size ?? '');
+  if (mark !== SHEET_MARK || !cell || !timestamps || !(Number(columns) >= 1)) {return null;}
+  return {
+    columns: Number(columns),
+    cellWidth: Number(cell[1]),
+    cellHeight: Number(cell[2]),
+    timestamps: timestamps.split(','),
+  };
+}
+
+export function isStepSheet(image: FinishedModelImage): boolean {
+  return readStepSheet(image) !== null;
+}
+
+/** How to lay `count` frames out in one sheet. */
+export function sheetGrid(count: number): { columns: number; rows: number } {
+  const columns = Math.min(SHEET_COLUMNS, Math.max(1, count));
+  return { columns, rows: Math.max(1, Math.ceil(count / columns)) };
+}
+
+/** A guide's photos of the finished model: everything but the step sheets. */
+export function finishedPhotos(guide: Pick<PaintingGuide, 'finishedImages'>): Array<FinishedModelImage> {
+  return (guide.finishedImages || []).filter((image) => !isStepSheet(image) && !isStepFrame(image));
+}
+
+export interface StepPhoto {
+  image: FinishedModelImage;
+  columns: number;
+  rows: number;
+  column: number;
+  row: number;
+  cellWidth: number;
+  cellHeight: number;
+}
+
+/** Where a step's photo is: which sheet, and which cell of it. Null when it has none. */
+export function findStepPhoto(
+  guide: Pick<PaintingGuide, 'finishedImages'>,
+  step: Pick<GuideStep, 'timestamp'>
+): StepPhoto | null {
+  const timestamp = step.timestamp?.trim();
+  if (!timestamp) {return null;}
+  for (const image of guide.finishedImages || []) {
+    const layout = readStepSheet(image);
+    const index = layout ? layout.timestamps.indexOf(timestamp) : -1;
+    if (layout && index !== -1) {
+      return {
+        image,
+        columns: layout.columns,
+        rows: Math.ceil(layout.timestamps.length / layout.columns),
+        column: index % layout.columns,
+        row: Math.floor(index / layout.columns),
+        cellWidth: layout.cellWidth,
+        cellHeight: layout.cellHeight,
+      };
+    }
+  }
+  return null;
+}

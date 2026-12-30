@@ -17,6 +17,7 @@ import { isRetryableErrorMessage } from '../services/guideExtraction';
 import { GeminiRateLimitError, RATE_LIMIT_NOTICE } from '../services/geminiRetry';
 import { generateId } from '../utils/guideDb';
 import { originOf, reopen } from '../utils/fileOrigins';
+import { finishedPhotos } from '../utils/stepPhotos';
 import { forgetJobs, holdSession, loadSavedJobs, saveJobs } from '../utils/savedQueue';
 import type { SavedJob } from '../utils/savedQueue';
 import { buildLibraryContext } from '../utils/guideConsistency';
@@ -341,8 +342,8 @@ export function useExtractionQueue(options: QueueOptions) {
             message:
               guides.length > 1
                 ? `Found ${guides.length} guides: ${guides.map((g) => g.title).join(', ')}.`
-                : `Found ${guide.paints.length} paints, ${guide.steps.length} steps and ${guide.finishedImages.length} ${
-                    guide.finishedImages.length === 1 ? 'photo' : 'photos'
+                : `Found ${guide.paints.length} paints, ${guide.steps.length} steps and ${finishedPhotos(guide).length} ${
+                    finishedPhotos(guide).length === 1 ? 'photo' : 'photos'
                   } for ${guide.model.name} (${guide.faction.name}).`,
           });
           return;

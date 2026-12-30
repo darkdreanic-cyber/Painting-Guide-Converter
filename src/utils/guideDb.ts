@@ -539,9 +539,11 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
     lines.push('');
   }
 
-  if (guide.finishedImages && guide.finishedImages.length > 0) {
+  // Sheets of step photos are not photos of the finished model; their captions are layout notes.
+  const photos = (guide.finishedImages || []).filter((img) => !img.caption.startsWith('Step photos|'));
+  if (photos.length > 0) {
     lines.push('## Finished Model Photos', '');
-    for (const img of guide.finishedImages) {
+    for (const img of photos) {
       const meta = [img.angle, img.timestamp ? `@ ${img.timestamp}` : null]
         .filter(Boolean)
         .join(' ');
