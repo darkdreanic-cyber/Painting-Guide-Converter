@@ -26,6 +26,7 @@ import {
   matchesSearch,
   statusOf,
 } from '../utils/videoLibrary';
+import { isMissingKeyError } from '../utils/keyTrouble';
 import { openDeviceFile } from '../services/deviceFolders';
 import type { DeviceFolder } from '../services/deviceFolders';
 import { useDeviceFolders } from '../hooks/useDeviceFolders';
@@ -87,8 +88,13 @@ export function DriveVideosView({
 }: DriveVideosViewProps) {
   // The local app may have a model on this computer to fall back on; say so where guides are made.
   const [localModel, setLocalModel] = useState<LocalModelInfo | null>(null);
+  /** Without a server, the Gemini key is one the owner enters in this browser. */
+  const [keyLivesHere, setKeyLivesHere] = useState(false);
   useEffect(() => {
-    void getServerInfo().then((info) => setLocalModel(info.localModel));
+    void getServerInfo().then((info) => {
+      setLocalModel(info.localModel);
+      setKeyLivesHere(!info.available);
+    });
   }, []);
   const [grantedScopes, setGrantedScopes] = useState<GrantedDriveScopes | null>(
     null
@@ -150,6 +156,9 @@ export function DriveVideosView({
       ).length,
     [selectedRows, draft.tab, draft.search]
   );
+  const waitingForKey = rows.filter(
+    (row) => row.status.state === 'failed' && isMissingKeyError(row.status.job?.error)
+  ).length;
   const pickedFiles = useMemo(() => [...draft.files, ...draft.pdfs], [draft.files, draft.pdfs]);
   const withGuideCount =
     selectedRows.filter((row) => row.status.guide).length +
@@ -599,6 +608,31 @@ export function DriveVideosView({
         <p className="rounded-xl bg-amber-50 px-5 py-4 text-sm text-amber-900">
           Only the first 200 folders were checked. Choose a smaller folder if a video is missing.
         </p>
+      )}
+
+      {waitingForKey > 0 && (
+        <div role="alert" className="stand flex flex-wrap items-center gap-x-5 gap-y-3 rounded-md bg-amber-50 px-5 py-4 text-sm text-amber-900">
+          <div className="min-w-0 flex-1 basis-72">
+            <p className="font-semibold">
+              {waitingForKey} {waitingForKey === 1 ? 'guide was' : 'guides were'} not made: there is no Gemini key
+            </p>
+            <p className="mt-0.5 leading-relaxed">
+              {keyLivesHere
+                ? 'Gemini reads the videos, and it needs your key. Enter it, then try these again.'
+                : 'Gemini reads the videos, and it needs a key. Add GEMINI_API_KEY to the .env file in the app’s folder, start the app again, then try these again.'}
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            {keyLivesHere && (
+              <button type="button" onClick={onOpenGeminiKey} className={secondaryButton}>
+                Enter Gemini key
+              </button>
+            )}
+            <button type="button" onClick={() => queue.retryFailed()} className={secondaryButton}>
+              Try them again
+            </button>
+          </div>
+        </div>
       )}
 
       <FolderList

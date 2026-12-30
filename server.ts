@@ -54,7 +54,7 @@ function createGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error(
-      'GEMINI_API_KEY is not configured. Please check Settings > Secrets.'
+      'No Gemini key is set up on this computer. Add GEMINI_API_KEY to the .env file in the app’s folder and start the app again.'
     );
   }
   return new GoogleGenAI({

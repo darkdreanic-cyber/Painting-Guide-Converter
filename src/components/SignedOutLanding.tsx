@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Palette, Video, Database, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 
 interface SignedOutLandingProps {
   onSignIn: () => void;
@@ -9,8 +8,21 @@ interface SignedOutLandingProps {
   onContinueWithoutSignIn?: () => void;
 }
 
-// BASE_URL keeps this working when the app is served from a sub-path (GitHub Pages).
-const STUDIO_HERO_IMAGE = `${import.meta.env.BASE_URL}src/assets/images/workbench_painting_studio_1798582205059.jpg`;
+/** A handful of well-known paints, laid out where a model would stand. Decoration only. */
+const DABS: Array<{ hex: string; size: string }> = [
+  { hex: '#0d407f', size: 'size-16' },
+  { hex: '#c39e5a', size: 'size-12' },
+  { hex: '#9a1115', size: 'size-20' },
+  { hex: '#dbd1b2', size: 'size-14' },
+  { hex: '#3f7a3a', size: 'size-12' },
+  { hex: '#4272b8', size: 'size-14' },
+  { hex: '#231f20', size: 'size-16' },
+  { hex: '#f36d2d', size: 'size-12' },
+  { hex: '#888d8f', size: 'size-14' },
+  { hex: '#471f5f', size: 'size-12' },
+  { hex: '#3fb9a8', size: 'size-16' },
+  { hex: '#fdb825', size: 'size-12' },
+];
 
 export function SignedOutLanding({
   onSignIn,
@@ -18,56 +30,28 @@ export function SignedOutLanding({
   notice,
   onContinueWithoutSignIn,
 }: SignedOutLandingProps) {
-  const [imageError, setImageError] = useState(false);
 
   return (
     <div className="min-h-screen bg-page text-slate-900 flex flex-col">
-      <header className="w-full border-b border-slate-200 bg-surface">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
-          <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-            Brushwork Codex
-          </span>
-          <div className="hidden md:flex items-center gap-6 text-sm text-slate-600">
-            <span className="whitespace-nowrap shrink-0">Google Drive Videos</span>
-            <span className="text-slate-300" aria-hidden="true">/</span>
-            <span className="whitespace-nowrap shrink-0">Instructor Steps</span>
-            <span className="text-slate-300" aria-hidden="true">/</span>
-            <span className="whitespace-nowrap shrink-0">Paint Colour Index</span>
-          </div>
-          <button
-            type="button"
-            onClick={onSignIn}
-            disabled={isSigningIn}
-            className="px-4 py-2 text-sm font-semibold text-on-accent bg-accent rounded-md hover:bg-accent-strong press whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:opacity-60"
-          >
-            {isSigningIn ? 'Connecting...' : 'Sign in'}
-          </button>
+      <header className="on-plinth bg-surface">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center">
+          <span className="plate text-sm text-brass">Brushwork Codex</span>
         </div>
       </header>
 
       <main className="flex-1 flex items-center">
-        <div className="w-full max-w-7xl mx-auto px-6 py-12 lg:py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
-            <div className="lg:col-span-6 flex flex-col justify-center">
-              <p className="text-xs font-medium text-slate-500 mb-3">
-                Google Drive Workspace · Miniature Painting Archive
-              </p>
+        <div className="w-full max-w-6xl mx-auto px-6 py-10 lg:py-14 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12 lg:items-center">
+          <div className="stand rounded-md bg-surface p-7 sm:p-9">
+            <h1 className="text-3xl sm:text-[2.5rem] font-bold tracking-tight leading-[1.1] text-slate-900 text-balance">
+              Turn your painting videos into guides you can paint from
+            </h1>
+            <p className="mt-4 max-w-[58ch] text-base leading-relaxed text-slate-700">
+              Each tutorial video becomes a guide with the instructor&apos;s steps, the paints and
+              their colours, and stills of the finished model. Find any guide by model, faction,
+              paint or colour, and follow it one step at a time at the bench.
+            </p>
 
-              <h1
-                className="text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.1] max-w-xl"
-                style={{ textWrap: 'balance' }}
-              >
-                Turn your painting videos into a searchable recipe library
-              </h1>
-
-              <p className="mt-5 text-base text-slate-600 leading-relaxed max-w-xl">
-                Connect Google Drive to browse your miniature painting tutorials,
-                extract each instructor&apos;s step-by-step workflow and paint
-                colours, and search every guide by model, faction, brand, or
-                pigment.
-              </p>
-
-              <div className="mt-8 flex flex-col items-start gap-4">
+            <div className="mt-7 flex flex-col items-start gap-4">
                 <button
                   type="button"
                   onClick={onSignIn}
@@ -109,102 +93,57 @@ export function SignedOutLanding({
                   </div>
                 </button>
 
-                {onContinueWithoutSignIn && (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={onContinueWithoutSignIn}
-                      className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press"
-                    >
-                      Continue without signing in
-                    </button>
-                    <p className="mt-1.5 text-xs text-slate-500 max-w-md leading-relaxed">
-                      For videos on this computer. Guides are saved in this
-                      browser only; sign in later to use Google Drive and
-                      cloud sync.
-                    </p>
-                  </div>
-                )}
-
-                <p className="text-xs text-slate-500 max-w-md leading-relaxed">
-                  Choose one root painting folder in Google Drive to scan all
-                  subfolders and tutorial videos inside it, while syncing your
-                  extracted guides to your cloud library.
-                </p>
-
-                {notice && (
-                  <div
-                    role="alert"
-                    className="w-full max-w-md flex items-start gap-2.5 p-3.5 rounded-md border border-red-200 bg-red-50 text-sm text-red-800"
+              {onContinueWithoutSignIn && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={onContinueWithoutSignIn}
+                    className="inline-flex items-center min-h-11 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press"
                   >
-                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
-                    <span>{notice}</span>
-                  </div>
-                )}
-              </div>
+                    Continue without signing in
+                  </button>
+                  <p className="mt-2 text-[13px] text-slate-600 max-w-md leading-relaxed">
+                    For videos on this computer. Guides are saved in this browser only; sign in
+                    later to use Google Drive and cloud sync.
+                  </p>
+                </div>
+              )}
 
-              <div className="mt-10 pt-8 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6">
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <Video className="w-4 h-4 text-link" aria-hidden="true" />
-                    <span>Drive Video Scan</span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                    Browse folders in Google Drive and queue single or multiple
-                    tutorials for structured extraction.
-                  </p>
+              <p className="text-[13px] text-slate-600 max-w-md leading-relaxed">
+                Signing in keeps your guides in your own Google account, so they follow you
+                between devices, and lets you add videos from a Google Drive folder.
+              </p>
+
+              {notice && (
+                <div
+                  role="alert"
+                  className="w-full max-w-md flex items-start gap-2.5 p-3.5 rounded-md bg-red-50 text-sm text-red-800"
+                >
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" aria-hidden="true" />
+                  <span>{notice}</span>
                 </div>
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <Palette className="w-4 h-4 text-link" aria-hidden="true" />
-                    <span>Full Paint Ledger</span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                    Captures paint names, brands, finishes, pigment hex swatches,
-                    thinning ratios, and brushes.
-                  </p>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <Database className="w-4 h-4 text-link" aria-hidden="true" />
-                    <span>Indexed Search</span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                    Query your saved guides by miniature model, faction,
-                    instructor, paint colour, or colour family.
-                  </p>
-                </div>
-              </div>
+              )}
             </div>
+          </div>
 
-            <div className="lg:col-span-6 flex">
-              <div className="relative w-full min-h-[340px] lg:min-h-[520px] rounded-xl overflow-hidden border border-slate-200 bg-slate-950">
-                {!imageError ? (
-                  <img
-                    src={STUDIO_HERO_IMAGE}
-                    alt="Miniature painting studio workbench with primed and painted tabletop figures on cork handles, sable brushes, and a ceramic mixing palette"
-                    referrerPolicy="no-referrer"
-                    onError={() => setImageError(true)}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-white">
-                    <Palette className="w-10 h-10 mb-3 text-white/60" />
-                    <p className="font-semibold text-base">Brushwork Codex Studio</p>
-                    <p className="text-xs text-white/70 mt-1">
-                      Miniature painting recipes, steps, and colour indexes
-                    </p>
-                  </div>
-                )}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/75 to-transparent pt-14 p-6">
-                  <p className="text-xs font-mono text-white/90">
-                    Model · Faction · Paint Swatches · Instructor Steps
-                  </p>
-                  <p className="text-sm font-medium text-white mt-1">
-                    Every recipe structured from your own video library and stored
-                    under your control.
-                  </p>
-                </div>
+          {/* A spread of paints on the app's own plinth. */}
+          <div className="flex flex-col max-lg:mx-auto max-lg:w-full max-lg:max-w-md">
+            <div
+              className="mx-6 flex aspect-4/3 flex-wrap content-end items-end justify-center gap-2.5 px-4 pb-3"
+              aria-hidden="true"
+            >
+              {DABS.map((dab) => (
+                <span
+                  key={dab.hex}
+                  className={`dab ${dab.size} border-[3px]`}
+                  style={{ backgroundColor: dab.hex }}
+                />
+              ))}
+            </div>
+            <div className="on-plinth stand rounded-xs bg-surface px-4 pt-4 pb-5">
+              <div className="nameplate rounded-xs px-3 py-2.5 text-center">
+                <p className="plate text-lg leading-tight">Brushwork Codex</p>
+                <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">From your own videos</p>
               </div>
             </div>
           </div>

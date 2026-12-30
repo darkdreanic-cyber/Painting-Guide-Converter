@@ -46,6 +46,8 @@ import { useGuideLibrary } from './library/useGuideLibrary';
 import { SyncStatus } from './components/SyncStatus';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
+import { formatRoute, parseRoute } from './utils/route';
+import type { Tab } from './utils/route';
 import {
   listCollections,
   nextStepNumber,
@@ -95,7 +97,7 @@ function ViewLoading() {
   );
 }
 
-type ActiveTab = 'library' | 'steps' | 'drive' | 'paints' | 'schema';
+type ActiveTab = Tab;
 
 interface ToastBanner {
   id: string;
@@ -181,14 +183,41 @@ export default function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('library');
+  // Where the address says to begin, so a reload or a link lands in the same place.
+  const [startAt] = useState(() => parseRoute(window.location.hash));
+  const [activeTab, setActiveTab] = useState<ActiveTab>(startAt.tab);
   /** A step chosen in Find a Step: its guide opens step by step, there. */
   const [openStep, setOpenStep] = useState<{ guideId: string; index: number } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
   });
-  const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
+  const [selectedGuideId, setSelectedGuideId] = useState<string | null>(startAt.guideId);
+
+  // Each place has its own address: moving on adds a step to the browser's history, and Back
+  // (or a swipe back on a tablet) returns through them instead of leaving the app.
+  const addressNamed = useRef(false);
+  useEffect(() => {
+    const address = formatRoute({ tab: activeTab, guideId: selectedGuideId });
+    if (!addressNamed.current) {
+      // The first address only names where the app opened; it is not a step to go back to.
+      addressNamed.current = true;
+      window.history.replaceState(null, '', address);
+      return;
+    }
+    if (window.location.hash !== address) {window.history.pushState(null, '', address);}
+  }, [activeTab, selectedGuideId]);
+
+  useEffect(() => {
+    const follow = () => {
+      const route = parseRoute(window.location.hash);
+      setActiveTab(route.tab);
+      setSelectedGuideId(route.guideId);
+      setOpenStep(null);
+    };
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, []);
   const [recentGuideIds, setRecentGuideIds] = useState(readRecentGuideIds);
 
   const [editorOpen, setEditorOpen] = useState(false);

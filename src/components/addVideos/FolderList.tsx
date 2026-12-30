@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { ExtractionJob } from '../../types/paintingGuide';
 import { formatBytes, formatDurationMs } from '../../utils/guideDb';
+import { isMissingKeyError } from '../../utils/keyTrouble';
 import { fileKey, videoTitle } from '../../utils/videoPicks';
 import {
   groupByFolder,
@@ -497,7 +498,9 @@ export function FolderList({
                                   <span className="mt-1 flex items-start gap-1.5 text-[13px] leading-snug text-red-700">
                                     <AlertCircle className="mt-px size-4 shrink-0" aria-hidden="true" />
                                     <span className="line-clamp-3 break-words">
-                                      Failed{status.job?.error ? `: ${status.job.error}` : '.'}
+                                      {isMissingKeyError(status.job?.error)
+                                        ? 'Not made: there is no Gemini key yet.'
+                                        : `Failed${status.job?.error ? `: ${status.job.error}` : '.'}`}
                                     </span>
                                   </span>
                                 )}

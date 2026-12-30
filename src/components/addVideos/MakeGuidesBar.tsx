@@ -128,9 +128,11 @@ export function MakeGuidesBar({
             className="size-4 -rotate-90 transition-transform duration-200 ease-out group-open:rotate-0"
             aria-hidden="true"
           />
-          Options
-          <span className="text-slate-600">
-            {optionsOn.length > 0 ? `: ${optionsOn.join(' and ')} on` : ': none on'}
+          <span>
+            Options
+            <span className="text-slate-600">
+              {optionsOn.length > 0 ? `: ${optionsOn.join(' and ')} on` : ': none on'}
+            </span>
           </span>
         </summary>
         <div className="pt-2">

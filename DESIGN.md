@@ -345,6 +345,15 @@ Paint Index shows paints as pots grouped by colour family: each tile an entry ca
 ### Folder rows and the options fold
 On Add Videos, folders are rows of one panel, with a progress line only once work has started. In the Make guides bar, settings that rarely change sit behind an "Options" fold that says which are on.
 
+### More menu
+A page's less-used actions sit behind one outlined "More" button that opens a black menu of 44px rows; anything destructive is last and in red. The guide page keeps only Edit beside it, and Start painting on the entry card.
+
+### Sign-in page
+The same table: a black bar with the app's name in brass, one entry card holding the headline, what the app does, and the sign-in, and beside it a spread of paint dabs standing on a plinth with the app's nameplate. No photograph ships with the app.
+
+### Missing-key notice
+When guides fail because there is no Gemini key, one amber notice says so in plain words with the way to fix it, and the rows say "Not made: there is no Gemini key yet" in place of the raw error.
+
 ### Fonts
 Julius Sans One and Public Sans ship with the app from `src/assets/fonts`, so the lettering holds offline.
 
