@@ -1,0 +1,94 @@
+import { checkbox, primaryButton, quietButton, textInput } from './styles';
+
+interface MakeGuidesBarProps {
+  selectedCount: number;
+  /** Selected videos that the current tab or search is hiding. */
+  hiddenCount: number;
+  withGuideCount: number;
+  includeExisting: boolean;
+  instructor: string;
+  /** Drive videos are selected but Drive is not connected. */
+  needsDrive: boolean;
+  onIncludeExistingChange: (include: boolean) => void;
+  onInstructorChange: (instructor: string) => void;
+  onClear: () => void;
+  onConnectDrive: () => void;
+  onMakeGuides: () => void;
+}
+
+export function MakeGuidesBar({
+  selectedCount,
+  hiddenCount,
+  withGuideCount,
+  includeExisting,
+  instructor,
+  needsDrive,
+  onIncludeExistingChange,
+  onInstructorChange,
+  onClear,
+  onConnectDrive,
+  onMakeGuides,
+}: MakeGuidesBarProps) {
+  const makeCount = includeExisting ? selectedCount : selectedCount - withGuideCount;
+
+  return (
+    <section
+      aria-label="Selected videos"
+      className="sticky bottom-3 z-10 rounded-xl border border-slate-200 bg-white p-3 shadow-[0_8px_24px_rgba(15,23,42,0.14)]"
+    >
+      {withGuideCount > 0 && (
+        <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={includeExisting}
+            onChange={(e) => onIncludeExistingChange(e.target.checked)}
+            className={`${checkbox} mt-px`}
+          />
+          <span>
+            {withGuideCount === selectedCount
+              ? withGuideCount === 1
+                ? 'This video already has a guide.'
+                : 'These videos already have guides.'
+              : `${withGuideCount} of these already ${withGuideCount === 1 ? 'has a guide' : 'have guides'}.`}{' '}
+            {withGuideCount === 1
+              ? 'Make a new guide for it too, and keep the old one.'
+              : 'Make new guides for them too, and keep the old ones.'}
+          </span>
+        </label>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:items-end">
+        <p aria-live="polite" className="flex min-h-11 items-center text-sm text-slate-900 tabular-nums">
+          {selectedCount} selected
+          {hiddenCount > 0 && <span className="text-slate-600">, {hiddenCount} not shown</span>}
+        </p>
+        <button type="button" onClick={onClear} className={`${quietButton} max-sm:ml-auto`}>
+          Clear
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col gap-3 max-sm:basis-full sm:flex-row sm:items-end sm:justify-end">
+          <div className="sm:w-64">
+            <label htmlFor="instructor-hint-input" className="mb-1 block text-[13px] text-slate-600 max-sm:sr-only">
+              Instructor for {selectedCount === 1 ? 'this video' : 'all of these'} (optional)
+            </label>
+            <input
+              id="instructor-hint-input"
+              type="text"
+              value={instructor}
+              onChange={(e) => onInstructorChange(e.target.value)}
+              placeholder="Instructor name"
+              className={textInput}
+            />
+          </div>
+          {needsDrive ? (
+            <button type="button" onClick={onConnectDrive} className={primaryButton}>
+              Connect Drive to continue
+            </button>
+          ) : (
+            <button type="button" onClick={onMakeGuides} disabled={makeCount === 0} className={primaryButton}>
+              {makeCount === 1 ? 'Make 1 guide' : `Make ${makeCount} guides`}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

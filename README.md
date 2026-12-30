@@ -11,12 +11,12 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 ## Features
 
 - **Batch extraction queue.** Add single videos, several at once, or a whole
-  local folder (subfolders included). Videos run one at a time with overall
+  local folder (subfolders included), or drop them onto the page. Videos run one at a time with overall
   progress and a time estimate. Cancel or retry any job; rate limits retry on
   their own; an expired Drive session pauses the queue and resumes after you
   reconnect.
-- **No duplicates.** Videos that already have a guide are skipped unless you
-  tick *Re-analyze videos that already have guides*.
+- **No duplicates.** Drive videos are sorted into *To do* and *Has a guide*.
+  Picked videos that already have one are skipped unless you ask for a new guide.
 - **Review step.** Extracted guides are flagged *Needs review* until you check
   them, since paint names and swatches are where a model is most likely to err.
 - **Shopping list.** In the Paint Index, tick the paints you own, choose the
@@ -114,5 +114,5 @@ npx firebase-tools emulators:exec --config firebase.emulator.json --project demo
 | `src/services/browserAnalysis.ts` | In-browser Gemini path for static hosting |
 | `src/hooks/useExtractionQueue.ts` | The job queue (cancel, retry, pause/resume) |
 | `src/hooks/useGuideLibrary.ts` | Library state, local persistence, cloud sync |
-| `src/components/` | Views; `guideEditor/` holds the editor's sections |
+| `src/components/` | Views; `guideEditor/` holds the editor's sections, `addVideos/` the Add Videos page's |
 | `src/utils/` | Pure helpers, with tests alongside |

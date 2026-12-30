@@ -14,7 +14,6 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import type {
-  DriveFileItem,
   FinishedModelImage,
   GuideFilterQuery,
   PaintingGuide,
@@ -54,7 +53,9 @@ import {
 } from './services/analysisMode';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
-import { isActiveJob, isLikelyVideoFile } from './utils/extractionQueue';
+import { isActiveJob } from './utils/extractionQueue';
+import { EMPTY_DRAFT } from './components/addVideos/draft';
+import type { GuideRequest, VideoDraft } from './components/addVideos/draft';
 
 // Views other than the library load on demand, keeping the first page load small.
 const GuideDetailView = lazy(() =>
@@ -157,6 +158,7 @@ export default function App() {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingGuide, setEditingGuide] = useState<PaintingGuide | null>(null);
+  const [videoDraft, setVideoDraft] = useState<VideoDraft>(EMPTY_DRAFT);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
   const [isUsingDriveBackup, setIsUsingDriveBackup] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -308,6 +310,7 @@ export default function App() {
     setToken(null);
     setNeedsAuth(true);
     setSelectedGuideId(null);
+    setVideoDraft(EMPTY_DRAFT);
   };
 
   const facets = useMemo(() => buildFacetSummary(guides), [guides]);
@@ -334,15 +337,15 @@ export default function App() {
     onGeminiKeyMissing: () => setGeminiKeyDialogOpen(true),
     onDrained: ({ succeeded, failed, lastGuide, lastError }) => {
       if (succeeded + failed === 1) {
-        if (lastGuide) {showToast('success', `Extracted "${lastGuide.title}".`);}
-        else {showToast('error', lastError || 'Failed to analyze video.');}
+        if (lastGuide) {showToast('success', `Made a guide: "${lastGuide.title}".`);}
+        else {showToast('error', lastError || 'Could not make a guide from that video.');}
         return;
       }
       showToast(
         failed === 0 ? 'success' : 'error',
         failed === 0
-          ? `Extracted ${succeeded} guides.`
-          : `Extracted ${succeeded} of ${succeeded + failed} guides; ${failed} failed. Use Retry failed in the job list.`
+          ? `Made ${succeeded} guides.`
+          : `Made ${succeeded} of ${succeeded + failed} guides. ${failed} failed; retry them in Add Videos.`
       );
     },
   });
@@ -364,6 +367,14 @@ export default function App() {
   const wakeLock = useScreenWakeLock(
     keepScreenAwake && hasActiveExtractionJobs
   );
+
+  // The queue lives in this tab, so closing it would drop everything still waiting.
+  useEffect(() => {
+    if (!hasActiveExtractionJobs) {return;}
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasActiveExtractionJobs]);
 
   const handleSaveGuide = (guide: PaintingGuide) => {
     // Saving from the editor means a person has been through it.
@@ -499,58 +510,25 @@ export default function App() {
     });
   };
 
-  /** Tells the user what happened when videos were added to the queue. */
-  const reportEnqueue = (result: { added: number; skipped: number }, sawVideos: boolean) => {
-    if (!sawVideos) {
-      showToast('error', 'No video files were found in that selection.');
-      return;
-    }
-    const skippedNote =
-      result.skipped > 0
-        ? ` Skipped ${result.skipped} that ${result.skipped === 1 ? 'already has a guide or is' : 'already have guides or are'} already queued.`
-        : '';
-    if (result.added === 0) {
-      showToast(
-        'error',
-        `Nothing to analyze.${skippedNote} Tick "Re-analyze videos that already have guides" to run them again.`
-      );
-    } else if (result.skipped > 0) {
-      showToast(
-        'success',
-        `Queued ${result.added} ${result.added === 1 ? 'video' : 'videos'}.${skippedNote}`
-      );
-    }
-  };
-
-  const handleAnalyzeDriveVideos = (
-    videosToProcess: Array<DriveFileItem>,
-    folderPath: string,
-    instructorHint: string,
-    includeExisting: boolean
-  ) => {
-    if (!token) {
+  /** Queues the picked videos. Returns false when something has to be set up first. */
+  const handleMakeGuides = ({
+    videos,
+    files,
+    instructorHint,
+    includeExisting,
+  }: GuideRequest): boolean => {
+    if (videos.length > 0 && !token) {
       handleAuthExpired();
-      return;
+      return false;
     }
-    if (!ensureGeminiReady()) {return;}
+    if (!ensureGeminiReady()) {return false;}
     if (keepScreenAwake) {void wakeLock.requestNow();}
-    reportEnqueue(
-      queue.enqueueDriveVideos(videosToProcess, folderPath, instructorHint, includeExisting),
-      videosToProcess.length > 0
-    );
-  };
-
-  const handleAnalyzeLocalVideos = (
-    files: Array<File>,
-    instructorHint: string,
-    includeExisting: boolean
-  ) => {
-    if (!ensureGeminiReady()) {return;}
-    if (keepScreenAwake) {void wakeLock.requestNow();}
-    reportEnqueue(
-      queue.enqueueLocalFiles(files, instructorHint, includeExisting),
-      files.some(isLikelyVideoFile)
-    );
+    const fromDrive = queue.enqueueDriveVideos(videos, 'Google Drive', instructorHint, includeExisting);
+    const fromDevice = queue.enqueueLocalFiles(files, instructorHint, includeExisting);
+    if (fromDrive.added + fromDevice.added === 0) {
+      showToast('error', 'Nothing added. These videos already have guides or are already in the queue.');
+    }
+    return true;
   };
 
   const handleRestoreFromFile = async (file: File) => {
@@ -640,7 +618,13 @@ export default function App() {
       icon: BookOpen,
       count: guides.length,
     },
-    { id: 'drive', label: 'Add Videos', icon: Film },
+    {
+      id: 'drive',
+      label: 'Add Videos',
+      icon: Film,
+      // Videos still in the queue, so progress shows from every page.
+      count: jobs.filter(isActiveJob).length || undefined,
+    },
     {
       id: 'paints',
       label: 'Paint Index',
@@ -952,11 +936,11 @@ export default function App() {
             <DriveVideosView
               accessToken={token}
               existingGuides={guides}
-              jobs={jobs}
+              draft={videoDraft}
+              onDraftChange={setVideoDraft}
               queue={queue}
               onOpenGeminiKey={() => setGeminiKeyDialogOpen(true)}
-              onAnalyzeDriveVideos={handleAnalyzeDriveVideos}
-              onAnalyzeLocalVideos={handleAnalyzeLocalVideos}
+              onMakeGuides={handleMakeGuides}
               onOpenGuideById={(guideId) => {
                 setSelectedGuideId(guideId);
                 setActiveTab('library');
