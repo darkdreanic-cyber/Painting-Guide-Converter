@@ -1,0 +1,127 @@
+import { useEffect, useRef } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
+
+interface ConfirmDialogProps {
+  open: boolean;
+  title: string;
+  description: string;
+  details?: string[];
+  confirmLabel: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+  isBusy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function ConfirmDialog({
+  open,
+  title,
+  description,
+  details,
+  confirmLabel,
+  cancelLabel = 'Cancel',
+  destructive = false,
+  isBusy = false,
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    cancelBtnRef.current?.focus();
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isBusy) {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open, isBusy, onCancel]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-dialog-title"
+      aria-describedby="confirm-dialog-description"
+    >
+      <div className="w-full max-w-md rounded-lg bg-white border border-slate-200 shadow-lg p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div
+              className={`mt-0.5 p-2 rounded-md shrink-0 ${
+                destructive
+                  ? 'bg-red-50 text-red-700'
+                  : 'bg-blue-50 text-[#1D4ED8]'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h2
+                id="confirm-dialog-title"
+                className="text-base font-semibold text-slate-900"
+              >
+                {title}
+              </h2>
+              <p
+                id="confirm-dialog-description"
+                className="mt-1.5 text-sm text-slate-600 leading-relaxed"
+              >
+                {description}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isBusy}
+            aria-label="Close confirmation dialog"
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {details && details.length > 0 && (
+          <ul className="mt-4 p-3 rounded-md bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1 font-mono">
+            {details.map((item, idx) => (
+              <li key={idx} className="truncate">
+                {item}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <button
+            ref={cancelBtnRef}
+            type="button"
+            onClick={onCancel}
+            disabled={isBusy}
+            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isBusy}
+            className={`px-4 py-2 text-sm font-semibold text-white rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
+              destructive
+                ? 'bg-red-600 hover:bg-red-700'
+                : 'bg-[#1D4ED8] hover:bg-[#1E40AF]'
+            }`}
+          >
+            {isBusy ? 'Working...' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

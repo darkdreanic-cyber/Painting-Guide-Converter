@@ -1,0 +1,6 @@
+{
+  "name": "Brushwork Codex",
+  "description": "Extract miniature painting guides from Google Drive videos with instructor steps, paint colours, models, and factions, stored in a searchable recipe database.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

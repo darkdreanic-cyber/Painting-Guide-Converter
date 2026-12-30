@@ -1,0 +1,167 @@
+{
+  "entities": {
+    "PaintingGuide": {
+      "title": "PaintingGuide",
+      "description": "A structured miniature painting guide extracted from a tutorial video or entered manually, owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this painting guide.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Full title of the painting guide.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "instructor": {
+          "type": "string",
+          "description": "Name of the painting instructor or studio.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sourceVideo": {
+          "type": "object",
+          "description": "Provenance metadata for the Google Drive or local tutorial video."
+        },
+        "model": {
+          "type": "object",
+          "description": "Miniature model specification (name, unitType, scale, gameSystem)."
+        },
+        "faction": {
+          "type": "object",
+          "description": "Faction, subfaction, and colour scheme summary."
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Difficulty, primer, estimated time, brushes, techniques, basing, and additional notes."
+        },
+        "paints": {
+          "type": "array",
+          "description": "Bounded list (max 50) of paint colours used in this guide."
+        },
+        "steps": {
+          "type": "array",
+          "description": "Bounded list (max 60) of chronological painting steps."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list (max 20) of searchable tags."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the guide was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the guide was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "instructor",
+        "sourceVideo",
+        "model",
+        "faction",
+        "metadata",
+        "paints",
+        "steps",
+        "tags",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GuideFinishedImage": {
+      "title": "GuideFinishedImage",
+      "description": "A finished model reference photo attached to a painting guide.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the guide owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guideId": {
+          "type": "string",
+          "description": "Parent painting guide document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Compressed JPEG data URI or reference URL for the finished model photo.",
+          "minLength": 1,
+          "maxLength": 450000
+        },
+        "caption": {
+          "type": "string",
+          "description": "Short caption describing the finished model angle or detail.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "angle": {
+          "type": "string",
+          "description": "View angle label (Front, Back, Side, Close-up, Showcase).",
+          "maxLength": 60
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Optional video timestamp where the frame was captured.",
+          "maxLength": 20
+        },
+        "source": {
+          "type": "string",
+          "enum": ["video-frame", "uploaded", "drive", "url"],
+          "description": "Origin of the finished model image."
+        },
+        "driveFileId": {
+          "type": "string",
+          "description": "Optional Google Drive file ID if picked from Drive.",
+          "maxLength": 128
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display order index within the guide's photo gallery."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the image was saved."
+        }
+      },
+      "required": [
+        "ownerId",
+        "guideId",
+        "dataUrl",
+        "caption",
+        "source",
+        "sortOrder",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/paintingGuides/{guideId}": {
+      "schema": {
+        "$ref": "#/entities/PaintingGuide"
+      },
+      "description": "Private painting guides owned by each signed-in user."
+    },
+    "/paintingGuides/{guideId}/images/{imageId}": {
+      "schema": {
+        "$ref": "#/entities/GuideFinishedImage"
+      },
+      "description": "Finished model showcase photos belonging to a painting guide."
+    }
+  }
+}
