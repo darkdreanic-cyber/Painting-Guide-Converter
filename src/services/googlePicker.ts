@@ -101,9 +101,9 @@ function getPickerOrigin(): string {
     window.location.ancestorOrigins &&
     window.location.ancestorOrigins.length > 0
   ) {
-    return window.location.ancestorOrigins[
-      window.location.ancestorOrigins.length - 1
-    ];
+    // DOMStringList has no .at(), so copy it into an array first.
+    const topOrigin = Array.from(window.location.ancestorOrigins).at(-1);
+    if (topOrigin) {return topOrigin;}
   }
   return window.location.origin;
 }
