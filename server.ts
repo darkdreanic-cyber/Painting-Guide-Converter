@@ -11,17 +11,15 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { GoogleGenAI } from '@google/genai';
 import {
-  buildContextPrompt,
-  buildGuideFromModelJson,
   DEFAULT_GEMINI_MODEL,
-  describeGeminiError,
-  GEMINI_FALLBACK_MODEL,
   isAbortError,
-  isModelNotFoundError,
-  GUIDE_EXTRACTION_SCHEMA,
-  SYSTEM_INSTRUCTION,
 } from './src/services/guideExtraction.ts';
-import type { GeneratedGuideJson } from './src/services/guideExtraction.ts';
+import type { GuideSourceParams } from './src/services/guideExtraction.ts';
+import {
+  extractGuideWithGemini,
+  videoMimeType,
+} from './src/services/geminiExtraction.ts';
+import type { AnalysisCallbacks } from './src/services/geminiExtraction.ts';
 import {
   describeDriveVideoRefusal,
   parseGoogleApiError,
@@ -95,170 +93,52 @@ function createReporter(req: express.Request, res: express.Response) {
   };
 }
 
-async function analyzeVideoFileWithGemini(params: {
-  filePath: string;
-  fileSize: number;
-  mimeType: string;
-  fileName: string;
-  folderPath?: string;
-  instructorHint?: string;
-  driveFileId?: string;
-  webViewLink?: string;
-  durationLabel?: string;
-  signal?: AbortSignal;
-  onProgress?: (message: string) => void;
-  /** Something non-fatal the user should know about (e.g. photos skipped). */
-  onWarning?: (message: string) => void;
-}): Promise<PaintingGuide> {
-  const { signal, onProgress } = params;
-  const throwIfAborted = () => {
-    if (signal?.aborted) {
-      const err = new Error('Cancelled.');
-      err.name = 'AbortError';
-      throw err;
-    }
-  };
+async function analyzeVideoFileWithGemini(
+  params: GuideSourceParams & AnalysisCallbacks & { filePath: string }
+): Promise<PaintingGuide> {
+  const { filePath, signal, onProgress, onWarning, ...source } = params;
   const ai = createGeminiClient();
-  const safeMime =
-    params.mimeType.startsWith('video/') ? params.mimeType : 'video/mp4';
 
-  let uploadedGeminiFileName: string | null = null;
   // Gemini gets the compressed copy; finished-model frames still come from the original.
   onProgress?.('Compressing video...');
-  const compressed = await compressVideoForUpload(params.filePath, params.fileSize, {
-    signal,
-  });
-  const uploadPath = compressed?.path ?? params.filePath;
-  const uploadSize = compressed?.size ?? params.fileSize;
-  const uploadMime = compressed ? 'video/mp4' : safeMime;
+  const compressed = await compressVideoForUpload(filePath, source.fileSize, { signal });
+  const mimeType = videoMimeType(source.mimeType);
+  const upload = compressed
+    ? { ...compressed, mimeType: 'video/mp4' }
+    : { path: filePath, size: source.fileSize, mimeType };
 
   try {
-    let videoBlock:
-      | { type: 'video'; mime_type: string; data: string }
-      | { type: 'video'; mime_type: string; uri: string };
-
-    throwIfAborted();
-    const sizeLabel = `${(uploadSize / 1024 / 1024).toFixed(1)} MB`;
-    if (uploadSize <= INLINE_VIDEO_LIMIT_BYTES) {
-      const fileBuffer = await fs.promises.readFile(uploadPath);
-      videoBlock = {
-        type: 'video',
-        mime_type: uploadMime,
-        data: fileBuffer.toString('base64'),
-      };
-    } else {
-      onProgress?.(`Uploading ${sizeLabel} to Gemini...`);
-      const uploaded = await ai.files.upload({
-        file: uploadPath,
-        config: {
-          abortSignal: signal,
-          mimeType: uploadMime,
-          displayName: params.fileName.slice(0, 120),
-        },
-      });
-      uploadedGeminiFileName = uploaded.name || null;
-
-      // Poll until the uploaded video is processed and ACTIVE
-      onProgress?.('Gemini is processing the video...');
-      let currentFile = uploaded;
-      const maxWaitMs = 180_000;
-      const started = Date.now();
-      while (currentFile.state === 'PROCESSING') {
-        if (Date.now() - started > maxWaitMs) {
-          throw new Error(
-            'Timed out waiting for Gemini to process the uploaded video.'
-          );
-        }
-        await new Promise((r) => {
-          setTimeout(r, 2500);
-        });
-        throwIfAborted();
-        if (!currentFile.name) {break;}
-        currentFile = await ai.files.get({ name: currentFile.name });
-      }
-      if (currentFile.state === 'FAILED') {
-        throw new Error(
-          'Gemini could not process this video file format. Try an MP4 or WebM video.'
+    return await extractGuideWithGemini({
+      ai,
+      model: activeModel,
+      onModelReplaced: (model) => {
+        console.warn(
+          `Gemini model "${activeModel}" is not available; using "${model}" from now on.`
         );
-      }
-      if (!currentFile.uri) {
-        throw new Error('Uploaded video did not return a playable URI.');
-      }
-
-      videoBlock = {
-        type: 'video',
-        mime_type: currentFile.mimeType || safeMime,
-        uri: currentFile.uri,
-      };
-    }
-
-    throwIfAborted();
-    onProgress?.('Extracting steps, paints, model, and faction...');
-    const runExtraction = (model: string) =>
-      ai.interactions.create(
-        {
-          model,
-          system_instruction: SYSTEM_INSTRUCTION,
-          input: [videoBlock, { type: 'text', text: buildContextPrompt(params) }],
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: GUIDE_EXTRACTION_SCHEMA,
-          },
-          store: false,
-        },
-        { signal }
-      );
-
-    let model = activeModel;
-    let interaction;
-    try {
-      interaction = await runExtraction(model);
-    } catch (error) {
-      if (!isModelNotFoundError(error) || model === GEMINI_FALLBACK_MODEL) {
-        throw error;
-      }
-      console.warn(
-        `Gemini model "${model}" is not available; using "${GEMINI_FALLBACK_MODEL}" from now on.`
-      );
-      model = GEMINI_FALLBACK_MODEL;
-      interaction = await runExtraction(model);
-      activeModel = model;
-    }
-
-    const rawJson = interaction.output_text?.trim();
-    if (!rawJson) {
-      throw new Error('Gemini returned an empty response for this video.');
-    }
-
-    throwIfAborted();
-    onProgress?.('Capturing finished model photos...');
-    const frames = await extractFinishedModelFrames(
-      params.filePath,
-      (JSON.parse(rawJson) as GeneratedGuideJson).finishedModelShowcase
-    );
-    if (frames.problem) {params.onWarning?.(frames.problem);}
-    return buildGuideFromModelJson(
-      rawJson,
-      { ...params, mimeType: safeMime },
-      frames.images
-    );
-  } catch (error) {
-    throw describeGeminiError(
-      error,
-      activeModel,
-      'Check GEMINI_API_KEY in your .env file and restart the app.'
-    );
+        activeModel = model;
+      },
+      whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+      source: { ...source, mimeType },
+      video:
+        upload.size <= INLINE_VIDEO_LIMIT_BYTES
+          ? {
+              mimeType: upload.mimeType,
+              data: await fs.promises.readFile(upload.path, 'base64'),
+            }
+          : {
+              mimeType: upload.mimeType,
+              file: upload.path,
+              sizeBytes: upload.size,
+            },
+      captureStills: (showcaseList) =>
+        extractFinishedModelFrames(filePath, showcaseList),
+      onProgress,
+      onWarning,
+      signal,
+    });
   } finally {
     if (compressed) {
       await fs.promises.unlink(compressed.path).catch(() => {});
-    }
-    if (uploadedGeminiFileName) {
-      try {
-        await ai.files.delete({ name: uploadedGeminiFileName });
-      } catch {
-        // Ignore cleanup failure on temporary Gemini file
-      }
     }
   }
 }

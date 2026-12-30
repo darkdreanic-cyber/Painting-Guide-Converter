@@ -1,0 +1,217 @@
+// The Gemini side of video analysis, shared between the Express server (server.ts) and
+// the in-browser analyzer (browserAnalysis.ts). Must stay free of Node-only and DOM-only APIs.
+import type {
+  FinishedModelImage,
+  PaintingGuide,
+} from '../types/paintingGuide.ts';
+import {
+  buildContextPrompt,
+  buildGuideFromModelJson,
+  describeGeminiError,
+  GEMINI_FALLBACK_MODEL,
+  GUIDE_EXTRACTION_SCHEMA,
+  isModelNotFoundError,
+  SYSTEM_INSTRUCTION,
+} from './guideExtraction.ts';
+import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
+
+const PROCESSING_TIMEOUT_MS = 300_000;
+
+interface GeminiFile {
+  name?: string;
+  uri?: string;
+  mimeType?: string;
+  state?: string;
+}
+
+type VideoInput = { type: 'video'; mime_type: string } & (
+  | { data: string }
+  | { uri: string }
+);
+
+interface ExtractionRequest {
+  model: string;
+  system_instruction: string;
+  input: Array<VideoInput | { type: 'text'; text: string }>;
+  response_format: {
+    type: 'text';
+    mime_type: 'application/json';
+    schema: typeof GUIDE_EXTRACTION_SCHEMA;
+  };
+  store: false;
+}
+
+/** The parts of the GoogleGenAI client that extraction uses. */
+export interface GeminiClient {
+  files: {
+    upload: (params: {
+      file: string | Blob;
+      config: { mimeType: string; displayName: string; abortSignal?: AbortSignal };
+    }) => Promise<GeminiFile>;
+    get: (params: { name: string }) => Promise<GeminiFile>;
+    delete: (params: { name: string }) => Promise<object>;
+  };
+  interactions: {
+    create: (
+      request: ExtractionRequest,
+      options: { signal?: AbortSignal }
+    ) => PromiseLike<{ output_text?: string }>;
+  };
+}
+
+export interface CapturedStills {
+  images: Array<FinishedModelImage>;
+  /** Why there are fewer photos than expected, in words for the user. */
+  problem?: string;
+}
+
+/**
+ * The video as sent to Gemini, which may be a compressed copy of the source.
+ * Small ones can go inline as base64 `data`; otherwise `file` is uploaded first.
+ */
+export type GeminiVideo = { mimeType: string } & (
+  | { data: string }
+  | { file: string | Blob; sizeBytes: number }
+);
+
+export interface AnalysisCallbacks {
+  onProgress?: (message: string) => void;
+  /** Something non-fatal the user should know about (e.g. photos skipped). */
+  onWarning?: (message: string) => void;
+  signal?: AbortSignal;
+}
+
+export interface GeminiExtractionOptions extends AnalysisCallbacks {
+  ai: GeminiClient;
+  model: string;
+  /** Called when `model` does not exist for this key and another one worked instead. */
+  onModelReplaced: (model: string) => void;
+  /** Where the user can fix a rejected API key. */
+  whereToFixKey: string;
+  /** Describes the original video. */
+  source: GuideSourceParams;
+  video: GeminiVideo;
+  /** Grabs stills of the finished model at the moments Gemini picked out. */
+  captureStills: (showcaseList: unknown) => Promise<CapturedStills>;
+  pollIntervalMs?: number;
+}
+
+/** The video type to report, falling back to MP4 when it is missing or not a video. */
+export function videoMimeType(hint: string | null | undefined): string {
+  return hint?.startsWith('video/') ? hint : 'video/mp4';
+}
+
+function throwIfCancelled(signal: AbortSignal | undefined): void {
+  if (!signal?.aborted) {return;}
+  const error = new Error('Cancelled.');
+  error.name = 'AbortError';
+  throw error;
+}
+
+/** Sends a video to Gemini and turns the answer into a painting guide. */
+export async function extractGuideWithGemini({
+  ai,
+  model,
+  onModelReplaced,
+  whereToFixKey,
+  source,
+  video,
+  captureStills,
+  onProgress,
+  onWarning,
+  signal,
+  pollIntervalMs = 2500,
+}: GeminiExtractionOptions): Promise<PaintingGuide> {
+  let uploadedName: string | undefined;
+  let usedModel = model;
+
+  const uploadVideo = async (file: string | Blob, sizeBytes: number) => {
+    onProgress?.(`Uploading ${(sizeBytes / 1024 / 1024).toFixed(1)} MB to Gemini...`);
+    let current = await ai.files.upload({
+      file,
+      config: {
+        abortSignal: signal,
+        mimeType: video.mimeType,
+        displayName: source.fileName.slice(0, 120),
+      },
+    });
+    uploadedName = current.name;
+
+    onProgress?.('Gemini is processing the video...');
+    const started = Date.now();
+    while (current.state === 'PROCESSING' && current.name) {
+      if (Date.now() - started > PROCESSING_TIMEOUT_MS) {
+        throw new Error('Timed out waiting for Gemini to process the uploaded video.');
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, pollIntervalMs);
+      });
+      throwIfCancelled(signal);
+      current = await ai.files.get({ name: current.name });
+    }
+    if (current.state === 'FAILED') {
+      throw new Error(
+        'Gemini could not process this video file format. Try an MP4 or WebM video.'
+      );
+    }
+    if (!current.uri) {throw new Error('Uploaded video did not return a playable URI.');}
+    return { uri: current.uri, mime_type: current.mimeType || video.mimeType };
+  };
+
+  const askGemini = async (videoInput: VideoInput) => {
+    const ask = () =>
+      ai.interactions.create(
+        {
+          model: usedModel,
+          system_instruction: SYSTEM_INSTRUCTION,
+          input: [videoInput, { type: 'text', text: buildContextPrompt(source) }],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: GUIDE_EXTRACTION_SCHEMA,
+          },
+          store: false,
+        },
+        { signal }
+      );
+    try {
+      return await ask();
+    } catch (error) {
+      if (!isModelNotFoundError(error) || usedModel === GEMINI_FALLBACK_MODEL) {
+        throw error;
+      }
+      usedModel = GEMINI_FALLBACK_MODEL;
+      const answer = await ask();
+      onModelReplaced(usedModel);
+      return answer;
+    }
+  };
+
+  try {
+    throwIfCancelled(signal);
+    const videoInput: VideoInput =
+      'data' in video
+        ? { type: 'video', mime_type: video.mimeType, data: video.data }
+        : { type: 'video', ...(await uploadVideo(video.file, video.sizeBytes)) };
+
+    throwIfCancelled(signal);
+    onProgress?.('Extracting steps, paints, model, and faction...');
+    const answer = await askGemini(videoInput);
+    const rawJson = answer.output_text?.trim();
+    if (!rawJson) {throw new Error('Gemini returned an empty response for this video.');}
+
+    throwIfCancelled(signal);
+    onProgress?.('Capturing finished model photos...');
+    const { finishedModelShowcase } = JSON.parse(rawJson) as GeneratedGuideJson;
+    const stills = await captureStills(finishedModelShowcase);
+    if (stills.problem) {onWarning?.(stills.problem);}
+    return buildGuideFromModelJson(rawJson, source, stills.images);
+  } catch (error) {
+    throw describeGeminiError(error, usedModel, whereToFixKey);
+  } finally {
+    if (uploadedName) {
+      // Gemini expires uploads by itself, so a failed cleanup is harmless.
+      ai.files.delete({ name: uploadedName }).catch(() => {});
+    }
+  }
+}
