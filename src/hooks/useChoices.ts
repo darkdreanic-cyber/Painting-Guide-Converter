@@ -3,7 +3,8 @@ import type { Choices } from '../utils/variations';
 
 const KEY = 'brushwork_codex_ways_';
 
-function saved(guideId: string): Choices {
+/** The ways chosen through a guide's forks, as last left on this device. */
+export function saved(guideId: string): Choices {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(KEY + guideId) ?? '{}');
     return stored && typeof stored === 'object' ? (stored as Choices) : {};

@@ -705,3 +705,48 @@ test('a paint that does not match the paint library is flagged, and put right wi
   await expect(page.getByText('Primaris Captain in blue and gold').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /with paints to check/ })).toHaveCount(0);
 });
+
+test('a squad is taken through a guide as a project, with its time and its own photo', async ({ page, browser }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  await page.getByRole('button', { name: /^Projects/ }).first().click();
+  const form = page.getByRole('form', { name: 'New project' });
+  await form.getByLabel('Project name').fill('First squad');
+  await form.getByLabel('Models').fill('3');
+  await form.getByRole('button', { name: 'Start project' }).click();
+  const project = page.getByRole('list', { name: 'Projects' }).getByRole('listitem', { name: 'First squad' });
+  await expect(project).toContainText('0% · 0 of 3 finished');
+
+  // One step across the whole squad, then one model on its own.
+  await project.getByRole('button', { name: 'Step 1 done on the squad' }).click();
+  await expect(project).toContainText('50% · 0 of 3 finished');
+  await project.getByRole('button', { name: 'Model 2: one step done' }).click();
+  await expect(project).toContainText('67% · 1 of 3 finished');
+  await expect(project.getByLabel('Model 2: 2 of 2 steps done')).toBeVisible();
+
+  // The clock, and a photo of one's own beside the tutorial's.
+  await project.getByRole('button', { name: 'Start the clock' }).click();
+  await expect(project.getByRole('button', { name: 'Stop the clock' })).toHaveAttribute('aria-pressed', 'true');
+  const shot = await browser.newPage({ viewport: { width: 320, height: 240 } });
+  await shot.setContent('<body style="background:#264">mine</body>');
+  const mine = path.join(os.tmpdir(), `brushwork_e2e_${portsFor(testInfo).site}_mine.jpg`);
+  fs.writeFileSync(mine, await shot.screenshot({ type: 'jpeg' }));
+  await shot.close();
+  await project.locator('input[aria-label="Photo of your First squad"]').setInputFiles(mine);
+  await expect(project.getByRole('img', { name: /^Your First squad/ })).toBeVisible();
+  await expect(project.getByRole('img', { name: 'The tutorial’s finished Primaris Captain' })).toBeVisible();
+
+  // It opens the guide where the squad has got to, and is still there on the next visit.
+  await project.getByRole('button', { name: /^Open step 2: Shade/ }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Shade' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.getByRole('button', { name: /^Projects/ }).first().click();
+  await expect(page.getByRole('listitem', { name: 'First squad' })).toContainText('67% · 1 of 3 finished');
+  await expect(page.getByRole('listitem', { name: 'First squad' }).getByRole('button', { name: 'Stop the clock' })).toBeVisible();
+});
