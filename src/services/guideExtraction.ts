@@ -195,6 +195,11 @@ export const GUIDE_EXTRACTION_SCHEMA = {
             type: 'string',
             description: 'MM:SS when this step starts in the video. Every step has one.',
           },
+          photoTimestamp: {
+            type: 'string',
+            description:
+              'MM:SS of a moment during this step, or just after it, when the miniature itself is in view and shows the result of the step. Never a moment showing the palette, paint being mixed, a paint pot, a brush being loaded, or a title card.',
+          },
           instruction: {
             type: 'string',
             description:
@@ -221,7 +226,7 @@ export const GUIDE_EXTRACTION_SCHEMA = {
           },
         },
         // The timestamp is what a step's photo is taken from, so it is not optional.
-        required: ['stepNumber', 'section', 'title', 'timestamp', 'instruction', 'paintsUsed'],
+        required: ['stepNumber', 'section', 'title', 'timestamp', 'photoTimestamp', 'instruction', 'paintsUsed'],
       },
     },
     finishedModelShowcase: {
@@ -289,6 +294,7 @@ STEPS
 - One action per step, in the order done: one paint or mix, one area, one technique.
 - instruction: what to do, where, how much, and what it should look like when right. Write it as a direction, not a description of the video.
 - timestamp: when the step starts.
+- photoTimestamp: when to photograph the step: the miniature in view, with this step's paint on it. Tutorials cut to the palette or the paint pot between steps; never choose one of those moments. Usually late in the step, before the next paint is picked up.
 - thinningRatio, technique, brush or tool: fill in whenever stated or plainly shown.
 - instructorTip: advice, warnings and reasons the instructor gives, in their sense, not invented.
 - paintsUsed: paint names spelled exactly as in the paint list.
@@ -344,7 +350,7 @@ export interface GeneratedGuideJson {
   faction?: Partial<FactionSpec>;
   metadata?: Partial<GuideMetadata>;
   paints?: Array<Partial<PaintColor> & { evidence?: unknown }>;
-  steps?: Array<Partial<GuideStep>>;
+  steps?: Array<Partial<GuideStep> & { photoTimestamp?: unknown }>;
   finishedModelShowcase?: Array<Partial<Omit<ShowcaseCandidate, 'seconds'>>>;
   tags?: Array<string>;
 }

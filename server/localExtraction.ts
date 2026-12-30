@@ -155,7 +155,7 @@ export function localSystemInstruction(hasTranscript: boolean): string {
   return SYSTEM_INSTRUCTION.replace(
     watch,
     `${given}\nWrite the painting guide a hobbyist could follow at the workbench without rewatching the video.\nA local reading gets names wrong more easily than anything else, so for the model, unit, game system and faction: use a name only if it is in the file name, the folder, the transcript or text in a frame. Do not work it out from the colours or the look of the miniature. Where nothing names it, write "Unknown". The file name and folder are the most reliable of these: a transcript mishears names.
-Every step must have a timestamp: the time of the transcript line or frame where it starts. Every timestamp you give must be one of the times you were shown, written the same way (for example 4:35). For the finished model photos, give the times of frames in which you can see the finished model; if no frame shows it finished, give the last few frame times.`
+Every step must have a timestamp: the time of the transcript line or frame where it starts. Every step's photoTimestamp must be the time of a frame you were shown in which you can see the miniature, not the palette, a paint pot or a hand loading a brush: look at the frames between this step's start and the next step's, and take the last one that shows the miniature. Every timestamp you give must be one of the times you were shown, written the same way (for example 4:35). For the finished model photos, give the times of frames in which you can see the finished model; if no frame shows it finished, give the last few frame times.`
   );
 }
 

@@ -412,6 +412,8 @@ test('a video is read locally from frames and a transcript, and the guide is bui
     assert.match(last, /Citadel paint names, spelled correctly[^]*Balor Brown/, 'and how paint names are really spelled');
     assert.match(sent.messages[0].content, /Do not work it out from the colours/);
     assert.match(sent.messages[0].content, /Every step must have a timestamp/);
+    assert.match(sent.messages[0].content, /photoTimestamp must be the time of a frame you were shown in which you can see the miniature/);
+    assert.ok(format.properties.steps.items.required.includes('photoTimestamp'), 'and say when to photograph it');
     // 16 frames at a measured 300 tokens each, plus the brief, transcript and answer.
     const context = sent.options?.num_ctx ?? 0;
     assert.ok(context >= 12_288 && context <= 20_480, `sized to what is sent, not to the most allowed: ${context}`);
