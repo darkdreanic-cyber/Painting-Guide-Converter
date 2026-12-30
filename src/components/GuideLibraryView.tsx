@@ -14,10 +14,13 @@ import type {
   GuideFilterQuery,
   PaintingGuide,
 } from '../types/paintingGuide';
+import { needsReview } from '../utils/guideDb';
 
 interface GuideLibraryViewProps {
   guides: Array<PaintingGuide>;
   totalGuideCount: number;
+  /** Guides extracted by Gemini that have not been checked yet. */
+  reviewCount: number;
   facets: FacetSummary;
   filters: GuideFilterQuery;
   onFiltersChange: (next: GuideFilterQuery) => void;
@@ -53,6 +56,7 @@ const DIFFICULTIES: Array<GuideDifficulty> = [
 export function GuideLibraryView({
   guides,
   totalGuideCount,
+  reviewCount,
   facets,
   filters,
   onFiltersChange,
@@ -72,7 +76,8 @@ export function GuideLibraryView({
       filters.paintQuery ||
       filters.paintBrand ||
       filters.colorFamily ||
-      filters.difficulty
+      filters.difficulty ||
+      filters.needsReview
   );
 
   const updateFilter = <K extends keyof GuideFilterQuery>(
@@ -317,6 +322,20 @@ export function GuideLibraryView({
             of <strong className="text-slate-900">{totalGuideCount}</strong>{' '}
             {totalGuideCount === 1 ? 'guide' : 'guides'}
           </p>
+          {(reviewCount > 0 || filters.needsReview) && (
+            <button
+              type="button"
+              aria-pressed={Boolean(filters.needsReview)}
+              onClick={() => updateFilter('needsReview', !filters.needsReview)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium border transition-colors ${
+                filters.needsReview
+                  ? 'bg-amber-100 border-amber-300 text-amber-950'
+                  : 'bg-white border-amber-300 text-amber-900 hover:bg-amber-50'
+              }`}
+            >
+              {reviewCount} to review
+            </button>
+          )}
           {hasActiveFilters && (
             <button
               type="button"
@@ -351,7 +370,7 @@ export function GuideLibraryView({
               className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap"
             >
               <Film className="w-4 h-4" />
-              Browse Drive Videos
+              Add Videos
             </button>
             <button
               type="button"
@@ -446,6 +465,11 @@ export function GuideLibraryView({
                         </button>
                         <span aria-hidden="true">·</span>
                         <span>Instructor: {guide.instructor}</span>
+                        {needsReview(guide) && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-medium">
+                            Needs review
+                          </span>
+                        )}
                         <span aria-hidden="true">·</span>
                         <span>{guide.metadata.difficulty}</span>
                       </div>

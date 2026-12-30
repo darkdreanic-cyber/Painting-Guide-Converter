@@ -18,7 +18,9 @@ import type {
   FinishedModelImage,
   PaintingGuide,
 } from '../types/paintingGuide';
-import { exportGuideToMarkdown, generateId } from '../utils/guideDb';
+import {
+  needsReview,
+  REVIEW_TAG, exportGuideToMarkdown, generateId } from '../utils/guideDb';
 import { compressImageFileToDataUrl } from '../utils/imageUtils';
 
 interface GuideDetailViewProps {
@@ -27,6 +29,7 @@ interface GuideDetailViewProps {
   onBack: () => void;
   onEdit: (guide: PaintingGuide) => void;
   onDelete: (guide: PaintingGuide) => void;
+  onMarkReviewed: (guide: PaintingGuide) => void;
   onExportToDrive: (guide: PaintingGuide) => void;
   onAddFinishedImages: (guide: PaintingGuide, newImages: Array<FinishedModelImage>) => void;
   onFilterByPaint: (paintName: string) => void;
@@ -39,6 +42,7 @@ export function GuideDetailView({
   onBack,
   onEdit,
   onDelete,
+  onMarkReviewed,
   onExportToDrive,
   onAddFinishedImages,
   onFilterByPaint,
@@ -121,6 +125,8 @@ export function GuideDetailView({
     }
   };
 
+  const visibleTags = guide.tags.filter((t) => t !== REVIEW_TAG);
+
   return (
     <div className="space-y-6">
       {/* Top Action Bar */}
@@ -180,6 +186,37 @@ export function GuideDetailView({
           </button>
         </div>
       </div>
+
+      {needsReview(guide) && (
+        <div className="no-print bg-amber-50 border border-amber-200 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-amber-950">
+              Extracted by Gemini — not checked yet
+            </p>
+            <p className="mt-0.5 text-xs text-amber-900 leading-relaxed max-w-2xl">
+              Paint names, brands and colour swatches are where mistakes are
+              most likely. Compare them against the video, fix anything wrong,
+              then mark the guide as reviewed.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onEdit(guide)}
+              className="px-3 py-2 text-xs font-medium text-amber-950 bg-white border border-amber-300 rounded-md hover:bg-amber-100 transition-colors whitespace-nowrap"
+            >
+              Fix in editor
+            </button>
+            <button
+              type="button"
+              onClick={() => onMarkReviewed(guide)}
+              className="px-3 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap"
+            >
+              Looks right — mark reviewed
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Header Overview */}
       <div className="bg-white border border-slate-200 rounded-lg p-6">
@@ -638,11 +675,11 @@ export function GuideDetailView({
               </div>
             )}
 
-            {guide.tags.length > 0 && (
+            {visibleTags.length > 0 && (
               <div>
                 <h3 className="text-xs font-medium text-slate-500">Tags</h3>
                 <p className="mt-1 text-xs font-mono text-slate-600">
-                  {guide.tags.join(' / ')}
+                  {visibleTags.join(' / ')}
                 </p>
               </div>
             )}

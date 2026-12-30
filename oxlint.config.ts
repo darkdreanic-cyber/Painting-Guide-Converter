@@ -4,7 +4,7 @@ import { defineConfig } from 'oxlint';
 export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
-  // .claude holds vendored agent tooling, not project code.
+  // .claude/ holds vendored skill scripts, not project code.
   ignorePatterns: [...cloudflare.ignorePatterns, 'dist/**', '.claude/**'],
   rules: {
     // Parsed JSON (Drive, Gemini, Firestore, localStorage) and <select> values are

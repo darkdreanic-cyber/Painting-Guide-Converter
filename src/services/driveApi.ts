@@ -8,7 +8,7 @@ import {
   DRIVE_DATABASE_FILENAME,
   exportGuideToMarkdown,
 } from '../utils/guideDb';
-import { analyzeVideoInBrowser, hasAnalysisServer } from './browserAnalysis';
+import { hasAnalysisServer } from './analysisMode';
 
 interface DriveFileListResponse {
   files?: Array<DriveFileItem>;
@@ -20,6 +20,12 @@ interface AnalysisResponse {
   guide?: PaintingGuide;
   code?: string;
   error?: string;
+  /** Non-fatal note sent with a guide, e.g. why no photos were captured. */
+  warning?: string;
+  /** Streaming replies carry the HTTP-style status in the body. */
+  status?: number;
+  /** Streaming replies send progress lines before the final one. */
+  progress?: string;
 }
 
 async function readAnalysisResponse(res: Response): Promise<AnalysisResponse> {
@@ -443,20 +449,95 @@ export async function exportGuideMarkdownToDrive(
   return { fileId: saved.id, webViewLink: saved.webViewLink };
 }
 
-export async function analyzeDriveVideoOnServer(params: {
-  accessToken: string;
-  video: DriveFileItem;
-  folderPath?: string;
+export interface AnalyzeOptions {
   instructorHint?: string;
   onProgress?: (message: string) => void;
-}): Promise<PaintingGuide> {
+  /** Non-fatal problems, e.g. finished-model photos could not be captured. */
+  onWarning?: (message: string) => void;
+  signal?: AbortSignal;
+}
+
+/**
+ * Reads the server's newline-delimited JSON reply: zero or more
+ * {progress} lines followed by one {guide} or {error, status} line.
+ */
+async function readAnalysisStream(
+  res: Response,
+  onProgress?: (message: string) => void
+): Promise<{ status: number; data: AnalysisResponse }> {
+  const isStream = (res.headers.get('content-type') || '').includes('ndjson');
+  if (!isStream || !res.body) {
+    return { status: res.status, data: await readAnalysisResponse(res) };
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let final: AnalysisResponse | null = null;
+  const handleLine = (line: string) => {
+    if (!line.trim()) {return;}
+    const msg = JSON.parse(line) as AnalysisResponse;
+    if (typeof msg.progress === 'string') {onProgress?.(msg.progress);}
+    else {final = msg;}
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {break;}
+    buffer += decoder.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buffer.indexOf('\n')) >= 0) {
+      handleLine(buffer.slice(0, nl));
+      buffer = buffer.slice(nl + 1);
+    }
+  }
+  handleLine(buffer);
+  const data: AnalysisResponse = final ?? {
+    error: 'The connection to the app closed before the guide was finished.',
+    status: 502,
+  };
+  return {
+    status: typeof data.status === 'number' ? data.status : res.status,
+    data,
+  };
+}
+
+function guideFromAnalysisReply(
+  reply: { status: number; data: AnalysisResponse },
+  onWarning?: (message: string) => void
+): PaintingGuide {
+  const { status, data } = reply;
+  const message = typeof data.error === 'string' ? data.error : '';
+  if (status === 401) {
+    throw new DriveAuthError();
+  }
+  if (status === 403 || data.code === 'DRIVE_PERMISSION_REQUIRED') {
+    throw new DrivePermissionError(
+      message ||
+        'Google Drive has not granted access to this video file yet. Click "Pick Videos from Drive" to authorize just the videos you want to extract.'
+    );
+  }
+  if (!data.guide) {
+    throw new Error(message || `Video analysis failed (${status}).`);
+  }
+  if (typeof data.warning === 'string' && data.warning) {onWarning?.(data.warning);}
+  return data.guide;
+}
+
+export async function analyzeDriveVideoOnServer(
+  params: AnalyzeOptions & {
+    accessToken: string;
+    video: DriveFileItem;
+    folderPath?: string;
+  }
+): Promise<PaintingGuide> {
   if (!(await hasAnalysisServer())) {
     return analyzeDriveVideoInBrowser(params);
   }
   const res = await fetch('/api/analyze-drive-video', {
     method: 'POST',
+    signal: params.signal,
     headers: {
       'Content-Type': 'application/json',
+      'X-Progress': 'stream',
       Authorization: `Bearer ${params.accessToken}`,
     },
     body: JSON.stringify({
@@ -471,73 +552,69 @@ export async function analyzeDriveVideoOnServer(params: {
       instructorHint: params.instructorHint,
     }),
   });
-
-  if (res.status === 401) {
-    throw new DriveAuthError();
-  }
-
-  const data = await readAnalysisResponse(res);
-  if (res.status === 403 || data.code === 'DRIVE_PERMISSION_REQUIRED') {
-    throw new DrivePermissionError(
-      data.error ||
-        'Google Drive has not granted access to this video file yet. Click "Pick Videos from Drive" to authorize just the videos you want to extract.'
-    );
-  }
-  if (!res.ok) {
-    throw new Error(data.error || `Video analysis failed (${res.status}).`);
-  }
-  if (!data.guide) {
-    throw new Error('Video analysis returned no painting guide.');
-  }
-  return data.guide;
+  return guideFromAnalysisReply(
+    await readAnalysisStream(res, params.onProgress),
+    params.onWarning
+  );
 }
 
-export async function analyzeLocalVideoOnServer(params: {
-  file: File;
-  instructorHint?: string;
-  onProgress?: (message: string) => void;
-}): Promise<PaintingGuide> {
+export async function analyzeLocalVideoOnServer(
+  params: AnalyzeOptions & { file: File; folderPath?: string }
+): Promise<PaintingGuide> {
   if (!(await hasAnalysisServer())) {
+    const { analyzeVideoInBrowser } = await import('./browserAnalysis');
     return analyzeVideoInBrowser(
       params.file,
-      { fileName: params.file.name, instructorHint: params.instructorHint },
-      params.onProgress
+      {
+        fileName: params.file.name,
+        folderPath: params.folderPath,
+        instructorHint: params.instructorHint,
+      },
+      params.onProgress,
+      params.signal,
+      params.onWarning
     );
   }
+  params.onProgress?.('Sending video to the app...');
   const res = await fetch('/api/analyze-uploaded-video', {
     method: 'POST',
+    signal: params.signal,
     headers: {
-      'Content-Type': params.file.type || 'video/mp4',
+      'Content-Type': params.file.type.startsWith('video/')
+        ? params.file.type
+        : 'video/mp4',
+      'X-Progress': 'stream',
       'X-File-Name': encodeURIComponent(params.file.name),
+      ...(params.folderPath
+        ? { 'X-Folder-Path': encodeURIComponent(params.folderPath) }
+        : null),
       ...(params.instructorHint
         ? { 'X-Instructor-Hint': encodeURIComponent(params.instructorHint) }
         : null),
     },
     body: params.file,
   });
-
-  const data = await readAnalysisResponse(res);
-  if (!res.ok) {
-    throw new Error(data.error || `Video analysis failed (${res.status}).`);
-  }
-  if (!data.guide) {
-    throw new Error('Video analysis returned no painting guide.');
-  }
-  return data.guide;
+  return guideFromAnalysisReply(
+    await readAnalysisStream(res, params.onProgress),
+    params.onWarning
+  );
 }
 
 /** Static-hosting path: download the Drive video in the browser, then analyze it client-side. */
-async function analyzeDriveVideoInBrowser(params: {
-  accessToken: string;
-  video: DriveFileItem;
-  folderPath?: string;
-  instructorHint?: string;
-  onProgress?: (message: string) => void;
-}): Promise<PaintingGuide> {
+async function analyzeDriveVideoInBrowser(
+  params: AnalyzeOptions & {
+    accessToken: string;
+    video: DriveFileItem;
+    folderPath?: string;
+  }
+): Promise<PaintingGuide> {
   params.onProgress?.('Downloading video from Google Drive...');
   const res = await fetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(params.video.id)}?alt=media&supportsAllDrives=true`,
-    { headers: { Authorization: `Bearer ${params.accessToken}` } }
+    {
+      headers: { Authorization: `Bearer ${params.accessToken}` },
+      signal: params.signal,
+    }
   );
   if (res.status === 401) {
     throw new DriveAuthError();
@@ -561,6 +638,7 @@ async function analyzeDriveVideoInBrowser(params: {
   if (blob.size === 0) {
     throw new Error('The selected Google Drive video file is empty.');
   }
+  const { analyzeVideoInBrowser } = await import('./browserAnalysis');
   return analyzeVideoInBrowser(
     blob,
     {
@@ -574,7 +652,9 @@ async function analyzeDriveVideoInBrowser(params: {
         ? formatDurationMillisSimple(params.video.videoMediaMetadata.durationMillis)
         : undefined,
     },
-    params.onProgress
+    params.onProgress,
+    params.signal,
+    params.onWarning
   );
 }
 

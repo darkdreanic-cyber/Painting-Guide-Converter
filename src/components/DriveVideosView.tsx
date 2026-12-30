@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  CheckCircle2,
   ExternalLink,
   Film,
   Folder,
@@ -12,7 +11,6 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
-  Sun,
   Upload,
   X,
 } from 'lucide-react';
@@ -37,7 +35,10 @@ import {
   saveRootPaintingFolder,
   saveScannedFolderVideos,
 } from '../services/storageService';
-import { formatBytes, formatDurationMs, isActiveJob } from '../utils/guideDb';
+import { formatBytes, formatDurationMs } from '../utils/guideDb';
+import { ExtractionQueuePanel } from './ExtractionQueuePanel';
+import { isActiveJob } from '../utils/extractionQueue';
+import type { ExtractionQueue } from '../hooks/useExtractionQueue';
 
 interface DriveVideosViewProps {
   accessToken: string | null;
@@ -46,9 +47,16 @@ interface DriveVideosViewProps {
   onAnalyzeDriveVideos: (
     videos: Array<DriveFileItem>,
     folderPath: string,
-    instructorHint: string
+    instructorHint: string,
+    includeExisting: boolean
   ) => void;
-  onAnalyzeLocalVideo: (file: File, instructorHint: string) => void;
+  onAnalyzeLocalVideos: (
+    files: Array<File>,
+    instructorHint: string,
+    includeExisting: boolean
+  ) => void;
+  queue: ExtractionQueue;
+  onOpenGeminiKey: () => void;
   onOpenGuideById: (guideId: string) => void;
   onAuthExpired: () => void;
   onReconnectDrive: (forceConsent?: boolean) => void;
@@ -63,7 +71,9 @@ export function DriveVideosView({
   existingGuides,
   jobs,
   onAnalyzeDriveVideos,
-  onAnalyzeLocalVideo,
+  onAnalyzeLocalVideos,
+  queue,
+  onOpenGeminiKey,
   onOpenGuideById,
   onAuthExpired,
   onReconnectDrive,
@@ -91,12 +101,14 @@ export function DriveVideosView({
     useState<RecursiveFolderScanProgress | null>(null);
   const [searchInput, setSearchInput] = useState('');
   const [instructorHint, setInstructorHint] = useState('');
+  const [includeExisting, setIncludeExisting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isScanning, setIsScanning] = useState(false);
   const [isOpeningPicker, setIsOpeningPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const scanAbortRef = useRef<AbortController | null>(null);
   const lastScannedKeyRef = useRef<string | null>(null);
 
@@ -385,15 +397,16 @@ export function DriveVideosView({
     onAnalyzeDriveVideos(
       selectedVideos,
       rootFolder?.name || 'Google Drive',
-      instructorHint.trim()
+      instructorHint.trim(),
+      includeExisting
     );
     setSelectedIds(new Set());
   };
 
   const handleLocalFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) {return;}
-    onAnalyzeLocalVideo(file, instructorHint.trim());
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) {return;}
+    onAnalyzeLocalVideos(files, instructorHint.trim(), includeExisting);
     e.target.value = '';
   };
 
@@ -517,6 +530,15 @@ export function DriveVideosView({
                 placeholder="e.g. Duncan Rhodes, Artis Opus, Zumikito"
                 className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8]"
               />
+              <label className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={includeExisting}
+                  onChange={(e) => setIncludeExisting(e.target.checked)}
+                  className="rounded border-slate-300 text-[#1D4ED8] focus:ring-[#1D4ED8]"
+                />
+                Re-analyze videos that already have guides
+              </label>
             </div>
           </div>
 
@@ -524,10 +546,23 @@ export function DriveVideosView({
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/*"
+              accept="video/*,.mkv,.avi,.mov"
+              multiple
               onChange={handleLocalFileChange}
               className="hidden"
-              aria-label="Upload a local painting video to analyze"
+              aria-label="Upload local painting videos to analyze"
+            />
+            <input
+              ref={(el) => {
+                folderInputRef.current = el;
+                // Not in React's typings; makes the picker choose a whole folder (incl. subfolders).
+                el?.setAttribute('webkitdirectory', '');
+              }}
+              type="file"
+              multiple
+              onChange={handleLocalFileChange}
+              className="hidden"
+              aria-label="Choose a local folder of painting videos to analyze"
             />
             <button
               type="button"
@@ -535,7 +570,15 @@ export function DriveVideosView({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5" />
-              Analyze Local Video
+              Analyze Local Videos
+            </button>
+            <button
+              type="button"
+              onClick={() => folderInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              Analyze Local Folder
             </button>
             {rootFolder && (
               <button
@@ -574,93 +617,16 @@ export function DriveVideosView({
         </div>
       </section>
 
-      {/* Live Extraction Queue */}
-      {jobs.length > 0 && (
-        <section
-          aria-label="Video extraction queue"
-          className="bg-white border border-slate-200 rounded-lg overflow-hidden"
-        >
-          <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-bold text-slate-900">
-              Extraction Queue
-            </h2>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={keepScreenAwake}
-                  onChange={(e) => onToggleKeepScreenAwake(e.target.checked)}
-                  className="rounded border-slate-300 text-[#1D4ED8] focus:ring-[#1D4ED8]"
-                />
-                <Sun
-                  className={`w-3.5 h-3.5 ${
-                    wakeLockActive ? 'text-amber-500' : 'text-slate-400'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>Keep screen awake</span>
-              </label>
-              <span className="text-xs font-mono text-slate-500 tabular-nums">
-                {jobs.filter((j) => j.status === 'completed').length}/
-                {jobs.length} complete
-              </span>
-            </div>
-          </div>
-          {keepScreenAwake &&
-            wakeLockBlocked &&
-            jobs.some(isActiveJob) && (
-              <div className="px-5 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-900">
-                Your browser blocked automatic screen wake lock (this can happen
-                inside embedded previews or Low Power Mode). Open the app
-                directly in Chrome or Safari to keep your phone awake while
-                extracting.
-              </div>
-            )}
-          <ul className="divide-y divide-slate-100">
-            {jobs.map((job) => (
-              <li
-                key={job.id}
-                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {job.status === 'completed' ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  ) : job.status === 'error' ? (
-                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                  ) : (
-                    <Loader2 className="w-4 h-4 text-[#1D4ED8] animate-spin shrink-0" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="font-medium text-slate-900 truncate">
-                      {job.fileName}
-                    </p>
-                    <p
-                      className={`text-xs ${
-                        job.status === 'error'
-                          ? 'text-red-700'
-                          : 'text-slate-500'
-                      }`}
-                    >
-                      {job.error || job.message}
-                    </p>
-                  </div>
-                </div>
-                {job.status === 'completed' && job.guideId && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (job.guideId) {onOpenGuideById(job.guideId);}
-                    }}
-                    className="px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-md whitespace-nowrap"
-                  >
-                    Open Extracted Guide
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <ExtractionQueuePanel
+        queue={queue}
+        onOpenGuideById={onOpenGuideById}
+        onReconnectDrive={() => onReconnectDrive(false)}
+        onOpenGeminiKey={onOpenGeminiKey}
+        keepScreenAwake={keepScreenAwake}
+        onToggleKeepScreenAwake={onToggleKeepScreenAwake}
+        wakeLockActive={wakeLockActive}
+        wakeLockBlocked={wakeLockBlocked}
+      />
 
       {/* Main Drive Videos Panel */}
       <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
@@ -1004,7 +970,9 @@ export function DriveVideosView({
                                   video.folderPath ||
                                     rootFolder?.name ||
                                     'Google Drive',
-                                  instructorHint.trim()
+                                  instructorHint.trim(),
+                                  // Clicking one specific video is an explicit request, even if it has a guide.
+                                  true
                                 )
                               }
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap disabled:opacity-50"
