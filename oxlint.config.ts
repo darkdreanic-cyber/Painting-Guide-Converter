@@ -4,7 +4,7 @@ import { defineConfig } from 'oxlint';
 export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
-  // .claude holds vendored agent tooling, not project code.
+  // .claude/ holds vendored skill scripts, not project code.
   ignorePatterns: [...cloudflare.ignorePatterns, 'dist/**', '.claude/**'],
   rules: {
     // Parsed JSON (Drive, Gemini, Firestore, localStorage) and <select> values are
@@ -16,7 +16,7 @@ export default defineConfig({
     {
       files: [
         // Resets Drive state and starts a scope check whenever the access token changes.
-        'src/hooks/useDriveVideos.ts',
+        'src/components/DriveVideosView.tsx',
         // Mirrors the browser's external wake lock state into React.
         'src/hooks/useScreenWakeLock.ts',
       ],

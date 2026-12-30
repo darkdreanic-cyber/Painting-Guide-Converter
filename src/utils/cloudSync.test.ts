@@ -140,19 +140,20 @@ test('content too large for the cloud is reported and never lost locally', () =>
     id: `p${i}`, name: `p${i}`, brand: 'B', finish: 'Matte' as const, hexColor: '#000000', areaApplied: 'x',
   }));
   const images = [image('big', 450_001), ...Array.from({ length: 11 }, (_, i) => image(`i${i}`))];
+  const shrunk = splitImagesForCloud(images).stored.map((img) => ({ ...img, dataUrl: 'x' }));
   const local = guide('a', T1, { paints, finishedImages: images });
   assert.equal(describeCloudOmissions(local), '2 paints and 2 photos');
   assert.equal(describeCloudOmissions(guide('b', T1)), null);
 
   const cloudCopy = guide('a', T1, {
     paints: paints.slice(0, 50),
-    finishedImages: splitImagesForCloud(images).stored,
+    finishedImages: shrunk,
   });
   assert.equal(applyRemoteGuides(synced(local), [cloudCopy]).guides[0], local);
   const changed = applyRemoteGuides(synced(local), [{ ...cloudCopy, title: 'new', updatedAt: T2 }]);
   assert.equal(changed.guides[0].title, 'new');
   assert.equal(changed.guides[0].paints.length, 52);
-  assert.equal(changed.guides[0].finishedImages.length, 12);
+  assert.deepEqual(changed.guides[0].finishedImages, images);
 });
 
 test('the newest on-device copy is used, with photos filled in from the other', () => {

@@ -26,6 +26,7 @@ import type {
 import { CLOUD_LIMITS, splitImagesForCloud } from '../utils/cloudSync';
 import { sanitizeGuide } from '../utils/guideDb';
 import { parseGuide } from '../utils/parseDatabase';
+import { shrinkDataUrlToFit } from '../utils/imageUtils';
 import { app, auth } from './googleAuth';
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -418,11 +419,16 @@ export async function saveGuideToFirestore(
         batch.update(imageRef, details);
         continue;
       }
+      const dataUrl = await shrinkDataUrlToFit(img.dataUrl, CLOUD_LIMITS.imageChars);
+      if (!dataUrl) {
+        console.warn(`Photo "${img.caption}" could not be shrunk to fit cloud sync; it stays on this device only.`);
+        continue;
+      }
       const newImage: ImageCreate = {
         ...details,
         ownerId: uid,
         guideId,
-        dataUrl: img.dataUrl,
+        dataUrl,
         source: img.source,
         createdAt: serverTimestamp(),
       };
@@ -488,12 +494,4 @@ export async function deleteGuideFromFirestore(
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, guidePath);
   }
-}
-
-export function formatFirestoreUserMessage(error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error);
-  if (raw.includes('Quota exceeded')) {
-    return 'Cloud database daily free quota exceeded. Your guides remain saved locally.';
-  }
-  return 'Could not sync with cloud database. Your changes are still saved locally.';
 }

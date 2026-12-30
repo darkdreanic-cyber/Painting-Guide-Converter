@@ -4,7 +4,7 @@ import {
   getStoredGeminiKey,
   getStoredGeminiModel,
   saveGeminiSettings,
-} from '../services/browserAnalysis';
+} from '../services/analysisMode';
 import { DEFAULT_GEMINI_MODEL } from '../services/guideExtraction';
 
 interface GeminiKeyDialogProps {

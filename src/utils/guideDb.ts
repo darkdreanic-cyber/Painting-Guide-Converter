@@ -1,6 +1,5 @@
 import type {
   ColorFamily,
-  ExtractionJob,
   FacetItem,
   FacetSummary,
   FinishedModelImage,
@@ -96,22 +95,20 @@ export function generateId(prefix: string): string {
   return `${prefix}_${timePart}_${randomPart}`;
 }
 
-export function isActiveJob(job: ExtractionJob): boolean {
-  return job.status !== 'completed' && job.status !== 'error';
-}
-
+/**
+ * Parses "MM:SS" / "HH:MM:SS" into seconds. Tolerates what models actually
+ * write: ranges ("1:20-1:35" uses the start), brackets, a trailing "s", and
+ * bare seconds ("95").
+ */
 export function parseTimestampToSeconds(timestamp?: string): number | null {
   if (!timestamp) {return null;}
-  const cleaned = timestamp.trim();
-  const parts = cleaned.split(':').map(Number);
+  const match = /\d+(?::\d+){0,2}(?:\.\d+)?/.exec(timestamp);
+  if (!match) {return null;}
+  const parts = match[0].split(':').map(Number);
   if (parts.some((n) => !Number.isFinite(n) || n < 0)) {return null;}
-  if (parts.length === 2) {
-    return parts[0] * 60 + parts[1];
-  }
-  if (parts.length === 3) {
-    return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  }
-  return null;
+  if (parts.length === 1) {return parts[0];}
+  if (parts.length === 2) {return parts[0] * 60 + parts[1];}
+  return parts[0] * 3600 + parts[1] * 60 + parts[2];
 }
 
 export function validateGuide(guide: Partial<PaintingGuide>): GuideValidationResult {
@@ -272,6 +269,21 @@ export function deleteGuideFromDb(
   );
 }
 
+/**
+ * Marks a guide Gemini extracted that nobody has checked yet. Stored as an
+ * ordinary tag so it syncs everywhere without a schema change.
+ */
+export const REVIEW_TAG = 'needs-review';
+
+export function needsReview(guide: PaintingGuide): boolean {
+  return guide.tags.includes(REVIEW_TAG);
+}
+
+export function withReviewFlag(guide: PaintingGuide, flagged: boolean): PaintingGuide {
+  const tags = guide.tags.filter((t) => t !== REVIEW_TAG);
+  return { ...guide, tags: flagged ? [...tags, REVIEW_TAG] : tags };
+}
+
 export function filterGuides(
   guides: Array<PaintingGuide>,
   query: GuideFilterQuery
@@ -292,6 +304,8 @@ export function filterGuides(
   const difficultyFilter = query.difficulty || '';
 
   const matched = guides.filter((guide) => {
+    if (query.needsReview && !needsReview(guide)) {return false;}
+
     if (modelToken) {
       const modelHaystack = [
         guide.model.name,

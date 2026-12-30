@@ -37,19 +37,15 @@ function hasUnsyncedEdits(state: CloudSyncState, guide: PaintingGuide): boolean 
   return !record || record.localUpdatedAt !== guide.updatedAt;
 }
 
+/** Photos too large for the cloud are shrunk on upload, so only the count is limited here. */
 export function splitImagesForCloud(images: Array<FinishedModelImage>): {
   stored: Array<FinishedModelImage>;
   omitted: Array<FinishedModelImage>;
 } {
-  const stored: Array<FinishedModelImage> = [];
-  const omitted: Array<FinishedModelImage> = [];
-  for (const img of images) {
-    const fits =
-      stored.length < CLOUD_LIMITS.images &&
-      img.dataUrl.length <= CLOUD_LIMITS.imageChars;
-    (fits ? stored : omitted).push(img);
-  }
-  return { stored, omitted };
+  return {
+    stored: images.slice(0, CLOUD_LIMITS.images),
+    omitted: images.slice(CLOUD_LIMITS.images),
+  };
 }
 
 function countLabel(n: number, noun: string): Array<string> {
@@ -66,8 +62,9 @@ export function describeCloudOmissions(guide: PaintingGuide): string | null {
   return parts.length > 0 ? parts.join(' and ') : null;
 }
 
-/** Takes the remote version, keeping local content the cloud had no room to store. */
+/** Takes the remote version, keeping local content the cloud copy leaves out or shrinks. */
 function takeRemote(local: PaintingGuide, remote: PaintingGuide): PaintingGuide {
+  const localImages = new Map(local.finishedImages.map((img) => [img.id, img]));
   const remoteImageIds = new Set(remote.finishedImages.map((img) => img.id));
   return {
     ...remote,
@@ -76,7 +73,11 @@ function takeRemote(local: PaintingGuide, remote: PaintingGuide): PaintingGuide 
       (step, idx) => ({ ...step, stepNumber: idx + 1 })
     ),
     finishedImages: [
-      ...remote.finishedImages,
+      // A photo's pixels never change after upload, so the local original is at least as good.
+      ...remote.finishedImages.map((img) => ({
+        ...img,
+        dataUrl: localImages.get(img.id)?.dataUrl ?? img.dataUrl,
+      })),
       ...splitImagesForCloud(local.finishedImages).omitted.filter(
         (img) => !remoteImageIds.has(img.id)
       ),

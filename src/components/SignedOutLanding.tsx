@@ -5,6 +5,8 @@ interface SignedOutLandingProps {
   onSignIn: () => void;
   isSigningIn: boolean;
   notice: string | null;
+  /** Offered by the local app only: use it for local videos without a Google account. */
+  onContinueWithoutSignIn?: () => void;
 }
 
 // BASE_URL keeps this working when the app is served from a sub-path (GitHub Pages).
@@ -14,6 +16,7 @@ export function SignedOutLanding({
   onSignIn,
   isSigningIn,
   notice,
+  onContinueWithoutSignIn,
 }: SignedOutLandingProps) {
   const [imageError, setImageError] = useState(false);
 
@@ -105,6 +108,23 @@ export function SignedOutLanding({
                     </span>
                   </div>
                 </button>
+
+                {onContinueWithoutSignIn && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={onContinueWithoutSignIn}
+                      className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+                    >
+                      Continue without signing in
+                    </button>
+                    <p className="mt-1.5 text-xs text-slate-500 max-w-md leading-relaxed">
+                      For videos on this computer. Guides are saved in this
+                      browser only; sign in later to use Google Drive and
+                      cloud sync.
+                    </p>
+                  </div>
+                )}
 
                 <p className="text-xs text-slate-500 max-w-md leading-relaxed">
                   Choose one root painting folder in Google Drive to scan all

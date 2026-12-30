@@ -1,23 +1,21 @@
-import { Plus, Trash2 } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import type {
+  PaintColor,
+  PaintFinish,
+} from '../../types/paintingGuide';
+import {
+  generateId,
+  normalizeHexColor,
+} from '../../utils/guideDb';
+import { PAINT_BRANDS } from './constants';
 import { PAINT_FINISHES } from '../../types/paintingGuide';
-import type { PaintColor, PaintFinish } from '../../types/paintingGuide';
-import { generateId, normalizeHexColor } from '../../utils/guideDb';
-import { Field } from './Field';
-import type { GuideSectionProps } from './types';
+import type { EditorSectionProps } from './types';
 
-const PAINT_BRANDS = [
-  'Citadel',
-  'Vallejo',
-  'AK Interactive',
-  'Army Painter',
-  'Pro Acryl',
-  'Two Thin Coats',
-  'Scale75',
-  'P3',
-  'Other',
-];
-
-export function PaintsSection({ draft, setDraft, errors }: GuideSectionProps) {
+/** Editor section: the paint recipe table. */
+export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
   const updatePaint = (idx: number, patch: Partial<PaintColor>) => {
     setDraft((prev) => ({
       ...prev,
@@ -49,7 +47,6 @@ export function PaintsSection({ draft, setDraft, errors }: GuideSectionProps) {
       paints: prev.paints.filter((_, i) => i !== idx),
     }));
   };
-
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between pb-2 border-b border-slate-200">
@@ -77,11 +74,13 @@ export function PaintsSection({ draft, setDraft, errors }: GuideSectionProps) {
             className="p-3.5 rounded-md border border-slate-200 bg-slate-50/70 space-y-3"
           >
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-              <Field
-                id={`paint-name-${idx}`}
-                label="Paint Name *"
-                className="sm:col-span-4"
-              >
+              <div className="sm:col-span-4">
+                <label
+                  htmlFor={`paint-name-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Paint Name *
+                </label>
                 <input
                   id={`paint-name-${idx}`}
                   type="text"
@@ -92,8 +91,14 @@ export function PaintsSection({ draft, setDraft, errors }: GuideSectionProps) {
                   placeholder="e.g. Macragge Blue"
                   className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
                 />
-              </Field>
-              <Field id={`paint-brand-${idx}`} label="Brand" className="sm:col-span-3">
+              </div>
+              <div className="sm:col-span-3">
+                <label
+                  htmlFor={`paint-brand-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Brand
+                </label>
                 <select
                   id={`paint-brand-${idx}`}
                   value={
@@ -112,12 +117,14 @@ export function PaintsSection({ draft, setDraft, errors }: GuideSectionProps) {
                     </option>
                   ))}
                 </select>
-              </Field>
-              <Field
-                id={`paint-finish-${idx}`}
-                label="Finish"
-                className="sm:col-span-3"
-              >
+              </div>
+              <div className="sm:col-span-3">
+                <label
+                  htmlFor={`paint-finish-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Finish
+                </label>
                 <select
                   id={`paint-finish-${idx}`}
                   value={paint.finish}
@@ -134,7 +141,7 @@ export function PaintsSection({ draft, setDraft, errors }: GuideSectionProps) {
                     </option>
                   ))}
                 </select>
-              </Field>
+              </div>
               <div className="sm:col-span-2 flex items-center gap-2">
                 <input
                   type="color"
@@ -159,10 +166,13 @@ export function PaintsSection({ draft, setDraft, errors }: GuideSectionProps) {
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field
-                id={`paint-range-${idx}`}
-                label="Range (Base, Layer, Shade, Contrast...)"
-              >
+              <div>
+                <label
+                  htmlFor={`paint-range-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Range (Base, Layer, Shade, Contrast...)
+                </label>
                 <input
                   id={`paint-range-${idx}`}
                   type="text"
@@ -173,8 +183,14 @@ export function PaintsSection({ draft, setDraft, errors }: GuideSectionProps) {
                   placeholder="Base"
                   className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
                 />
-              </Field>
-              <Field id={`paint-area-${idx}`} label="Area Applied">
+              </div>
+              <div>
+                <label
+                  htmlFor={`paint-area-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Area Applied
+                </label>
                 <input
                   id={`paint-area-${idx}`}
                   type="text"
@@ -185,7 +201,7 @@ export function PaintsSection({ draft, setDraft, errors }: GuideSectionProps) {
                   placeholder="e.g. Power armor panels"
                   className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
                 />
-              </Field>
+              </div>
             </div>
           </div>
         ))}

@@ -9,10 +9,32 @@ import {
 } from '../utils/guideDb';
 import { parseDatabaseJson } from '../utils/parseDatabase';
 import { describeDriveVideoRefusal, parseGoogleApiError } from './googleApiError';
+import { hasAnalysisServer } from './analysisMode';
 
 interface DriveFileListResponse {
   files?: Array<DriveFileItem>;
   nextPageToken?: string;
+}
+
+/** Body returned by this app's /api/analyze-* endpoints. */
+interface AnalysisResponse {
+  guide?: PaintingGuide;
+  code?: string;
+  error?: string;
+  /** Non-fatal note sent with a guide, e.g. why no photos were captured. */
+  warning?: string;
+  /** Streaming replies carry the HTTP-style status in the body. */
+  status?: number;
+  /** Streaming replies send progress lines before the final one. */
+  progress?: string;
+}
+
+async function readAnalysisResponse(res: Response): Promise<AnalysisResponse> {
+  try {
+    return (await res.json()) as AnalysisResponse;
+  } catch {
+    return {};
+  }
 }
 
 export class DriveAuthError extends Error {
@@ -401,14 +423,176 @@ export async function exportGuideMarkdownToDrive(
   return { fileId: saved.id, webViewLink: saved.webViewLink };
 }
 
-export async function downloadDriveVideo(
-  accessToken: string,
-  fileId: string
-): Promise<Blob> {
-  const res = await driveFetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
-    accessToken
+export interface AnalyzeOptions {
+  instructorHint?: string;
+  onProgress?: (message: string) => void;
+  /** Non-fatal problems, e.g. finished-model photos could not be captured. */
+  onWarning?: (message: string) => void;
+  signal?: AbortSignal;
+}
+
+/**
+ * Reads the server's newline-delimited JSON reply: zero or more
+ * {progress} lines followed by one {guide} or {error, status} line.
+ */
+async function readAnalysisStream(
+  res: Response,
+  onProgress?: (message: string) => void
+): Promise<{ status: number; data: AnalysisResponse }> {
+  const isStream = (res.headers.get('content-type') || '').includes('ndjson');
+  if (!isStream || !res.body) {
+    return { status: res.status, data: await readAnalysisResponse(res) };
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let final: AnalysisResponse | null = null;
+  const handleLine = (line: string) => {
+    if (!line.trim()) {return;}
+    const msg = JSON.parse(line) as AnalysisResponse;
+    if (typeof msg.progress === 'string') {onProgress?.(msg.progress);}
+    else {final = msg;}
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {break;}
+    buffer += decoder.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buffer.indexOf('\n')) >= 0) {
+      handleLine(buffer.slice(0, nl));
+      buffer = buffer.slice(nl + 1);
+    }
+  }
+  handleLine(buffer);
+  const data: AnalysisResponse = final ?? {
+    error: 'The connection to the app closed before the guide was finished.',
+    status: 502,
+  };
+  return {
+    status: typeof data.status === 'number' ? data.status : res.status,
+    data,
+  };
+}
+
+function guideFromAnalysisReply(
+  reply: { status: number; data: AnalysisResponse },
+  onWarning?: (message: string) => void
+): PaintingGuide {
+  const { status, data } = reply;
+  const message = typeof data.error === 'string' ? data.error : '';
+  if (status === 401) {
+    throw new DriveAuthError();
+  }
+  if (status === 403 || data.code === 'DRIVE_PERMISSION_REQUIRED') {
+    throw new DrivePermissionError(
+      message ||
+        'Google Drive has not granted access to this video file yet. Click "Pick Videos from Drive" to authorize just the videos you want to extract.'
+    );
+  }
+  if (!data.guide) {
+    throw new Error(message || `Video analysis failed (${status}).`);
+  }
+  if (typeof data.warning === 'string' && data.warning) {onWarning?.(data.warning);}
+  return data.guide;
+}
+
+export async function analyzeDriveVideoOnServer(
+  params: AnalyzeOptions & {
+    accessToken: string;
+    video: DriveFileItem;
+    folderPath?: string;
+  }
+): Promise<PaintingGuide> {
+  if (!(await hasAnalysisServer())) {
+    return analyzeDriveVideoInBrowser(params);
+  }
+  const res = await fetch('/api/analyze-drive-video', {
+    method: 'POST',
+    signal: params.signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Progress': 'stream',
+      Authorization: `Bearer ${params.accessToken}`,
+    },
+    body: JSON.stringify({
+      fileId: params.video.id,
+      fileName: params.video.name,
+      mimeType: params.video.mimeType,
+      folderPath: params.folderPath,
+      webViewLink: params.video.webViewLink,
+      durationLabel: params.video.videoMediaMetadata?.durationMillis
+        ? formatDurationMillisSimple(params.video.videoMediaMetadata.durationMillis)
+        : undefined,
+      instructorHint: params.instructorHint,
+    }),
+  });
+  return guideFromAnalysisReply(
+    await readAnalysisStream(res, params.onProgress),
+    params.onWarning
   );
+}
+
+export async function analyzeLocalVideoOnServer(
+  params: AnalyzeOptions & { file: File; folderPath?: string }
+): Promise<PaintingGuide> {
+  if (!(await hasAnalysisServer())) {
+    const { analyzeVideoInBrowser } = await import('./browserAnalysis');
+    return analyzeVideoInBrowser(
+      params.file,
+      {
+        fileName: params.file.name,
+        folderPath: params.folderPath,
+        instructorHint: params.instructorHint,
+      },
+      params.onProgress,
+      params.signal,
+      params.onWarning
+    );
+  }
+  params.onProgress?.('Sending video to the app...');
+  const res = await fetch('/api/analyze-uploaded-video', {
+    method: 'POST',
+    signal: params.signal,
+    headers: {
+      'Content-Type': params.file.type.startsWith('video/')
+        ? params.file.type
+        : 'video/mp4',
+      'X-Progress': 'stream',
+      'X-File-Name': encodeURIComponent(params.file.name),
+      ...(params.folderPath
+        ? { 'X-Folder-Path': encodeURIComponent(params.folderPath) }
+        : null),
+      ...(params.instructorHint
+        ? { 'X-Instructor-Hint': encodeURIComponent(params.instructorHint) }
+        : null),
+    },
+    body: params.file,
+  });
+  return guideFromAnalysisReply(
+    await readAnalysisStream(res, params.onProgress),
+    params.onWarning
+  );
+}
+
+/** Static-hosting path: download the Drive video in the browser, then analyze it client-side. */
+async function analyzeDriveVideoInBrowser(
+  params: AnalyzeOptions & {
+    accessToken: string;
+    video: DriveFileItem;
+    folderPath?: string;
+  }
+): Promise<PaintingGuide> {
+  params.onProgress?.('Downloading video from Google Drive...');
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(params.video.id)}?alt=media&supportsAllDrives=true`,
+    {
+      headers: { Authorization: `Bearer ${params.accessToken}` },
+      signal: params.signal,
+    }
+  );
+  if (res.status === 401) {
+    throw new DriveAuthError();
+  }
   if (res.status === 403) {
     const detail = await parseGoogleApiError(res);
     throw new DrivePermissionError(describeDriveVideoRefusal(detail), detail.reason);
@@ -420,5 +604,30 @@ export async function downloadDriveVideo(
   if (blob.size === 0) {
     throw new Error('The selected Google Drive video file is empty.');
   }
-  return blob;
+  const { analyzeVideoInBrowser } = await import('./browserAnalysis');
+  return analyzeVideoInBrowser(
+    blob,
+    {
+      fileName: params.video.name,
+      mimeType: params.video.mimeType,
+      folderPath: params.folderPath,
+      instructorHint: params.instructorHint,
+      driveFileId: params.video.id,
+      webViewLink: params.video.webViewLink,
+      durationLabel: params.video.videoMediaMetadata?.durationMillis
+        ? formatDurationMillisSimple(params.video.videoMediaMetadata.durationMillis)
+        : undefined,
+    },
+    params.onProgress,
+    params.signal,
+    params.onWarning
+  );
+}
+
+function formatDurationMillisSimple(ms: string): string {
+  const totalSec = Math.floor(Number(ms) / 1000);
+  if (!Number.isFinite(totalSec) || totalSec <= 0) {return '';}
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
 }

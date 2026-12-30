@@ -1,26 +1,30 @@
 import { useRef, useState } from 'react';
-import { ArrowUp, FolderOpen, ImagePlus } from 'lucide-react';
-import type { FinishedModelImage } from '../../types/paintingGuide';
-import { generateId } from '../../utils/guideDb';
-import { compressBlobToDataUrl, compressImageFileToDataUrl } from '../../utils/imageUtils';
-import { downloadDriveImageAsBlob } from '../../services/driveApi';
-import { pickDriveImages } from '../../services/googlePicker';
-import type { GuideSectionProps } from './types';
+import {
+  ArrowUp,
+  FolderOpen,
+  ImagePlus,
+} from 'lucide-react';
+import type {
+  FinishedModelImage,
+} from '../../types/paintingGuide';
+import {
+  generateId,
+} from '../../utils/guideDb';
+import {
+  compressBlobToDataUrl,
+  compressImageFileToDataUrl,
+} from '../../utils/imageUtils';
+import {
+  downloadDriveImageAsBlob,
+} from '../../services/driveApi';
+import {
+  pickDriveImages,
+} from '../../services/googlePicker';
+import { IMAGE_ANGLES } from './constants';
+import type { EditorSectionProps } from './types';
 
-interface PhotosSectionProps extends GuideSectionProps {
-  accessToken?: string | null;
-}
-
-const IMAGE_ANGLES = [
-  'Front',
-  'Back',
-  'Side',
-  'Close-up',
-  'Squad / Group',
-  'Showcase',
-];
-
-export function PhotosSection({ draft, setDraft, accessToken }: PhotosSectionProps) {
+/** Editor section: finished-model photos (upload, pick from Drive, reorder). */
+export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSectionProps & { accessToken?: string | null; }) {
   const [imageError, setImageError] = useState<string | null>(null);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const photoUploadRef = useRef<HTMLInputElement | null>(null);
@@ -121,7 +125,6 @@ export function PhotosSection({ draft, setDraft, accessToken }: PhotosSectionPro
       finishedImages: prev.finishedImages.filter((_, i) => i !== idx),
     }));
   };
-
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">

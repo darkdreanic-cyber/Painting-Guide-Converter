@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   BookOpen,
@@ -21,13 +21,11 @@ import type {
 } from './types/paintingGuide';
 import {
   buildFacetSummary,
-  deleteGuideFromDb,
   extractPaintCatalog,
   filterGuides,
   generateId,
-  isActiveJob,
-  sanitizeGuide,
-  upsertGuideInDb,
+  needsReview,
+  withReviewFlag,
 } from './utils/guideDb';
 import {
   clearAccessToken,
@@ -42,26 +40,44 @@ import {
   loadDatabaseFromDrive,
   saveDatabaseToDrive,
 } from './services/driveApi';
-import { mergeDatabases } from './services/storageService';
+import { useGuideLibrary } from './hooks/useGuideLibrary';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
-import { GuideDetailView } from './components/GuideDetailView';
-import { DriveVideosView } from './components/DriveVideosView';
-import { PaintIndexView } from './components/PaintIndexView';
-import { SchemaView } from './components/SchemaView';
-import { GuideEditorModal } from './components/GuideEditorModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { GeminiKeyDialog } from './components/GeminiKeyDialog';
 import {
-  GeminiKeyMissingError,
   getStoredGeminiKey,
-} from './services/browserAnalysis';
-import { useExtractionJobs } from './hooks/useExtractionJobs';
-import { useGuideLibrary } from './hooks/useGuideLibrary';
-import { hasAnalysisServer } from './services/videoAnalyzer';
+  getServerInfo,
+} from './services/analysisMode';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
-import { withoutDeletedGuides } from './utils/cloudSync';
+import { useExtractionQueue } from './hooks/useExtractionQueue';
+import { isActiveJob, isLikelyVideoFile } from './utils/extractionQueue';
 import { parseDatabaseJson } from './utils/parseDatabase';
+
+// Views other than the library load on demand, keeping the first page load small.
+const GuideDetailView = lazy(() =>
+  import('./components/GuideDetailView').then((m) => ({ default: m.GuideDetailView }))
+);
+const DriveVideosView = lazy(() =>
+  import('./components/DriveVideosView').then((m) => ({ default: m.DriveVideosView }))
+);
+const PaintIndexView = lazy(() =>
+  import('./components/PaintIndexView').then((m) => ({ default: m.PaintIndexView }))
+);
+const SchemaView = lazy(() =>
+  import('./components/SchemaView').then((m) => ({ default: m.SchemaView }))
+);
+const GuideEditorModal = lazy(() =>
+  import('./components/GuideEditorModal').then((m) => ({ default: m.GuideEditorModal }))
+);
+
+function ViewLoading() {
+  return (
+    <div className="py-16 flex justify-center" role="status" aria-label="Loading">
+      <div className="w-6 h-6 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
 
 type ActiveTab = 'library' | 'drive' | 'paints' | 'schema';
 
@@ -78,6 +94,25 @@ interface PendingConfirm {
   confirmLabel: string;
   destructive?: boolean;
   onConfirm: () => Promise<void> | void;
+}
+
+const SKIP_SIGN_IN_KEY = 'brushwork_codex_skip_sign_in';
+
+function readLocalFlag(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeLocalFlag(key: string, on: boolean): void {
+  try {
+    if (on) {window.localStorage.setItem(key, '1');}
+    else {window.localStorage.removeItem(key);}
+  } catch {
+    // Private browsing: the choice just lasts for this visit.
+  }
 }
 
 function isAutostartWorkspaceEnabled(): boolean {
@@ -125,8 +160,17 @@ export default function App() {
   const [needsOwnGeminiKey, setNeedsOwnGeminiKey] = useState(false);
   const [geminiKeyDialogOpen, setGeminiKeyDialogOpen] = useState(false);
 
+  // Local app (bun run app): may be used for local videos without a Google account.
+  const [isLocalApp, setIsLocalApp] = useState(false);
+  const [signInSkipped, setSignInSkipped] = useState(
+    () => readLocalFlag(SKIP_SIGN_IN_KEY)
+  );
+
   useEffect(() => {
-    void hasAnalysisServer().then((hasServer) => setNeedsOwnGeminiKey(!hasServer));
+    void getServerInfo().then((info) => {
+      setNeedsOwnGeminiKey(!info.available);
+      setIsLocalApp(info.local);
+    });
   }, []);
 
   /** Returns false (and opens the key dialog) when a Gemini key is required but missing. */
@@ -146,10 +190,12 @@ export default function App() {
     }, 4500);
   };
 
-  const { db, isReady: isLibraryReady, updateDb } = useGuideLibrary(
-    isCheckingAuth || needsAuth ? undefined : (user?.uid ?? null),
+  const isSignedOut = needsAuth && !(isLocalApp && signInSkipped);
+  const library = useGuideLibrary(
+    isCheckingAuth || isSignedOut ? undefined : (user?.uid ?? null),
     (message) => showToast('error', message)
   );
+  const db = library.db;
 
   useEffect(() => {
     // Both auth flags already start out false in autostart mode.
@@ -175,10 +221,10 @@ export default function App() {
   const handleAuthExpired = () => {
     clearAccessToken();
     setToken(null);
-    if (user) {
+    if (user || signInSkipped) {
       showToast(
         'error',
-        'Your Google Drive session expired. Click Connect Google Drive in Drive Videos to refresh it.'
+        'Your Google Drive session expired. Click Connect Google Drive in Add Videos to refresh it.'
       );
     } else {
       setNeedsAuth(true);
@@ -193,12 +239,7 @@ export default function App() {
     try {
       const remote = await loadDatabaseFromDrive(accessToken);
       if (remote) {
-        updateDb((prev) =>
-          mergeDatabases(
-            prev,
-            quiet ? withoutDeletedGuides(remote.db, prev) : remote.db
-          )
-        );
+        library.mergeIn(remote.db, { restoreDeleted: !quiet });
         if (!quiet) {
           showToast(
             'success',
@@ -236,6 +277,7 @@ export default function App() {
   const checkDriveQuietly = useEffectEvent((accessToken: string) =>
     syncFromDriveWithToken(accessToken, true)
   );
+  const isLibraryReady = library.isReady;
   useEffect(() => {
     if (!token || !isLibraryReady || checkedDriveTokenRef.current === token) {return;}
     checkedDriveTokenRef.current = token;
@@ -271,15 +313,11 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      showToast(
-        'error',
-        error instanceof Error ? error.message : 'Could not sign out.'
-      );
-      return;
-    }
+    // Unfinished extractions belong to the account that is leaving.
+    queue.cancelAll();
+    await logout();
+    writeLocalFlag(SKIP_SIGN_IN_KEY, false);
+    setSignInSkipped(false);
     setUser(null);
     setToken(null);
     setNeedsAuth(true);
@@ -299,17 +337,51 @@ export default function App() {
     () => db.guides.find((g) => g.id === selectedGuideId) || null,
     [db.guides, selectedGuideId]
   );
-  const { jobs, extractDriveVideos, extractLocalVideo } = useExtractionJobs(
-    (guide) => updateDb((prev) => upsertGuideInDb(prev, guide))
+  const queue = useExtractionQueue({
+    guides: db.guides,
+    getDriveToken: () => token,
+    onGuide: (extracted) => {
+      // Saved straight away so a long batch never loses work, but flagged until a person checks it.
+      library.saveGuide(withReviewFlag(extracted, true));
+    },
+    onDriveAuthExpired: () => handleAuthExpired(),
+    onGeminiKeyMissing: () => setGeminiKeyDialogOpen(true),
+    onDrained: ({ succeeded, failed, lastGuide, lastError }) => {
+      if (succeeded + failed === 1) {
+        if (lastGuide) {showToast('success', `Extracted "${lastGuide.title}".`);}
+        else {showToast('error', lastError || 'Failed to analyze video.');}
+        return;
+      }
+      showToast(
+        failed === 0 ? 'success' : 'error',
+        failed === 0
+          ? `Extracted ${succeeded} guides.`
+          : `Extracted ${succeeded} of ${succeeded + failed} guides; ${failed} failed. Use Retry failed in the job list.`
+      );
+    },
+  });
+  const jobs = queue.jobs;
+
+  // Pick the queue back up as soon as Google Drive is connected again.
+  const { pauseReason: queuePauseReason, resume: resumeQueue } = queue;
+  useEffect(() => {
+    if (token && queuePauseReason === 'drive-auth') {
+      resumeQueue();
+    }
+  }, [token, queuePauseReason, resumeQueue]);
+
+  const hasActiveExtractionJobs = useMemo(
+    () =>
+      jobs.some(isActiveJob),
+    [jobs]
   );
-  const hasActiveExtractionJobs = jobs.some(isActiveJob);
   const wakeLock = useScreenWakeLock(
     keepScreenAwake && hasActiveExtractionJobs
   );
 
   const handleSaveGuide = (guide: PaintingGuide) => {
-    const cleanGuide = sanitizeGuide(guide);
-    updateDb((prev) => upsertGuideInDb(prev, cleanGuide));
+    // Saving from the editor means a person has been through it.
+    const cleanGuide = library.saveGuide(withReviewFlag(guide, false));
     setEditorOpen(false);
     setEditingGuide(null);
     setSelectedGuideId(cleanGuide.id);
@@ -321,11 +393,10 @@ export default function App() {
     guide: PaintingGuide,
     newImages: Array<FinishedModelImage>
   ) => {
-    const updated = sanitizeGuide({
+    const updated = library.saveGuide({
       ...guide,
       finishedImages: [...(guide.finishedImages || []), ...newImages],
     });
-    updateDb((prev) => upsertGuideInDb(prev, updated));
     showToast(
       'success',
       `Added ${newImages.length} finished model ${
@@ -333,6 +404,15 @@ export default function App() {
       } to "${updated.title}".`
     );
   };
+
+  const handleMarkReviewed = (guide: PaintingGuide) => {
+    library.saveGuide(withReviewFlag(guide, false));
+  };
+
+  const reviewCount = useMemo(
+    () => db.guides.filter(needsReview).length,
+    [db.guides]
+  );
 
   const requestDeleteGuide = (guide: PaintingGuide) => {
     setPendingConfirm({
@@ -347,10 +427,10 @@ export default function App() {
       confirmLabel: 'Delete Guide',
       destructive: true,
       onConfirm: () => {
-        updateDb((prev) => deleteGuideFromDb(prev, guide.id));
         if (selectedGuideId === guide.id) {
           setSelectedGuideId(null);
         }
+        library.removeGuide(guide.id);
         showToast('success', `Deleted "${guide.title}".`);
       },
     });
@@ -382,7 +462,7 @@ export default function App() {
             db,
             db.driveSyncFileId
           );
-          updateDb((prev) => ({ ...prev, driveSyncFileId: result.fileId }));
+          library.setDriveSyncFileId(result.fileId);
           showToast(
             'success',
             'Saved painting guide library to Google Drive.'
@@ -444,55 +524,64 @@ export default function App() {
     });
   };
 
-  const handleAnalyzeDriveVideos = async (
+  /** Tells the user what happened when videos were added to the queue. */
+  const reportEnqueue = (result: { added: number; skipped: number }, sawVideos: boolean) => {
+    if (!sawVideos) {
+      showToast('error', 'No video files were found in that selection.');
+      return;
+    }
+    const skippedNote =
+      result.skipped > 0
+        ? ` Skipped ${result.skipped} that ${result.skipped === 1 ? 'already has a guide or is' : 'already have guides or are'} already queued.`
+        : '';
+    if (result.added === 0) {
+      showToast(
+        'error',
+        `Nothing to analyze.${skippedNote} Tick "Re-analyze videos that already have guides" to run them again.`
+      );
+    } else if (result.skipped > 0) {
+      showToast(
+        'success',
+        `Queued ${result.added} ${result.added === 1 ? 'video' : 'videos'}.${skippedNote}`
+      );
+    }
+  };
+
+  const handleAnalyzeDriveVideos = (
     videosToProcess: Array<DriveFileItem>,
     folderPath: string,
-    instructorHint: string
+    instructorHint: string,
+    includeExisting: boolean
   ) => {
     if (!token) {
       handleAuthExpired();
       return;
     }
     if (!ensureGeminiReady()) {return;}
-
-    if (keepScreenAwake) {
-      void wakeLock.requestNow();
-    }
-
-    await extractDriveVideos({
-      accessToken: token,
-      videos: videosToProcess,
-      folderPath,
-      instructorHint,
-      onError: (err) => {
-        if (err instanceof DriveAuthError) {handleAuthExpired();}
-        if (err instanceof GeminiKeyMissingError) {setGeminiKeyDialogOpen(true);}
-      },
-    });
+    if (keepScreenAwake) {void wakeLock.requestNow();}
+    reportEnqueue(
+      queue.enqueueDriveVideos(videosToProcess, folderPath, instructorHint, includeExisting),
+      videosToProcess.length > 0
+    );
   };
 
-  const handleAnalyzeLocalVideo = async (file: File, instructorHint: string) => {
+  const handleAnalyzeLocalVideos = (
+    files: Array<File>,
+    instructorHint: string,
+    includeExisting: boolean
+  ) => {
     if (!ensureGeminiReady()) {return;}
-    if (keepScreenAwake) {
-      void wakeLock.requestNow();
-    }
-    const result = await extractLocalVideo(file, instructorHint);
-    if ('guide' in result) {
-      showToast('success', `Extracted "${result.guide.title}".`);
-    } else {
-      showToast(
-        'error',
-        result.error instanceof Error
-          ? result.error.message
-          : 'Failed to analyze local video.'
-      );
-    }
+    if (keepScreenAwake) {void wakeLock.requestNow();}
+    reportEnqueue(
+      queue.enqueueLocalFiles(files, instructorHint, includeExisting),
+      files.some(isLikelyVideoFile)
+    );
   };
 
   const handleImportDatabaseJson = async (file: File) => {
     try {
       const { db: imported, skipped } = parseDatabaseJson(await file.text());
-      updateDb((prev) => mergeDatabases(prev, imported));
+      library.mergeIn(imported, { restoreDeleted: true });
       const count = imported.guides.length;
       showToast(
         'success',
@@ -527,17 +616,25 @@ export default function App() {
     return <FullPageSpinner message="Checking Google Drive session..." />;
   }
 
-  if (needsAuth) {
+  if (isSignedOut) {
     return (
       <SignedOutLanding
         onSignIn={() => handleLogin(false)}
         isSigningIn={isLoggingIn}
         notice={authNotice}
+        onContinueWithoutSignIn={
+          isLocalApp
+            ? () => {
+                writeLocalFlag(SKIP_SIGN_IN_KEY, true);
+                setSignInSkipped(true);
+              }
+            : undefined
+        }
       />
     );
   }
 
-  if (!isLibraryReady) {
+  if (!library.isReady) {
     return <FullPageSpinner message="Loading your guide library..." />;
   }
 
@@ -553,7 +650,7 @@ export default function App() {
       icon: BookOpen,
       count: db.guides.length,
     },
-    { id: 'drive', label: 'Drive Videos', icon: Film },
+    { id: 'drive', label: 'Add Videos', icon: Film },
     {
       id: 'paints',
       label: 'Paint Index',
@@ -813,6 +910,7 @@ export default function App() {
         )}
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6">
+          <Suspense fallback={<ViewLoading />}>
           {activeTab === 'library' && selectedGuide ? (
             <GuideDetailView
               key={selectedGuide.id}
@@ -824,6 +922,7 @@ export default function App() {
                 setEditorOpen(true);
               }}
               onDelete={requestDeleteGuide}
+              onMarkReviewed={handleMarkReviewed}
               onExportToDrive={requestExportGuideToDrive}
               onAddFinishedImages={handleAddFinishedImages}
               onFilterByPaint={(paintName) => {
@@ -839,6 +938,7 @@ export default function App() {
             <GuideLibraryView
               guides={filteredGuides}
               totalGuideCount={db.guides.length}
+              reviewCount={reviewCount}
               facets={facets}
               filters={filters}
               onFiltersChange={setFilters}
@@ -860,8 +960,10 @@ export default function App() {
               accessToken={token}
               existingGuides={db.guides}
               jobs={jobs}
+              queue={queue}
+              onOpenGeminiKey={() => setGeminiKeyDialogOpen(true)}
               onAnalyzeDriveVideos={handleAnalyzeDriveVideos}
-              onAnalyzeLocalVideo={handleAnalyzeLocalVideo}
+              onAnalyzeLocalVideos={handleAnalyzeLocalVideos}
               onOpenGuideById={(guideId) => {
                 setSelectedGuideId(guideId);
                 setActiveTab('library');
@@ -878,6 +980,7 @@ export default function App() {
           ) : activeTab === 'paints' ? (
             <PaintIndexView
               catalog={paintCatalog}
+              guides={db.guides}
               onSelectPaint={(paintName) => {
                 setFilters({ paintQuery: paintName, sortBy: 'updatedDesc' });
                 setSelectedGuideId(null);
@@ -896,9 +999,11 @@ export default function App() {
               onImportDatabaseJson={handleImportDatabaseJson}
             />
           )}
+          </Suspense>
         </main>
       </div>
 
+      <Suspense fallback={null}>
       {editorOpen && (
         <GuideEditorModal
           initialGuide={editingGuide}
@@ -910,11 +1015,15 @@ export default function App() {
           }}
         />
       )}
+      </Suspense>
 
       {geminiKeyDialogOpen && (
         <GeminiKeyDialog
           onClose={() => setGeminiKeyDialogOpen(false)}
-          onSaved={() => showToast('success', 'Gemini settings saved in this browser.')}
+          onSaved={() => {
+            showToast('success', 'Gemini settings saved in this browser.');
+            if (queue.pauseReason === 'gemini-key') {queue.resume();}
+          }}
         />
       )}
 

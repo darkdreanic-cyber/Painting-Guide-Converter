@@ -1,10 +1,15 @@
-import { Plus, Trash2 } from 'lucide-react';
-import type { GuideStep } from '../../types/paintingGuide';
+import {
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { CommaListInput } from '../CommaListInput';
-import { Field } from './Field';
-import type { GuideSectionProps } from './types';
+import type {
+  GuideStep,
+} from '../../types/paintingGuide';
+import type { EditorSectionProps } from './types';
 
-export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
+/** Editor section: the step-by-step instructions. */
+export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
   const updateStep = (idx: number, patch: Partial<GuideStep>) => {
     setDraft((prev) => ({
       ...prev,
@@ -40,7 +45,6 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
         .map((s, newIdx) => ({ ...s, stepNumber: newIdx + 1 })),
     }));
   };
-
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between pb-2 border-b border-slate-200">
@@ -83,11 +87,13 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-              <Field
-                id={`step-section-${idx}`}
-                label="Section"
-                className="sm:col-span-4"
-              >
+              <div className="sm:col-span-4">
+                <label
+                  htmlFor={`step-section-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Section
+                </label>
                 <input
                   id={`step-section-${idx}`}
                   type="text"
@@ -98,12 +104,14 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
                   placeholder="Armor, Metallics, Skin..."
                   className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
                 />
-              </Field>
-              <Field
-                id={`step-title-${idx}`}
-                label="Step Title *"
-                className="sm:col-span-6"
-              >
+              </div>
+              <div className="sm:col-span-6">
+                <label
+                  htmlFor={`step-title-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Step Title *
+                </label>
                 <input
                   id={`step-title-${idx}`}
                   type="text"
@@ -114,12 +122,14 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
                   placeholder="e.g. Apply two thin coats of basecoat"
                   className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
                 />
-              </Field>
-              <Field
-                id={`step-time-${idx}`}
-                label="Timestamp"
-                className="sm:col-span-2"
-              >
+              </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor={`step-time-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Timestamp
+                </label>
                 <input
                   id={`step-time-${idx}`}
                   type="text"
@@ -130,10 +140,16 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
                   placeholder="03:15"
                   className="w-full px-2.5 py-1.5 text-sm font-mono rounded-md border border-slate-300 bg-white"
                 />
-              </Field>
+              </div>
             </div>
 
-            <Field id={`step-instruction-${idx}`} label="Instruction *">
+            <div>
+              <label
+                htmlFor={`step-instruction-${idx}`}
+                className="block text-xs font-medium text-slate-700 mb-1"
+              >
+                Instruction *
+              </label>
               <textarea
                 id={`step-instruction-${idx}`}
                 rows={2}
@@ -144,10 +160,16 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
                 placeholder="Describe how and where the instructor applies the paint..."
                 className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
               />
-            </Field>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Field id={`step-paints-${idx}`} label="Paints Used (comma-separated)">
+              <div>
+                <label
+                  htmlFor={`step-paints-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Paints Used (comma-separated)
+                </label>
                 <CommaListInput
                   id={`step-paints-${idx}`}
                   value={step.paintsUsed}
@@ -155,8 +177,14 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
                   placeholder="Macragge Blue, Nuln Oil"
                   className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
                 />
-              </Field>
-              <Field id={`step-technique-${idx}`} label="Technique">
+              </div>
+              <div>
+                <label
+                  htmlFor={`step-technique-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Technique
+                </label>
                 <input
                   id={`step-technique-${idx}`}
                   type="text"
@@ -167,8 +195,14 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
                   placeholder="Edge Highlighting, Glaze..."
                   className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
                 />
-              </Field>
-              <Field id={`step-thinning-${idx}`} label="Thinning Ratio">
+              </div>
+              <div>
+                <label
+                  htmlFor={`step-thinning-${idx}`}
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Thinning Ratio
+                </label>
                 <input
                   id={`step-thinning-${idx}`}
                   type="text"
@@ -179,10 +213,16 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
                   placeholder="1:1 water"
                   className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
                 />
-              </Field>
+              </div>
             </div>
 
-            <Field id={`step-tip-${idx}`} label="Instructor Tip (optional)">
+            <div>
+              <label
+                htmlFor={`step-tip-${idx}`}
+                className="block text-xs font-medium text-slate-700 mb-1"
+              >
+                Instructor Tip (optional)
+              </label>
               <input
                 id={`step-tip-${idx}`}
                 type="text"
@@ -193,7 +233,7 @@ export function StepsSection({ draft, setDraft, errors }: GuideSectionProps) {
                 placeholder="Specific brushstroke advice or warning from the instructor"
                 className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
               />
-            </Field>
+            </div>
           </div>
         ))}
       </div>

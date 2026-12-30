@@ -1,9 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { PaintingGuide } from '../../types/paintingGuide';
 
-export interface GuideSectionProps {
+/** What every section of the guide editor needs: the draft being edited and its validation errors. */
+export interface EditorSectionProps {
   draft: PaintingGuide;
   setDraft: Dispatch<SetStateAction<PaintingGuide>>;
-  /** Validation messages by field, from validateGuide. */
   errors: Record<string, string>;
 }
