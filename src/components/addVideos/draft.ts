@@ -1,8 +1,9 @@
 import type { DriveFileItem } from '../../types/paintingGuide';
-import type { VideoTab } from '../../utils/videoPicks';
+import type { LibraryTab } from '../../utils/videoLibrary';
 
 /** What someone has picked on the Add Videos page but not started yet. Kept by App, so it outlives the page. */
 export interface VideoDraft {
+  /** Keys of the videos and PDFs ticked in the folder list, from Drive and from this device. */
   selectedIds: Set<string>;
   files: Array<File>;
   /** PDFs to scan for guides. */
@@ -16,7 +17,7 @@ export interface VideoDraft {
   quickScan: boolean;
   /** Make videos again when their guide came from a stand-in model and nobody has checked it. Kept between batches. */
   redoBackups: boolean;
-  tab: VideoTab;
+  tab: LibraryTab;
   search: string;
 }
 

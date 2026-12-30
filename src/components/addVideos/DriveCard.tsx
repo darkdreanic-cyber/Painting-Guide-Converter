@@ -66,7 +66,7 @@ export function DriveCard({
   return (
     <section
       aria-labelledby="drive-videos-heading"
-      className="flex flex-col rounded-xl border border-slate-200 bg-surface p-5"
+      className="flex flex-col p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <h2 id="drive-videos-heading" className="text-lg font-medium text-slate-900">
@@ -85,7 +85,7 @@ export function DriveCard({
         {status}
       </p>
 
-      <div className="mt-auto flex flex-wrap gap-2 pt-4">
+      <div className="flex flex-wrap gap-2 pt-4">
         {!isConnected ? (
           <button type="button" onClick={onConnect} className={rootFolder ? secondaryButton : primaryButton}>
             Connect Google Drive

@@ -1,10 +1,15 @@
 import type { LocalModelInfo } from '../../services/analysisMode';
+import { formatBytes } from '../../utils/guideDb';
 import { checkbox, primaryButton, quietButton, textInput } from './styles';
 
 interface MakeGuidesBarProps {
   selectedCount: number;
   /** How many of the selected are PDFs, which can each hold several guides. */
   pdfCount: number;
+  /** The size of everything selected, where known. */
+  totalBytes: number;
+  /** Files on this device are being opened, just before they are queued. */
+  isOpeningFiles: boolean;
   /** Selected videos that the current tab or search is hiding. */
   hiddenCount: number;
   withGuideCount: number;
@@ -29,9 +34,13 @@ interface MakeGuidesBarProps {
   onMakeGuides: () => void;
 }
 
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export function MakeGuidesBar({
   selectedCount,
   pdfCount,
+  totalBytes,
+  isOpeningFiles,
   hiddenCount,
   withGuideCount,
   redoCount,
@@ -55,6 +64,7 @@ export function MakeGuidesBar({
     ? selectedCount
     : selectedCount - withGuideCount + (redoBackups ? redoCount : 0);
   const noun = pdfCount === 0 ? 'video' : pdfCount === selectedCount ? 'PDF' : 'file';
+  const skipCount = selectedCount - makeCount;
 
   return (
     <section
@@ -140,8 +150,29 @@ export function MakeGuidesBar({
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:items-end">
         <p aria-live="polite" className="flex min-h-11 items-center text-sm text-slate-900 tabular-nums">
-          {selectedCount} selected
-          {hiddenCount > 0 && <span className="text-slate-600">, {hiddenCount} not shown</span>}
+          <span>
+            {selectedCount} selected
+            <span className="text-slate-600">
+              {pdfCount > 0 && pdfCount < selectedCount && (
+                <>
+                  : {count(selectedCount - pdfCount, 'video')} and {count(pdfCount, 'PDF')}
+                </>
+              )}
+              {totalBytes > 0 && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  {formatBytes(totalBytes)}
+                </>
+              )}
+              {hiddenCount > 0 && <>, {hiddenCount} not shown</>}
+              {skipCount > 0 && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  {skipCount} with {skipCount === 1 ? 'a guide' : 'guides'} skipped
+                </>
+              )}
+            </span>
+          </span>
         </p>
         <button type="button" onClick={onClear} className={`${quietButton} max-sm:ml-auto`}>
           Clear
@@ -165,7 +196,12 @@ export function MakeGuidesBar({
               Connect Drive to continue
             </button>
           ) : (
-            <button type="button" onClick={onMakeGuides} disabled={makeCount === 0} className={primaryButton}>
+            <button
+              type="button"
+              onClick={onMakeGuides}
+              disabled={makeCount === 0 || isOpeningFiles}
+              className={primaryButton}
+            >
               {/* A PDF can hold any number of guides, so there is no count to promise. */}
               {pdfCount > 0 ? 'Make guides' : makeCount === 1 ? 'Make 1 guide' : `Make ${makeCount} guides`}
             </button>

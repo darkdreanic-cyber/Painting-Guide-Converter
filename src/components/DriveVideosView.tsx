@@ -16,27 +16,28 @@ import {
   saveRootPaintingFolder,
   saveScannedFolderVideos,
 } from '../services/storageService';
-import { isActiveJob, isPdfFile } from '../utils/extractionQueue';
+import { isPdfFile } from '../utils/extractionQueue';
 import { readDroppedFiles } from '../utils/droppedFiles';
+import { addPdfFiles, addVideoFiles, countRedoable, countWithGuides } from '../utils/videoPicks';
 import {
-  addPdfFiles,
-  addVideoFiles,
-  countRedoable,
-  countWithGuides,
-  newestGuideByVideo,
-  searchVideos,
-  videosInTab,
-} from '../utils/videoPicks';
+  buildLibrary,
+  inTab,
+  isInQueue,
+  isLeft,
+  matchesSearch,
+  statusOf,
+} from '../utils/videoLibrary';
+import { openDeviceFile } from '../services/deviceFolders';
+import type { DeviceFolder } from '../services/deviceFolders';
+import { useDeviceFolders } from '../hooks/useDeviceFolders';
 import { getServerInfo } from '../services/analysisMode';
 import type { LocalModelInfo } from '../services/analysisMode';
 import type { ExtractionQueue } from '../hooks/useExtractionQueue';
-import { isRedoCandidate } from '../utils/guideMaker';
+import { DeviceSection } from './addVideos/DeviceSection';
 import { DriveCard } from './addVideos/DriveCard';
+import { FolderList } from './addVideos/FolderList';
 import { LeftOverCard } from './addVideos/LeftOverCard';
-import { LocalVideosCard } from './addVideos/LocalVideosCard';
 import { MakeGuidesBar } from './addVideos/MakeGuidesBar';
-import { PdfGuidesCard } from './addVideos/PdfGuidesCard';
-import { VideoList } from './addVideos/VideoList';
 import { EMPTY_DRAFT } from './addVideos/draft';
 import type { GuideRequest, VideoDraft } from './addVideos/draft';
 import { quietButton, secondaryButton } from './addVideos/styles';
@@ -111,7 +112,8 @@ export function DriveVideosView({
   const [isOpeningPicker, setIsOpeningPicker] = useState(false);
   const [problem, setProblem] = useState<DriveProblem | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
-  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const [isOpeningFiles, setIsOpeningFiles] = useState(false);
+  const device = useDeviceFolders();
   const [isDropTarget, setIsDropTarget] = useState(false);
 
   const queueRef = useRef<HTMLDivElement | null>(null);
@@ -128,44 +130,39 @@ export function DriveVideosView({
     return [...scannedVideos, ...pickedVideos.filter((v) => !scannedIds.has(v.id))];
   }, [scannedVideos, pickedVideos]);
 
-  const guideByVideo = useMemo(() => newestGuideByVideo(existingGuides), [existingGuides]);
-  const activeJobByVideo = useMemo(
-    () => new Map(queue.jobs.filter(isActiveJob).map((j) => [j.fileId, j])),
-    [queue.jobs]
+  // Everything in the collection, from this device and from Drive, with each one's state.
+  const rows = useMemo(
+    () =>
+      buildLibrary(allVideos, rootFolder?.name, device.folders).map((item) => ({
+        item,
+        status: statusOf(item, existingGuides, queue.jobs),
+      })),
+    [allVideos, rootFolder?.name, device.folders, existingGuides, queue.jobs]
   );
 
-  const { byTab, shownVideos } = useMemo(() => {
-    const matching = searchVideos(allVideos, draft.search);
-    // A stand-in's unchecked guide still leaves the video to do: it can be made again.
-    const hasGuide = (v: DriveFileItem) => {
-      const guide = guideByVideo.get(v.id);
-      return guide !== undefined && !isRedoCandidate(guide);
-    };
-    const tabs = {
-      todo: videosInTab(matching, 'todo', hasGuide),
-      done: videosInTab(matching, 'done', hasGuide),
-      all: matching,
-    };
-    return { byTab: tabs, shownVideos: tabs[draft.tab] };
-  }, [allVideos, draft.search, draft.tab, guideByVideo]);
-
-  const selectedVideos = useMemo(
-    () => allVideos.filter((v) => draft.selectedIds.has(v.id) && !activeJobByVideo.has(v.id)),
-    [allVideos, draft.selectedIds, activeJobByVideo]
+  const selectedRows = useMemo(
+    () => rows.filter((row) => draft.selectedIds.has(row.item.key) && !isInQueue(row.status.state)),
+    [rows, draft.selectedIds]
   );
-  const hiddenCount = useMemo(() => {
-    const shownIds = new Set(shownVideos.map((v) => v.id));
-    return selectedVideos.filter((v) => !shownIds.has(v.id)).length;
-  }, [selectedVideos, shownVideos]);
-  const withGuideCount = useMemo(
-    () => countWithGuides(selectedVideos, [...draft.files, ...draft.pdfs], existingGuides),
-    [selectedVideos, draft.files, draft.pdfs, existingGuides]
+  const hiddenCount = useMemo(
+    () =>
+      selectedRows.filter(
+        (row) => !inTab(row.status.state, draft.tab) || !matchesSearch(row.item, draft.search)
+      ).length,
+    [selectedRows, draft.tab, draft.search]
   );
-  const redoCount = useMemo(
-    () => countRedoable(selectedVideos, draft.files, existingGuides),
-    [selectedVideos, draft.files, existingGuides]
-  );
-  const selectedCount = selectedVideos.length + draft.files.length + draft.pdfs.length;
+  const pickedFiles = useMemo(() => [...draft.files, ...draft.pdfs], [draft.files, draft.pdfs]);
+  const withGuideCount =
+    selectedRows.filter((row) => row.status.guide).length +
+    countWithGuides([], pickedFiles, existingGuides);
+  const redoCount =
+    selectedRows.filter((row) => !row.item.isPdf && row.status.state === 'backup').length +
+    countRedoable([], draft.files, existingGuides);
+  const selectedCount = selectedRows.length + pickedFiles.length;
+  const selectedPdfCount = draft.pdfs.length + selectedRows.filter((row) => row.item.isPdf).length;
+  const selectedBytes =
+    selectedRows.reduce((sum, row) => sum + (row.item.sizeBytes ?? 0), 0) +
+    pickedFiles.reduce((sum, file) => sum + file.size, 0);
   const drivePdfCount = scannedVideos.filter(isDrivePdf).length;
 
   const updateDraft = (patch: Partial<VideoDraft>) => {
@@ -383,19 +380,30 @@ export function DriveVideosView({
     }
   };
 
-  /** Sorts whatever was chosen or dropped into videos and PDFs. `from` says which card to tell if it held neither. */
-  const handleAddFiles = (chosen: Array<File>, from: 'videos' | 'pdfs' = 'videos') => {
-    const hasVideos = addVideoFiles([], chosen).length > 0;
-    const hasPdfs = addPdfFiles([], chosen).length > 0;
-    setLocalNotice(
-      from === 'pdfs' || hasVideos || hasPdfs ? null : 'No videos or PDFs found in what you chose.'
-    );
-    setPdfNotice(from === 'videos' || hasPdfs ? null : 'No PDFs found in what you chose.');
+  /** Sorts whatever was chosen or dropped into videos and PDFs for this batch. */
+  const handleAddFiles = (chosen: Array<File>) => {
+    const found = addVideoFiles([], chosen).length + addPdfFiles([], chosen).length;
+    setLocalNotice(found > 0 ? null : 'No videos or PDFs found in what you chose.');
     onDraftChange((prev) => ({
       ...prev,
-      // The PDF card's own pickers take PDFs only; a folder chosen there may hold anything.
-      files: from === 'pdfs' ? prev.files : addVideoFiles(prev.files, chosen),
+      files: addVideoFiles(prev.files, chosen),
       pdfs: addPdfFiles(prev.pdfs, chosen),
+    }));
+  };
+
+  /** A folder just added is most likely wanted now: tick what is left in it, ready to review. */
+  const handleFolderAdded = (folder: DeviceFolder) => {
+    setLocalNotice(folder.entries.length > 0 ? null : `No videos or PDFs found in “${folder.name}”.`);
+    const left = buildLibrary([], undefined, [folder])
+      .filter((item) => isLeft(statusOf(item, existingGuides, queue.jobs).state))
+      .map((item) => item.key);
+    selectVideos(left, true);
+  };
+
+  const handleFolderRemoved = (folder: DeviceFolder) => {
+    onDraftChange((prev) => ({
+      ...prev,
+      selectedIds: new Set([...prev.selectedIds].filter((key) => !key.startsWith(`device:${folder.id}:`))),
     }));
   };
 
@@ -419,19 +427,51 @@ export function DriveVideosView({
     });
   };
 
-  const handleMakeGuides = () => {
-    const queued = onMakeGuides({
-      videos: selectedVideos,
-      files: draft.files,
-      pdfs: draft.pdfs,
+  const handleMakeGuides = async () => {
+    // A video counted as done through its other copy is left out, as its own copy would be.
+    const wanted = selectedRows.filter(
+      ({ item, status }) =>
+        draft.includeExisting ||
+        !status.guide ||
+        (draft.redoBackups && status.state === 'backup' && !item.isPdf)
+    );
+    const opened: Array<{ file: File; isPdf: boolean }> = [];
+    const unopened: Array<string> = [];
+    setIsOpeningFiles(true);
+    try {
+      for (const { item } of wanted) {
+        if (!item.device) {continue;}
+        const folder = device.folders.find((f) => f.id === item.device?.folderId);
+        const file = folder ? await openDeviceFile(folder, item.device.path) : 'missing';
+        if (typeof file === 'string') {unopened.push(item.key);}
+        else {opened.push({ file, isPdf: item.isPdf });}
+      }
+    } finally {
+      setIsOpeningFiles(false);
+    }
+    setLocalNotice(
+      unopened.length > 0
+        ? `${unopened.length} ${
+            unopened.length === 1 ? 'file' : 'files'
+          } on this device could not be opened and ${
+            unopened.length === 1 ? 'is' : 'are'
+          } still selected. Allow access to the folder, or check it has not moved.`
+        : null
+    );
+    const request: GuideRequest = {
+      videos: wanted.flatMap(({ item }) => item.drive ?? []),
+      files: [...draft.files, ...opened.flatMap((o) => (o.isPdf ? [] : [o.file]))],
+      pdfs: [...draft.pdfs, ...opened.flatMap((o) => (o.isPdf ? [o.file] : []))],
       instructorHint: draft.instructor.trim(),
       includeExisting: draft.includeExisting,
       repairGlare: draft.repairGlare,
       quickScan: draft.quickScan,
       redoBackups: draft.redoBackups,
-    });
-    if (!queued) {return;}
+    };
+    if (request.videos.length + request.files.length + request.pdfs.length === 0) {return;}
+    if (!onMakeGuides(request)) {return;}
     clearPicks();
+    selectVideos(unopened, true);
     // The queue sits at the top of the page, usually out of sight from the list.
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0 });
@@ -479,7 +519,17 @@ export function DriveVideosView({
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-surface lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+        <DeviceSection
+          device={device}
+          isDropTarget={isDropTarget}
+          notice={localNotice}
+          isFirstStep={device.folders.length === 0 && !rootFolder}
+          onFolderAdded={handleFolderAdded}
+          onFolderRemoved={handleFolderRemoved}
+          onAddFiles={handleAddFiles}
+          onNotice={setLocalNotice}
+        />
         <DriveCard
           isConnected={Boolean(accessToken)}
           isChecking={checkingScopes}
@@ -499,26 +549,6 @@ export function DriveVideosView({
           }}
           onForgetFolder={handleClearRootFolder}
         />
-        <LocalVideosCard
-          files={draft.files}
-          isDropTarget={isDropTarget}
-          notice={localNotice}
-          onAddFiles={handleAddFiles}
-          onRemoveFile={(file) =>
-            updateDraft({ files: draft.files.filter((f) => f !== file) })
-          }
-        />
-        <div className="lg:col-span-2">
-          <PdfGuidesCard
-            files={draft.pdfs}
-            isDropTarget={isDropTarget}
-            notice={pdfNotice}
-            onAddFiles={(chosen) => handleAddFiles(chosen, 'pdfs')}
-            onRemoveFile={(file) =>
-              updateDraft({ pdfs: draft.pdfs.filter((f) => f !== file) })
-            }
-          />
-        </div>
       </div>
 
       {problem && (
@@ -573,34 +603,32 @@ export function DriveVideosView({
         </p>
       )}
 
-      {allVideos.length > 0 && (
-        <VideoList
-          videos={shownVideos}
-          counts={{
-            todo: byTab.todo.length,
-            done: byTab.done.length,
-            all: byTab.all.length,
-          }}
-          tab={draft.tab}
-          search={draft.search}
-          rootName={rootFolder?.name}
-          selectedIds={draft.selectedIds}
-          guideFor={(video) => guideByVideo.get(video.id)}
-          jobFor={(video) => activeJobByVideo.get(video.id)}
-          onTabChange={(tab) => updateDraft({ tab })}
-          onSearchChange={(search) => updateDraft({ search })}
-          onSelect={selectVideos}
-          onOpenGuide={onOpenGuideById}
-        />
-      )}
+      <FolderList
+        rows={rows}
+        tab={draft.tab}
+        search={draft.search}
+        selectedKeys={draft.selectedIds}
+        pickedFiles={pickedFiles}
+        onTabChange={(tab) => updateDraft({ tab })}
+        onSearchChange={(search) => updateDraft({ search })}
+        onSelect={selectVideos}
+        onOpenGuide={onOpenGuideById}
+        onRetry={(job) => queue.retryJob(job.id)}
+        onRemovePicked={(file) =>
+          updateDraft({
+            files: draft.files.filter((f) => f !== file),
+            pdfs: draft.pdfs.filter((f) => f !== file),
+          })
+        }
+      />
 
       {allVideos.length === 0 && rootFolder && accessToken && !scanProgress && !checkingScopes && !problem && (
         <p className="py-10 text-center text-sm text-slate-600">
-          There are no videos or PDFs in “{rootFolder.name}”. Choose a different folder, or add files from this device.
+          There are no videos or PDFs in “{rootFolder.name}” on Drive. Choose a different folder, or add a folder from this device.
         </p>
       )}
 
-      {allVideos.length === 0 && !rootFolder && existingGuides.length === 0 && (
+      {rows.length === 0 && !rootFolder && device.loaded && device.folders.length === 0 && existingGuides.length === 0 && (
         <p className="py-10 text-center text-sm text-slate-600">
           Each video you add becomes a painting guide with its paints, steps and photos of the finished model. A PDF becomes one guide for each scheme inside it.
         </p>
@@ -609,8 +637,10 @@ export function DriveVideosView({
       <Presence show={selectedCount > 0} exitMs={150}>
         <MakeGuidesBar
           selectedCount={selectedCount}
-          pdfCount={draft.pdfs.length + selectedVideos.filter(isDrivePdf).length}
+          pdfCount={selectedPdfCount}
+          totalBytes={selectedBytes}
           hiddenCount={hiddenCount}
+          isOpeningFiles={isOpeningFiles}
           withGuideCount={withGuideCount}
           redoCount={redoCount}
           redoBackups={draft.redoBackups}
@@ -619,7 +649,7 @@ export function DriveVideosView({
           quickScan={draft.quickScan}
           localModel={localModel}
           instructor={draft.instructor}
-          needsDrive={selectedVideos.length > 0 && !accessToken}
+          needsDrive={selectedRows.some((row) => row.item.drive) && !accessToken}
           onIncludeExistingChange={(includeExisting) => updateDraft({ includeExisting })}
           onRedoBackupsChange={(redoBackups) => updateDraft({ redoBackups })}
           onRepairGlareChange={(repairGlare) => updateDraft({ repairGlare })}
@@ -627,7 +657,7 @@ export function DriveVideosView({
           onInstructorChange={(instructor) => updateDraft({ instructor })}
           onClear={clearPicks}
           onConnectDrive={() => onReconnectDrive(false)}
-          onMakeGuides={handleMakeGuides}
+          onMakeGuides={() => void handleMakeGuides()}
         />
       </Presence>
     </div>
