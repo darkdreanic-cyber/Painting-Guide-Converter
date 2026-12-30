@@ -755,6 +755,8 @@ test('keeping photos in Google Drive is a choice, off until switched on, and ask
   await fakeGeminiInBrowser(page);
   await openHostedSite(page, portsFor(testInfo).site);
   await page.getByRole('button', { name: /^Backups/ }).first().click();
+  // Not signed in: the page says plainly that nothing goes to the cloud, and why.
+  await expect(page.getByRole('region', { name: 'Cloud sync' })).toContainText('Nobody is signed in, so guides are kept in this browser only');
   const drive = page.getByRole('group', { name: 'Photos in Google Drive' });
   const choice = drive.getByRole('checkbox', { name: 'Keep full-size photos in Google Drive' });
   await expect(choice).not.toBeChecked();

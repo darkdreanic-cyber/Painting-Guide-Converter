@@ -261,6 +261,28 @@ without one (needs a recent Java):
 npx firebase-tools emulators:exec --config firebase.emulator.json --project demo-brushwork "bun test"
 ```
 
+A Firebase project keeps the rules it was first given until its owner publishes newer
+ones, so the app also has to work with those. The same tests against the rules as they
+were first published:
+
+```sh
+FIRESTORE_RULES=first npx firebase-tools emulators:exec --config firebase.emulator.first.json --project demo-brushwork "bun test src/library"
+```
+
+### Where the guides are in the cloud
+
+Signed in, guides sync to Firestore in your own Firebase project: the collection
+`paintingGuides` of the database named in `firebase-applet-config.json`
+(`firestoreDatabaseId`). That is a named database, not the one called `(default)`: in
+the Firebase console, choose it from the list at the top of the Firestore page.
+*Backups → Cloud sync* in the app shows the project and database, how many guides
+have arrived, and why any has not.
+
+Rules are not published by the app or by this repository's workflows. With the first
+rules, guides sync but painting progress and collections stay in the browser. To
+publish the current ones: Firebase console → Firestore → that database → Rules →
+paste `firestore.rules` → Publish.
+
 ## Code map
 
 | Path | What lives there |

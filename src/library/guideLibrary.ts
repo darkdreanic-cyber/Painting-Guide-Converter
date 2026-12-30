@@ -28,6 +28,11 @@ export interface LibraryState {
   partlySynced: Array<PartlySyncedGuide>;
   /** Why the last sync didn't finish. */
   syncProblem: string | null;
+  /**
+   * What the cloud will not take of any guide ("painting progress and collections"), because its
+   * rules are older than the app. Those stay in this browser; null when it takes everything.
+   */
+  cloudLeavesOut: string | null;
   /** False when the browser refuses to store guides, so they vanish on reload. */
   keptOnDevice: boolean;
 }
@@ -71,6 +76,7 @@ const CLOSED: LibraryState = {
   unclaimedCount: 0,
   usesCloud: false,
   syncing: false,
+  cloudLeavesOut: null,
   unsyncedCount: 0,
   partlySynced: [],
   syncProblem: null,
@@ -81,11 +87,14 @@ const MAX_PASSES = 5;
 
 const isNewer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 
-function describe(err: unknown): string {
+/** `title`: the guide being sent or fetched when it went wrong, if it was one. */
+function describe(err: unknown, title?: string): string {
   const kind = err instanceof CloudError ? err.kind : 'other';
+  const guide = title ? `“${title.slice(0, 60)}”` : 'a guide';
   if (kind === 'offline') {return 'You appear to be offline.';}
   if (kind === 'quota') {return 'The cloud has reached its daily limit. Try again tomorrow.';}
-  if (kind === 'refused') {return 'The cloud refused a guide.';}
+  if (kind === 'refused') {return `The cloud refused ${guide}. Its security rules may be older than this app: see Backups.`;}
+  if (kind === 'slow') {return `The cloud stopped answering${title ? ` while ${guide} was being sent` : ''}. It is tried again by itself.`;}
   return 'The cloud could not be reached.';
 }
 
@@ -449,25 +458,25 @@ class Session {
     }
   }
 
-  private fail(err: unknown) {
+  private fail(err: unknown, title?: string) {
     if (err instanceof CloudError && err.kind === 'conflict') {
       // Another device got there first; look again before deciding.
       this.wantPass = true;
       this.wantFullPass = true;
       return;
     }
-    console.warn('Guide library sync:', err);
-    this.syncProblem = describe(err);
+    console.warn('Guide library sync:', title ?? '', err);
+    this.syncProblem = describe(err, title);
   }
 
   /** Runs one step per guide, so one failure doesn't hold up the others. */
-  private async forEach<T>(items: Array<T>, step: (item: T) => Promise<void>) {
+  private async forEach<T>(items: Array<T>, step: (item: T) => Promise<void>, idOf: (item: T) => string) {
     for (const item of items) {
       if (!this.active) {return;}
       try {
         await step(item);
       } catch (error) {
-        this.fail(error);
+        this.fail(error, this.records.get(idOf(item))?.guide?.title);
       }
     }
   }
@@ -480,7 +489,7 @@ class Session {
       // Whether a guide that was never confirmed is in the cloud takes a full look.
       if (record.revision === null) {throw new CloudError('conflict');}
       return this.removeFromCloud(record, record.revision);
-    });
+    }, (record) => record.id);
   }
 
   private async fullPass() {
@@ -490,7 +499,7 @@ class Session {
     this.everListed = true;
     const inCloud = new Map(refs.map((ref) => [ref.id, ref]));
     const ids = [...new Set([...this.records.keys(), ...inCloud.keys()])];
-    await this.forEach(ids, (id) => this.reconcile(this.records.get(id), inCloud.get(id)));
+    await this.forEach(ids, (id) => this.reconcile(this.records.get(id), inCloud.get(id)), (id) => id);
   }
 
   /** The rule for one guide. */
@@ -665,6 +674,7 @@ class Session {
           })
         : [],
       syncProblem: this.syncProblem,
+      cloudLeavesOut: this.usesCloud ? (this.deps.cloud.leftOut?.() ?? null) : null,
       keptOnDevice: this.keptOnDevice,
     });
   }

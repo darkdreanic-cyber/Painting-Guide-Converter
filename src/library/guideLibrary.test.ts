@@ -602,3 +602,28 @@ test('a photo whose full size is in Drive goes to the cloud as a preview, and st
   await library.sync();
   expect(sent()).toEqual([`small:${DRIVE_PREVIEW_CHARS}`, 'whole (200000)']);
 });
+
+test('a guide the cloud will not take is named, with what to do, and the others still go', async () => {
+  const cloud = new MemoryCloud();
+  const library = await browser(cloud).open();
+  cloud.failing.set('Refused one', 'refused');
+  cloud.failing.set('Slow one', 'slow');
+  library.save(guide('a', { title: 'Refused one' }));
+  await library.sync();
+  expect(library.getState().syncProblem).toBe('The cloud refused “Refused one”. Its security rules may be older than this app: see Backups.');
+
+  library.save(guide('b', { title: 'Slow one' }));
+  library.save(guide('c', { title: 'Fine' }));
+  await library.sync();
+  // Whichever failed last is the one described; the one that could go, went.
+  expect(library.getState().syncProblem).toMatch(/^The cloud (refused “Refused one”|stopped answering while “Slow one” was being sent)/);
+  expect(cloud.guidesOf('ann').map((g) => g.title)).toEqual(['Fine']);
+  expect(library.getState().unsyncedCount).toBe(2);
+
+  // What the cloud says it leaves out of every guide is passed on.
+  expect(library.getState().cloudLeavesOut).toBeNull();
+  Object.assign(cloud, { leftOut: () => 'painting progress and collections' });
+  cloud.failing.clear();
+  await library.sync();
+  expect(library.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null, cloudLeavesOut: 'painting progress and collections' });
+});

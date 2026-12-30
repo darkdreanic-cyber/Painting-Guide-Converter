@@ -72,6 +72,7 @@ import { useDeviceFolders } from './hooks/useDeviceFolders';
 import { openDeviceFile } from './services/deviceFolders';
 import { findGuideVideo } from './services/guideVideo';
 import { nextTimeOfDay } from './utils/schedule';
+import firebaseConfig from '../firebase-applet-config.json';
 import { useLatest } from './hooks/useLatest';
 import { nextDailyReset } from './services/geminiModels';
 import { copyGuidePhotosToDrive, ensurePhotoFolder, photosInDrive, photosToCopy, setDrivePhotoToken, setPhotosInDrive } from './services/drivePhotos';
@@ -1433,6 +1434,12 @@ export default function App() {
           ) : (
             <SchemaView
               guides={guides}
+              cloud={{
+                library: libraryState,
+                project: firebaseConfig.projectId,
+                database: firebaseConfig.firestoreDatabaseId,
+                onSync: () => void library.sync(),
+              }}
               canUseDrive={Boolean(token)}
               isUsingDrive={isUsingDriveBackup}
               onRestoreFromDrive={handleRestoreFromDrive}

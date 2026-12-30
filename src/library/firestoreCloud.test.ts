@@ -7,13 +7,18 @@ import { connectFirestoreEmulator, deleteField, doc, getFirestore, serverTimesta
 import { afterAll, expect, test } from 'bun:test';
 import { cleanGuide } from './cleanGuide';
 import { toCloudForm } from './cloudForm';
-import { createFirestoreCloud } from './firestoreCloud';
+import { createFirestoreCloud, inTime } from './firestoreCloud';
 import { createGuideLibrary } from './guideLibrary';
 import { MemoryDevice } from './memoryStores';
 import type { CloudError } from './ports';
 
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
-const emulated = test.skipIf(!emulator);
+// FIRESTORE_RULES=first: the emulator was started with the rules as they were first
+// published (firebase.emulator.first.json), which a project keeps until its owner
+// publishes newer ones. Only the test of that case runs then.
+const firstRules = process.env.FIRESTORE_RULES === 'first';
+const emulated = test.skipIf(!emulator || firstRules);
+const underFirstRules = test.skipIf(!emulator || !firstRules);
 const apps: Array<FirebaseApp> = [];
 afterAll(() => Promise.all(apps.map(deleteApp)));
 
@@ -248,4 +253,34 @@ emulated('the rules refuse a guide that is incomplete or carries anything unlist
   expect(await write({ collections: 'Army' })).toBe('permission-denied');
   expect(await write({ collections: [7] })).toBe('permission-denied');
   expect(await write({ progress: { stepNumber: 2, at: 'now' }, collections: ['Army'] })).toBe('ok');
+});
+
+underFirstRules('with the rules as first published, a guide being painted or in a collection still syncs, without those', async () => {
+  const ann = uid('ann');
+  const laptop = await open(ann);
+  const [plain, collected, painting] = [uid('plain'), uid('collected'), uid('painting')];
+  laptop.save(guide(plain));
+  laptop.save(guide(collected, { collections: ['Marines'], finishedImages: [photo('one')] }));
+  await laptop.sync();
+  expect(laptop.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null, cloudLeavesOut: 'painting progress and collections' });
+  // Here it is whole; and painting from it later still reaches the cloud.
+  expect(laptop.getState().guides.find((g) => g.id === collected)?.collections).toEqual(['Marines']);
+  laptop.save({ ...laptop.getState().guides.find((g) => g.id === plain)!, title: 'started', progress: { stepNumber: 1, at: new Date().toISOString() } });
+  laptop.save(guide(painting, { progress: { stepNumber: 1, at: new Date().toISOString() } }));
+  await laptop.sync();
+  expect(laptop.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+  expect(laptop.getState().guides.find((g) => g.id === painting)?.progress?.stepNumber).toBe(1);
+
+  // Another device gets every guide, with its photos, less what those rules cannot hold.
+  const phone = await open(ann);
+  const there = phone.getState().guides;
+  expect(there.map((g) => g.title).sort()).toEqual([collected, painting, 'started'].sort());
+  expect(there.find((g) => g.id === collected)?.finishedImages.map((i) => i.id)).toEqual(['one']);
+  expect(there.every((g) => g.progress === undefined && !g.collections?.length)).toBe(true);
+});
+
+test('a request the cloud never answers is given up on, not waited for for ever', async () => {
+  const never = new Promise<string>(() => {});
+  expect(await kindOf(inTime(never, 20))).toBe('slow');
+  expect(await inTime(Promise.resolve('answered'), 20)).toBe('answered');
 });
