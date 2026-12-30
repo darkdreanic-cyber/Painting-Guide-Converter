@@ -340,7 +340,7 @@ async function startServer() {
       }
 
       const nodeStream = Readable.fromWeb(
-        driveRes.body as unknown as NodeReadableStream
+        driveRes.body as NodeReadableStream
       );
       await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
 
