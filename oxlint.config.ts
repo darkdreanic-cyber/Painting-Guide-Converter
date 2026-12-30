@@ -7,7 +7,6 @@ export default defineConfig({
   ignorePatterns: [...cloudflare.ignorePatterns, 'dist/**'],
   rules: {
     // Temporarily disabled while migrating; evaluated one rule per commit.
-    '@nkzw/no-instanceof': 'off',
     'quality/no-chained-type-assertions': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
     'react/refs': 'off',
@@ -19,6 +18,13 @@ export default defineConfig({
     'typescript/no-unsafe-type-assertion': 'off',
   },
   overrides: [
+    {
+      files: ['src/services/firestoreGuides.ts'],
+      rules: {
+        // Firestore returns Timestamp class instances; instanceof is how to detect them.
+        '@nkzw/no-instanceof': 'off',
+      },
+    },
     {
       files: ['**/*.tsx'],
       rules: {
