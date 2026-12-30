@@ -152,6 +152,8 @@ export interface GuideFilterQuery {
   difficulty?: GuideDifficulty | '';
   /** Only guides extracted by Gemini that nobody has checked yet. */
   needsReview?: boolean;
+  /** Only guides being painted. */
+  inProgress?: boolean;
   sortBy?: GuideSortOption;
 }
 

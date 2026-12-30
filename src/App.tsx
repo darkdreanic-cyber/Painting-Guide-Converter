@@ -919,7 +919,12 @@ export default function App() {
                 setEditingGuide(null);
                 setEditorOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap shrink-0"
+              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs rounded-md press whitespace-nowrap shrink-0 ${
+                // The library's own Continue button is the one filled action while a guide is on the bench.
+                activeTab === 'library' && guides.some((g) => g.progress)
+                  ? 'font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50'
+                  : 'font-semibold text-white bg-accent hover:bg-accent-strong'
+              }`}
             >
               <Plus className="w-4 h-4" />
               New Guide
@@ -967,7 +972,6 @@ export default function App() {
               onResetFilters={() => setFilters({ sortBy: 'updatedDesc' })}
               onOpenGuide={openGuide}
               onSetCollections={handleSetCollections}
-              onStopTracking={(guide) => handleSetProgress(guide, null)}
               onEditGuide={(guide) => {
                 setEditingGuide(guide);
                 setEditorOpen(true);

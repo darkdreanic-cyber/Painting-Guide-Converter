@@ -1,8 +1,8 @@
-import { Play, X } from 'lucide-react';
+import { Play } from 'lucide-react';
 import type { PaintingGuide } from '../../types/paintingGuide';
 import { describeProgress, nextStepNumber } from '../../utils/libraryView';
 import { GuideThumb } from './GuideThumb';
-import { iconButton, primaryButton } from './styles';
+import { primaryButton } from './styles';
 
 interface ResumeStripProps {
   /** Guides being painted, most recent first. */
@@ -10,7 +10,6 @@ interface ResumeStripProps {
   /** Guides last opened on this device, shown when nothing is being painted. */
   recent: Array<PaintingGuide>;
   onOpen: (guide: PaintingGuide) => void;
-  onStopTracking: (guide: PaintingGuide) => void;
 }
 
 const MAX_OTHERS = 3;
@@ -55,13 +54,8 @@ function SmallGuide({
         <GuideThumb guide={guide} swatches={4} />
       </span>
       <span className="min-w-0">
-        <span className="block text-sm font-semibold text-slate-900 truncate">
-          {guide.model.name}
-          <span className="font-normal text-slate-600">
-            <span aria-hidden="true"> · </span>
-            {guide.faction.name}
-          </span>
-        </span>
+        <span className="block text-sm font-semibold text-slate-900 truncate">{guide.model.name}</span>
+        <span className="block text-xs text-slate-600 truncate">{guide.faction.name}</span>
         <span className="block text-xs text-slate-500 truncate">{detail}</span>
       </span>
     </button>
@@ -69,7 +63,7 @@ function SmallGuide({
 }
 
 /** First thing on screen: the guide on the bench, one tap from the step reached. */
-export function ResumeStrip({ inProgress, recent, onOpen, onStopTracking }: ResumeStripProps) {
+export function ResumeStrip({ inProgress, recent, onOpen }: ResumeStripProps) {
   const [lead, ...others] = inProgress;
 
   if (!lead) {
@@ -103,25 +97,14 @@ export function ResumeStrip({ inProgress, recent, onOpen, onStopTracking }: Resu
           <GuideThumb guide={lead} />
         </div>
         <div className="min-w-0 flex-1 flex flex-col">
-          <div className="flex items-start justify-between gap-2">
-            <h2
-              id="resume-heading"
-              className="text-base sm:text-lg font-bold leading-snug text-slate-900 line-clamp-2"
-            >
-              <span className="sr-only">Painting now: </span>
-              {lead.title}
-            </h2>
-            <button
-              type="button"
-              onClick={() => onStopTracking(lead)}
-              aria-label={`Stop tracking ${lead.title}`}
-              title="Stop tracking this guide"
-              className={`${iconButton} -mt-2.5 -mr-2.5`}
-            >
-              <X className="size-4" aria-hidden="true" />
-            </button>
-          </div>
-          <p className="mt-1 text-xs text-slate-600 truncate">
+          <h2
+            id="resume-heading"
+            className="text-base sm:text-lg font-bold leading-snug text-slate-900 line-clamp-2"
+          >
+            <span className="sr-only">Painting now: </span>
+            {lead.title}
+          </h2>
+          <p className="mt-1 text-xs text-slate-600 leading-relaxed line-clamp-2">
             <span className="font-medium text-slate-800">{lead.model.name}</span>
             <span aria-hidden="true"> · </span>
             {lead.faction.subfaction
@@ -134,18 +117,20 @@ export function ResumeStrip({ inProgress, recent, onOpen, onStopTracking }: Resu
               </span>
             )}
           </p>
-          <div className="mt-auto pt-2.5 xl:pt-4">
-            <p className="mb-2 text-sm text-slate-800 truncate">
-              <span className="font-semibold tabular-nums">{describeProgress(lead)}</span>
-              {nextStep && next !== 1 && (
-                <span className="text-slate-600">
-                  <span aria-hidden="true"> · </span>
-                  {nextStep.title}
-                </span>
-              )}
-            </p>
-            <ProgressBar guide={lead} />
-            <button type="button" onClick={() => onOpen(lead)} className={`${primaryButton} mt-3 xl:mt-4 max-sm:w-full max-sm:px-3`}>
+          <div className="mt-auto pt-2.5 xl:pt-4 flex max-sm:flex-col sm:items-end gap-3 sm:gap-4">
+            <div className="min-w-0 flex-1 sm:pb-1.5">
+              <p className="mb-2 text-sm text-slate-800 truncate">
+                <span className="font-semibold tabular-nums">{describeProgress(lead)}</span>
+                {nextStep && next !== 1 && (
+                  <span className="text-slate-600">
+                    <span aria-hidden="true"> · </span>
+                    {nextStep.title}
+                  </span>
+                )}
+              </p>
+              <ProgressBar guide={lead} />
+            </div>
+            <button type="button" onClick={() => onOpen(lead)} className={`${primaryButton} shrink-0 max-sm:px-3`}>
               <Play className="size-4" aria-hidden="true" />
               {next === null ? 'Open guide' : next === 1 ? 'Start painting' : `Continue at step ${next}`}
             </button>
@@ -157,9 +142,6 @@ export function ResumeStrip({ inProgress, recent, onOpen, onStopTracking }: Resu
         <div className="border-t xl:border-t-0 xl:border-l border-slate-200 p-2">
           <h3 className="px-2 pt-1 pb-0.5 text-xs font-medium font-sans text-slate-500">
             Also on the bench
-            {others.length > MAX_OTHERS && (
-              <span className="tabular-nums"> · {others.length - MAX_OTHERS} more below</span>
-            )}
           </h3>
           <ul className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-0.5">
             {others.slice(0, MAX_OTHERS).map((guide) => (

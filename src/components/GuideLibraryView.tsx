@@ -50,7 +50,6 @@ interface GuideLibraryViewProps {
   onEditGuide: (guide: PaintingGuide) => void;
   onDeleteGuide: (guide: PaintingGuide) => void;
   onSetCollections: (guide: PaintingGuide, names: Array<string>) => void;
-  onStopTracking: (guide: PaintingGuide) => void;
   onCreateGuide: () => void;
   onGoToDriveVideos: () => void;
 }
@@ -106,7 +105,7 @@ const SHEET_FILTERS = [
 ] as const;
 
 const segment = (selected: boolean) =>
-  `inline-flex items-center justify-center gap-1.5 min-h-11 px-3 text-sm rounded whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
+  `inline-flex items-center justify-center gap-1.5 min-h-11 px-2 sm:px-3 text-sm rounded whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
     selected
       ? 'bg-raised text-slate-900 font-semibold shadow-sm'
       : 'font-medium text-slate-600 hover:text-slate-900'
@@ -127,7 +126,6 @@ export function GuideLibraryView({
   onEditGuide,
   onDeleteGuide,
   onSetCollections,
-  onStopTracking,
   onCreateGuide,
   onGoToDriveVideos,
 }: GuideLibraryViewProps) {
@@ -163,7 +161,10 @@ export function GuideLibraryView({
 
   const activeSheetFilters = SHEET_FILTERS.filter(([key]) => filters[key]);
   const hasActiveFilters = Boolean(
-    filters.searchText || filters.needsReview || activeSheetFilters.length > 0
+    filters.searchText ||
+      filters.needsReview ||
+      filters.inProgress ||
+      activeSheetFilters.length > 0
   );
 
   const updateFilter = <K extends keyof GuideFilterQuery>(key: K, value: GuideFilterQuery[K]) =>
@@ -262,12 +263,11 @@ export function GuideLibraryView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <ResumeStrip
         inProgress={inProgress}
         recent={recent}
         onOpen={onOpenGuide}
-        onStopTracking={onStopTracking}
       />
 
       <section aria-label="Find a guide" className="space-y-3">
@@ -306,7 +306,7 @@ export function GuideLibraryView({
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-2.5 min-w-0 max-w-full">
-            <span id="group-by-label" className="text-xs font-medium text-slate-600 shrink-0">
+            <span id="group-by-label" className="text-xs font-medium text-slate-600 shrink-0 max-sm:sr-only">
               Group by
             </span>
             <div
@@ -369,6 +369,20 @@ export function GuideLibraryView({
             {plural(facets.paintNames.length, 'paint colour', 'paint colours')}
           </p>
 
+          {(inProgress.length > 1 || filters.inProgress) && (
+            <button
+              type="button"
+              aria-pressed={Boolean(filters.inProgress)}
+              onClick={() => updateFilter('inProgress', !filters.inProgress)}
+              className={`relative inline-flex items-center min-h-8 px-3 rounded-full font-medium border press after:absolute after:-inset-y-1.5 after:inset-x-0 ${
+                filters.inProgress
+                  ? 'bg-blue-100 border-blue-200 text-link-strong'
+                  : 'bg-surface border-blue-200 text-link hover:bg-blue-50'
+              }`}
+            >
+              {inProgress.length} in progress
+            </button>
+          )}
           {reviewCount > 0 && (
             <button
               type="button"

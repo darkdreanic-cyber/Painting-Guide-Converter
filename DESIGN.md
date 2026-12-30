@@ -189,7 +189,7 @@ A fixed 256px sidebar beside a fluid main column, with a 64px sticky header. Bel
 
 - **Breakpoints:** 640px (most changes), 768px (form grids), 1024px (sidebar appears, rows go horizontal).
 - **Rhythm:** a 4px base. Controls use 12px by 8px padding, panels 20px, dialogs 24px. Stacked sections sit 24px apart; items within a row sit 8px or 12px apart.
-- **Lists over grids:** guides and paints are divided rows inside one panel, not separate cards. Stat groups are one panel split by one-pixel seams (a 1px grid gap over a seam-coloured background).
+- **Lists and the gallery:** paints, and guides in the compact list, are divided rows inside one panel. The default guide gallery is the exception: separate photo cards, because each guide is recognised by its photo. Stat groups are one panel split by one-pixel seams (a 1px grid gap over a seam-coloured background).
 - **Touch:** controls in the Guide Library and the Add Videos flow hold a 44px minimum target; small chips keep a 32px look with the target extended around them. Inputs use 16px text on phones so the page does not zoom.
 - **Gallery:** photo cards fill the row at a 210px minimum width (three across on a tablet, four on a desktop, two on a phone).
 
@@ -245,7 +245,7 @@ Sidebar items are full-width rows: 16px icon, 14px medium label, and an optional
 A panel is Slate Panel with a Seam border and 8px corners. Lists live inside one panel as rows divided by faint seams, 20px padded, with a barely-there hover fill. In the compact list a guide row leads with an 80px-wide 4:3 thumbnail of the finished model, or its swatches when there is no photo.
 
 ### Resume strip (signature)
-The first panel in the Guide Library: the guide being painted, with its photo, model, faction and colour scheme, the step reached, a thin Pale Cobalt progress line, and the view's one Cobalt button ("Continue at step N"). Other guides in progress follow as compact rows named by model and faction. A guide with every step done never leads. With nothing in progress the panel lists recently opened guides instead.
+The first panel in the Guide Library: the guide being painted, with its photo, model, faction and colour scheme, the step reached, a thin Pale Cobalt progress line, and the view's one Cobalt button ("Continue at step N"); while it shows, the header's New Guide button drops to the secondary style. Other guides in progress follow as compact rows named by model and faction. A guide with every step done never leads, and its status reads in Done Green. Stopping tracking is done from the guide itself, not from the strip. With nothing in progress the panel lists recently opened guides instead.
 
 ### Photo card
 A guide as a panel led by a 4:3 photo of the finished model, then title, model and faction, colour scheme (two lines), a row of 16px swatches, and counts. The whole card opens the guide. Guides without a photo show their swatches in the photo's place.

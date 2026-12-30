@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PaintingGuide } from '../../types/paintingGuide';
 import { needsReview } from '../../utils/guideDb';
-import { describeProgress } from '../../utils/libraryView';
+import { describeProgress, nextStepNumber } from '../../utils/libraryView';
 import { GuideThumb } from './GuideThumb';
 
 interface GuideCardProps {
@@ -16,31 +16,44 @@ const factionOf = (guide: PaintingGuide) =>
     ? `${guide.faction.name} (${guide.faction.subfaction})`
     : guide.faction.name;
 
+/** What needs the owner's attention about a guide, shown with its counts, never above its title. */
 function Status({ guide }: { guide: PaintingGuide }) {
-  if (!guide.progress && !needsReview(guide)) {return null;}
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium">
-      {guide.progress && <span className="text-link">{describeProgress(guide)}</span>}
-      {needsReview(guide) && (
-        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">Needs review</span>
+    <>
+      {guide.progress && (
+        <span
+          className={`font-medium whitespace-nowrap ${
+            nextStepNumber(guide) === null ? 'text-emerald-600' : 'text-link'
+          }`}
+        >
+          {describeProgress(guide)}
+        </span>
       )}
-    </span>
+      {needsReview(guide) && (
+        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-medium whitespace-nowrap">
+          Needs review
+        </span>
+      )}
+    </>
   );
 }
 
 function Swatches({ guide, max }: { guide: PaintingGuide; max: number }) {
   if (guide.paints.length === 0) {return null;}
   return (
-    <span className="flex items-center gap-1 overflow-hidden" aria-hidden="true">
-      {guide.paints.slice(0, max).map((p) => (
-        <span
-          key={p.id}
-          className="size-4 rounded-xs border border-slate-300 shrink-0"
-          style={{ backgroundColor: p.hexColor }}
-        />
-      ))}
+    <span className="flex items-center gap-1" aria-hidden="true">
+      {/* One line high: a swatch that doesn't fit wraps out of sight whole, never cut in half. */}
+      <span className="flex flex-wrap gap-1 h-4 overflow-hidden min-w-0">
+        {guide.paints.slice(0, max).map((p) => (
+          <span
+            key={p.id}
+            className="size-4 rounded-xs border border-slate-300 shrink-0"
+            style={{ backgroundColor: p.hexColor }}
+          />
+        ))}
+      </span>
       {guide.paints.length > max && (
-        <span className="pl-0.5 text-[11px] font-mono text-slate-500 tabular-nums">
+        <span className="pl-0.5 text-[11px] font-mono text-slate-500 tabular-nums shrink-0">
           +{guide.paints.length - max}
         </span>
       )}
@@ -61,14 +74,13 @@ export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
         <GuideThumb guide={guide} />
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-3.5 pb-1.5 sm:pb-1.5 min-w-0">
-        <Status guide={guide} />
-        <h3 className="text-sm font-semibold text-slate-900 line-clamp-3 sm:line-clamp-2">
+        <h3 className="text-sm font-semibold text-slate-900">
           <button
             type="button"
             onClick={() => onOpen(guide)}
-            className="text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-link"
+            className="block w-full text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-link"
           >
-            {guide.title}
+            <span className="line-clamp-3 sm:line-clamp-2">{guide.title}</span>
           </button>
         </h3>
         <p className="text-xs text-slate-600">
@@ -86,7 +98,10 @@ export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
         </div>
       </div>
       <div className="flex items-center justify-between gap-2 pl-3 sm:pl-3.5 pr-1 pb-1">
-        <span className="text-xs text-slate-500 tabular-nums truncate">{counts(guide)}</span>
+        <span className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 tabular-nums">
+          <Status guide={guide} />
+          {!guide.progress && <span className="truncate">{counts(guide)}</span>}
+        </span>
         <div className="relative">{menu}</div>
       </div>
     </article>
@@ -101,14 +116,13 @@ export function GuideRow({ guide, onOpen, menu }: GuideCardProps) {
         <GuideThumb guide={guide} swatches={4} />
       </div>
       <div className="min-w-0 flex-1">
-        <Status guide={guide} />
-        <h3 className="text-sm font-semibold text-slate-900 truncate">
+        <h3 className="text-sm font-semibold text-slate-900">
           <button
             type="button"
             onClick={() => onOpen(guide)}
-            className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-link"
+            className="block w-full text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-link"
           >
-            {guide.title}
+            <span className="block truncate">{guide.title}</span>
           </button>
         </h3>
         <p className="mt-0.5 text-xs text-slate-600 truncate">
@@ -123,10 +137,16 @@ export function GuideRow({ guide, onOpen, menu }: GuideCardProps) {
             {guide.faction.colorSchemeSummary}
           </p>
         )}
+        <p className="sm:hidden mt-1 flex items-center gap-2 text-xs empty:hidden">
+          <Status guide={guide} />
+        </p>
       </div>
       <div className="max-sm:hidden shrink-0 flex flex-col items-end gap-1.5">
         <Swatches guide={guide} max={6} />
-        <span className="text-xs text-slate-500 tabular-nums">{counts(guide)}</span>
+        <span className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+          <Status guide={guide} />
+          {!guide.progress && !needsReview(guide) && counts(guide)}
+        </span>
       </div>
       <div className="relative">{menu}</div>
     </article>
