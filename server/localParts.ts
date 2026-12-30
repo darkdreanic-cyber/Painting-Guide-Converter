@@ -42,7 +42,8 @@ Give only finishedModelShowcase.`;
  */
 export function showcaseTimes(durationSeconds: number): Array<number> {
   const opening = [0.01, 0.03, 0.05].map((share) => Math.min(share * durationSeconds, 90 * (share / 0.05)));
-  const closing = Array.from({ length: 9 }, (_, i) => durationSeconds * (0.85 + (i * 0.145) / 8));
+  // A long sign-off can push the last good look at the model well before the end.
+  const closing = Array.from({ length: 11 }, (_, i) => durationSeconds * (0.78 + (i * 0.215) / 10));
   return [...opening, ...closing].map((t) => Math.round(t * 10) / 10);
 }
 
@@ -151,8 +152,29 @@ export function joinParts(
 /** The extra instruction a part is read under. */
 export function partBrief(index: number, total: number, range: PartRange, clock: (seconds: number) => string): string {
   return `This is part ${index + 1} of ${total} of the video, from ${clock(range.start)} to ${clock(range.end)}. Report only what is done in this part.
-Write every step in full. Say which paint or mix and the ratio if one is given, which brush or tool, exactly where on the model it goes, how it is put on, how many coats, and what it should look like when it is right. Keep what the instructor says to watch out for. One action per step: do not fold several into one, and do not shorten.
+Write every step in full. Say which paint or mix and the ratio if one is given, which brush or tool, exactly where on the model it goes, how it is put on, how many coats, and what it should look like when it is right. One action per step: do not fold several into one, and do not shorten.
+All of that belongs in the instruction. instructorTip is for one thing only: the single most useful warning or reason the instructor gives for this step, in one short sentence. Leave it out when there is none.
 ${index > 0 ? 'A step that was already under way when this part began is written down already: carry on from the first new action.' : ''}
 finishedModelShowcase: only the times of frames in this part that show the whole model fully painted. In most parts there are none: then leave the list empty.
 Give only paints, steps and finishedModelShowcase. The title, instructor, model and faction are settled separately.`;
+}
+
+/** The longest an instructor's tip is let run. */
+const TIP_CHARS = 220;
+
+/**
+ * An instructor's tip, kept to a sentence or two. A local model asked for detail will
+ * write a paragraph here; the detail belongs in the instruction, where it also is.
+ */
+export function shortTip(tip: string | undefined): string | undefined {
+  const text = (tip ?? '').replaceAll(/\s+/g, ' ').trim();
+  if (!text) {return undefined;}
+  if (text.length <= TIP_CHARS) {return text;}
+  let kept = '';
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    if (`${kept} ${sentence}`.trim().length > TIP_CHARS) {break;}
+    kept = `${kept} ${sentence}`.trim();
+  }
+  // One sentence too long by itself: cut at a word.
+  return kept || `${text.slice(0, TIP_CHARS).replace(/\s+\S*$/, '')}…`;
 }

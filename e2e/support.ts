@@ -245,7 +245,11 @@ export async function fakeGeminiServer(port: number): Promise<FakeGemini & { clo
 }
 
 /** A stand-in Ollama with one model that reads images. Records what it was asked. */
-export async function fakeOllama(port: number): Promise<{ asked: Array<string>; close: () => Promise<void> }> {
+export async function fakeOllama(
+  port: number,
+  /** What it says of each photo it is asked to judge. A good one, unless told otherwise. */
+  judge: () => object = () => verdict(7)
+): Promise<{ asked: Array<string>; close: () => Promise<void> }> {
   const asked: Array<string> = [];
   const server = http.createServer((req, res) => {
     let raw = '';
@@ -263,7 +267,7 @@ export async function fakeOllama(port: number): Promise<{ asked: Array<string>; 
       const judging = body.messages?.[0].content.startsWith('You locate') ?? false;
       asked.push(judging ? 'photo' : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
-      res.write(`${JSON.stringify({ message: { content: JSON.stringify(judging ? verdict(7) : GUIDE) } })}\n`);
+      res.write(`${JSON.stringify({ message: { content: JSON.stringify(judging ? judge() : GUIDE) } })}\n`);
       return res.end(`${JSON.stringify({ done: true })}\n`);
     });
   });
