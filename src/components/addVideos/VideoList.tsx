@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ExternalLink, Film, Loader2, Search } from 'lucide-react';
+import { ExternalLink, FileText, Film, Loader2, Search } from 'lucide-react';
 import type { DriveFileItem, ExtractionJob, PaintingGuide } from '../../types/paintingGuide';
 import { formatBytes, formatDurationMs } from '../../utils/guideDb';
+import { isPdfFile } from '../../utils/extractionQueue';
 import { folderWithinRoot, videoTitle } from '../../utils/videoPicks';
 import type { VideoTab } from '../../utils/videoPicks';
 import { checkbox, iconButton, linkButton, quietButton, secondaryButton, textInput } from './styles';
@@ -28,7 +29,7 @@ const TABS: Array<{ id: VideoTab; label: string }> = [
   { id: 'all', label: 'All' },
 ];
 
-function Thumbnail({ src }: { src: string | undefined }) {
+function Thumbnail({ src, isPdf }: { src: string | undefined; isPdf: boolean }) {
   // Drive's thumbnail links expire after a few hours, so a saved list can hold dead ones.
   const [failedSrc, setFailedSrc] = useState<string | undefined>();
   return (
@@ -42,6 +43,8 @@ function Thumbnail({ src }: { src: string | undefined }) {
           onError={() => setFailedSrc(src)}
           className="size-full object-cover"
         />
+      ) : isPdf ? (
+        <FileText className="size-5 text-slate-400" aria-hidden="true" />
       ) : (
         <Film className="size-5 text-slate-400" aria-hidden="true" />
       )}
@@ -69,7 +72,7 @@ export function VideoList({
   return (
     <section aria-labelledby="video-list-heading">
       <h2 id="video-list-heading" className="sr-only">
-        Drive videos
+        Drive videos and PDFs
       </h2>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div role="group" aria-label="Show videos" className="flex gap-1">
@@ -137,6 +140,7 @@ export function VideoList({
               const guide = guideFor(video);
               const job = jobFor(video);
               const facts = [
+                isPdfFile({ type: video.mimeType, name: video.name }) ? 'PDF' : '',
                 folderWithinRoot(video.folderPath, rootName),
                 video.videoMediaMetadata?.durationMillis
                   ? formatDurationMs(video.videoMediaMetadata.durationMillis)
@@ -144,6 +148,7 @@ export function VideoList({
                 video.size ? formatBytes(video.size) : '',
               ].filter(Boolean);
               const isSelected = !job && selectedIds.has(video.id);
+              const isPdf = isPdfFile({ type: video.mimeType, name: video.name });
 
               return (
                 <li
@@ -162,7 +167,7 @@ export function VideoList({
                       onChange={() => onSelect([video.id], !isSelected)}
                       className={checkbox}
                     />
-                    <Thumbnail src={video.thumbnailLink} />
+                    <Thumbnail src={video.thumbnailLink} isPdf={isPdf} />
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 text-[15px] leading-snug text-slate-900 break-words">
                         {videoTitle(video.name)}
@@ -201,8 +206,8 @@ export function VideoList({
                         href={video.webViewLink}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label={`Watch ${videoTitle(video.name)} in Google Drive`}
-                        title="Watch in Google Drive"
+                        aria-label={`${isPdf ? 'Open' : 'Watch'} ${videoTitle(video.name)} in Google Drive`}
+                        title={isPdf ? 'Open in Google Drive' : 'Watch in Google Drive'}
                         className={`${iconButton} max-sm:hidden`}
                       >
                         <ExternalLink className="size-4" aria-hidden="true" />

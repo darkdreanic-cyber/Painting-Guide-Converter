@@ -12,7 +12,7 @@ const LABELS: Record<ExtractionStage, string> = {
 /** A PDF is sent and read, not fetched and watched. */
 const PDF_LABELS: Record<ExtractionStage, string> = {
   ...LABELS,
-  fetch: 'Send PDF',
+  fetch: 'Get PDF',
   process: 'Gemini reading',
   extract: 'Find guides',
   photos: 'Page photos',

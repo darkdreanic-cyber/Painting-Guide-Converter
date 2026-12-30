@@ -9,6 +9,7 @@ import {
   analyzeDriveVideoOnServer,
   analyzeLocalVideoOnServer,
   DriveAuthError,
+  downloadDriveFile,
 } from '../services/driveApi';
 import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
 import { analyzePdf } from '../services/pdfAnalysis';
@@ -173,7 +174,28 @@ export function useExtractionQueue(options: QueueOptions) {
             instructorHint: source.instructorHint || undefined,
           };
           let guides: Array<PaintingGuide>;
-          if (source.kind === 'drive') {
+          if (source.kind === 'drive' && next.kind === 'pdf') {
+            const token = opts().getDriveToken();
+            if (!token) {throw new DriveAuthError();}
+            onProgress('Downloading PDF from Google Drive...', 'fetch');
+            const blob = await downloadDriveFile(token, source.video.id, 'PDF', abort.signal);
+            const found = await analyzePdf(
+              { ...from, file: new File([blob], source.video.name, { type: 'application/pdf' }) },
+              callbacks
+            );
+            if (found.length === 0) {
+              throw new Error('No painting guides were found in this PDF.');
+            }
+            // Tie the guides to the Drive file, so the list knows this PDF has been done.
+            guides = found.map((guide) => ({
+              ...guide,
+              sourceVideo: {
+                ...guide.sourceVideo,
+                driveFileId: source.video.id,
+                webViewLink: source.video.webViewLink,
+              },
+            }));
+          } else if (source.kind === 'drive') {
             const token = opts().getDriveToken();
             if (!token) {throw new DriveAuthError();}
             guides = [
@@ -357,12 +379,13 @@ export function useExtractionQueue(options: QueueOptions) {
       enqueue(
         videos.map((video) => ({
           job: {
+            kind: isPdfFile({ type: video.mimeType, name: video.name }) ? ('pdf' as const) : undefined,
             fileId: video.id,
             fileName: video.name,
             folderPath: video.folderPath || fallbackFolderPath,
             sizeBytes: video.size ? Number(video.size) : undefined,
           },
-          source: { kind: 'drive', video, instructorHint, repairGlare },
+          source: { kind: 'drive' as const, video, instructorHint, repairGlare },
         })),
         includeExisting
       ),

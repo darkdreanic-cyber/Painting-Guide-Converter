@@ -21,6 +21,13 @@ export function PdfGuidesCard({
   onRemoveFile,
 }: PdfGuidesCardProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const chosen = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (chosen.length > 0) {onAddFiles(chosen);}
+  };
 
   return (
     <section
@@ -37,7 +44,7 @@ export function PdfGuidesCard({
           <p className="mt-1 max-w-[65ch] text-sm text-slate-600">
             {isDropTarget
               ? 'Drop to add these PDFs.'
-              : 'Choose painting guides saved as PDFs, or drop them anywhere on this page. Each one is scanned for the guides inside it, and one PDF can hold several.'}
+              : 'Choose painting guides saved as PDFs, or a folder of them, or drop them anywhere on this page. Each one is scanned for the guides inside it, and one PDF can hold several. PDFs in your Google Drive folder appear in the list below.'}
           </p>
         </div>
         <input
@@ -45,21 +52,35 @@ export function PdfGuidesCard({
           type="file"
           accept="application/pdf,.pdf"
           multiple
-          onChange={(e) => {
-            const chosen = Array.from(e.target.files ?? []);
-            e.target.value = '';
-            if (chosen.length > 0) {onAddFiles(chosen);}
-          }}
+          onChange={handleChange}
           className="hidden"
           aria-label="PDFs on this device"
         />
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className={`${secondaryButton} shrink-0 self-start sm:self-auto`}
-        >
-          Choose PDFs
-        </button>
+        <input
+          ref={(el) => {
+            folderInputRef.current = el;
+            // Not in React's typings; makes the picker choose a whole folder (incl. subfolders).
+            el?.setAttribute('webkitdirectory', '');
+          }}
+          type="file"
+          multiple
+          onChange={handleChange}
+          className="hidden"
+          aria-label="Folder of PDFs on this device"
+        />
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <button type="button" onClick={() => inputRef.current?.click()} className={secondaryButton}>
+            Choose PDFs
+          </button>
+          {/* Phone browsers can't pick folders. */}
+          <button
+            type="button"
+            onClick={() => folderInputRef.current?.click()}
+            className={`${secondaryButton} max-sm:hidden`}
+          >
+            Choose a folder
+          </button>
+        </div>
       </div>
 
       {notice && !isDropTarget && (

@@ -16,7 +16,7 @@ import {
   saveRootPaintingFolder,
   saveScannedFolderVideos,
 } from '../services/storageService';
-import { isActiveJob } from '../utils/extractionQueue';
+import { isActiveJob, isPdfFile } from '../utils/extractionQueue';
 import { readDroppedFiles } from '../utils/droppedFiles';
 import {
   addPdfFiles,
@@ -55,6 +55,8 @@ interface DriveVideosViewProps {
   wakeLockActive: boolean;
   wakeLockBlocked: boolean;
 }
+
+const isDrivePdf = (v: DriveFileItem) => isPdfFile({ type: v.mimeType, name: v.name });
 
 interface DriveProblem {
   title: string;
@@ -146,6 +148,7 @@ export function DriveVideosView({
     [selectedVideos, draft.files, draft.pdfs, existingGuides]
   );
   const selectedCount = selectedVideos.length + draft.files.length + draft.pdfs.length;
+  const drivePdfCount = scannedVideos.filter(isDrivePdf).length;
 
   const updateDraft = (patch: Partial<VideoDraft>) => {
     onDraftChange((prev) => ({ ...prev, ...patch }));
@@ -372,7 +375,8 @@ export function DriveVideosView({
     setPdfNotice(from === 'videos' || hasPdfs ? null : 'No PDFs found in what you chose.');
     onDraftChange((prev) => ({
       ...prev,
-      files: addVideoFiles(prev.files, chosen),
+      // The PDF card's own pickers take PDFs only; a folder chosen there may hold anything.
+      files: from === 'pdfs' ? prev.files : addVideoFiles(prev.files, chosen),
       pdfs: addPdfFiles(prev.pdfs, chosen),
     }));
   };
@@ -460,7 +464,8 @@ export function DriveVideosView({
           needsPermission={missingReadonlyScope}
           isPickerOpen={isOpeningPicker}
           rootFolder={rootFolder}
-          videoCount={scannedVideos.length}
+          videoCount={scannedVideos.length - drivePdfCount}
+          pdfCount={drivePdfCount}
           folderCount={foldersScannedCount}
           scan={scanProgress}
           onConnect={() => onReconnectDrive(false)}
@@ -569,7 +574,7 @@ export function DriveVideosView({
 
       {allVideos.length === 0 && rootFolder && accessToken && !scanProgress && !checkingScopes && !problem && (
         <p className="py-10 text-center text-sm text-slate-600">
-          There are no videos in “{rootFolder.name}”. Choose a different folder, or add videos from this device.
+          There are no videos or PDFs in “{rootFolder.name}”. Choose a different folder, or add files from this device.
         </p>
       )}
 
@@ -582,7 +587,7 @@ export function DriveVideosView({
       <Presence show={selectedCount > 0} exitMs={150}>
         <MakeGuidesBar
           selectedCount={selectedCount}
-          pdfCount={draft.pdfs.length}
+          pdfCount={draft.pdfs.length + selectedVideos.filter(isDrivePdf).length}
           hiddenCount={hiddenCount}
           withGuideCount={withGuideCount}
           includeExisting={draft.includeExisting}

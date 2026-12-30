@@ -10,6 +10,7 @@ interface DriveCardProps {
   isPickerOpen: boolean;
   rootFolder: SavedRootFolder | null;
   videoCount: number;
+  pdfCount: number;
   folderCount: number;
   /** Set while the folder is being scanned. */
   scan: RecursiveFolderScanProgress | null;
@@ -30,6 +31,7 @@ export function DriveCard({
   isPickerOpen,
   rootFolder,
   videoCount,
+  pdfCount,
   folderCount,
   scan,
   onConnect,
@@ -45,19 +47,20 @@ export function DriveCard({
   if (!isConnected) {
     status = rootFolder
       ? `Not connected. Your list from “${rootFolder.name}” is saved, but Drive must be connected to make guides from it.`
-      : 'Connect Drive, then choose the folder where you keep your painting videos.';
+      : 'Connect Drive, then choose the folder where you keep your painting videos and PDF guides.';
   } else if (isChecking) {
     status = 'Checking Google Drive…';
   } else if (needsPermission) {
     status = 'Drive needs one more permission. When Google asks, tick the box to see and download your Drive files.';
   } else if (scan) {
-    status = `Looking in ${scan.currentFolder || rootFolder?.name || 'your folder'}… ${plural(scan.videosFound, 'video')} so far`;
+    status = `Looking in ${scan.currentFolder || rootFolder?.name || 'your folder'}… ${plural(scan.videosFound, 'file')} so far`;
   } else if (rootFolder) {
-    status = `${plural(videoCount, 'video')} in “${rootFolder.name}”${
+    const found = [plural(videoCount, 'video'), ...(pdfCount > 0 ? [plural(pdfCount, 'PDF')] : [])].join(' and ');
+    status = `${found} in “${rootFolder.name}”${
       folderCount > 1 ? ` and ${plural(folderCount - 1, 'folder')} inside it` : ''
     }`;
   } else {
-    status = 'Choose the folder where you keep your painting videos. Every folder inside it is included.';
+    status = 'Choose the folder where you keep your painting videos and PDF guides. Every folder inside it is included.';
   }
 
   return (
@@ -94,7 +97,7 @@ export function DriveCard({
         ) : rootFolder ? (
           <>
             <button type="button" onClick={onRescan} disabled={busy || scan !== null} className={secondaryButton}>
-              Check for new videos
+              Check for new files
             </button>
             <button type="button" onClick={onChooseFolder} disabled={busy || scan !== null} className={quietButton}>
               Change folder

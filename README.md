@@ -18,6 +18,8 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **PDF guides.** Add painting guides saved as PDFs from the Add Videos page.
   Each PDF is scanned for every guide inside it (one PDF can hold several), and
   the pages that show the finished model become that guide's photos.
+  Choose single PDFs or a whole folder on this device; PDFs in your Google
+  Drive painting folder are found by the same scan as your videos.
 - **Cleaner photos.** Each photo of the finished model is cropped to the
   miniature and given a gentle exposure fix that does not shift hues. For
   videos, the app looks a moment either side of each timestamp and keeps the

@@ -71,7 +71,13 @@ export function plannedStages(source: {
 }): Array<ExtractionStage> {
   if (source.kind === 'pdf') {
     // Small PDFs skip the upload; enterStage drops those stages when it happens.
-    return [...(source.onServer ? (['fetch'] as const) : []), 'upload', 'process', 'extract', 'photos'];
+    return [
+      ...(source.onServer || source.fromDrive ? (['fetch'] as const) : []),
+      'upload',
+      'process',
+      'extract',
+      'photos',
+    ];
   }
   return [
     ...(source.fromDrive || source.onServer ? (['fetch'] as const) : []),
