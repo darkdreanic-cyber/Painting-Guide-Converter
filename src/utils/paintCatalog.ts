@@ -1,8 +1,11 @@
-// A catalogue of widely used Citadel paints, so a paint Gemini names is filed under the
-// right range and finish and always gets the same swatch, whichever video it came from.
-// Swatches are approximations of how the paint looks dry, not manufacturer values: they
-// are for telling paints apart at a glance, not for colour matching.
+// The catalogue of paints: some three thousand from eighteen ranges (Citadel, Vallejo, AK,
+// Army Painter, Pro Acryl, Scale75 and more), so a paint a guide names is filed under the
+// right maker, range and finish and always gets the same swatch, whichever video it came
+// from. The lists and their colours are in ../paints/data; where they come from is in
+// NOTICE.md. A colour on a screen only comes near a paint.
 import type { PaintFinish } from '../types/paintingGuide.ts';
+import type { Paint, PaintRangeId, PaintType } from '../paints/core.ts';
+import { PAINTS, rangeOf } from '../paints/data/index.ts';
 
 export interface KnownPaint {
   name: string;
@@ -11,35 +14,6 @@ export interface KnownPaint {
   finish: PaintFinish;
   hexColor: string;
 }
-
-const METALLIC = new Set([
-  'Balthasar Gold', 'Leadbelcher', 'Retributor Armour', 'Screaming Bell', 'Warplock Bronze',
-  'Iron Hands Steel', 'Iron Warriors', 'Runelord Brass', 'Auric Armour Gold', 'Brass Scorpion',
-  "Gehenna's Gold", 'Hashut Copper', 'Ironbreaker', 'Liberator Gold', 'Runefang Steel',
-  'Skullcrusher Brass', 'Stormhost Silver', 'Sycorax Bronze', 'Necron Compound', 'Golden Griffon',
-]);
-
-/** Range, then "Name #RRGGBB" entries separated by semicolons. */
-const CITADEL: Record<string, string> = {
-  Base:
-    "Abaddon Black #231F20; Averland Sunset #FBB81C; Balthasar Gold #A47552; Barak-Nar Burgundy #451636; Bugman's Glow #804C43; Caledor Sky #366699; Caliban Green #003D15; Castellan Green #264715; Catachan Fleshtone #442B25; Celestra Grey #8BA3A3; Corax White #FFFFFF; Corvus Black #171314; Daemonette Hide #655F81; Death Guard Green #6D774D; Death World Forest #556229; Dryad Bark #2B2A24; Gal Vorbak Red #4B213C; Grey Seer #A2A5A7; Incubi Darkness #082E32; Ionrach Skin #D1A570; Iron Hands Steel #A0A7A9; Iron Warriors #5F5E5A; Jokaero Orange #ED3814; Kantor Blue #02134E; Khorne Red #650001; Leadbelcher #888D8F; Lupercal Green #002C2B; Macragge Blue #0D407F; Mechanicus Standard Grey #39484A; Mephiston Red #960C09; Morghast Bone #C0A973; Mournfang Brown #490F06; Naggaroth Night #3B2B50; Night Lords Blue #002B5C; Nocturne Green #162A29; Phoenician Purple #440052; Rakarth Flesh #9C998D; Ratskin Flesh #A86648; Retributor Armour #C39E5A; Rhinox Hide #462F30; Runelord Brass #B6A89A; Screamer Pink #7A0E44; Screaming Bell #C16F45; Steel Legion Drab #584E2D; Stegadon Scale Green #06455D; The Fang #405B71; Thousand Sons Blue #00506F; Waaagh! Flesh #0B3B36; Warplock Bronze #927D7B; Wraithbone #DBD1B2; XV-88 #6C4811; Zandri Dust #988E56",
-  Layer:
-    "Administratum Grey #989C94; Ahriman Blue #00708A; Alaitoc Blue #2F4F85; Altdorf Guard Blue #2D4696; Auric Armour Gold #E8BC6D; Baharroth Blue #58C1CD; Balor Brown #8B5910; Baneblade Brown #8F7C68; Bestigor Flesh #D38A57; Bloodreaver Flesh #6A4848; Blue Horror #A2BAD2; Brass Scorpion #B7885F; Cadian Fleshtone #C77958; Calgar Blue #2A497F; Dark Reaper #354D4C; Dawnstone #697068; Deathclaw Brown #AF634F; Dechala Lilac #B598C9; Deepkin Flesh #8B9E9B; Doombull Brown #570003; Dorn Yellow #FFF55A; Elysian Green #6B8C37; Emperor's Children #B74073; Eshin Grey #484B4E; Evil Sunz Scarlet #C01411; Fenrisian Grey #6D94B3; Fire Dragon Bright #F4874E; Flash Gitz Yellow #FFF300; Flayed One Flesh #EEC483; Fulgrim Pink #F3ABCA; Gauss Blaster Green #7FC1A5; Gehenna's Gold #DBA674; Genestealer Purple #7658A5; Gorthor Brown #5F463F; Hashut Copper #B77647; Hoeth Blue #4C78AF; Ironbreaker #A1A6A9; Kabalite Green #008962; Kakophoni Purple #8869AE; Karak Stone #B7945C; Kislev Flesh #D1A570; Krieg Khaki #BBBB7F; Liberator Gold #D3B587; Loren Forest #486C25; Lothern Blue #2C9BCC; Lugganath Orange #F69B82; Moot Green #3DAF44; Nurgling Green #7E975E; Ogryn Camo #9DA94B; Pallid Wych Flesh #CACCBB; Pink Horror #8E2757; Runefang Steel #C3CACE; Russ Grey #507085; Screaming Skull #B9C099; Skarsnik Green #588F6B; Skavenblight Dinge #45413B; Skrag Brown #8B4806; Skullcrusher Brass #F1C78E; Slaanesh Grey #8B8893; Sons of Horus Green #00545E; Sotek Green #0B6371; Squig Orange #A74D42; Stormhost Silver #BBC6C9; Stormvermin Fur #6D655F; Straken Green #597F1C; Sybarite Green #17A166; Sycorax Bronze #CBB394; Tallarn Sand #A07409; Tau Light Ochre #BC6B10; Teclis Blue #3877BF; Temple Guard Blue #239489; Thunderhawk Blue #396A70; Troll Slayer Orange #F16C23; Tuskgor Fur #863231; Ulthuan Grey #C4DDD5; Ungor Flesh #D1A560; Ushabti Bone #ABA173; Vulkan Green #223C2E; Warboss Green #317E57; Warpfiend Grey #66656E; Warpstone Glow #0F702A; Wazdakka Red #880804; White Scar #FFFFFF; Wild Rider Red #E82E1B; Word Bearers Red #620104; Xereus Purple #47125A; Yriel Yellow #FFD900; Zamesi Desert #D89D1B",
-  Shade:
-    'Agrax Earthshade #5A573F; Athonian Camoshade #6D8E44; Biel-Tan Green #1BA169; Carroburg Crimson #A82A70; Casandora Yellow #FECA66; Coelia Greenshade #0E7F78; Drakenhof Nightshade #125899; Druchii Violet #7A468C; Fuegan Orange #C77E4D; Nuln Oil #14100E; Reikland Fleshshade #CA6C4D; Seraphim Sepia #D7824B',
-  Contrast:
-    'Aethermatic Blue #A6D5DD; Aggaros Dunes #C9AD5F; Akhelian Green #1A7F86; Apothecary White #E3E7E8; Basilicanum Grey #6E6E6E; Black Templar #0D0D0D; Blood Angels Red #C01411; Creed Camo #54632B; Cygor Brown #3D2A1E; Dark Angels Green #14472D; Darkoath Flesh #9C6B55; Flesh Tearers Red #9B1F1A; Fyreslayer Flesh #B76447; Gore-Grunta Fur #7B3F1D; Gryph-Charger Grey #5E7C8F; Gryph-Hound Orange #D4571C; Guilliman Flesh #D3A28B; Iyanden Yellow #EFA708; Leviadon Blue #1E3A5F; Magos Purple #9C5A8A; Militarum Green #7A7C3C; Nazdreg Yellow #B8860B; Ork Flesh #4F7A2A; Plaguebearer Flesh #C9C78D; Shyish Purple #5B3A6E; Skeleton Horde #C9A765; Snakebite Leather #9A5B25; Space Wolves Grey #7A93AB; Talassar Blue #1E5AA8; Terradon Turquoise #1A6E67; Ultramarines Blue #3B5CA9; Volupus Pink #9E2A5B; Warp Lightning #2E8B32; Wyldwood #4D3B2E',
-  Technical:
-    "Armageddon Dust #D3A907; Astrogranite #757679; Blood for the Blood God #67080B; Lahmian Medium #E8E8E8; Martian Ironearth #C15A4B; Nihilakh Oxide #6BB5A1; Nurgle's Rot #9B8F22; Ryza Rust #EC631A; Soulstone Blue #004EFA; Spiritstone Red #C5211F; Stirland Mud #492B00; Tesseract Glow #47AE21; Typhus Corrosion #3B342E; Valhallan Blizzard #FFFFFF; Waystone Green #00823B",
-  Dry:
-    'Etherium Blue #A2BAD2; Golden Griffon #A99058; Hexos Palesun #FFF25A; Longbeard Grey #CEDEDF; Necron Compound #828B8E; Praxeti White #FFFFFF; Terminatus Stone #BDB192; Tyrant Skull #CDC586',
-};
-
-const RANGE_FINISH: Record<string, PaintFinish> = {
-  Shade: 'Wash / Shade',
-  Contrast: 'Contrast / Speedpaint',
-  Technical: 'Technical',
-};
 
 /**
  * A paint name as it is compared: lower case, American spellings made British, and
@@ -92,74 +66,177 @@ export function editDistance(a: string, b: string, limit: number): number {
   return previous[b.length];
 }
 
-const KNOWN = new Map<string, KnownPaint>();
-const KNOWN_COMPACT = new Map<string, KnownPaint>();
-for (const [range, list] of Object.entries(CITADEL)) {
-  for (const entry of list.split(';')) {
-    const match = /^(.*) (#[0-9A-F]{6})$/.exec(entry.trim());
-    if (!match) {continue;}
-    const [, name, hexColor] = match;
-    const paint: KnownPaint = {
-      name,
-      brand: 'Citadel',
-      range,
-      finish: METALLIC.has(name) ? 'Metallic' : (RANGE_FINISH[range] ?? 'Matte'),
-      hexColor,
-    };
-    KNOWN.set(paintKey(name), paint);
-    KNOWN_COMPACT.set(compactKey(name), paint);
-  }
+/** How a guide files a catalogue paint: Citadel by the kind of pot, as painters do; the others by the name of their line. */
+const brandOf = (paint: Paint) => (paint.range === 'citadel' ? 'Citadel' : paint.brand);
+const lineOf = (paint: Paint) => (paint.range === 'citadel' ? paint.type : rangeOf(paint.range).label);
+
+const WASH: ReadonlySet<PaintType> = new Set(['Shade', 'Glaze', 'Transparent']);
+const ONE_COAT: ReadonlySet<PaintType> = new Set(['Contrast', 'Instant']);
+const PRIMER: ReadonlySet<PaintType> = new Set(['Primer', 'Spray']);
+
+function finishOf(paint: Paint): PaintFinish {
+  if (paint.metallic) {return 'Metallic';}
+  if (WASH.has(paint.type)) {return 'Wash / Shade';}
+  if (ONE_COAT.has(paint.type)) {return 'Contrast / Speedpaint';}
+  if (PRIMER.has(paint.type)) {return 'Primer';}
+  return paint.type === 'Technical' ? 'Technical' : 'Matte';
 }
+
+const asKnown = (paint: Paint): KnownPaint => ({
+  name: paint.name,
+  brand: brandOf(paint),
+  range: lineOf(paint),
+  finish: finishOf(paint),
+  hexColor: paint.hex.toUpperCase(),
+});
+
+/**
+ * Which pot a name means when a range has it several times over (a pot, an airbrush
+ * version, a spray, the paint of that name sold before 2012): the ordinary pot.
+ */
+const ORDINARY: Array<PaintType> = [
+  'Base', 'Layer', 'Tone', 'Matte', 'Metallic', 'Shade', 'Contrast', 'Instant', 'Glaze', 'Transparent', 'Technical', 'Dry', 'Fluorescent', 'Primer', 'Air', 'Spray', 'Classic',
+];
+const rank = (paint: Paint) => (paint.retired ? 100 : 0) + ORDINARY.indexOf(paint.type);
+
+/** What a guide may say of a paint that settles which pot is meant, and the kind of pot that is. */
+const SAID: Array<[RegExp, PaintType]> = [
+  [/\bair\b|airbrush/, 'Air'], [/\bspray\b/, 'Spray'], [/\bdry\b/, 'Dry'], [/\bcontrast\b/, 'Contrast'], [/\bshade\b|\bwash\b/, 'Shade'],
+  [/\bbase\b/, 'Base'], [/\blayer\b/, 'Layer'], [/\btechnical\b/, 'Technical'],
+];
+
+/** The best of several paints of one name: the kind the guide spoke of, else the ordinary pot. */
+function pick(paints: Array<Paint>, said: string): Paint | undefined {
+  const kinds = new Set(SAID.flatMap(([words, type]) => (words.test(said) ? [type] : [])));
+  return [...paints].sort((a, b) => Number(kinds.has(b.type)) - Number(kinds.has(a.type)) || rank(a) - rank(b))[0];
+}
+
+/** The ranges a maker's name stands for. A line named with it ("Vallejo Game Color") narrows it down. */
+const MAKERS: Array<[RegExp, Array<PaintRangeId>]> = [
+  [/citadel|games workshop|\bgw\b/, ['citadel', 'tone-pro']],
+  [/vallejo.*\bgame\b|\bgame colou?r|\bvgc\b|xpress/, ['vallejo-game']],
+  [/vallejo.*\bair\b|\bmodel air|\bgame air|\bmecha\b/, ['vallejo-air']],
+  [/vallejo.*\bmodel\b|\bmodel colou?r|\bvmc\b/, ['vallejo-model']],
+  [/vallejo/, ['vallejo-model', 'vallejo-game', 'vallejo-air']],
+  [/\bak\b|ak interactive|3rd gen|third gen/, ['ak']],
+  [/army painter|warpaints|speedpaint|\btap\b/, ['army-painter']],
+  [/pro ?acryl|monument/, ['pro-acryl']],
+  [/scale ?75|scalecolou?r|scale colou?r/, ['scalecolor', 'fantasy-games', 'metal-alchemy', 'instant-colours']],
+  [/green stuff|\bgsw\b/, ['green-stuff-world']],
+  [/two thin coats|trans atlantis|\bttc\b/, ['two-thin-coats']],
+  [/\bp3\b|privateer|steamforged/, ['p3']],
+  [/\bionic\b|ammo|\bmig\b|big child/, ['ionic']],
+  [/tt ?combat/, ['ttcombat']],
+];
+
+const lower = (text: string | undefined) => (text ?? '').trim().toLowerCase();
+
+/**
+ * The paints a stated maker could mean, or null when no maker was stated. Empty for a
+ * maker the catalogue does not hold: its paints are left as the guide has them.
+ */
+function poolFor(maker: string): Array<Paint> | null {
+  if (maker === '' || maker === 'other' || maker === 'unknown') {return null;}
+  const ranges = new Set(MAKERS.find(([words]) => words.test(maker))?.[1]);
+  // Inks, oils and pigments are listed together under their own makers' names.
+  return PAINTS.filter((paint) => ranges.has(paint.range) || (paint.range === 'inks-oils' && maker.includes(paint.brand.toLowerCase())));
+}
+
+const BY_KEY = new Map<string, Array<Paint>>();
+for (const paint of PAINTS) {
+  const key = paintKey(paint.name);
+  BY_KEY.set(key, [...(BY_KEY.get(key) ?? []), paint]);
+}
+const CITADEL = PAINTS.filter((paint) => paint.range === 'citadel');
 
 /** How many paints the catalogue holds. */
-export const KNOWN_PAINT_COUNT = KNOWN.size;
+export const KNOWN_PAINT_COUNT = PAINTS.length;
+
+const found = new Map<string, Paint | null>();
 
 /**
- * The catalogue's entry for a paint, if it has one. A paint Gemini gave to another
- * maker is left alone: other ranges reuse some of these names.
+ * The catalogue's paint for a name as a guide gives it, with the maker and line it gave
+ * if any. A paint of a maker the catalogue does not hold is left alone, since ranges
+ * reuse each other's names. With no maker stated: the Citadel paint of that name, or the
+ * one maker's that has it; a name several makers use ("Black") is anyone's, so no one's.
  */
-export function findKnownPaint(name: string, brand?: string): KnownPaint | undefined {
-  const maker = (brand ?? '').trim().toLowerCase();
-  const unstated = maker === '' || maker === 'other' || maker === 'unknown';
-  if (!unstated && !/citadel|games workshop|\bgw\b/.test(maker)) {return undefined;}
-  return KNOWN.get(paintKey(name)) ?? nearestKnownPaint(name);
+export function catalogPaint(name: string, brand?: string, line?: string): Paint | undefined {
+  const memo = `${name}|${brand ?? ''}|${line ?? ''}`;
+  const before = found.get(memo);
+  if (before !== undefined) {return before ?? undefined;}
+  const said = `${lower(line)} ${lower(name)}`;
+  const pool = poolFor(`${lower(brand)} ${lower(line)}`.trim());
+  // Washes are often named without the word ("Devlan Mud" for Devlan Mud Wash), and a
+  // spray or airbrush paint with it ("Macragge Blue spray").
+  const sameName =
+    BY_KEY.get(paintKey(name)) ??
+    BY_KEY.get(paintKey(`${name} wash`)) ??
+    BY_KEY.get(paintKey(name.replaceAll(/\b(spray|primer|air|airbrush)\b/gi, ' '))) ??
+    [];
+  let paint: Paint | undefined;
+  if (pool) {
+    paint = pick(sameName.filter((candidate) => pool.includes(candidate)), said) ?? nearestPaint(name, pool);
+  } else {
+    const citadel = sameName.filter((candidate) => candidate.range === 'citadel');
+    const makers = new Set(sameName.map((candidate) => candidate.brand));
+    paint = pick(citadel, said) ?? (makers.size === 1 ? pick(sameName, said) : undefined) ?? (sameName.length === 0 ? nearestPaint(name, CITADEL) : undefined);
+  }
+  found.set(memo, paint ?? null);
+  return paint;
+}
+
+/** As catalogPaint, in the words a guide files a paint under. */
+export function findKnownPaint(name: string, brand?: string, line?: string): KnownPaint | undefined {
+  const paint = catalogPaint(name, brand, line);
+  return paint && asKnown(paint);
 }
 
 /**
- * The catalogue paint a misheard or misspelt name most likely means: the same letters
+ * The paint a misheard or misspelt name most likely means, among `pool`: the same letters
  * with different spacing, or two letters out (one in a short name, three in a long one). Only when
- * exactly one paint is that close; a name near two paints is left as it is.
+ * exactly one name is that close; a name near two paints is left as it is.
  */
-function nearestKnownPaint(name: string): KnownPaint | undefined {
+function nearestPaint(name: string, pool: Array<Paint>): Paint | undefined {
+  if (pool.length === 0) {return undefined;}
+  const byCompact = new Map<string, Array<Paint>>();
+  for (const paint of pool) {
+    const key = compactKey(paint.name);
+    byCompact.set(key, [...(byCompact.get(key) ?? []), paint]);
+  }
   // Range words are part of some names ("Agrax Earthshade") and a label on others
   // ("Macragge Blue Base"), so both readings are tried.
   for (const key of new Set([compactKey(name), paintKey(name).replaceAll(' ', '')])) {
     if (key.length < 6) {continue;}
-    const exact = KNOWN_COMPACT.get(key);
-    if (exact) {return exact;}
+    const exact = byCompact.get(key);
+    if (exact) {return pick(exact, name.toLowerCase());}
     const limit = key.length <= 6 ? 1 : key.length <= 14 ? 2 : 3;
-    let best: KnownPaint | undefined;
+    let best: string | undefined;
     let bestDistance = limit + 1;
     let tied = false;
-    for (const [candidate, paint] of KNOWN_COMPACT) {
+    for (const candidate of byCompact.keys()) {
       const distance = editDistance(key, candidate, limit);
       if (distance < bestDistance) {
-        best = paint;
+        best = candidate;
         bestDistance = distance;
         tied = false;
-      } else if (distance === bestDistance && distance <= limit && paint !== best) {
+      } else if (distance === bestDistance && distance <= limit) {
         tied = true;
       }
     }
-    if (best && !tied) {return best;}
+    if (best !== undefined && !tied) {return pick(byCompact.get(best) ?? [], name.toLowerCase());}
   }
   return undefined;
 }
 
 /** True when `name` is how the catalogue spells one of its paints, give or take case, brand and range words. */
 export function isKnownSpelling(name: string): boolean {
-  return KNOWN.has(paintKey(name));
+  return BY_KEY.has(paintKey(name));
 }
 
-/** Every paint name in the catalogue, for telling a model how they are spelled. */
-export const KNOWN_PAINT_NAMES: ReadonlyArray<string> = Array.from(KNOWN.values(), (paint) => paint.name);
+/**
+ * The names of Citadel's pots, for telling a model how they are spelled: the ones most
+ * tutorials use. Not every range: three thousand names would crowd out the video.
+ */
+export const KNOWN_PAINT_NAMES: ReadonlyArray<string> = Array.from(
+  new Set(CITADEL.flatMap((paint) => (!paint.retired && paint.type !== 'Air' && paint.type !== 'Spray' ? [paint.name] : [])))
+);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { GuideStep, PaintingGuide } from '../types/paintingGuide';
 import { buildLibraryContext, reconcilePaints } from './guideConsistency';
-import { editDistance, findKnownPaint, KNOWN_PAINT_COUNT, paintKey } from './paintCatalog';
+import { catalogPaint, editDistance, findKnownPaint, KNOWN_PAINT_COUNT, KNOWN_PAINT_NAMES, paintKey } from './paintCatalog';
 
 const paint = (name: string, brand = 'Citadel', extra: object = {}) => ({
   name,
@@ -31,7 +31,7 @@ test('paint names are compared without spelling, case or brand noise', () => {
 test('the catalogue knows common Citadel paints and files them correctly', () => {
   assert.ok(KNOWN_PAINT_COUNT > 180, `only ${KNOWN_PAINT_COUNT} paints`);
   assert.deepEqual(findKnownPaint('nuln oil'), {
-    name: 'Nuln Oil', brand: 'Citadel', range: 'Shade', finish: 'Wash / Shade', hexColor: '#14100E',
+    name: 'Nuln Oil', brand: 'Citadel', range: 'Shade', finish: 'Wash / Shade', hexColor: '#625956',
   });
   assert.equal(findKnownPaint('Retributor Armor')?.finish, 'Metallic');
   assert.equal(findKnownPaint('Blood Angels Red')?.finish, 'Contrast / Speedpaint');
@@ -42,24 +42,61 @@ test('the catalogue knows common Citadel paints and files them correctly', () =>
   assert.equal(findKnownPaint('Made Up Mauve'), undefined);
 });
 
+const filed = (name: string, brand?: string, line?: string) => {
+  const paint = findKnownPaint(name, brand, line);
+  return paint && `${paint.brand} | ${paint.range} | ${paint.finish}`;
+};
+
+test('the catalogue holds other makers\' ranges, and files a paint by the maker the guide gives', () => {
+  assert.ok(KNOWN_PAINT_COUNT > 3000, `only ${KNOWN_PAINT_COUNT} paints`);
+  assert.equal(filed('Bone White', 'Vallejo'), 'Vallejo | Vallejo Game Color | Matte');
+  assert.equal(filed('bold titanium white', 'Pro Acryl'), 'Monument Hobbies | Pro Acryl | Matte');
+  assert.equal(filed('Grim Black', 'The Army Painter', 'Speedpaint'), 'The Army Painter | Warpaints Fanatic | Contrast / Speedpaint');
+  assert.equal(filed('Strong Tone', 'Army Painter'), 'The Army Painter | Warpaints Fanatic | Wash / Shade');
+  // The line a guide names narrows a maker with several.
+  assert.equal(catalogPaint('Black', 'Vallejo', 'Model Color')?.range, 'vallejo-model');
+  assert.equal(catalogPaint('Black', 'Vallejo', 'Game Color')?.range, 'vallejo-game');
+  // A misheard name is put right within the maker's own paints, never across to another's.
+  assert.equal(findKnownPaint('Bold Titanum Wite', 'Monument Hobbies')?.name, 'Bold Titanium White');
+  assert.equal(findKnownPaint('Bold Titanum Wite', 'Citadel'), undefined);
+  // A maker the catalogue does not hold: its paints are left as the guide has them.
+  assert.equal(findKnownPaint('Macragge Blue', 'Kimera'), undefined);
+
+  // With no maker given: Citadel's paint of that name, or the only maker's that has it.
+  assert.equal(filed('Bold Titanium White'), 'Monument Hobbies | Pro Acryl | Matte');
+  assert.equal(findKnownPaint('Black'), undefined, 'a name several makers use is no one\'s');
+  // Paints sold before 2012, under the names older guides use.
+  assert.equal(filed('Boltgun Metal'), 'Citadel | Classic | Metallic');
+  assert.equal(filed('Devlan Mud'), 'Citadel | Shade | Wash / Shade');
+  // A name that is a pot, an airbrush paint and a spray: the pot, unless the guide says otherwise.
+  assert.equal(filed('Macragge Blue', 'Citadel'), 'Citadel | Base | Matte');
+  assert.equal(filed('Macragge Blue', 'Citadel', 'Air'), 'Citadel | Air | Matte');
+  assert.equal(filed('Macragge Blue spray', 'Citadel'), 'Citadel | Spray | Primer');
+  assert.equal(filed('Chaos Black'), 'Citadel | Spray | Primer');
+
+  // What a model is told of spellings stays Citadel's pots: every range would crowd out the video.
+  assert.ok(KNOWN_PAINT_NAMES.length > 250 && KNOWN_PAINT_NAMES.length < 450, `${KNOWN_PAINT_NAMES.length} names`);
+  assert.ok(KNOWN_PAINT_NAMES.includes('Balor Brown') && !KNOWN_PAINT_NAMES.includes('Bone White'));
+});
+
 test('known paints are corrected, duplicates merged, and unknown ones kept as given', () => {
   const { paints } = reconcilePaints(
     [
       paint('macragge blue', 'Citadel', { finish: 'Gloss', range: 'Layer' }),
       paint('Retributor Armor', 'citadel', { areaApplied: 'Trim' }),
       paint('Macragge Blue', 'Citadel', { areaApplied: 'Shoulder pads', alternatives: ['Kantor Blue'] }),
-      paint('Bold Titanium White', 'Pro Acryl', { hexColor: '#FFFFFF' }),
+      paint('Kimera Titanium White', 'Kimera Kolors', { hexColor: '#FFFFFF' }),
     ],
     []
   );
-  assert.deepEqual(paints.map((p) => p.name), ['Macragge Blue', 'Retributor Armour', 'Bold Titanium White']);
+  assert.deepEqual(paints.map((p) => p.name), ['Macragge Blue', 'Retributor Armour', 'Kimera Titanium White']);
   const blue = paints[0];
   assert.deepEqual(
     [blue.range, blue.finish, blue.hexColor, blue.areaApplied, blue.alternatives],
-    ['Base', 'Matte', '#0D407F', 'Armour, Shoulder pads', ['Kantor Blue']]
+    ['Base', 'Matte', '#31437B', 'Armour, Shoulder pads', ['Kantor Blue']]
   );
   assert.equal(paints[1].finish, 'Metallic');
-  assert.deepEqual([paints[2].brand, paints[2].hexColor], ['Pro Acryl', '#FFFFFF'], 'untouched');
+  assert.deepEqual([paints[2].brand, paints[2].hexColor], ['Kimera Kolors', '#FFFFFF'], 'untouched');
 });
 
 test('steps use the paint list’s spelling, and a known paint only a step names joins the list', () => {

@@ -31,7 +31,7 @@ export function reconcilePaints(paints: Array<DraftPaint>, steps: Array<GuideSte
   const respelled = new Set<string>();
 
   for (const paint of paints) {
-    const known = findKnownPaint(paint.name, paint.brand);
+    const known = findKnownPaint(paint.name, paint.brand, paint.range);
     if (known && !isKnownSpelling(paint.name)) {respelled.add(known.name);}
     const tidy: DraftPaint = known
       ? { ...paint, name: known.name, brand: known.brand, range: known.range, finish: known.finish, hexColor: known.hexColor }

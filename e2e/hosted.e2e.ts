@@ -48,7 +48,7 @@ test('a video becomes a guide, with its paints put right and its best frames kep
   await expect(paints).toHaveCount(3);
   // Name, range, finish and swatch all come from the catalogue, not from the mistakes in the answer.
   await expect(paints.filter({ hasText: 'Macragge Blue' })).toContainText('Base');
-  await expect(paints.filter({ hasText: 'Macragge Blue' })).toContainText('#0D407F');
+  await expect(paints.filter({ hasText: 'Macragge Blue' })).toContainText('#31437B');
   await expect(paints.filter({ hasText: 'Retributor Armour' })).toContainText('Citadel');
   await expect(paints.filter({ hasText: 'Nuln Oil' })).toContainText('Shade');
 });
