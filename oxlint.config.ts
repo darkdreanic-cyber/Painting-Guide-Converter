@@ -32,7 +32,6 @@ export default defineConfig({
     'unicorn/prefer-native-coercion-functions': 'off',
     'unicorn/prefer-number-properties': 'off',
     'unicorn/prefer-single-call': 'off',
-    'unicorn/prefer-string-raw': 'off',
   },
   overrides: [
     {
