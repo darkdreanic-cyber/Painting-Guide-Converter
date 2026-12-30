@@ -42,6 +42,8 @@ import { compressVideoForUpload } from './server/videoCompression.ts';
 import { captureStepFrames, extractFinishedModelFrames } from './server/videoFrames.ts';
 import { extractGuideFromFramesWithGemini, NoTranscriptError } from './server/geminiFrames.ts';
 import { extractGuideWithLocalModel, locateModelsLocally } from './server/localExtraction.ts';
+import { scanPdfPagesLocally } from './server/localPdf.ts';
+import type { PdfPage } from './server/localPdf.ts';
 import { findLocalModel } from './server/localModel.ts';
 import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
 import { findTranscriber } from './server/transcript.ts';
@@ -149,6 +151,19 @@ function inLocalTurn<T>(work: () => Promise<T>): Promise<T> {
 
 let localJobs = 0;
 const localTurnBusy = () => localJobs > 0;
+
+/** What the browser sends to have a PDF's pages read by the local model. Unchecked. */
+interface PdfPagesBody {
+  pages?: unknown;
+  pageCount?: unknown;
+  fileName?: unknown;
+  folderPath?: unknown;
+  instructorHint?: unknown;
+  libraryContext?: unknown;
+  fileSize?: unknown;
+}
+
+const shortText = (value: unknown, max: number) => (typeof value === 'string' && value ? value.slice(0, max) : undefined);
 
 /** The local model that looks at photos: a second one that can point at things, where there is one. */
 const photoJudge = (status: LocalModelStatus): LocalModel | null => status.photoModel ?? status.model;
@@ -722,6 +737,13 @@ async function startServer() {
           report.fail(400, { error: 'No PDF data received.' });
           return;
         }
+        // Known in advance that Gemini cannot read it: the model on this computer reads
+        // the pages instead, and the browser, which can draw them, is asked for them.
+        const geminiOut = !process.env.GEMINI_API_KEY || allSpent(extractionModels(activeModel));
+        if ((LOCAL_MODEL_MODE === 'always' || geminiOut) && LOCAL_MODEL_MODE !== 'off' && (await getLocalModelStatus()).model) {
+          report.send({ pdfNeedsPages: true });
+          return;
+        }
         const pdfGuides = await scanPdfForGuides({
           ai: createGeminiClient(),
           model: activeModel,
@@ -753,15 +775,65 @@ async function startServer() {
         if (report.signal.aborted || isAbortError(error)) {return;}
         console.error('PDF scan failed:', error);
         // With a local model standing in for videos, a PDF must not hold the whole queue.
-        if (isDailyLimit(error) && (await getLocalModelStatus()).model) {
-          report.fail(500, {
-            error: 'Gemini’s daily allowance is used up, and only Gemini can read PDFs. Scan this PDF again tomorrow.',
-          });
+        if (isDailyLimit(error) && LOCAL_MODEL_MODE !== 'off' && (await getLocalModelStatus()).model) {
+          report.send({ pdfNeedsPages: true });
           return;
         }
         report.fail(500, failureBody(error, 'Could not scan this PDF.'));
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
+      }
+    })
+  );
+
+  // A PDF's pages, drawn by the browser, read by the model on this computer.
+  app.post(
+    '/api/analyze-pdf-pages',
+    express.json({ limit: '120mb' }),
+    asyncHandler(async (req, res) => {
+      const { pages, pageCount, fileName, folderPath, instructorHint, libraryContext, fileSize } = (req.body ?? {}) as PdfPagesBody;
+      const text = shortText;
+      const usable = (Array.isArray(pages) ? pages : []).flatMap((page: Partial<PdfPage> | null): Array<PdfPage> =>
+        page && Number.isInteger(page.page) && typeof page.jpeg === 'string' && page.jpeg.length > 0
+          ? [{ page: Number(page.page), jpeg: page.jpeg, text: typeof page.text === 'string' ? page.text : '' }]
+          : []
+      );
+      const report = createReporter(req, res);
+      try {
+        if (usable.length === 0) {
+          report.fail(400, { error: 'No pages were received.' });
+          return;
+        }
+        const { model, problem } = await getLocalModelStatus();
+        if (!model) {
+          report.fail(500, { error: `Gemini cannot be used today, and the local model is not ready: ${problem ?? 'none is installed.'}` });
+          return;
+        }
+        if (localTurnBusy()) {report.progress('Waiting for the local model to finish another job...', 'extract');}
+        const warnings: Array<string> = [];
+        const pdfGuides = await inLocalTurn(() =>
+          scanPdfPagesLocally({
+            model,
+            pages: usable,
+            pageCount: Number(pageCount) || undefined,
+            source: {
+              fileName: text(fileName, 200) ?? 'uploaded.pdf',
+              folderPath: text(folderPath, 300),
+              instructorHint: text(instructorHint, 120),
+              libraryContext: text(libraryContext, LIBRARY_CONTEXT_LIMIT),
+              mimeType: PDF_MIME_TYPE,
+              fileSize: Number(fileSize) || 0,
+            },
+            signal: report.signal,
+            onProgress: report.progress,
+            onWarning: (message) => warnings.push(message),
+          })
+        );
+        report.send(warnings.length > 0 ? { pdfGuides, warning: warnings.join(' ') } : { pdfGuides });
+      } catch (error) {
+        if (report.signal.aborted || isAbortError(error)) {return;}
+        console.error('Local PDF scan failed:', error);
+        report.fail(500, failureBody(error, 'The local model could not read this PDF.'));
       }
     })
   );

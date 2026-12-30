@@ -12,6 +12,7 @@ import {
   dailyLimit,
   fakeGeminiServer,
   fakeOllama,
+  tinyPdf,
   finishedRow,
   GUIDE,
   jobRows,
@@ -84,6 +85,34 @@ test('with Gemini spent for the day, the model on this computer makes the guide'
 
   await page.getByRole('button', { name: /Guide Library/ }).first().click();
   await expect(page.getByRole('button', { name: '1 by a backup model' })).toBeVisible();
+});
+
+test('with Gemini spent for the day, a PDF is read by the model on this computer from pages the browser draws', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  gemini.respond = () => dailyLimit();
+  const app = await startLocalApp(ports, { ollama: true });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+
+  const pdf = path.join(os.tmpdir(), `brushwork_e2e_${ports.app}_captain.pdf`);
+  fs.writeFileSync(pdf, tinyPdf(['Primaris Captain painting guide', 'Basecoat with Macragge Blue', 'Shade with Nuln Oil']));
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(pdf);
+  await page.getByRole('button', { name: /^Make/ }).click();
+
+  const row = await finishedRow(page);
+  expect(row).toContain('Read by the model on this computer (qwen3-vl:8b-instruct)');
+  // All three pages went to the local model as pictures, each with the text printed on it.
+  expect(ollama.asked[0]).toBe('pdf of 3 pages');
+  expect(ollama.pdfText[0]).toContain('Text printed on page 2:\nBasecoat with Macragge Blue');
+  expect(ollama.pdfText[0]).toContain('Source PDF filename: ');
+
+  // The guide is in the library, marked as a backup model's, with the page it picked as its photo.
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await expect(page.getByRole('button', { name: '1 by a backup model' })).toBeVisible();
+  await expect(page.getByText('Primaris Captain in blue and gold').first()).toBeVisible();
 });
 
 test('a local model that turns down every photo still leaves the guide the one it first picked', async ({ page }, testInfo) => {

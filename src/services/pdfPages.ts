@@ -11,6 +11,58 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 /** Pages are drawn larger than photos are stored, so cropping to the model keeps detail. */
 const MAX_PAGE_PIXELS = 1600;
 
+/** A page as the model on this computer is sent it. */
+export interface DrawnPage {
+  page: number;
+  text: string;
+  /** JPEG, base64, without a data: prefix. */
+  jpeg: string;
+}
+
+/** Pages are drawn this large for reading: enough for small print, light enough to send many. */
+const READING_PAGE_PIXELS = 1280;
+
+/**
+ * Every page of the PDF as a picture with the text printed on it, for a model that
+ * cannot open a PDF itself. At most `mostPages` are drawn; `pageCount` is how many there are.
+ */
+export async function drawPdfPages(
+  pdf: Blob,
+  options: { mostPages: number; signal?: AbortSignal; onPage?: (done: number, of: number) => void }
+): Promise<{ pages: Array<DrawnPage>; pageCount: number }> {
+  const task = getDocument({ data: await pdf.arrayBuffer() });
+  try {
+    const doc = await task.promise;
+    const count = Math.min(doc.numPages, options.mostPages);
+    const pages: Array<DrawnPage> = [];
+    for (let number = 1; number <= count; number += 1) {
+      if (options.signal?.aborted) {
+        const error = new Error('Cancelled.');
+        error.name = 'AbortError';
+        throw error;
+      }
+      const page = await doc.getPage(number);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(3, READING_PAGE_PIXELS / Math.max(base.width, base.height)) });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await page.render({ canvas, viewport }).promise;
+      const content = await page.getTextContent().catch(() => null);
+      const text = (content?.items ?? [])
+        .map((item) => ('str' in item ? `${item.str}${item.hasEOL ? '\n' : ' '}` : ''))
+        .join('')
+        .replaceAll(/[ \t]+/g, ' ')
+        .trim();
+      pages.push({ page: number, text, jpeg: canvas.toDataURL('image/jpeg', 0.8).split(',')[1] ?? '' });
+      options.onPage?.(number, count);
+    }
+    return { pages, pageCount: doc.numPages };
+  } finally {
+    void task.destroy();
+  }
+}
+
 export interface PagePhotoResult {
   guides: Array<PaintingGuide>;
   /** Why some guides have fewer photos than expected, in words for the user. */
