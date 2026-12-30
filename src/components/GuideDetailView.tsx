@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { lookOf } from '../paints/look';
 import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
 import { isAppTag, reviewPoints, unseenPaints } from '../utils/reviewNotes';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { StepPhoto } from './StepPhoto';
+import { optionGroups, sectionLabel } from '../utils/variations';
+import { useChoices } from '../hooks/useChoices';
 import { FramePickerDialog } from './FramePickerDialog';
 import { WorkbenchView } from './WorkbenchView';
 import { flushSync } from 'react-dom';
@@ -135,6 +137,9 @@ export function GuideDetailView({
   reviewLeft,
 }: GuideDetailViewProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  // Where the guide shows a part painted more than one way (light skin, dark skin), and which way is on show.
+  const forks = useMemo(() => optionGroups(guide.steps), [guide.steps]);
+  const [choices, choose] = useChoices(guide.id);
   /** The frame picker: open for one step, or (step null) for a photo of the finished model. */
   const [framePick, setFramePick] = useState<{ step: GuideStep | null } | null>(null);
   // A frame can only be picked for a guide that came from a video.
@@ -738,11 +743,38 @@ export function GuideDetailView({
               </div>
             </div>
 
-            {guide.steps.map((step) => (
+            {guide.steps.map((step, stepIndex) => {
+              const fork = forks.find((group) => group.steps.some((each) => each.index === stepIndex));
+              const taken = fork ? choices[fork.steps[0].index] : undefined;
+              const way = fork?.steps.find((each) => each.index === stepIndex)?.option;
+              // Once a way is chosen at a fork, the steps of the other ways are folded away.
+              const isHidden = fork !== undefined && taken !== undefined && taken !== way;
+              return (
+              <Fragment key={step.stepNumber}>
+              {fork && fork.steps[0].index === stepIndex && (
+                <div role="group" aria-label={`Ways to paint: ${fork.part}`} className="no-print flex flex-wrap items-center gap-2 px-6 py-3 bg-slate-50/70">
+                  <span className="text-sm text-slate-700">
+                    <span className="font-semibold text-slate-900">{fork.part}</span> is shown painted {fork.options.length} ways. Show:
+                  </span>
+                  {[...fork.options, undefined].map((option) => (
+                    <button
+                      key={option ?? 'all'}
+                      type="button"
+                      aria-pressed={taken === option}
+                      onClick={() => choose(fork.steps[0].index, option)}
+                      className={`press inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${
+                        taken === option ? 'border-accent bg-accent font-medium text-on-accent' : 'border-slate-300 text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      {option ?? 'All of them'}
+                    </button>
+                  ))}
+                </div>
+              )}
               <article
-                key={step.stepNumber}
                 id={`guide-step-${step.stepNumber}`}
-                className="p-6 scroll-mt-20 flex items-start gap-4"
+                hidden={isHidden}
+                className={`p-6 scroll-mt-20 items-start gap-4 ${isHidden ? '' : 'flex'}`}
               >
                 {guide.progress && (
                   <button
@@ -784,7 +816,7 @@ export function GuideDetailView({
                   </span>
                   <h3 className="text-base font-semibold text-slate-900">
                     {step.title}
-                    <span className="ml-2 text-[13px] font-normal text-slate-500">{step.section}</span>
+                    <span className="ml-2 text-[13px] font-normal text-slate-500">{sectionLabel(step.section)}</span>
                   </h3>
                   <span className="pl-3 text-[13px] text-slate-500 tabular-nums">{step.timestamp ?? ''}</span>
                 </div>
@@ -853,7 +885,9 @@ export function GuideDetailView({
                 </div>
                 </div>
               </article>
-            ))}
+              </Fragment>
+              );
+            })}
           </section>
 
           {(guide.metadata.basingNotes || guide.metadata.additionalNotes) && (

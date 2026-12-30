@@ -12,6 +12,7 @@ import {
   Plus,
   X,
   AlertCircle,
+  NotebookText,
   Search,
 } from 'lucide-react';
 import type {
@@ -84,6 +85,9 @@ const DriveVideosView = lazy(() =>
 );
 const PaintIndexView = lazy(() =>
   import('./components/PaintIndexView').then((m) => ({ default: m.PaintIndexView }))
+);
+const RecipeBookView = lazy(() =>
+  import('./components/RecipeBookView').then((m) => ({ default: m.RecipeBookView }))
 );
 const StepSearchView = lazy(() =>
   import('./components/StepSearchView').then((m) => ({ default: m.StepSearchView }))
@@ -916,6 +920,7 @@ export default function App() {
       icon: BookOpen,
       count: guides.length,
     },
+    { id: 'recipes', label: 'Recipe Book', icon: NotebookText },
     { id: 'steps', label: 'Find a Step', icon: Search },
     {
       id: 'drive',
@@ -1268,6 +1273,15 @@ export default function App() {
               onToggleKeepScreenAwake={setKeepScreenAwake}
               wakeLockActive={wakeLock.active}
               wakeLockBlocked={wakeLock.blocked}
+            />
+          ) : activeTab === 'recipes' ? (
+            <RecipeBookView
+              guides={guides}
+              onOpenStep={(guide, index) => {
+                setOpenStep({ guideId: guide.id, at: index });
+                setSelectedGuideId(guide.id);
+                setActiveTab('library');
+              }}
             />
           ) : activeTab === 'steps' ? (
             <StepSearchView

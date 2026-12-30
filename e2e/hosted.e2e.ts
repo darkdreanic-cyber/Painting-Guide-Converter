@@ -476,3 +476,66 @@ function storedSheetSizes(page: Page): Promise<Array<string>> {
     );
   });
 }
+
+test('a part shown painted two ways stays two ways, in the guide, at the workbench and in the recipe book', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  const steps = [
+    { section: 'Armour', title: 'Basecoat the armour', instruction: 'Two thin coats.', paintsUsed: ['Macragge Blue'], timestamp: '0:02' },
+    { section: 'Skin', variation: 'Light skin', title: 'Light basecoat', instruction: 'Cadian Fleshtone all over.', paintsUsed: ['Cadian Fleshtone'], timestamp: '0:06' },
+    { section: 'Skin', variation: 'Light skin', title: 'Light shade', instruction: 'Wash with Reikland Fleshshade.', paintsUsed: ['Reikland Fleshshade'], timestamp: '0:10' },
+    { section: 'Skin', variation: 'Dark skin', title: 'Dark basecoat', instruction: 'Catachan Fleshtone all over.', paintsUsed: ['Catachan Fleshtone'], timestamp: '0:14' },
+    { section: 'Trim', title: 'Gold trim', instruction: 'Pick out the trim.', paintsUsed: ['Retributor Armour'], timestamp: '0:20' },
+  ];
+  const paints = ['Macragge Blue', 'Cadian Fleshtone', 'Reikland Fleshshade', 'Catachan Fleshtone', 'Retributor Armour'].map((name) => ({
+    name, brand: 'Citadel', finish: 'Matte', hexColor: '#888888', areaApplied: 'General', evidence: 'label',
+  }));
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer({ ...GUIDE, paints, steps });
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+
+  // The guide: every way is there to read, until one is picked.
+  const fork = page.getByRole('group', { name: 'Ways to paint: Skin' });
+  await expect(fork).toContainText('Skin is shown painted 2 ways');
+  await expect(page.getByRole('heading', { name: 'Light basecoat' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();
+  await fork.getByRole('button', { name: 'Dark skin' }).click();
+  await expect(page.getByRole('heading', { name: 'Light basecoat' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Light shade' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();
+
+  // The workbench follows the way picked: three steps, not five.
+  await page.getByRole('button', { name: 'Start painting' }).click();
+  const bench = page.getByRole('dialog');
+  await expect(bench).toContainText('Step 1 of 3');
+  await page.keyboard.press('ArrowRight');
+  await expect(bench.getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();
+  await expect(bench).toContainText('Step 2 of 3');
+  // At the fork the other way is one tap away, and the path changes with it.
+  await bench.getByRole('group', { name: 'Ways to paint: Skin' }).getByRole('button', { name: 'Light skin' }).click();
+  await expect(bench.getByRole('heading', { name: 'Light basecoat' })).toBeVisible();
+  await expect(bench).toContainText('Step 2 of 4');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(bench.getByRole('heading', { name: 'Gold trim' })).toBeVisible();
+  await expect(bench.getByRole('button', { name: 'Finished' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // The recipe book: each way is a recipe of its own, under what is being painted.
+  await page.getByRole('button', { name: /Recipe Book/ }).first().click();
+  await expect(page.getByText('4 recipes from 1 guide')).toBeVisible();
+  const subjects = page.getByRole('group', { name: 'What is being painted' });
+  await expect(subjects.getByRole('button', { name: /Skin & flesh/ })).toContainText('2');
+  await subjects.getByRole('button', { name: /Skin & flesh/ }).click();
+  const recipes = page.getByRole('list', { name: 'Recipes' }).getByRole('listitem').filter({ has: page.getByRole('heading') });
+  await expect(recipes).toHaveCount(2);
+  await expect(recipes.first()).toContainText('Skin · Light skin');
+  await expect(recipes.first().getByRole('list', { name: 'Paints, in the order they are used' })).toContainText('Cadian Fleshtone');
+  await expect(recipes.first().getByRole('list', { name: 'Paints, in the order they are used' })).toContainText('Reikland Fleshshade');
+  // A recipe opens the guide at its first step.
+  await recipes.nth(1).getByRole('button', { name: 'Open at step 4' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();
+});

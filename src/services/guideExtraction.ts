@@ -6,6 +6,7 @@ import {
   parseTimestampToSeconds,
   sanitizeGuide,
 } from '../utils/guideDb.ts';
+import { joinSection } from '../utils/variations.ts';
 import type {
   FactionSpec,
   FinishedModelImage,
@@ -187,6 +188,11 @@ export const GUIDE_EXTRACTION_SCHEMA = {
             description:
               'Stage or area (e.g. Priming, Armor, Trim & Metallics, Skin, Lenses, Weathering, Basing).',
           },
+          variation: {
+            type: 'string',
+            description:
+              'Only when the source shows alternative ways to paint this same part (light skin and dark skin; a red scheme and a blue one): the name of the alternative this step belongs to, e.g. "Light skin". Empty for a step every painter does.',
+          },
           title: {
             type: 'string',
             description: 'Short clear title for this step.',
@@ -298,6 +304,7 @@ STEPS
 - thinningRatio, technique, brush or tool: fill in whenever stated or plainly shown.
 - instructorTip: advice, warnings and reasons the instructor gives, in their sense, not invented.
 - paintsUsed: paint names spelled exactly as in the paint list.
+- Alternatives: when the same part is shown painted more than one way (light skin, then dark skin; two colour schemes; a quick way and an advanced way), keep the ways apart. Give each its own steps under the same section, with the name of the way in variation, and never blend two ways into one sequence. Steps that every way shares have an empty variation. In the paint list, say in areaApplied which way a paint is for.
 - Leave out intros, sponsor reads, recaps and chat that carry no method.
 
 FINISHED MODEL PHOTOS
@@ -350,7 +357,7 @@ export interface GeneratedGuideJson {
   faction?: Partial<FactionSpec>;
   metadata?: Partial<GuideMetadata>;
   paints?: Array<Partial<PaintColor> & { evidence?: unknown }>;
-  steps?: Array<Partial<GuideStep> & { photoTimestamp?: unknown }>;
+  steps?: Array<Partial<GuideStep> & { photoTimestamp?: unknown; variation?: unknown }>;
   finishedModelShowcase?: Array<Partial<Omit<ShowcaseCandidate, 'seconds'>>>;
   tags?: Array<string>;
 }
@@ -521,7 +528,8 @@ export function buildGuideFromModelJson(
     Array.isArray(parsed.steps)
       ? parsed.steps.map((step, idx) => ({
           stepNumber: idx + 1,
-          section: String(step.section || 'Painting'),
+          // An alternative way of painting the part is kept in the section: see utils/variations.
+          section: joinSection(String(step.section || 'Painting'), typeof step.variation === 'string' ? step.variation : undefined),
           title: String(step.title || `Step ${idx + 1}`),
           timestamp: step.timestamp ? String(step.timestamp) : undefined,
           instruction: String(step.instruction || ''),

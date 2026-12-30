@@ -183,6 +183,8 @@ const told = (step: DraftStep) => (step.instruction ?? '').toLowerCase().replace
 
 /** True when two steps are one action written down twice. */
 function isRepeat(earlier: DraftStep, later: DraftStep, adjacent: boolean): boolean {
+  // Two ways of painting the same part (light skin, dark skin) are not one step told twice.
+  if (!sameWords(earlier.variation as string | undefined, later.variation as string | undefined)) {return false;}
   const sameTitle = sameWords(earlier.title, later.title);
   const sameArea = sameWords(earlier.section, later.section);
   const paints = samePaints(earlier.paintsUsed, later.paintsUsed);
