@@ -8,7 +8,9 @@ import {
   ALTERNATE_OFFSETS,
   alternateImage,
   buildShowcaseCandidates,
+  buildSpareCandidates,
   candidateToImage,
+  spareImage,
 } from './guideExtraction';
 import { extractGuideWithGemini, videoMimeType } from './geminiExtraction';
 import type { AnalysisCallbacks } from './geminiExtraction';
@@ -85,6 +87,12 @@ async function captureShowcaseFrames(
         const at = candidate.seconds + offset;
         if (at < 0 || (duration !== null && at > duration - 0.3)) {continue;}
         if (await seekTo(at)) {images.push(alternateImage(candidate, grab()));}
+      }
+    }
+    // A safety net, for when none of the chosen moments shows the finished model.
+    if (images.length > 0) {
+      for (const spare of buildSpareCandidates(duration, candidates)) {
+        if (await seekTo(spare.seconds)) {images.push(spareImage(spare, grab()));}
       }
     }
     return images;

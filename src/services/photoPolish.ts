@@ -18,7 +18,7 @@ import {
   hasAnalysisServer,
 } from './analysisMode';
 import type { AnalysisCallbacks } from './geminiExtraction';
-import { isAlternateImage } from './guideExtraction';
+import { isAlternateImage, isSpareImage, promotedSpareId } from './guideExtraction';
 import type { LocatedModel, PhotoGeminiClient, PhotoInput } from './photoGemini';
 
 /** Longest side of a stored photo. */
@@ -170,7 +170,14 @@ interface PhotoGroup {
   photo: FinishedModelImage;
   /** Indexes into the list of every picture, the photo itself first. */
   candidates: Array<number>;
+  /** A safety-net frame, used only when the video's own moments gave too few photos. */
+  spare: boolean;
 }
+
+/** Fewer good photos than this from the video's own moments, and the safety-net frames are considered. */
+const ENOUGH_PHOTOS = 2;
+/** How many photos of a model still being painted are kept when there is nothing better. */
+const IN_PROGRESS_PHOTOS = 2;
 
 export async function polishGuidePhotos(
   guide: PaintingGuide,
@@ -183,8 +190,10 @@ export async function polishGuidePhotos(
   const groups: Array<PhotoGroup> = [];
   pictures.forEach((picture, index) => {
     const last = groups.at(-1);
-    if (isAlternateImage(picture) && last) {last.candidates.push(index);}
-    else if (!isAlternateImage(picture)) {groups.push({ photo: picture, candidates: [index] });}
+    if (isSpareImage(picture)) {
+      groups.push({ photo: { ...picture, id: promotedSpareId(picture) }, candidates: [index], spare: true });
+    } else if (isAlternateImage(picture) && last && !last.spare) {last.candidates.push(index);}
+    else if (!isAlternateImage(picture)) {groups.push({ photo: picture, candidates: [index], spare: false });}
   });
   if (groups.length === 0) {return { guide: { ...guide, finishedImages: kept } };}
   const problems: Array<string> = [];
@@ -208,7 +217,8 @@ export async function polishGuidePhotos(
       signal
     );
     asked.forEach((entry, i) => {
-      located[entry.index] = found[i] ?? null;
+      // No answer for a photo is the same as not having asked: nothing is known about it.
+      located[entry.index] = found[i] && !found[i].unanswered ? found[i] : null;
     });
   } catch (error) {
     if (signal?.aborted) {throw error;}
@@ -219,25 +229,50 @@ export async function polishGuidePhotos(
 
   // For each moment, the best clear frame: the named one, or a stand-in that scored higher.
   const leftOut = new Set<string>();
-  const choices: Array<ScoredPhoto<{ group: PhotoGroup; index: number }>> = [];
+  type Choice = ScoredPhoto<{ group: PhotoGroup; index: number }>;
+  const choices: Array<Choice> = [];
+  const spareChoices: Array<Choice> = [];
+  /** Clear views of a model that is not finished yet: better than no photo at all. */
+  const inProgress: Array<Choice> = [];
   for (const group of groups) {
-    const judged = group.candidates.some((index) => located[index] !== null);
-    const clear = group.candidates
-      .filter((index) => loaded[index] && located[index]?.usable)
+    const usable = group.candidates.filter((index) => loaded[index]);
+    const clear = usable
+      .filter((index) => located[index]?.usable)
       .sort((a, b) => (located[b]?.score ?? 0) - (located[a]?.score ?? 0));
-    if (clear.length === 0 && judged && group.photo.source === 'video-frame') {
+    // Frames Gemini said nothing about: unknown, so kept as captured rather than thrown away.
+    const unknown = usable.filter((index) => located[index] === null);
+    // Only video frames are ever dropped: a PDF's page photo was put there by its author.
+    const asCaptured = group.photo.source === 'video-frame' ? undefined : usable[0];
+    const index = clear[0] ?? unknown[0] ?? asCaptured;
+    if (index === undefined) {
+      const nearly = usable
+        .filter((i) => located[i]?.inProgressScore !== undefined)
+        .sort((a, b) => (located[b]?.inProgressScore ?? 0) - (located[a]?.inProgressScore ?? 0));
+      if (nearly.length > 0) {
+        inProgress.push({ item: { group, index: nearly[0] }, score: located[nearly[0]]?.inProgressScore ?? 0, angle: located[nearly[0]]?.angle });
+      }
       // Gemini looked, and every frame around this moment is covered, blurred, unfinished
       // or empty. No photo is better than a title card presented as the finished model.
-      leftOut.add(group.photo.id);
+      if (!group.spare && group.photo.source === 'video-frame') {leftOut.add(group.photo.id);}
       continue;
     }
-    const index = clear[0] ?? group.candidates[0];
-    choices.push({
+    // A spare frame nobody judged could be anything, an intro card included: not used.
+    if (group.spare && located[index] === null) {continue;}
+    (group.spare ? spareChoices : choices).push({
       item: { group, index },
-      // Unjudged photos (the request failed, or a PDF page) keep their place in the middle.
-      score: located[index]?.score ?? 5,
+      // Unjudged photos (the request failed, or a PDF page) sit below the ones judged good.
+      score: located[index]?.score ?? 4,
       angle: located[index]?.angle,
     });
+  }
+  // The video's own moments gave too few photos: the safety-net frames may fill in.
+  if (choices.length < ENOUGH_PHOTOS) {choices.push(...spareChoices);}
+  // Still nothing: a clear view of the model before it was finished is better than no photo.
+  let keptInProgress = false;
+  if (choices.length === 0 && inProgress.length > 0) {
+    choices.push(...pickGuidePhotos(inProgress, IN_PROGRESS_PHOTOS).map((item) => ({ item, score: 1 })));
+    for (const choice of choices) {leftOut.delete(choice.item.group.photo.id);}
+    keptInProgress = true;
   }
   // Best first, so the strongest photo is the guide's cover, and one of each view before repeats.
   const chosen = pickGuidePhotos(choices);
@@ -284,7 +319,12 @@ export async function polishGuidePhotos(
     finished.push({ ...group.photo, dataUrl, caption, angle });
   }
 
-  if (leftOut.size > 0) {
+  if (keptInProgress) {
+    problems.push(
+      'No clear photo of the finished model was found, so the closest views of it being painted were kept. You can replace them in the guide.'
+    );
+  }
+  if (leftOut.size > 0 && finished.length < ENOUGH_PHOTOS) {
     problems.push(
       `${leftOut.size} ${leftOut.size === 1 ? 'photo was' : 'photos were'} left out: the model was covered by a title or logo, or not in clear view, at ${leftOut.size === 1 ? 'that moment' : 'those moments'}. You can add photos to the guide yourself.`
     );

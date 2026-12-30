@@ -125,6 +125,16 @@ export interface LocatedModel {
   /** The view shown and a few words on it, when Gemini gave them. */
   angle?: string;
   caption?: string;
+  /**
+   * Gemini's answer had no entry for this photo, even when asked again. Nothing is
+   * known about it, which is not the same as it being judged unusable.
+   */
+  unanswered?: true;
+  /**
+   * The score this photo would have had, when the only thing against it is that the
+   * model looks unfinished. Used when a guide would otherwise have no photo at all.
+   */
+  inProgressScore?: number;
 }
 
 /** A short piece of text from Gemini's answer, or undefined if it gave none. */
@@ -145,18 +155,23 @@ export interface PhotoVerdict {
 
 /** Turns one photo's entry into something safe to use; a missing or malformed entry means "nothing found". */
 export function readPhotoVerdict(entry: PhotoVerdict | null | undefined): LocatedModel {
+  const answered = typeof entry === 'object' && entry !== null;
   const box = entry?.box_2d;
   const found = entry?.found === true;
+  const clear = found && entry.usable !== false;
   // An answer that leaves `usable` or `finished` out is taken as a clear view of the finished model.
-  const usable = found && entry.usable !== false && entry.finished !== false;
-  const score = Number(entry?.score);
+  const usable = clear && entry.finished !== false;
+  const given = Number(entry?.score);
+  // With no score given, a clear picture counts as a middling one.
+  const score = Number.isFinite(given) ? Math.min(10, Math.max(0, given)) : 5;
   return {
     box: found && Array.isArray(box) && box.length === 4 ? box.map(Number) : null,
     usable,
-    // With no score given, a usable picture counts as a middling one.
-    score: usable ? (Number.isFinite(score) ? Math.min(10, Math.max(0, score)) : 5) : 0,
+    score: usable ? score : 0,
     angle: words(entry?.angle, 40),
     caption: words(entry?.caption, 120),
+    ...(answered ? null : { unanswered: true as const }),
+    ...(clear && !usable ? { inProgressScore: score } : null),
   };
 }
 
@@ -169,8 +184,33 @@ export async function locateModels(
     subject: string;
   }
 ): Promise<Array<LocatedModel>> {
-  const { ai, signal, photos, subject, whereToFixKey } = options;
-  if (photos.length === 0) {return [];}
+  const { ai, signal, subject, whereToFixKey } = options;
+  if (options.photos.length === 0) {return [];}
+  const first = await locateOnce(options, options.photos);
+  // A long list sometimes comes back short, lighter models especially. The photos left
+  // out are asked about once more by themselves; whatever is still missing stays unknown.
+  const missing = first.flatMap((verdict, index) => (verdict.unanswered ? [index] : []));
+  if (missing.length === 0 || missing.length === options.photos.length) {return first;}
+  try {
+    const second = await locateOnce(
+      { ai, signal, subject, whereToFixKey, model: options.model },
+      missing.map((index) => options.photos[index])
+    );
+    missing.forEach((index, i) => {
+      first[index] = second[i];
+    });
+  } catch (error) {
+    if (signal?.aborted) {throw error;}
+    // The first answer still stands for the photos it covered.
+  }
+  return first;
+}
+
+async function locateOnce(
+  options: PhotoGeminiOptions & { model: string; subject: string },
+  photos: Array<PhotoInput>
+): Promise<Array<LocatedModel>> {
+  const { ai, signal, subject, whereToFixKey } = options;
   const ask = (model: string) =>
     withRateLimitRetry(() => withTuning((tuned) => ai.interactions.create(
       {

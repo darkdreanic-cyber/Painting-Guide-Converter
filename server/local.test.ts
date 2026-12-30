@@ -507,7 +507,8 @@ test('photos are judged one at a time, and one bad answer does not spoil the res
       photos: [photo, photo, photo, photo, photo],
     });
     const good = { box: [160, 260, 840, 740], usable: true, score: 8, angle: 'Front', caption: 'Blue armour' };
-    const nothing = { box: null, usable: false, score: 0, angle: undefined, caption: undefined };
+    // An answer that could not be read is unknown, not a rejection: the photo is kept as captured.
+    const nothing = { box: null, usable: false, score: 0, angle: undefined, caption: undefined, unanswered: true };
     // The last one is called usable but scored 1: the score is believed.
     const poor = { ...good, usable: false, score: 0, caption: 'A title card' };
     assert.deepEqual(located, [good, nothing, nothing, good, poor]);

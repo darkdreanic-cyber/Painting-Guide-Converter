@@ -12,11 +12,17 @@ import {
   summarizeQueue,
 } from './extractionQueue';
 import {
+  alternateImage,
   buildGuideFromModelJson,
   buildShowcaseCandidates,
+  buildSpareCandidates,
   describeGeminiError,
+  isAlternateImage,
   isModelNotFoundError,
   isRetryableErrorMessage,
+  isSpareImage,
+  promotedSpareId,
+  spareImage,
 } from '../services/guideExtraction';
 import { buildShoppingList, formatShoppingList } from './paintShopping';
 import {
@@ -247,4 +253,22 @@ test('the time estimate shares the clock between jobs running side by side', () 
     summarizeQueue([done, running('2'), running('3'), queued('4'), queued('5')], now).etaMs,
     (60_000 + 60_000 + 240_000) / 2
   );
+});
+
+test('safety-net frames come from the opening and the close, away from moments already chosen', () => {
+  const spares = buildSpareCandidates(600, []);
+  assert.deepEqual(spares.map((c) => c.seconds), [24, 516, 552, 582]);
+  assert.deepEqual(spares.map((c) => c.timestamp), ['0:24', '8:36', '9:12', '9:42']);
+  // A moment the video already chose near 9:12 is not captured twice.
+  const chosen = [{ seconds: 550, timestamp: '9:10', angle: 'Front', caption: 'x' }];
+  assert.deepEqual(buildSpareCandidates(600, chosen).map((c) => c.seconds), [24, 516, 582]);
+  assert.deepEqual(buildSpareCandidates(12, []), [], 'a clip too short to have an opening and a close');
+  assert.deepEqual(buildSpareCandidates(null, []), []);
+
+  const image = spareImage(spares[0], 'data:image/jpeg;base64,AAAA');
+  assert.ok(isSpareImage(image));
+  assert.ok(isAlternateImage(image), 'working material: dropped wherever stand-ins are');
+  assert.ok(!isSpareImage(alternateImage(spares[0], 'data:image/jpeg;base64,AAAA')));
+  const promoted = { ...image, id: promotedSpareId(image) };
+  assert.ok(!isAlternateImage(promoted), 'once chosen it is an ordinary photo');
 });

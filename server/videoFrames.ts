@@ -7,7 +7,9 @@ import {
   ALTERNATE_OFFSETS,
   alternateImage,
   buildShowcaseCandidates,
+  buildSpareCandidates,
   candidateToImage,
+  spareImage,
 } from '../src/services/guideExtraction.ts';
 import type { CapturedStills } from '../src/services/geminiExtraction.ts';
 import type { ShowcaseCandidate } from '../src/services/guideExtraction.ts';
@@ -240,6 +242,18 @@ export async function extractFinishedModelFrames(
   if (images.length === 0 && duration !== null && duration >= 2) {
     // Gemini's timestamps were unusable; take the closing shot instead.
     await captureAll(buildShowcaseCandidates([], duration));
+  }
+
+  // A safety net, for when none of the chosen moments turns out to show the finished
+  // model: one frame each from the opening and the closing stretch.
+  const spares = await Promise.all(
+    buildSpareCandidates(duration, candidates).map(async (spare) => ({
+      spare,
+      shot: await frameNear(spare.seconds),
+    }))
+  );
+  for (const { spare, shot } of spares) {
+    if (shot.dataUrl) {images.push(spareImage(spare, shot.dataUrl));}
   }
 
   if (images.length > 0) {return { images };}
