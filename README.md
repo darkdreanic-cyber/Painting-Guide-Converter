@@ -22,6 +22,9 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **Pick a better frame yourself.** *Pick from Video* on a guide's photos, and
   *Change photo* on any step, open the video so you can scrub to the right
   moment and keep that frame. Videos are not kept, so you choose the file again.
+- **Start again.** *Delete All Guides* on the Backups page clears the whole
+  library after asking. A backup file is downloaded first, and *Restore from
+  File* brings the guides back.
 - **PDF guides.** Add painting guides saved as PDFs from the Add Videos page.
   Each PDF is scanned for every guide inside it (one PDF can hold several), and
   the pages that show the finished model become that guide's photos.

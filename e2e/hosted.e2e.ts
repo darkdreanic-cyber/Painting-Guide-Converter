@@ -329,3 +329,44 @@ test('a watched folder has guides made from new videos as they arrive, from whic
   await page.getByRole('button', { name: /Add Videos/ }).first().click();
   await expect(page.getByRole('checkbox', { name: 'Make guides from new files in Tutorials' })).toBeChecked();
 });
+
+test('every guide can be deleted at once, with a backup downloaded first that brings them back', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  await expect(page.getByText(/Your library holds 1 guide,/)).toBeVisible();
+  await page.getByRole('button', { name: 'Delete All Guides' }).click();
+  const confirm = page.getByRole('dialog');
+  await expect(confirm).toContainText('Delete your guide?');
+  await expect(confirm).toContainText('A backup file is downloaded first');
+
+  // Cancelling changes nothing.
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText(/Your library holds 1 guide,/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Delete All Guides' }).click();
+  const downloading = page.waitForEvent('download');
+  await confirm.getByRole('button', { name: 'Delete the Guide' }).click();
+  const backup = await (await downloading).path();
+  await expect(page.getByText('Deleted 1 guide. The backup is in your downloads.')).toBeVisible();
+  await expect(page.getByText(/Your library holds 0 guides,/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete All Guides' })).toBeDisabled();
+
+  // Gone for good, as far as the browser's storage goes.
+  await expect.poll(() => storedImageCount(page)).toBe(0);
+  await page.reload();
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  await expect(page.getByText(/Your library holds 0 guides,/)).toBeVisible();
+
+  // And the backup brings it back, photos and all.
+  await page.locator('input[aria-label="Restore a library backup file"]').setInputFiles(backup);
+  await expect(page.getByText(/Your library holds 1 guide,/)).toBeVisible();
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByText('4 reference photos')).toBeVisible();
+});

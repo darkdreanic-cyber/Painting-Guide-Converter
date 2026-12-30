@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   Upload,
+  Trash2,
 } from 'lucide-react';
 import type { PaintingGuide } from '../types/paintingGuide';
 import {
@@ -25,6 +26,8 @@ interface SchemaViewProps {
   onSaveToDrive: () => void;
   onDownloadBackup: () => void;
   onRestoreFromFile: (file: File) => void;
+  /** Asks, then deletes every guide. */
+  onDeleteAll: () => void;
 }
 
 export function SchemaView({
@@ -35,6 +38,7 @@ export function SchemaView({
   onSaveToDrive,
   onDownloadBackup,
   onRestoreFromFile,
+  onDeleteAll,
 }: SchemaViewProps) {
   const [schemaFormat, setSchemaFormat] = useState<'tables' | 'sql' | 'json'>(
     'tables'
@@ -156,6 +160,25 @@ export function SchemaView({
           Your library holds {guides.length} {guides.length === 1 ? 'guide' : 'guides'}, {totalSteps}{' '}
           steps, {totalPaints} paint entries and {totalImages} photos.
         </p>
+
+        <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Start again</h3>
+            <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-slate-600">
+              Deletes every guide, to make them afresh. A backup file is downloaded first, so they can be brought back with
+              Restore from File. Your videos and PDFs are not touched.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onDeleteAll}
+            disabled={guides.length === 0}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-md border border-red-300 bg-surface px-3.5 text-sm font-medium text-red-700 whitespace-nowrap hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+            Delete All Guides
+          </button>
+        </div>
       </section>
 
       {/* How the data is laid out: for the curious, not for painting. */}
