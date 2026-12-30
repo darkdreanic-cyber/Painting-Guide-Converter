@@ -16,6 +16,7 @@ import type { ShowcaseCandidate } from '../src/services/guideExtraction.ts';
 import type { FinishedModelImage } from '../src/types/paintingGuide.ts';
 import { bestFrameIndex, frameScore } from '../src/utils/photoQuality.ts';
 import { STEP_FRAME_WIDTH, stepFrameImage, stepPhotoMoments } from '../src/utils/stepPhotos.ts';
+import { awayFromCuts, cutsNear } from './videoShots.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -324,7 +325,13 @@ export async function captureStepFrames(
   options: { ffmpegPath?: string; signal?: AbortSignal } = {}
 ): Promise<Array<FinishedModelImage>> {
   const duration = await getVideoDurationSeconds(videoPath, options.ffmpegPath);
-  const moments = stepPhotoMoments(steps, duration);
+  // Clear of the cuts between shots, where the picture is half one thing and half another.
+  const moments = await Promise.all(
+    stepPhotoMoments(steps, duration).map(async (moment) => ({
+      ...moment,
+      seconds: awayFromCuts(moment.seconds, await cutsNear(videoPath, moment.seconds, options)),
+    }))
+  );
   if (moments.length === 0) {return [];}
   const frames = await sampleFrames(videoPath, moments.map((m) => m.seconds), { ...options, width: STEP_FRAME_WIDTH });
   return frames.flatMap((frame) => {

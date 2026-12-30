@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { GUIDE_EXTRACTION_SCHEMA } from '../src/services/guideExtraction.ts';
+import { stepFrameImage } from '../src/utils/stepPhotos.ts';
 import { LOCAL_MODEL_TAG } from '../src/utils/guideMaker.ts';
 import {
   extractGuideWithLocalModel,
@@ -15,6 +16,7 @@ import {
   frameTimes,
   localSystemInstruction,
   canPoint,
+  checkStepFrames,
   locateModelsLocally,
   videoVocabulary,
   planFrames,
@@ -22,8 +24,9 @@ import {
   sampleFrames,
 } from './localExtraction.ts';
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
-import { joinParts, linesWithin, partCount, partRanges, shortTip, showcaseTimes } from './localParts.ts';
-import { downloadFile, parseSrt, transcriptText, whisperPrompt } from './transcript.ts';
+import { isUnnamed, joinParts, linesWithin, partCount, partRanges, screenText, settleIdentity, shortTip, showcaseTimes, spelledAsOnScreen, withoutRepeats } from './localParts.ts';
+import { awayFromCuts, cutsNear, detectCuts, settledMoments, shotsWithin } from './videoShots.ts';
+import { downloadFile, parseSrt, readEmbeddedSubtitles, resetTranscriber, transcribeVideo, transcriptText, whisperPrompt } from './transcript.ts';
 
 const GB = 1024 ** 3;
 
@@ -179,6 +182,30 @@ test('the local model is the largest one that reads images and fits comfortably'
     assert.deepEqual((await findLocalModel({ baseUrl: onlyThinker.url, wanted: '' })).model, { name: 'thinker-vl:8b', thinks: true, sizeBytes: 6 * GB });
   } finally {
     await onlyThinker.close();
+  }
+
+  // A main model that cannot say where things are gets a second one for photos, if one is installed.
+  const pair = await fakeOllama({
+    models: [
+      { name: 'mistral-small3.2-agent:24b', size: 15 * GB, capabilities: ['completion', 'vision'] },
+      { name: 'qwen3-vl:8b', size: 6 * GB, capabilities: ['completion', 'vision', 'thinking'] },
+      { name: 'qwen3-vl:8b-instruct', size: 6.2 * GB, capabilities: ['completion', 'vision'] },
+      { name: 'qwen3-vl:32b-instruct', size: 21 * GB, capabilities: ['completion', 'vision'] },
+    ],
+  });
+  try {
+    const chosen = await findLocalModel({ baseUrl: pair.url, wanted: 'mistral-small3.2-agent:24b', wantedForPhotos: '' });
+    assert.equal(chosen.model?.name, 'mistral-small3.2-agent:24b');
+    // The smallest that answers directly: it leaves the most room beside the main model.
+    assert.equal(chosen.photoModel?.name, 'qwen3-vl:8b-instruct');
+    // One named in OLLAMA_PHOTO_MODEL is used instead.
+    const named = await findLocalModel({ baseUrl: pair.url, wanted: 'mistral-small3.2-agent:24b', wantedForPhotos: 'qwen3-vl:32b-instruct' });
+    assert.equal(named.photoModel?.name, 'qwen3-vl:32b-instruct');
+    // A main model that can point needs no second one.
+    const alone = await findLocalModel({ baseUrl: pair.url, wanted: 'qwen3-vl:8b-instruct', wantedForPhotos: '' });
+    assert.equal(alone.photoModel, undefined);
+  } finally {
+    await pair.close();
   }
 
   const none = await fakeOllama({ models: [{ name: 't', size: GB, capabilities: ['completion'] }] });
@@ -410,7 +437,8 @@ test('a video is read locally from frames and a transcript, and the guide is bui
     assert.match(last, /intercessor\.mp4/);
     assert.match(last, /Paints: Macragge Blue \(Citadel\)/, 'the library summary goes to the local model too');
     assert.match(last, /Citadel paint names, spelled correctly[^]*Balor Brown/, 'and how paint names are really spelled');
-    assert.match(sent.messages[0].content, /Do not work it out from the colours/);
+    assert.match(sent.messages[0].content, /Give your best reading/);
+    assert.match(sent.messages[0].content, /The title is never "Unknown"/);
     assert.match(sent.messages[0].content, /Every step must have a timestamp/);
     assert.match(sent.messages[0].content, /photoTimestamp must be the time of a frame you were shown in which you can see the miniature/);
     assert.ok(format.properties.steps.items.required.includes('photoTimestamp'), 'and say when to photograph it');
@@ -695,7 +723,7 @@ test('a longer video is read part by part, each written in full, then what was p
         return JSON.stringify({ title: 'Intercessor in blue', instructor: 'Duncan', model: { name: 'Intercessor' }, faction: { name: 'Ultramarines' }, metadata: {}, tags: [] });
       }
       // The look for the finished model, among frames from the opening and the close.
-      if (!('steps' in asked)) {
+      if ('finishedModelShowcase' in asked && !('steps' in asked)) {
         return JSON.stringify({ finishedModelShowcase: [{ timestamp: '9:57', angle: 'Back', caption: 'Cloak' }, { timestamp: '9:45', angle: 'Front', caption: 'Whole model' }] });
       }
       // The second part comes back garbled the first time it is asked for.
@@ -776,7 +804,7 @@ test('a part that cannot be read is left out with a note, and asking to be quick
       const asked = (chat.format as { properties: object }).properties;
       if ('title' in asked) {return JSON.stringify({ ...GUIDE, steps: undefined });}
       // The look for the finished model fails too: the guide is made regardless.
-      if (!('steps' in asked)) {return { status: 500, error: 'boom' };}
+      if ('finishedModelShowcase' in asked && !('steps' in asked)) {return { status: 500, error: 'boom' };}
       // The first part is garbled both times.
       if (n <= 2) {return 'not json';}
       return JSON.stringify({ paints: [], steps: [{ title: `Step from request ${n}`, section: 'x', timestamp: n === 3 ? '4:00' : '8:00', instruction: 'x', paintsUsed: [] }], finishedModelShowcase: [] });
@@ -820,4 +848,204 @@ test('an instructor\'s tip is kept to a sentence or two, however much the model 
   // One sentence too long by itself is cut at a word.
   const runOn = shortTip(`Remember ${'to keep the brush moving and '.repeat(20)}never stop`) ?? '';
   assert.ok(runOn.length <= 221 && runOn.endsWith('…') && !/\s…$/.test(runOn), runOn);
+});
+
+test('what the model would not name is filled in from what the file itself says', () => {
+  assert.ok(isUnnamed('Unknown') && isUnnamed('unknown faction') && isUnnamed('') && isUnnamed('N/A') && isUnnamed(undefined) && isUnnamed('Not specified'));
+  assert.ok(!isUnnamed('Stormcast Eternals') && !isUnnamed('Nonesuch Guard'));
+
+  const source = {
+    fileName: 'Citadel_Masterclass Ep.10 - Silver Armour with Blue Undertones.mp4',
+    folderPath: 'Tutorials / Stormcast Eternals',
+    instructorHint: 'Louise Sugden',
+    libraryContext: 'Factions: Stormcast Eternals; Ultramarines\nModels: Liberator; Primaris Captain',
+  };
+  const settled = settleIdentity(
+    { title: 'Unknown - Unknown', instructor: 'Unknown Instructor', model: { name: 'Unknown', scale: '32mm' }, faction: { name: 'Unknown' } },
+    source
+  );
+  assert.equal(settled.title, 'Citadel Masterclass Ep.10 - Silver Armour with Blue Undertones');
+  assert.equal(settled.instructor, 'Louise Sugden');
+  // The folder names one faction the library already has: that is the faction.
+  assert.equal(settled.faction?.name, 'Stormcast Eternals');
+  // Nothing in the file's name or folder names a model the library has: left for a person.
+  assert.deepEqual(settled.model, { name: 'Unknown', scale: '32mm' });
+
+  // What the model did commit to is never overridden.
+  const sure = settleIdentity(
+    { title: 'Liberator - silver armour', instructor: 'Duncan Rhodes', model: { name: 'Liberator' }, faction: { name: 'Hammers of Sigmar' } },
+    source
+  );
+  assert.deepEqual([sure.title, sure.instructor, sure.model?.name, sure.faction?.name], ['Liberator - silver armour', 'Duncan Rhodes', 'Liberator', 'Hammers of Sigmar']);
+
+  // Two factions in the path is no evidence for either; with nothing to go on, a blank stays a blank.
+  const torn = settleIdentity({ title: '', faction: { name: 'Unknown' } }, { ...source, folderPath: 'Stormcast Eternals vs Ultramarines' });
+  assert.equal(torn.faction?.name, 'Unknown');
+  assert.equal(torn.title, 'Citadel Masterclass Ep.10 - Silver Armour with Blue Undertones');
+  assert.equal(settleIdentity({ instructor: 'Unknown' }, { fileName: 'a.mp4' }).instructor, 'Unknown');
+});
+
+test('a video\'s own subtitles are used when it carries them, and the transcript is kept for next time', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
+  const srt = path.join(dir, 'subs.srt');
+  fs.writeFileSync(
+    srt,
+    Array.from({ length: 6 }, (_, i) => `${i + 1}\n00:00:${String(i * 5).padStart(2, '0')},000 --> 00:00:${String(i * 5 + 4).padStart(2, '0')},000\n<i>Line ${i + 1}</i> of the tutorial.\n`).join('\n')
+  );
+  const subtitled = path.join(dir, 'subtitled.mp4');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', clip, '-i', srt, '-c', 'copy', '-c:s', 'mov_text', subtitled]);
+
+  const lines = await readEmbeddedSubtitles(subtitled);
+  assert.equal(lines?.length, 6);
+  assert.deepEqual(lines?.[1], { seconds: 5, text: 'Line 2 of the tutorial.' });
+  assert.equal(await readEmbeddedSubtitles(clip), null, 'a video without any is listened to instead');
+
+  // With subtitles there is a transcript even where no speech-to-text tool is installed.
+  process.env.BRUSHWORK_TRANSCRIPTS_DIR = path.join(dir, 'transcripts');
+  process.env.WHISPER_CLI = path.join(dir, 'no-such-whisper');
+  resetTranscriber();
+  try {
+    const first = await transcribeVideo(subtitled, { cacheKey: 'subtitled.mp4:1:auto', ffmpegPath: 'ffmpeg' });
+    assert.equal(first?.length, 6);
+    assert.equal(fs.readdirSync(path.join(dir, 'transcripts')).length, 1, 'kept for the next run');
+    // The next run does not open the video at all: the file can even be gone.
+    const again = await transcribeVideo(path.join(dir, 'gone.mp4'), { cacheKey: 'subtitled.mp4:1:auto' });
+    assert.deepEqual(again, first);
+    // Another video, or the same name at another size, is another transcript.
+    assert.equal((await transcribeVideo(subtitled, { cacheKey: 'other.mp4:2:auto' }))?.length, 6);
+    assert.equal(fs.readdirSync(path.join(dir, 'transcripts')).length, 2);
+  } finally {
+    delete process.env.BRUSHWORK_TRANSCRIPTS_DIR;
+    delete process.env.WHISPER_CLI;
+    resetTranscriber();
+  }
+});
+
+const toldStep = (title: string, timestamp: string, instruction: string, paintsUsed: Array<string>, section = 'Armour') => ({ title, timestamp, instruction, paintsUsed, section });
+
+test('a step told more than once is kept once, wherever in the guide the repeats are', () => {
+  const steps = withoutRepeats([
+    toldStep('Basecoat', '0:20', 'Two thin coats of blue over the armour.', ['Macragge Blue']),
+    toldStep('Shade', '2:10', 'Wash the recesses.', ['Nuln Oil']),
+    // A later part tells the basecoat again, more fully, under the same name.
+    toldStep('Basecoat', '4:05', 'Two thin coats of blue over all the armour panels, letting each dry.', ['Macragge Blue']),
+    toldStep('Edge highlight', '5:00', 'Sharpest edges only, with the side of the brush.', ['Calgar Blue']),
+    // The model repeats itself outright, twice.
+    toldStep('Edge highlight', '5:00', 'Sharpest edges only, with the side of the brush.', ['Calgar Blue']),
+    toldStep('Highlight the edges', '5:02', 'Sharpest edges only, with the side of the brush.', ['Calgar Blue']),
+    // The same name on another area with another paint is its own step.
+    toldStep('Basecoat', '7:30', 'Leadbelcher over the gun casing.', ['Leadbelcher'], 'Weapon'),
+    // And so is a second go at the same area with the same paint under another name, minutes on.
+    toldStep('Second highlight', '9:10', 'A finer line on the very corners.', ['Calgar Blue']),
+  ]);
+  assert.deepEqual(steps.map((s) => `${s.timestamp} ${s.title} (${s.section})`), [
+    '0:20 Basecoat (Armour)',
+    '2:10 Shade (Armour)',
+    '5:00 Edge highlight (Armour)',
+    '7:30 Basecoat (Weapon)',
+    '9:10 Second highlight (Armour)',
+  ]);
+  assert.match(steps[0].instruction ?? '', /letting each dry/, 'the fuller telling is kept, at the first one\'s place and time');
+});
+
+test('photos are taken clear of the cuts between shots', () => {
+  const cuts = [20, 40, 41.5];
+  assert.equal(awayFromCuts(10, cuts), 10, 'nowhere near a cut: left alone');
+  // A cut is just ahead: stay in the shot being aimed at.
+  assert.equal(awayFromCuts(19.5, cuts), 18.8);
+  // A cut has only just happened: a little further into the new shot.
+  assert.equal(awayFromCuts(20.4, cuts), 21.2);
+  assert.equal(awayFromCuts(0.2, [0.5]), 0, 'never before the start');
+  assert.equal(awayFromCuts(33, []), 33);
+
+  assert.deepEqual(shotsWithin(cuts, 15, 45), [{ start: 15, end: 20 }, { start: 20, end: 40 }, { start: 40, end: 41.5 }, { start: 41.5, end: 45 }]);
+  // The middles of the longest shots, in the order they come; a blink of a shot is passed over.
+  assert.deepEqual(settledMoments(cuts, 0, 60, 2), [10, 30]);
+  assert.deepEqual(settledMoments(cuts, 0, 60, 10), [10, 30, 50.8]);
+  assert.equal(settledMoments([], 0, 60, 3), null, 'with too few shots to go by, nothing is claimed');
+
+  // With the shots known, the finished model is looked for inside the longest of them.
+  const many = Array.from({ length: 40 }, (_, i) => i * 15 + 7);
+  const looked = showcaseTimes(600, many);
+  assert.ok(looked.every((t) => t <= 48 || t >= 432), looked.join(','));
+  assert.ok(looked.every((t) => many.every((cut) => Math.abs(cut - t) >= 1)), 'never on a cut');
+  assert.equal(showcaseTimes(600, [300]).length, 14, 'without enough shots, the fixed points stand');
+});
+
+test('cuts are found in a real video in a moment', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
+  const threeShots = path.join(dir, 'shots.mp4');
+  execFileSync('ffmpeg', [
+    '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=10',
+    '-f', 'lavfi', '-i', 'smptebars=size=320x180:rate=10',
+    '-f', 'lavfi', '-i', 'color=c=white:size=320x180:rate=10',
+    '-filter_complex', '[0:v]trim=0:8,setpts=PTS-STARTPTS[a];[1:v]trim=0:8,setpts=PTS-STARTPTS[b];[2:v]trim=0:8,setpts=PTS-STARTPTS[c];[a][b][c]concat=n=3:v=1[v]',
+    // Encoded the ordinary way, which starts a new keyframe at each cut.
+    '-map', '[v]', '-c:v', 'libx264', '-preset', 'veryfast', threeShots,
+  ]);
+  const cuts = await detectCuts(threeShots);
+  assert.deepEqual(cuts.map((cut) => Math.round(cut)), [8, 16]);
+
+  // Around one moment the cut is found to the frame, however the video was encoded.
+  const noKeyframes = path.join(dir, 'shots-plain.mp4');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', threeShots, '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '600', noKeyframes]);
+  assert.deepEqual(await detectCuts(noKeyframes), [], 'no keyframes at the cuts: the quick look sees none');
+  const near = await cutsNear(noKeyframes, 8.6);
+  assert.equal(near.length, 1);
+  assert.ok(Math.abs(near[0] - 8) < 0.25, `found at ${near[0]}`);
+  assert.deepEqual(await cutsNear(noKeyframes, 4), [], 'and none where there is none');
+  assert.deepEqual(await detectCuts(path.join(dir, 'no-such-video.mp4')), [], 'a video that cannot be read simply has no known cuts');
+});
+
+test('writing read off the screen is gathered once, and paint names are respelled the way the screen has them', () => {
+  const texts = screenText([
+    { onScreenText: ['BASE: MACRAGGE BLUE', '  Step 1 -  Basecoat ', 7, ''] },
+    { onScreenText: ['base: macragge blue', 'Vallejo Bonewhite, thinned 2:1 with water', 'Stormcast Eternals'] },
+    { onScreenText: 'not a list' },
+  ]);
+  assert.deepEqual(texts, ['BASE: MACRAGGE BLUE', 'Step 1 - Basecoat', 'Vallejo Bonewhite, thinned 2:1 with water', 'Stormcast Eternals']);
+
+  // A transcript's spelling is put right from the caption, for any maker's paint.
+  assert.equal(spelledAsOnScreen('Vallejo Bonewite', texts), 'Vallejo Bonewhite');
+  assert.equal(spelledAsOnScreen('Macrag Blue', texts), 'Macragge Blue', 'and a caption in capitals is written as a name');
+  // Already as on screen, nothing like anything on screen, or too short to tell: left alone.
+  assert.equal(spelledAsOnScreen('macragge blue', texts), 'macragge blue');
+  assert.equal(spelledAsOnScreen('Nuln Oil', texts), 'Nuln Oil');
+  assert.equal(spelledAsOnScreen('Blue', texts), 'Blue');
+
+  const joined = joinParts([
+    {
+      onScreenText: ['Vallejo Bonewhite'],
+      paints: [{ name: 'Vallejo Bonewite', brand: 'Vallejo' }, { name: 'Nuln Oil', brand: 'Citadel' }],
+      steps: [{ title: 'Bone', section: 'Skulls', timestamp: '0:30', instruction: 'Basecoat.', paintsUsed: ['Vallejo Bonewite'] }],
+      finishedModelShowcase: [],
+    },
+  ]);
+  assert.deepEqual(joined.paints?.[0], { name: 'Vallejo Bonewhite', brand: 'Vallejo', evidence: 'on-screen' });
+  assert.deepEqual(joined.paints?.[1], { name: 'Nuln Oil', brand: 'Citadel' });
+  assert.deepEqual(joined.steps?.[0].paintsUsed, ['Vallejo Bonewhite']);
+});
+
+const frame = (timestamp: string) => stepFrameImage(timestamp, 'data:image/jpeg;base64,AAAA');
+
+test('a step photo that does not show the miniature is swapped for a nearby frame that does, or left out', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
+  // Each frame it is shown in turn: the palette, then a miniature; a paint pot three times over; a miniature.
+  const verdicts = ['palette or paint', 'miniature', 'paint pot', 'paint pot', 'title or text', 'something else', 'miniature'];
+  const ollama = await fakeOllama({ answer: () => JSON.stringify({ shows: verdicts.shift() ?? 'miniature' }) });
+  const finished = { id: 'frame_1', dataUrl: 'data:image/jpeg;base64,BBBB', caption: 'Front', source: 'video-frame' as const };
+  try {
+    const kept = await checkStepFrames(
+      [finished, frame('0:05'), frame('0:15'), frame('0:25')],
+      [{ timestamp: '0:05' }, { timestamp: '0:15' }, { timestamp: '0:25' }],
+      { model: { name: 'qwen3-vl:8b-instruct', thinks: false }, filePath: clip, duration: 40, baseUrl: ollama.url }
+    );
+    // The finished photo is not this check's business. The first step got a nearby frame,
+    // the second had nothing better and goes without, the third was fine as it was.
+    assert.deepEqual(kept.map((image) => image.timestamp ?? image.caption), ['Front', '0:05', '0:25']);
+    assert.notEqual(kept[1].dataUrl, 'data:image/jpeg;base64,AAAA', 'a different frame, from a few seconds away');
+    assert.ok(kept[1].dataUrl.length > 1000);
+    assert.equal(kept[2].dataUrl, 'data:image/jpeg;base64,AAAA');
+    assert.equal(ollama.chats.length, 7);
+  } finally {
+    await ollama.close();
+  }
 });

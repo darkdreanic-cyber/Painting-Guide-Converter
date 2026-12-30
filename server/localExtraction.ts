@@ -15,10 +15,13 @@ import {
   readPhotoVerdict,
 } from '../src/services/photoGemini.ts';
 import type { LocatedModel, PhotoInput, PhotoVerdict } from '../src/services/photoGemini.ts';
-import type { PaintingGuide } from '../src/types/paintingGuide.ts';
+import type { FinishedModelImage, PaintingGuide } from '../src/types/paintingGuide.ts';
+import { isStepFrame, STEP_FRAME_WIDTH, stepPhotoMoments } from '../src/utils/stepPhotos.ts';
 import { withMaker } from '../src/utils/guideMaker.ts';
 import { KNOWN_PAINT_NAMES } from '../src/utils/paintCatalog.ts';
-import { askLocalModel, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
+import { askLocalModel, canPoint, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
+
+export { canPoint } from './localModel.ts';
 import type { LocalMessage, LocalModel } from './localModel.ts';
 import {
   IDENTITY_SCHEMA,
@@ -28,14 +31,18 @@ import {
   partBrief,
   partCount,
   partRanges,
+  settleIdentity,
   shortTip,
   SHOWCASE_BRIEF,
   SHOWCASE_SCHEMA,
+  screenText,
   showcaseTimes,
+  withoutRepeats,
 } from './localParts.ts';
 import type { PartAnswer, PartRange } from './localParts.ts';
 import { transcribeVideo, transcriptText } from './transcript.ts';
 import { getVideoDurationSeconds, sampleFrames } from './videoFrames.ts';
+import { cutsOf } from './videoShots.ts';
 
 export { sampleFrames } from './videoFrames.ts';
 
@@ -155,7 +162,7 @@ export function localSystemInstruction(hasTranscript: boolean): string {
   }
   return SYSTEM_INSTRUCTION.replace(
     watch,
-    `${given}\nWrite the painting guide a hobbyist could follow at the workbench without rewatching the video.\nA local reading gets names wrong more easily than anything else, so for the model, unit, game system and faction: use a name only if it is in the file name, the folder, the transcript or text in a frame. Do not work it out from the colours or the look of the miniature. Where nothing names it, write "Unknown". The file name and folder are the most reliable of these: a transcript mishears names.
+    `${given}\nWrite the painting guide a hobbyist could follow at the workbench without rewatching the video.\nName the model, unit, game system and faction the way the video does: from what the instructor says, text in a frame, the file name or the folder. Use what you know of the hobby to give the full, correctly spelled name for what was said or written (a transcript mishears names: "storm cast" is the Stormcast Eternals, of Warhammer Age of Sigmar). The one thing not to do is decide a faction from the colours alone. Give your best reading. Write "Unknown" for a field only when none of those sources points to anything at all. The title is never "Unknown": when the subject is unclear, make it from the file name.
 instructorTip is one short sentence at most; detail belongs in the instruction.
 Every step must have a timestamp: the time of the transcript line or frame where it starts. Every step's photoTimestamp must be the time of a frame you were shown in which you can see the miniature, not the palette, a paint pot or a hand loading a brush: look at the frames between this step's start and the next step's, and take the last one that shows the miniature. Every timestamp you give must be one of the times you were shown, written the same way (for example 4:35). For the finished model photos, give the times of frames in which you can see the finished model; if no frame shows it finished, give the last few frame times.`
   );
@@ -168,6 +175,8 @@ export interface LocalExtractionOptions extends AnalysisCallbacks {
   /** Why the local model is being used, for the note on the job. */
   because: string;
   captureStills: (showcaseList: unknown, steps?: unknown) => Promise<CapturedStills>;
+  /** The model that looks at photos, when it is not the one reading the video. */
+  photoModel?: LocalModel;
   baseUrl?: string;
   ffmpegPath?: string;
   /** Replaceable for tests. */
@@ -177,7 +186,7 @@ export interface LocalExtractionOptions extends AnalysisCallbacks {
 /** Reads a video with the local model and returns the guide. */
 export async function extractGuideWithLocalModel(options: LocalExtractionOptions): Promise<PaintingGuide> {
   const {
-    model, filePath, source, because, captureStills, baseUrl, ffmpegPath,
+    model, filePath, source, because, captureStills, photoModel, baseUrl, ffmpegPath,
     onProgress, onWarning, signal, transcribe = transcribeVideo,
   } = options;
   const contextLimit = numberFromEnv('LOCAL_MODEL_CONTEXT', defaultContextFor(model), 8192, 262_144);
@@ -202,6 +211,8 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     return { width, tokensPerFrame };
   };
 
+  // Where the shots are is wanted later, for finding the finished model: started now, ready by then.
+  void cutsOf(filePath, { ffmpegPath });
   // Speech and the measuring are worked out side by side; neither needs the other.
   const [costs, spoken] = await Promise.all([
     (async () => {
@@ -211,6 +222,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     })(),
     transcribe(filePath, {
       aboutVideo: videoVocabulary(source),
+      cacheKey: `${source.fileName}:${source.fileSize}:${process.env.WHISPER_LANGUAGE || 'auto'}`,
       ffmpegPath,
       signal,
       onProgress: (message) => onProgress?.(message, 'extract'),
@@ -325,6 +337,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
         notes: [
           partBrief(index, parts, range, clock),
           earlier.length > 0 ? `Steps written down from the earlier parts, so they are not repeated: ${earlier.join('; ')}.` : '',
+          screenText(answers).length > 0 ? `Read off the screen in the earlier parts: ${screenText(answers).slice(-30).join(' | ')}.` : '',
           PAINT_NAMES_NOTE,
           buildContextPrompt(source),
         ].filter(Boolean),
@@ -347,7 +360,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     // A look for the finished model on its own: the parts are busy with the painting.
     const looking = `Looking for the finished model, on this computer with ${model.name}...`;
     onProgress?.(looking, 'extract');
-    const moments = showcaseTimes(duration);
+    const moments = showcaseTimes(duration, await cutsOf(filePath, { ffmpegPath }));
     const found = await ask({
       range: whole,
       wantedFrames: moments.length,
@@ -386,9 +399,12 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
       notes: [
         `The steps have been written down already: ${(joined.steps ?? []).map((step) => step.title).join('; ')}.`,
         `Paints used: ${Array.from(new Set((joined.paints ?? []).map((paint) => paint.name))).join(', ')}.`,
-        'Give only the title, instructor, model, faction, metadata and tags.',
+        screenText(answers).length > 0
+          ? `Writing read off the screen during the video, which often names the model and the army: ${screenText(answers).slice(0, 60).join(' | ')}.`
+          : '',
+        'Give only the title, instructor, model, faction, metadata and tags. The opening of the transcript and the file name usually say what is being painted and for which army: commit to your best reading of them.',
         buildContextPrompt(source),
-      ],
+      ].filter(Boolean),
       schema: IDENTITY_SCHEMA,
       answerTokens: 1500,
       writing,
@@ -400,13 +416,15 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     }
   }
 
-  // Tips kept to a sentence or two, however the model wrote them.
+  // Tips kept to a sentence or two, however the model wrote them, and names it left blank filled in.
   try {
     const answer = JSON.parse(rawJson) as GeneratedGuideJson;
     rawJson = JSON.stringify({
-      ...answer,
+      // Whatever it would not commit to is filled in from the file's own name where that says.
+      ...settleIdentity(answer, source),
+      // Each action once, however many times it was told.
       steps: Array.isArray(answer.steps)
-        ? answer.steps.map((step) => ({ ...step, instructorTip: shortTip(step.instructorTip) }))
+        ? withoutRepeats(answer.steps).map((step) => ({ ...step, instructorTip: shortTip(step.instructorTip) }))
         : answer.steps,
     });
   } catch {
@@ -425,6 +443,18 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   onProgress?.('Capturing finished model frames...', 'photos');
   const stills = await captureStills(showcase, steps);
   if (stills.problem) {onWarning?.(stills.problem);}
+  // Unless asked to be quick, each step's photo is looked at: a palette or a paint pot is no use beside a step.
+  if (!/^quick$/i.test(process.env.LOCAL_MODEL_DETAIL || '')) {
+    onProgress?.('Checking each step’s photo shows the miniature...', 'photos');
+    stills.images = await checkStepFrames(stills.images, steps, {
+      model: photoModel ?? model,
+      filePath,
+      duration,
+      baseUrl,
+      ffmpegPath,
+      signal,
+    });
+  }
   if ((await runsOnGraphicsCard(model, baseUrl)) === false) {
     onWarning?.(
       `${model.name} did not fit in the graphics card’s memory, so it ran slowly. Use a smaller model, or lower LOCAL_MODEL_CONTEXT in .env.`
@@ -436,13 +466,76 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   return withMaker(buildGuideFromModelJson(rawJson, source, stills.images), 'local');
 }
 
+const STEP_PHOTO_SCHEMA = {
+  type: 'object',
+  properties: {
+    shows: {
+      type: 'string',
+      enum: ['miniature', 'palette or paint', 'paint pot', 'hands or tools only', 'title or text', 'something else'],
+      description: 'What fills the picture.',
+    },
+  },
+  required: ['shows'],
+};
+/** How far either side of the chosen moment to look for a better frame, nearest first. */
+const STEP_RETRY_OFFSETS = [-4, 4, -9];
+
 /**
- * Whether the model was trained to give the position of things in a picture. Others
- * will still write down a box when asked, and it is usually wrong: cropping to it cuts
- * the miniature in half. Their photos are kept whole instead.
+ * Looks at each step's photo and keeps it only if it shows the miniature. Otherwise
+ * frames a few seconds either side are tried; a step with nothing better goes without,
+ * which is better than a picture of the palette beside it.
  */
-export function canPoint(model: Pick<LocalModel, 'name'>): boolean {
-  return /qwen[\d.]*-?vl|florence|paligemma|moondream/i.test(model.name);
+export async function checkStepFrames(
+  images: Array<FinishedModelImage>,
+  steps: unknown,
+  options: { model: LocalModel; filePath: string; duration: number; baseUrl?: string; ffmpegPath?: string; signal?: AbortSignal }
+): Promise<Array<FinishedModelImage>> {
+  const { model, filePath, duration, baseUrl, ffmpegPath, signal } = options;
+  const chosen = new Map(stepPhotoMoments(steps, duration).map((moment) => [moment.timestamp, moment.seconds]));
+  const showsMiniature = async (jpeg: string): Promise<boolean> => {
+    try {
+      const answer = await askLocalModel({
+        baseUrl,
+        model,
+        messages: [
+          { role: 'system', content: 'You sort frames from a miniature painting tutorial by what fills the picture.' },
+          { role: 'user', content: 'What does this frame show? "miniature" only if a model being painted, or painted, is plainly in view.', images: [jpeg] },
+        ],
+        schema: STEP_PHOTO_SCHEMA,
+        contextTokens: 4096,
+        answerTokens: 40,
+        signal,
+      });
+      return (JSON.parse(answer) as { shows?: unknown }).shows === 'miniature';
+    } catch (error) {
+      if (signal?.aborted) {throw error;}
+      // It could not be asked: the frame is kept, as it would have been unchecked.
+      return true;
+    }
+  };
+
+  const kept: Array<FinishedModelImage> = [];
+  for (const image of images) {
+    if (!isStepFrame(image)) {
+      kept.push(image);
+      continue;
+    }
+    if (await showsMiniature(image.dataUrl.slice(image.dataUrl.indexOf(',') + 1))) {
+      kept.push(image);
+      continue;
+    }
+    const at = chosen.get(image.timestamp ?? '');
+    if (at === undefined) {continue;}
+    const times = STEP_RETRY_OFFSETS.flatMap((offset) => (at + offset >= 0 && at + offset <= duration - 0.5 ? [at + offset] : []));
+    const others = await sampleFrames(filePath, times, { ffmpegPath, signal, width: STEP_FRAME_WIDTH });
+    for (const other of others) {
+      if (await showsMiniature(other.data)) {
+        kept.push({ ...image, dataUrl: `data:image/jpeg;base64,${other.data}` });
+        break;
+      }
+    }
+  }
+  return kept;
 }
 
 /** Smallest share of the picture a miniature's box may cover before it is taken as a mistake. */

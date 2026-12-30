@@ -22,7 +22,7 @@ interface PdfSource {
 
 async function scanOnServer(
   { file, folderPath, instructorHint, libraryContext }: PdfSource,
-  { onProgress, signal }: AnalysisCallbacks
+  { onProgress, onWarning, signal }: AnalysisCallbacks
 ): Promise<Array<PdfGuideDraft>> {
   onProgress?.('Sending PDF to the app...', 'fetch');
   const res = await fetch('/api/analyze-uploaded-pdf', {
@@ -40,9 +40,44 @@ async function scanOnServer(
   });
   const { status, data } = await readAnalysisStream(res, onProgress);
   throwIfRateLimited(data);
+  if (data.pdfNeedsPages) {
+    return scanWithLocalModel({ file, folderPath, instructorHint, libraryContext }, { onProgress, onWarning, signal });
+  }
   if (!data.pdfGuides) {
     throw new Error(data.error || `Could not scan this PDF (${status}).`);
   }
+  return data.pdfGuides;
+}
+
+/** Most pages sent to the local model; the server reads no more than this either. */
+const MOST_PAGES_FOR_LOCAL_MODEL = 80;
+
+/**
+ * Gemini cannot be used, so the model on this computer reads the PDF. It cannot open a
+ * PDF, so each page is drawn here and sent as a picture with its text.
+ */
+async function scanWithLocalModel(
+  { file, folderPath, instructorHint, libraryContext }: PdfSource,
+  { onProgress, onWarning, signal }: AnalysisCallbacks
+): Promise<Array<PdfGuideDraft>> {
+  onProgress?.('Gemini cannot be used right now. Drawing the pages for the local model...', 'process');
+  const { drawPdfPages } = await import('./pdfPages');
+  const { pages, pageCount } = await drawPdfPages(file, {
+    mostPages: MOST_PAGES_FOR_LOCAL_MODEL,
+    signal,
+    onPage: (done, of) => onProgress?.(`Drawing page ${done} of ${of} for the local model...`, 'process'),
+  });
+  const res = await fetch('/api/analyze-pdf-pages', {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json', 'X-Progress': 'stream' },
+    body: JSON.stringify({ pages, pageCount, fileName: file.name, fileSize: file.size, folderPath, instructorHint, libraryContext }),
+  });
+  const { status, data } = await readAnalysisStream(res, onProgress);
+  if (!data.pdfGuides) {
+    throw new Error(data.error || `The local model could not read this PDF (${status}).`);
+  }
+  if (data.warning) {onWarning?.(data.warning);}
   return data.pdfGuides;
 }
 

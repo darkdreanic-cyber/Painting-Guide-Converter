@@ -14,6 +14,8 @@ export interface DeviceFolder {
   checkedAt: number;
   /** Absent where the browser cannot keep a folder: it then lasts for this visit only. */
   handle?: FolderHandle;
+  /** New videos and PDFs that appear in it are made into guides without being asked for. */
+  watch?: boolean;
 }
 
 const DB_NAME = 'brushwork_codex_device_folders_v1';
@@ -67,6 +69,13 @@ async function remember(folder: DeviceFolder): Promise<void> {
   if (!folder.handle) {return;}
   // Private browsing may refuse; the folder then simply lasts for this visit.
   await withStore('readwrite', (store) => store.put(folder)).catch(() => undefined);
+}
+
+/** Turns watching a kept folder on or off, and remembers the choice. */
+export async function setFolderWatch(folder: DeviceFolder, watch: boolean): Promise<DeviceFolder> {
+  const next = { ...folder, watch };
+  await remember(next);
+  return next;
 }
 
 export async function forgetDeviceFolder(id: string): Promise<void> {
