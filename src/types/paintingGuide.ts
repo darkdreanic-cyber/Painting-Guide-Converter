@@ -239,7 +239,6 @@ export interface DriveBreadcrumb {
 
 export type ExtractionJobStatus =
   | 'queued'
-  | 'downloading'
   | 'analyzing'
   | 'completed'
   | 'error';

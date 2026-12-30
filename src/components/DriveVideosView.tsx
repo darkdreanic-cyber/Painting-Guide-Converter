@@ -30,6 +30,7 @@ import {
   type GrantedDriveScopes,
   type RecursiveFolderScanProgress,
 } from '../services/driveApi';
+import { isActiveJob } from '../hooks/useExtractionJobs';
 import { pickDriveFolder, pickDriveVideos } from '../services/googlePicker';
 import {
   loadPickedDriveVideos,
@@ -616,12 +617,7 @@ export function DriveVideosView({
           </div>
           {keepScreenAwake &&
             wakeLockBlocked &&
-            jobs.some(
-              (j) =>
-                j.status === 'queued' ||
-                j.status === 'downloading' ||
-                j.status === 'analyzing'
-            ) && (
+            jobs.some(isActiveJob) && (
               <div className="px-5 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-900">
                 Your browser blocked automatic screen wake lock (this can happen
                 inside embedded previews or Low Power Mode). Open the app
@@ -924,11 +920,7 @@ export function DriveVideosView({
                   {filteredVideos.map((video) => {
                     const existingGuide = extractedByDriveId.get(video.id);
                     const isRunning = jobs.some(
-                      (j) =>
-                        j.fileId === video.id &&
-                        (j.status === 'queued' ||
-                          j.status === 'downloading' ||
-                          j.status === 'analyzing')
+                      (j) => j.fileId === video.id && isActiveJob(j)
                     );
 
                     return (

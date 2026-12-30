@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import type {
   DriveFileItem,
-  ExtractionJob,
   FinishedModelImage,
   GuideFilterQuery,
   PaintingGuide,
@@ -37,8 +36,6 @@ import {
   logout,
 } from './services/googleAuth';
 import {
-  analyzeDriveVideoOnServer,
-  analyzeLocalVideoOnServer,
   DriveAuthError,
   exportGuideMarkdownToDrive,
   loadDatabaseFromDrive,
@@ -59,6 +56,7 @@ import {
   getStoredGeminiKey,
   hasAnalysisServer,
 } from './services/browserAnalysis';
+import { isActiveJob, useExtractionJobs } from './hooks/useExtractionJobs';
 import { useGuideLibrary } from './hooks/useGuideLibrary';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { withoutDeletedGuides } from './utils/cloudSync';
@@ -119,7 +117,6 @@ export default function App() {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingGuide, setEditingGuide] = useState<PaintingGuide | null>(null);
-  const [jobs, setJobs] = useState<ExtractionJob[]>([]);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
   const [isSyncingDrive, setIsSyncingDrive] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -134,11 +131,6 @@ export default function App() {
   useEffect(() => {
     void hasAnalysisServer().then((hasServer) => setNeedsOwnGeminiKey(!hasServer));
   }, []);
-
-  const setJobMessage = (jobId: string, message: string) =>
-    setJobs((prev) =>
-      prev.map((j) => (j.id === jobId ? { ...j, message } : j))
-    );
 
   /** Returns false (and opens the key dialog) when a Gemini key is required but missing. */
   const ensureGeminiReady = (): boolean => {
@@ -302,16 +294,10 @@ export default function App() {
     () => db.guides.find((g) => g.id === selectedGuideId) || null,
     [db.guides, selectedGuideId]
   );
-  const hasActiveExtractionJobs = useMemo(
-    () =>
-      jobs.some(
-        (j) =>
-          j.status === 'queued' ||
-          j.status === 'downloading' ||
-          j.status === 'analyzing'
-      ),
-    [jobs]
+  const { jobs, extractDriveVideos, extractLocalVideo } = useExtractionJobs(
+    (guide) => updateDb((prev) => upsertGuideInDb(prev, guide))
   );
+  const hasActiveExtractionJobs = jobs.some(isActiveJob);
   const wakeLock = useScreenWakeLock(
     keepScreenAwake && hasActiveExtractionJobs
   );
@@ -468,78 +454,16 @@ export default function App() {
       void wakeLock.requestNow();
     }
 
-    const createdJobs: ExtractionJob[] = videosToProcess.map((v) => ({
-      id: generateId('job'),
-      fileId: v.id,
-      fileName: v.name,
-      status: 'queued',
-      message: 'Queued for extraction...',
-    }));
-    setJobs((prev) => [...createdJobs, ...prev]);
-
-    for (let i = 0; i < videosToProcess.length; i += 1) {
-      const video = videosToProcess[i];
-      const jobId = createdJobs[i].id;
-
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === jobId
-            ? {
-                ...j,
-                status: 'analyzing',
-                message:
-                  'Downloading from Google Drive & extracting steps, paints, model, and faction...',
-              }
-            : j
-        )
-      );
-
-      try {
-        const extractedGuide = await analyzeDriveVideoOnServer({
-          accessToken: token,
-          video,
-          folderPath: video.folderPath || folderPath,
-          instructorHint: instructorHint || undefined,
-          onProgress: (message) => setJobMessage(jobId, message),
-        });
-
-        updateDb((prev) => upsertGuideInDb(prev, extractedGuide));
-
-        setJobs((prev) =>
-          prev.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  status: 'completed',
-                  guideId: extractedGuide.id,
-                  message: `Extracted ${extractedGuide.paints.length} paints, ${extractedGuide.steps.length} steps, and ${extractedGuide.finishedImages.length} model ${
-                    extractedGuide.finishedImages.length === 1
-                      ? 'photo'
-                      : 'photos'
-                  } for ${extractedGuide.model.name} (${extractedGuide.faction.name}).`,
-                }
-              : j
-          )
-        );
-      } catch (err) {
-        if (err instanceof DriveAuthError) {
-          handleAuthExpired();
-          return;
-        }
-        if (err instanceof GeminiKeyMissingError) {
-          setGeminiKeyDialogOpen(true);
-        }
-        const msg =
-          err instanceof Error ? err.message : 'Failed to analyze video.';
-        setJobs((prev) =>
-          prev.map((j) =>
-            j.id === jobId
-              ? { ...j, status: 'error', error: msg, message: msg }
-              : j
-          )
-        );
-      }
-    }
+    await extractDriveVideos({
+      accessToken: token,
+      videos: videosToProcess,
+      folderPath,
+      instructorHint,
+      onError: (err) => {
+        if (err instanceof DriveAuthError) handleAuthExpired();
+        if (err instanceof GeminiKeyMissingError) setGeminiKeyDialogOpen(true);
+      },
+    });
   };
 
   const handleAnalyzeLocalVideo = async (file: File, instructorHint: string) => {
@@ -547,49 +471,16 @@ export default function App() {
     if (keepScreenAwake) {
       void wakeLock.requestNow();
     }
-    const jobId = generateId('job');
-    setJobs((prev) => [
-      {
-        id: jobId,
-        fileName: file.name,
-        status: 'analyzing',
-        message:
-          'Uploading video & extracting instructor steps, paint colours, model, and faction...',
-      },
-      ...prev,
-    ]);
-
-    try {
-      const extractedGuide = await analyzeLocalVideoOnServer({
-        file,
-        instructorHint: instructorHint || undefined,
-        onProgress: (message) => setJobMessage(jobId, message),
-      });
-      updateDb((prev) => upsertGuideInDb(prev, extractedGuide));
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === jobId
-            ? {
-                ...j,
-                status: 'completed',
-                guideId: extractedGuide.id,
-                message: `Extracted ${extractedGuide.paints.length} paints & ${extractedGuide.steps.length} steps for ${extractedGuide.model.name}.`,
-              }
-            : j
-        )
+    const result = await extractLocalVideo(file, instructorHint);
+    if ('guide' in result) {
+      showToast('success', `Extracted "${result.guide.title}".`);
+    } else {
+      showToast(
+        'error',
+        result.error instanceof Error
+          ? result.error.message
+          : 'Failed to analyze local video.'
       );
-      showToast('success', `Extracted "${extractedGuide.title}".`);
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Failed to analyze local video.';
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === jobId
-            ? { ...j, status: 'error', error: msg, message: msg }
-            : j
-        )
-      );
-      showToast('error', msg);
     }
   };
 

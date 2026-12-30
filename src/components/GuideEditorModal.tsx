@@ -26,6 +26,7 @@ import {
 import {
   downloadDriveImageAsBlob,
 } from '../services/driveApi';
+import { CommaListInput } from './CommaListInput';
 import { pickDriveImages } from '../services/googlePicker';
 
 interface GuideEditorModalProps {
@@ -149,15 +150,6 @@ export function GuideEditorModal({
 }: GuideEditorModalProps) {
   const [draft, setDraft] = useState<PaintingGuide>(() =>
     buildInitialState(initialGuide)
-  );
-  const [brushesInput, setBrushesInput] = useState<string>(() =>
-    (initialGuide?.metadata.brushesAndTools || []).join(', ')
-  );
-  const [techniquesInput, setTechniquesInput] = useState<string>(() =>
-    (initialGuide?.metadata.techniques || []).join(', ')
-  );
-  const [tagsInput, setTagsInput] = useState<string>(() =>
-    (initialGuide?.tags || []).join(', ')
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [imageError, setImageError] = useState<string | null>(null);
@@ -333,33 +325,14 @@ export function GuideEditorModal({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const candidate: PaintingGuide = {
-      ...draft,
-      metadata: {
-        ...draft.metadata,
-        brushesAndTools: brushesInput
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        techniques: techniquesInput
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-      },
-      tags: tagsInput
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    };
-
-    const validation = validateGuide(candidate);
+    const validation = validateGuide(draft);
     if (!validation.valid) {
       setErrors(validation.errors);
       return;
     }
 
     setErrors({});
-    onSave(candidate);
+    onSave(draft);
   };
 
   return (
@@ -1035,18 +1008,10 @@ export function GuideEditorModal({
                       >
                         Paints Used (comma-separated)
                       </label>
-                      <input
+                      <CommaListInput
                         id={`step-paints-${idx}`}
-                        type="text"
-                        value={step.paintsUsed.join(', ')}
-                        onChange={(e) =>
-                          updateStep(idx, {
-                            paintsUsed: e.target.value
-                              .split(',')
-                              .map((s) => s.trim())
-                              .filter(Boolean),
-                          })
-                        }
+                        value={step.paintsUsed}
+                        onChange={(paintsUsed) => updateStep(idx, { paintsUsed })}
                         placeholder="Macragge Blue, Nuln Oil"
                         className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
                       />
@@ -1275,11 +1240,15 @@ export function GuideEditorModal({
                 >
                   Brushes & Tools (comma-separated)
                 </label>
-                <input
+                <CommaListInput
                   id="guide-brushes-input"
-                  type="text"
-                  value={brushesInput}
-                  onChange={(e) => setBrushesInput(e.target.value)}
+                  value={draft.metadata.brushesAndTools}
+                  onChange={(brushesAndTools) =>
+                    setDraft((p) => ({
+                      ...p,
+                      metadata: { ...p.metadata, brushesAndTools },
+                    }))
+                  }
                   placeholder="Size 1 Sable, Small Drybrush, Airbrush 0.3mm"
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white"
                 />
@@ -1291,11 +1260,15 @@ export function GuideEditorModal({
                 >
                   Techniques (comma-separated)
                 </label>
-                <input
+                <CommaListInput
                   id="guide-techniques-input"
-                  type="text"
-                  value={techniquesInput}
-                  onChange={(e) => setTechniquesInput(e.target.value)}
+                  value={draft.metadata.techniques}
+                  onChange={(techniques) =>
+                    setDraft((p) => ({
+                      ...p,
+                      metadata: { ...p.metadata, techniques },
+                    }))
+                  }
                   placeholder="Zenithal Priming, Recess Shading, Edge Highlighting"
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white"
                 />
@@ -1328,11 +1301,10 @@ export function GuideEditorModal({
                 >
                   Tags (comma-separated)
                 </label>
-                <input
+                <CommaListInput
                   id="guide-tags-input"
-                  type="text"
-                  value={tagsInput}
-                  onChange={(e) => setTagsInput(e.target.value)}
+                  value={draft.tags}
+                  onChange={(tags) => setDraft((p) => ({ ...p, tags }))}
                   placeholder="power-armor, tabletop-ready, grimdark"
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white"
                 />
