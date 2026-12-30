@@ -133,8 +133,8 @@ export function saveLocalDatabase(db: PaintingGuideDatabase): void {
         LOCAL_STORAGE_DB_KEY,
         JSON.stringify(compactDb)
       );
-    } catch (err) {
-      console.error('Could not persist painting guide database locally:', err);
+    } catch (error) {
+      console.error('Could not persist painting guide database locally:', error);
     }
   }
 }

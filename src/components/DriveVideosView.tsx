@@ -170,9 +170,9 @@ export function DriveVideosView({
         if (cancelled) {return;}
         setGrantedScopes(scopes);
       })
-      .catch((err) => {
+      .catch((error_) => {
         if (cancelled) {return;}
-        if (err instanceof DriveAuthError) {
+        if (error_ instanceof DriveAuthError) {
           onAuthExpired();
         }
       })
@@ -239,19 +239,19 @@ export function DriveVideosView({
       setScanTruncated(result.truncated);
       setSelectedIds(new Set());
       lastScannedKeyRef.current = `${activeToken}::${folder.id}`;
-    } catch (err) {
+    } catch (error_) {
       if (controller.signal.aborted) {return;}
-      if (err instanceof DriveAuthError) {
+      if (error_ instanceof DriveAuthError) {
         onAuthExpired();
         return;
       }
-      if (err instanceof DrivePermissionError) {
-        setError(err.message);
+      if (error_ instanceof DrivePermissionError) {
+        setError(error_.message);
         return;
       }
       setError(
-        err instanceof Error
-          ? err.message
+        error_ instanceof Error
+          ? error_.message
           : 'Could not scan your painting folder in Google Drive.'
       );
     } finally {
@@ -300,10 +300,10 @@ export function DriveVideosView({
         saveRootPaintingFolder(folder);
         await runRecursiveScan(folder, accessToken);
       }
-    } catch (err) {
+    } catch (error_) {
       setError(
-        err instanceof Error
-          ? err.message
+        error_ instanceof Error
+          ? error_.message
           : 'Could not open Google Drive folder picker.'
       );
     } finally {
@@ -349,10 +349,10 @@ export function DriveVideosView({
           return next;
         });
       }
-    } catch (err) {
+    } catch (error_) {
       setError(
-        err instanceof Error
-          ? err.message
+        error_ instanceof Error
+          ? error_.message
           : 'Could not open Google Drive video picker.'
       );
     } finally {

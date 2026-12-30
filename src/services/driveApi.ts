@@ -71,8 +71,8 @@ export async function fetchGrantedDriveScopes(
       rawScopes,
       verified: true,
     };
-  } catch (err) {
-    if (err instanceof DriveAuthError) {throw err;}
+  } catch (error) {
+    if (error instanceof DriveAuthError) {throw error;}
     return {
       hasDriveFile: true,
       hasDriveMetadata: false,

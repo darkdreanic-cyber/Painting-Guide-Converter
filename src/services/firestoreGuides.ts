@@ -313,8 +313,8 @@ export async function loadGuidesFromFirestore(
           })
           .sort((a, b) => a._sortOrder - b._sortOrder)
           .map(({ _sortOrder: _, ...rest }) => rest);
-      } catch (imgErr) {
-        handleFirestoreError(imgErr, OperationType.LIST, imagesPath);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.LIST, imagesPath);
       }
 
       const nowIso = new Date().toISOString();

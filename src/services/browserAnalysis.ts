@@ -213,8 +213,8 @@ export async function analyzeVideoInBrowser(
       JSON.parse(rawJson).finishedModelShowcase
     );
     return buildGuideFromModelJson(rawJson, params, finishedImages);
-  } catch (err) {
-    throw friendlyGeminiError(err);
+  } catch (error) {
+    throw friendlyGeminiError(error);
   } finally {
     if (uploadedName) {
       ai.files.delete({ name: uploadedName }).catch(() => {});

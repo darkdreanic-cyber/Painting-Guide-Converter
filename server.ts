@@ -433,7 +433,7 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
+startServer().catch((error) => {
+  console.error('Failed to start server:', error);
   process.exit(1);
 });

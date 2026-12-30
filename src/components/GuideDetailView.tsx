@@ -116,9 +116,9 @@ export function GuideDetailView({
         onAddFinishedImages(guide, added);
         setActiveImageIndex(images.length);
       }
-    } catch (err) {
+    } catch (error) {
       setUploadError(
-        err instanceof Error ? err.message : 'Could not add selected image.'
+        error instanceof Error ? error.message : 'Could not add selected image.'
       );
     } finally {
       setIsUploadingPhotos(false);

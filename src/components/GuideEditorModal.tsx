@@ -205,9 +205,9 @@ export function GuideEditorModal({
         ...prev,
         finishedImages: [...prev.finishedImages, ...added],
       }));
-    } catch (err) {
+    } catch (error) {
       setImageError(
-        err instanceof Error ? err.message : 'Failed to process selected image.'
+        error instanceof Error ? error.message : 'Failed to process selected image.'
       );
     } finally {
       setIsProcessingImage(false);
@@ -239,10 +239,10 @@ export function GuideEditorModal({
         ...prev,
         finishedImages: [...prev.finishedImages, ...added],
       }));
-    } catch (err) {
+    } catch (error) {
       setImageError(
-        err instanceof Error
-          ? err.message
+        error instanceof Error
+          ? error.message
           : 'Could not import selected photo from Google Drive.'
       );
     } finally {

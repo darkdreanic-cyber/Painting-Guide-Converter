@@ -239,9 +239,9 @@ export default function App() {
           if (cancelled) {break;}
           await saveGuideToFirestore(uid, localGuide);
         }
-      } catch (err) {
+      } catch (error) {
         if (!cancelled) {
-          showToast('error', formatFirestoreUserMessage(err));
+          showToast('error', formatFirestoreUserMessage(error));
         }
       }
     };
@@ -288,16 +288,16 @@ export default function App() {
           'No saved library file found in Google Drive yet. Save your library to create one.'
         );
       }
-    } catch (err) {
-      if (err instanceof DriveAuthError) {
+    } catch (error) {
+      if (error instanceof DriveAuthError) {
         handleAuthExpired();
         return;
       }
       if (!quiet) {
         showToast(
           'error',
-          err instanceof Error
-            ? err.message
+          error instanceof Error
+            ? error.message
             : 'Could not load library from Google Drive.'
         );
       }
@@ -321,8 +321,8 @@ export default function App() {
       }
       // Quietly check if an existing library file is already saved in Drive
       syncFromDriveWithToken(result.accessToken, true);
-    } catch (err) {
-      const details = getGoogleAuthErrorDetails(err);
+    } catch (error) {
+      const details = getGoogleAuthErrorDetails(error);
       if (!details.isUserCancellation) {
         console.warn('Google Sign-In notice:', details.message);
       }
@@ -374,8 +374,8 @@ export default function App() {
   const persistGuideToCloud = (guide: PaintingGuide) => {
     const uid = user?.uid;
     if (!uid) {return;}
-    void saveGuideToFirestore(uid, guide).catch((err) => {
-      showToast('error', formatFirestoreUserMessage(err));
+    void saveGuideToFirestore(uid, guide).catch((error) => {
+      showToast('error', formatFirestoreUserMessage(error));
     });
   };
 
@@ -428,8 +428,8 @@ export default function App() {
         if (user?.uid) {
           try {
             await deleteGuideFromFirestore(user.uid, guide.id);
-          } catch (err) {
-            showToast('error', formatFirestoreUserMessage(err));
+          } catch (error) {
+            showToast('error', formatFirestoreUserMessage(error));
             return;
           }
         }
@@ -469,15 +469,15 @@ export default function App() {
             'success',
             'Saved painting guide library to Google Drive.'
           );
-        } catch (err) {
-          if (err instanceof DriveAuthError) {
+        } catch (error) {
+          if (error instanceof DriveAuthError) {
             handleAuthExpired();
             return;
           }
           showToast(
             'error',
-            err instanceof Error
-              ? err.message
+            error instanceof Error
+              ? error.message
               : 'Failed to save library to Google Drive.'
           );
         } finally {
@@ -510,15 +510,15 @@ export default function App() {
             'success',
             `Saved "${guide.title}" as Markdown in Google Drive.`
           );
-        } catch (err) {
-          if (err instanceof DriveAuthError) {
+        } catch (error) {
+          if (error instanceof DriveAuthError) {
             handleAuthExpired();
             return;
           }
           showToast(
             'error',
-            err instanceof Error
-              ? err.message
+            error instanceof Error
+              ? error.message
               : 'Could not save guide to Google Drive.'
           );
         }
@@ -595,16 +595,16 @@ export default function App() {
               : j
           )
         );
-      } catch (err) {
-        if (err instanceof DriveAuthError) {
+      } catch (error) {
+        if (error instanceof DriveAuthError) {
           handleAuthExpired();
           return;
         }
-        if (err instanceof GeminiKeyMissingError) {
+        if (error instanceof GeminiKeyMissingError) {
           setGeminiKeyDialogOpen(true);
         }
         const msg =
-          err instanceof Error ? err.message : 'Failed to analyze video.';
+          error instanceof Error ? error.message : 'Failed to analyze video.';
         setJobs((prev) =>
           prev.map((j) =>
             j.id === jobId
@@ -654,9 +654,9 @@ export default function App() {
         )
       );
       showToast('success', `Extracted "${extractedGuide.title}".`);
-    } catch (err) {
+    } catch (error) {
       const msg =
-        err instanceof Error ? err.message : 'Failed to analyze local video.';
+        error instanceof Error ? error.message : 'Failed to analyze local video.';
       setJobs((prev) =>
         prev.map((j) =>
           j.id === jobId
@@ -687,11 +687,11 @@ export default function App() {
           parsed.guides.length === 1 ? 'guide' : 'guides'
         }.`
       );
-    } catch (err) {
+    } catch (error) {
       showToast(
         'error',
-        err instanceof Error
-          ? err.message
+        error instanceof Error
+          ? error.message
           : 'Could not parse the selected JSON backup.'
       );
     }
