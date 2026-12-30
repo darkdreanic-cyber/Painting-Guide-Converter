@@ -240,6 +240,8 @@ export type ExtractionStage = 'fetch' | 'compress' | 'upload' | 'process' | 'ext
 
 export interface ExtractionJob {
   id: string;
+  /** What the job reads. Videos when missing. */
+  kind?: 'video' | 'pdf';
   /** Google Drive file id, when the source is a Drive video. */
   fileId?: string;
   fileName: string;
@@ -249,6 +251,8 @@ export interface ExtractionJob {
   status: ExtractionJobStatus;
   message: string;
   guideId?: string;
+  /** How many guides the job made. A PDF can hold several; `guideId` is the first. */
+  guideCount?: number;
   error?: string;
   /** Non-fatal note on a finished job, e.g. why no photos were captured. */
   warning?: string;

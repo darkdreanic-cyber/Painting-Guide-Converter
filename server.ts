@@ -28,6 +28,7 @@ import type {
   PaintingGuide,
 } from './src/types/paintingGuide.ts';
 
+import { PDF_MIME_TYPE, scanPdfForGuides } from './src/services/pdfExtraction.ts';
 import { compressVideoForUpload } from './server/videoCompression.ts';
 import { extractFinishedModelFrames } from './server/videoFrames.ts';
 
@@ -82,6 +83,12 @@ function createReporter(req: express.Request, res: express.Response) {
     done: (guide: PaintingGuide) => {
       if (res.writableEnded || abort.signal.aborted) {return;}
       const body = warnings.length > 0 ? { guide, warning: warnings.join(' ') } : { guide };
+      if (streaming) {res.end(`${JSON.stringify(body)}\n`);}
+      else {res.json(body);}
+    },
+    /** Ends the reply with a body other than a single guide. */
+    send: (body: object) => {
+      if (res.writableEnded || abort.signal.aborted) {return;}
       if (streaming) {res.end(`${JSON.stringify(body)}\n`);}
       else {res.json(body);}
     },
@@ -331,6 +338,65 @@ async function startServer() {
             ? error.message
             : 'Failed to analyze uploaded video.';
         report.fail(500, { error: message });
+      } finally {
+        await fs.promises.unlink(tmpFilePath).catch(() => {});
+      }
+    })
+  );
+
+  app.post(
+    '/api/analyze-uploaded-pdf',
+    asyncHandler(async (req, res) => {
+      const header = (name: string, max: number) => {
+        const value = req.headers[name];
+        return value ? decodeURIComponent(String(value)).slice(0, max) : undefined;
+      };
+      const fileName = header('x-file-name', 200) ?? 'uploaded.pdf';
+      const tmpFilePath = path.join(
+        os.tmpdir(),
+        `brushwork_pdf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.pdf`
+      );
+
+      const report = createReporter(req, res);
+      try {
+        await pipeline(req, fs.createWriteStream(tmpFilePath));
+        const { size } = await fs.promises.stat(tmpFilePath);
+        if (size === 0) {
+          report.fail(400, { error: 'No PDF data received.' });
+          return;
+        }
+        const pdfGuides = await scanPdfForGuides({
+          ai: createGeminiClient(),
+          model: activeModel,
+          onModelReplaced: (model) => {
+            console.warn(
+              `Gemini model "${activeModel}" is not available; using "${model}" from now on.`
+            );
+            activeModel = model;
+          },
+          whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+          source: {
+            fileName,
+            folderPath: header('x-folder-path', 300),
+            instructorHint: header('x-instructor-hint', 120),
+            mimeType: PDF_MIME_TYPE,
+            fileSize: size,
+          },
+          pdf:
+            size <= INLINE_VIDEO_LIMIT_BYTES
+              ? { data: (await fs.promises.readFile(tmpFilePath)).toString('base64') }
+              : { file: tmpFilePath, sizeBytes: size },
+          signal: report.signal,
+          onProgress: report.progress,
+        });
+        // The browser still holds the PDF, so it adds the page photos itself.
+        report.send({ pdfGuides });
+      } catch (error) {
+        if (report.signal.aborted || isAbortError(error)) {return;}
+        console.error('PDF scan failed:', error);
+        report.fail(500, {
+          error: error instanceof Error ? error.message : 'Could not scan this PDF.',
+        });
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }

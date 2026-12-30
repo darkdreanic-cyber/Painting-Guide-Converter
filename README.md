@@ -15,6 +15,9 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   progress and a time estimate. Cancel or retry any job; rate limits retry on
   their own; an expired Drive session pauses the queue and resumes after you
   reconnect.
+- **PDF guides.** Add painting guides saved as PDFs from the Add Videos page.
+  Each PDF is scanned for every guide inside it (one PDF can hold several), and
+  the pages that show the finished model become that guide's photos.
 - **No duplicates.** Drive videos are sorted into *To do* and *Has a guide*.
   Picked videos that already have one are skipped unless you ask for a new guide.
 - **Review step.** Extracted guides are flagged *Needs review* until you check

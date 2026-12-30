@@ -94,15 +94,22 @@ export function ExtractionQueuePanel({
   if (jobs.length === 0) {return null;}
 
   const finishedCount = summary.completed + summary.failed + summary.cancelled;
+  // A PDF can yield several guides, so once PDFs are involved the count is of guides, not files.
+  const guidesMade = jobs.reduce(
+    (sum, job) => sum + (job.status === 'completed' ? (job.guideCount ?? 1) : 0),
+    0
+  );
   const headline = hasActive
     ? `${finishedCount} of ${summary.total} done`
-    : `${summary.completed} of ${summary.total} ${summary.total === 1 ? 'guide' : 'guides'} made`;
+    : jobs.some((job) => job.kind === 'pdf')
+      ? `${guidesMade} ${guidesMade === 1 ? 'guide' : 'guides'} made`
+      : `${summary.completed} of ${summary.total} ${summary.total === 1 ? 'guide' : 'guides'} made`;
   const detail = [
     summary.failed > 0 ? `${summary.failed} failed` : '',
     summary.cancelled > 0 ? `${summary.cancelled} cancelled` : '',
     hasActive && !pauseReason && summary.etaMs !== null ? formatEta(summary.etaMs) : '',
     hasActive && !pauseReason && summary.etaMs === null && summary.remaining > 1
-      ? 'time left shows after the first video'
+      ? 'time left shows after the first one'
       : '',
   ]
     .filter(Boolean)
@@ -145,7 +152,7 @@ export function ExtractionQueuePanel({
         <div
           className="mt-3 h-1 overflow-hidden rounded-full bg-slate-200"
           role="progressbar"
-          aria-label="Videos finished"
+          aria-label="Videos and PDFs finished"
           aria-valuemin={0}
           aria-valuemax={summary.total}
           aria-valuenow={finishedCount}

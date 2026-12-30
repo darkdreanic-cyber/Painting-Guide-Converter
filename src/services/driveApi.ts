@@ -11,6 +11,7 @@ import type { JsonValue } from '../library/cleanGuide';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import { describeDriveVideoRefusal, parseGoogleApiError } from './googleApiError';
 import { hasAnalysisServer } from './analysisMode';
+import type { PdfGuideDraft } from './pdfExtraction';
 
 interface DriveFileListResponse {
   files?: Array<DriveFileItem>;
@@ -30,6 +31,8 @@ interface AnalysisResponse {
   progress?: string;
   /** The stage a progress line belongs to. */
   stage?: ExtractionStage;
+  /** Reply of /api/analyze-uploaded-pdf: the guides found, before photos are added. */
+  pdfGuides?: Array<PdfGuideDraft>;
 }
 
 async function readAnalysisResponse(res: Response): Promise<AnalysisResponse> {
@@ -420,7 +423,7 @@ export interface AnalyzeOptions extends AnalysisCallbacks {
  * Reads the server's newline-delimited JSON reply: zero or more
  * {progress} lines followed by one {guide} or {error, status} line.
  */
-async function readAnalysisStream(
+export async function readAnalysisStream(
   res: Response,
   onProgress?: AnalysisCallbacks['onProgress']
 ): Promise<{ status: number; data: AnalysisResponse }> {

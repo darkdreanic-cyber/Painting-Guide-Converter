@@ -11,6 +11,7 @@ import {
   DriveAuthError,
 } from '../services/driveApi';
 import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
+import { analyzePdf } from '../services/pdfAnalysis';
 import { isRetryableErrorMessage } from '../services/guideExtraction';
 import { generateId } from '../utils/guideDb';
 import {
@@ -19,6 +20,7 @@ import {
   isActiveJob,
   isAlreadyQueued,
   isLikelyVideoFile,
+  isPdfFile,
   MAX_AUTO_RETRIES,
   plannedStages,
   retryDelayMs,
@@ -26,7 +28,8 @@ import {
 
 type JobSource =
   | { kind: 'drive'; video: DriveFileItem; instructorHint: string }
-  | { kind: 'local'; file: File; instructorHint: string };
+  | { kind: 'local'; file: File; instructorHint: string }
+  | { kind: 'pdf'; file: File; instructorHint: string };
 
 /** Why the queue has stopped picking up new jobs, if it has. */
 export type QueuePauseReason = 'drive-auth' | 'gemini-key' | null;
@@ -115,11 +118,8 @@ export function useExtractionQueue(options: QueueOptions) {
     if (!next) {return;}
     const source = sourcesRef.current.get(next.id);
     if (!source) {
-      patchJob(next.id, {
-        status: 'error',
-        error: 'The source video is no longer available. Add it again.',
-        message: 'The source video is no longer available. Add it again.',
-      });
+      const gone = `The ${next.kind === 'pdf' ? 'PDF' : 'video'} is no longer available. Add it again.`;
+      patchJob(next.id, { status: 'error', error: gone, message: gone });
       pumpRef.current();
       return;
     }
@@ -134,6 +134,7 @@ export function useExtractionQueue(options: QueueOptions) {
       const stages = plannedStages({
         fromDrive: source.kind === 'drive',
         onServer: await hasAnalysisServer(),
+        kind: next.kind,
       });
       if (abort.signal.aborted) {
         patchJob(next.id, { status: 'cancelled', finishedAt: Date.now(), message: 'Cancelled.' });
@@ -161,40 +162,47 @@ export function useExtractionQueue(options: QueueOptions) {
           const onWarning = (message: string) => {
             warning = message;
           };
-          let guide: PaintingGuide;
+          const callbacks = { onProgress, onWarning, signal: abort.signal };
+          const from = {
+            folderPath: next.folderPath,
+            instructorHint: source.instructorHint || undefined,
+          };
+          let guides: Array<PaintingGuide>;
           if (source.kind === 'drive') {
             const token = opts().getDriveToken();
             if (!token) {throw new DriveAuthError();}
-            guide = await analyzeDriveVideoOnServer({
-              accessToken: token,
-              video: source.video,
-              folderPath: next.folderPath,
-              instructorHint: source.instructorHint || undefined,
-              onProgress,
-              onWarning,
-              signal: abort.signal,
-            });
+            guides = [
+              await analyzeDriveVideoOnServer({
+                ...from,
+                ...callbacks,
+                accessToken: token,
+                video: source.video,
+              }),
+            ];
+          } else if (source.kind === 'pdf') {
+            guides = await analyzePdf({ ...from, file: source.file }, callbacks);
+            if (guides.length === 0) {
+              throw new Error('No painting guides were found in this PDF.');
+            }
           } else {
-            guide = await analyzeLocalVideoOnServer({
-              file: source.file,
-              folderPath: next.folderPath,
-              instructorHint: source.instructorHint || undefined,
-              onProgress,
-              onWarning,
-              signal: abort.signal,
-            });
+            guides = [await analyzeLocalVideoOnServer({ ...from, ...callbacks, file: source.file })];
           }
-          opts().onGuide(guide);
-          tallyRef.current.succeeded += 1;
-          tallyRef.current.lastGuide = guide;
+          for (const guide of guides) {opts().onGuide(guide);}
+          const [guide] = guides;
+          tallyRef.current.succeeded += guides.length;
+          tallyRef.current.lastGuide = guides.at(-1);
           patchJob(next.id, {
             status: 'completed',
             guideId: guide.id,
+            guideCount: guides.length,
             warning,
             finishedAt: Date.now(),
-            message: `Found ${guide.paints.length} paints, ${guide.steps.length} steps and ${guide.finishedImages.length} ${
-              guide.finishedImages.length === 1 ? 'photo' : 'photos'
-            } for ${guide.model.name} (${guide.faction.name}).`,
+            message:
+              guides.length > 1
+                ? `Found ${guides.length} guides: ${guides.map((g) => g.title).join(', ')}.`
+                : `Found ${guide.paints.length} paints, ${guide.steps.length} steps and ${guide.finishedImages.length} ${
+                    guide.finishedImages.length === 1 ? 'photo' : 'photos'
+                  } for ${guide.model.name} (${guide.faction.name}).`,
           });
           return;
         } catch (error) {
@@ -227,7 +235,10 @@ export function useExtractionQueue(options: QueueOptions) {
             opts().onGeminiKeyMissing();
             return;
           }
-          const msg = error instanceof Error ? error.message : 'Could not make a guide from this video.';
+          const msg =
+            error instanceof Error
+              ? error.message
+              : `Could not make a guide from this ${next.kind === 'pdf' ? 'PDF' : 'video'}.`;
           if (isRetryableErrorMessage(msg) && attempt <= MAX_AUTO_RETRIES) {
             const waitMs = retryDelayMs(attempt);
             patchJob(next.id, {
@@ -364,6 +375,31 @@ export function useExtractionQueue(options: QueueOptions) {
     [enqueue]
   );
 
+  const enqueuePdfFiles = useCallback(
+    (files: Array<File>, instructorHint: string, includeExisting = false) =>
+      enqueue(
+        files.flatMap((file) =>
+          isPdfFile(file)
+            ? [
+                {
+                  job: {
+                    kind: 'pdf' as const,
+                    fileName: file.name,
+                    folderPath: file.webkitRelativePath
+                      ? file.webkitRelativePath.split('/').slice(0, -1).join(' / ') || undefined
+                      : undefined,
+                    sizeBytes: file.size,
+                  },
+                  source: { kind: 'pdf' as const, file, instructorHint },
+                },
+              ]
+            : []
+        ),
+        includeExisting
+      ),
+    [enqueue]
+  );
+
   const cancelJob = useCallback(
     (jobId: string) => {
       if (currentRef.current?.jobId === jobId) {
@@ -447,6 +483,7 @@ export function useExtractionQueue(options: QueueOptions) {
     pauseReason,
     enqueueDriveVideos,
     enqueueLocalFiles,
+    enqueuePdfFiles,
     cancelJob,
     cancelAll,
     retryJob,

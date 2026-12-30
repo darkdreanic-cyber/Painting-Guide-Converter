@@ -19,6 +19,7 @@ import {
 import { isActiveJob } from '../utils/extractionQueue';
 import { readDroppedFiles } from '../utils/droppedFiles';
 import {
+  addPdfFiles,
   addVideoFiles,
   countWithGuides,
   newestGuideByVideo,
@@ -29,6 +30,7 @@ import type { ExtractionQueue } from '../hooks/useExtractionQueue';
 import { DriveCard } from './addVideos/DriveCard';
 import { LocalVideosCard } from './addVideos/LocalVideosCard';
 import { MakeGuidesBar } from './addVideos/MakeGuidesBar';
+import { PdfGuidesCard } from './addVideos/PdfGuidesCard';
 import { VideoList } from './addVideos/VideoList';
 import { EMPTY_DRAFT } from './addVideos/draft';
 import type { GuideRequest, VideoDraft } from './addVideos/draft';
@@ -97,6 +99,7 @@ export function DriveVideosView({
   const [isOpeningPicker, setIsOpeningPicker] = useState(false);
   const [problem, setProblem] = useState<DriveProblem | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const [isDropTarget, setIsDropTarget] = useState(false);
 
   const queueRef = useRef<HTMLDivElement | null>(null);
@@ -139,10 +142,10 @@ export function DriveVideosView({
     return selectedVideos.filter((v) => !shownIds.has(v.id)).length;
   }, [selectedVideos, shownVideos]);
   const withGuideCount = useMemo(
-    () => countWithGuides(selectedVideos, draft.files, existingGuides),
-    [selectedVideos, draft.files, existingGuides]
+    () => countWithGuides(selectedVideos, [...draft.files, ...draft.pdfs], existingGuides),
+    [selectedVideos, draft.files, draft.pdfs, existingGuides]
   );
-  const selectedCount = selectedVideos.length + draft.files.length;
+  const selectedCount = selectedVideos.length + draft.files.length + draft.pdfs.length;
 
   const updateDraft = (patch: Partial<VideoDraft>) => {
     onDraftChange((prev) => ({ ...prev, ...patch }));
@@ -359,10 +362,19 @@ export function DriveVideosView({
     }
   };
 
-  const handleAddFiles = (chosen: Array<File>) => {
+  /** Sorts whatever was chosen or dropped into videos and PDFs. `from` says which card to tell if it held neither. */
+  const handleAddFiles = (chosen: Array<File>, from: 'videos' | 'pdfs' = 'videos') => {
     const hasVideos = addVideoFiles([], chosen).length > 0;
-    setLocalNotice(hasVideos ? null : 'No videos found in what you chose.');
-    onDraftChange((prev) => ({ ...prev, files: addVideoFiles(prev.files, chosen) }));
+    const hasPdfs = addPdfFiles([], chosen).length > 0;
+    setLocalNotice(
+      from === 'pdfs' || hasVideos || hasPdfs ? null : 'No videos or PDFs found in what you chose.'
+    );
+    setPdfNotice(from === 'videos' || hasPdfs ? null : 'No PDFs found in what you chose.');
+    onDraftChange((prev) => ({
+      ...prev,
+      files: addVideoFiles(prev.files, chosen),
+      pdfs: addPdfFiles(prev.pdfs, chosen),
+    }));
   };
 
   const handleDrop = async (e: React.DragEvent) => {
@@ -379,6 +391,7 @@ export function DriveVideosView({
     updateDraft({
       selectedIds: EMPTY_DRAFT.selectedIds,
       files: EMPTY_DRAFT.files,
+      pdfs: EMPTY_DRAFT.pdfs,
       instructor: '',
       includeExisting: false,
     });
@@ -388,6 +401,7 @@ export function DriveVideosView({
     const queued = onMakeGuides({
       videos: selectedVideos,
       files: draft.files,
+      pdfs: draft.pdfs,
       instructorHint: draft.instructor.trim(),
       includeExisting: draft.includeExisting,
     });
@@ -466,6 +480,17 @@ export function DriveVideosView({
             updateDraft({ files: draft.files.filter((f) => f !== file) })
           }
         />
+        <div className="lg:col-span-2">
+          <PdfGuidesCard
+            files={draft.pdfs}
+            isDropTarget={isDropTarget}
+            notice={pdfNotice}
+            onAddFiles={(chosen) => handleAddFiles(chosen, 'pdfs')}
+            onRemoveFile={(file) =>
+              updateDraft({ pdfs: draft.pdfs.filter((f) => f !== file) })
+            }
+          />
+        </div>
       </div>
 
       {problem && (
@@ -549,13 +574,14 @@ export function DriveVideosView({
 
       {allVideos.length === 0 && !rootFolder && existingGuides.length === 0 && (
         <p className="py-10 text-center text-sm text-slate-600">
-          Each video you add becomes a painting guide with its paints, steps and photos of the finished model.
+          Each video you add becomes a painting guide with its paints, steps and photos of the finished model. A PDF becomes one guide for each scheme inside it.
         </p>
       )}
 
       <Presence show={selectedCount > 0} exitMs={150}>
         <MakeGuidesBar
           selectedCount={selectedCount}
+          pdfCount={draft.pdfs.length}
           hiddenCount={hiddenCount}
           withGuideCount={withGuideCount}
           includeExisting={draft.includeExisting}

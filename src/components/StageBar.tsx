@@ -9,11 +9,21 @@ const LABELS: Record<ExtractionStage, string> = {
   photos: 'Photos',
 };
 
+/** A PDF is sent and read, not fetched and watched. */
+const PDF_LABELS: Record<ExtractionStage, string> = {
+  ...LABELS,
+  fetch: 'Send PDF',
+  process: 'Gemini reading',
+  extract: 'Find guides',
+  photos: 'Page photos',
+};
+
 /** One segment per stage. The app can't tell how far through a stage it is, so none part-fill. */
 export function StageBar({ job, title }: { job: ExtractionJob; title: string }) {
   const stages = job.stages ?? [];
   if (stages.length === 0) {return null;}
   const current = job.stage ? stages.indexOf(job.stage) : -1;
+  const labels = job.kind === 'pdf' ? PDF_LABELS : LABELS;
 
   return (
     <div
@@ -23,7 +33,7 @@ export function StageBar({ job, title }: { job: ExtractionJob; title: string }) 
       aria-valuemax={stages.length}
       aria-valuenow={Math.max(current, 0)}
       aria-valuetext={
-        job.stage ? `Stage ${current + 1} of ${stages.length}: ${LABELS[job.stage]}` : 'Not started'
+        job.stage ? `Stage ${current + 1} of ${stages.length}: ${labels[job.stage]}` : 'Not started'
       }
       className="mt-2 mb-1 flex gap-1.5"
     >
@@ -41,7 +51,7 @@ export function StageBar({ job, title }: { job: ExtractionJob; title: string }) 
               i === current ? 'text-slate-900' : 'text-slate-500'
             }`}
           >
-            {LABELS[stage]}
+            {labels[stage]}
           </span>
         </div>
       ))}

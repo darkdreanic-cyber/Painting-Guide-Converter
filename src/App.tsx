@@ -358,14 +358,14 @@ export default function App() {
     onDrained: ({ succeeded, failed, lastGuide, lastError }) => {
       if (succeeded + failed === 1) {
         if (lastGuide) {showToast('success', `Made a guide: "${lastGuide.title}".`);}
-        else {showToast('error', lastError || 'Could not make a guide from that video.');}
+        else {showToast('error', lastError || 'Could not make a guide from that file.');}
         return;
       }
       showToast(
         failed === 0 ? 'success' : 'error',
         failed === 0
           ? `Made ${succeeded} guides.`
-          : `Made ${succeeded} of ${succeeded + failed} guides. ${failed} failed; retry them in Add Videos.`
+          : `Made ${succeeded} ${succeeded === 1 ? 'guide' : 'guides'}. ${failed} failed; retry them in Add Videos.`
       );
     },
   });
@@ -534,6 +534,7 @@ export default function App() {
   const handleMakeGuides = ({
     videos,
     files,
+    pdfs,
     instructorHint,
     includeExisting,
   }: GuideRequest): boolean => {
@@ -545,8 +546,9 @@ export default function App() {
     if (keepScreenAwake) {void wakeLock.requestNow();}
     const fromDrive = queue.enqueueDriveVideos(videos, 'Google Drive', instructorHint, includeExisting);
     const fromDevice = queue.enqueueLocalFiles(files, instructorHint, includeExisting);
-    if (fromDrive.added + fromDevice.added === 0) {
-      showToast('error', 'Nothing added. These videos already have guides or are already in the queue.');
+    const fromPdfs = queue.enqueuePdfFiles(pdfs, instructorHint, includeExisting);
+    if (fromDrive.added + fromDevice.added + fromPdfs.added === 0) {
+      showToast('error', 'Nothing added. These already have guides or are already in the queue.');
     }
     return true;
   };

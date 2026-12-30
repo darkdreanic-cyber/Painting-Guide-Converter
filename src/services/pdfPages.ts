@@ -1,0 +1,89 @@
+// Turns pages of a PDF into photos, in the browser. pdf.js is large, so this module is
+// only loaded once a PDF has actually been scanned.
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import type { FinishedModelImage, PaintingGuide } from '../types/paintingGuide';
+import { generateId } from '../utils/guideDb';
+import type { PdfGuideDraft } from './pdfExtraction';
+
+GlobalWorkerOptions.workerSrc = workerUrl;
+
+/** Longest side of a page photo, matching the stills taken from videos. */
+const MAX_PAGE_PIXELS = 960;
+
+export interface PagePhotoResult {
+  guides: Array<PaintingGuide>;
+  /** Why some guides have fewer photos than expected, in words for the user. */
+  problem?: string;
+}
+
+/**
+ * Adds a photo of each picked page to its guide. Pages Gemini got wrong (past the end
+ * of the file) are skipped. A PDF the browser cannot open still yields its guides,
+ * just without photos.
+ */
+export async function addPagePhotos(
+  pdf: Blob,
+  drafts: Array<PdfGuideDraft>,
+  signal?: AbortSignal
+): Promise<PagePhotoResult> {
+  const wanted = drafts.reduce((sum, d) => sum + d.pages.length, 0);
+  if (wanted === 0) {return { guides: drafts.map((d) => d.guide) };}
+
+  let task: ReturnType<typeof getDocument> | undefined;
+  try {
+    task = getDocument({ data: await pdf.arrayBuffer() });
+    const doc = await task.promise;
+    // Several guides can point at the same page, so each page is drawn once.
+    const rendered = new Map<number, string | null>();
+
+    const renderPage = async (pageNumber: number): Promise<string | null> => {
+      if (pageNumber > doc.numPages) {return null;}
+      const page = await doc.getPage(pageNumber);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({
+        scale: Math.min(2, MAX_PAGE_PIXELS / Math.max(base.width, base.height)),
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await page.render({ canvas, viewport }).promise;
+      return canvas.toDataURL('image/jpeg', 0.78);
+    };
+
+    const guides: Array<PaintingGuide> = [];
+    let made = 0;
+    for (const draft of drafts) {
+      const images: Array<FinishedModelImage> = [];
+      for (const pick of draft.pages) {
+        if (signal?.aborted) {break;}
+        if (!rendered.has(pick.page)) {
+          rendered.set(pick.page, await renderPage(pick.page).catch(() => null));
+        }
+        const dataUrl = rendered.get(pick.page);
+        if (!dataUrl) {continue;}
+        images.push({
+          id: generateId(`page_${pick.page}`),
+          dataUrl,
+          caption: pick.caption,
+          angle: pick.angle,
+          timestamp: `p. ${pick.page}`,
+          // The cloud library only accepts the photo sources it already knows.
+          source: 'uploaded',
+        });
+      }
+      made += images.length;
+      guides.push({ ...draft.guide, finishedImages: images });
+    }
+    return made < wanted
+      ? { guides, problem: `${wanted - made} of ${wanted} finished-model pages could not be turned into photos.` }
+      : { guides };
+  } catch {
+    return {
+      guides: drafts.map((d) => d.guide),
+      problem: 'No finished-model photos: this browser could not open the PDF to copy its pages.',
+    };
+  } finally {
+    void task?.destroy();
+  }
+}
