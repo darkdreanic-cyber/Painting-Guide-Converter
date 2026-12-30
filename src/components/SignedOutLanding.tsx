@@ -38,7 +38,7 @@ export function SignedOutLanding({
             type="button"
             onClick={onSignIn}
             disabled={isSigningIn}
-            className="px-4 py-2 text-sm font-semibold text-white bg-accent rounded-md hover:bg-accent-strong press whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:opacity-60"
+            className="px-4 py-2 text-sm font-semibold text-on-accent bg-accent rounded-md hover:bg-accent-strong press whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:opacity-60"
           >
             {isSigningIn ? 'Connecting...' : 'Sign in'}
           </button>

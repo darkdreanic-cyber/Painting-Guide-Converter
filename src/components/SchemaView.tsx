@@ -113,7 +113,7 @@ export function SchemaView({
                   type="button"
                   onClick={onSaveToDrive}
                   disabled={isUsingDrive}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md whitespace-nowrap disabled:opacity-50"
                 >
                   <CloudUpload className="w-3.5 h-3.5" />
                   Back Up to Drive

@@ -98,7 +98,7 @@ export function StepSearchView({ guides, onOpenStep }: StepSearchViewProps) {
                           <span key={name} className="inline-flex items-center gap-1.5">
                             <span
                               aria-hidden="true"
-                              className="size-3 rounded-sm border border-slate-300"
+                              className="dab size-5"
                               style={{ backgroundColor: hexByName.get(name.toLowerCase()) ?? 'transparent' }}
                             />
                             {name}

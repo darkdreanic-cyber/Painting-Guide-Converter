@@ -1,9 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Figures and codes are set in the text face with even-width numerals, not a code font. */
+  --font-mono: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Engraved capitals, for nameplates and the names of places. */
+  --font-plate: "Julius Sans One", "Public Sans", ui-sans-serif, sans-serif;
 
   /* Entrances and exits. Colour changes use plain `ease`. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -30,149 +33,116 @@
   --color-link-strong: #1e40af;
   --color-danger: #dc2626;
   --color-danger-strong: #b91c1c;
+  --color-on-accent: #ffffff;
+  --color-plinth: #141414;
+  --color-plinth-soft: #262626;
+  --color-brass: #c7a45c;
+  --color-brass-pale: #e9cf91;
+  --color-brass-deep: #9a7a36;
 }
 
 /*
- * The app is dark on screen and keeps the light colours above for printing. The greys
- * swap ends, so the same classes work for both. Neutral charcoal keeps paint colours
- * and photos looking true.
+ * On screen the app is a display table: a flat mid-grey photo backdrop for the page,
+ * off-white entry cards to read from, and matte black for the rail and the plinths, with
+ * brass for nameplates. Mid-grey is what models are photographed against, so dark and
+ * light paints both read true on it. The colours above are kept for printing.
+ *
+ * Text straight on the backdrop needs dark greys: 500 and above reach 4.5:1 there.
  */
 @media screen {
   :root {
-    color-scheme: dark;
+    color-scheme: light;
 
-    --color-page: #21201e;
-    --color-surface: #2b2a27;
-    --color-raised: #3d3b36;
-    --color-accent: #3b63e0;
-    --color-accent-strong: #2f55cf;
-    --color-link: #a9bffb;
-    --color-link-strong: #c9d7ff;
+    --color-page: #a9abad;
+    --color-surface: #f4f3ef;
+    --color-raised: #ffffff;
 
-    --color-slate-50: #33322e;
-    --color-slate-100: #393733;
-    --color-slate-200: #45433e;
-    --color-slate-300: #6a675f;
-    --color-slate-400: #a09c91;
-    --color-slate-500: #b0aca1;
-    --color-slate-600: #c9c5bb;
-    --color-slate-700: #dcd8ce;
-    --color-slate-800: #e8e5dd;
-    --color-slate-900: #f4f2ed;
-    --color-slate-950: #0d0c0b;
+    /* The black of the rail and the plinths, and the brass set into it. */
+    --color-plinth: #141414;
+    --color-plinth-soft: #262626;
+    --color-brass: #c7a45c;
+    --color-brass-pale: #e9cf91;
+    --color-brass-deep: #9a7a36;
 
-    --color-blue-50: #2b3346;
-    --color-blue-100: #36415a;
-    --color-blue-200: #465475;
+    /* The one filled action is a black block with brass lettering, like a plinth. */
+    --color-accent: #141414;
+    --color-accent-strong: #2e2e2e;
+    --color-on-accent: #e9cf91;
+    /* Links, focus, selection and progress: bronze ink, readable on card and backdrop. */
+    --color-link: #4f3505;
+    --color-link-strong: #2f1f02;
+    --color-danger: #a31616;
+    --color-danger-strong: #7f1111;
+
+    --color-slate-50: #ebe9e3;
+    --color-slate-100: #e2e0d9;
+    --color-slate-200: #d2d0c8;
+    --color-slate-300: #8a8c8e;
+    --color-slate-400: #505256;
+    --color-slate-500: #3c3e42;
+    --color-slate-600: #34363a;
+    --color-slate-700: #2f3134;
+    --color-slate-800: #232527;
+    --color-slate-900: #17181a;
+    --color-slate-950: #0e0e0e;
+
+    /* Brass washes, for what is selected or being pointed at. */
+    --color-blue-50: #efe6cf;
+    --color-blue-100: #e6d9b6;
+    --color-blue-200: #cdb97e;
+    --color-red-50: #f6e3e0;
+    --color-red-200: #e3b3ad;
+    --color-red-300: #cf8f88;
+    --color-red-600: #8f1414;
+    --color-red-700: #7a0f0f;
+    --color-red-800: #651010;
+    --color-red-900: #4d0d0d;
+    --color-amber-50: #f8e6cf;
+    --color-amber-100: #f3d7b0;
+    --color-amber-200: #e6bd84;
+    --color-amber-300: #cf9a55;
+    --color-amber-600: #9a5a0c;
+    --color-amber-700: #824a08;
+    --color-amber-800: #6b3c06;
+    --color-amber-900: #553005;
+    --color-amber-950: #3f2304;
+    --color-emerald-50: #dfeee3;
+    --color-emerald-200: #a9d0b5;
+    --color-emerald-600: #175a31;
+    --color-emerald-700: #124a28;
+    --color-emerald-900: #0c331b;
+  }
+
+  /*
+   * Inside the rail and on a plinth the same classes read as light lettering on black,
+   * so components need no second set of colours.
+   */
+  .on-plinth {
+    --color-surface: #141414;
+    --color-raised: #262626;
+    --color-link: #e9cf91;
+    --color-link-strong: #f6e7c0;
+    --color-slate-50: #1f1f1f;
+    --color-slate-100: #262626;
+    --color-slate-200: #333333;
+    --color-slate-300: #6b6b6b;
+    --color-slate-400: #a09d96;
+    --color-slate-500: #b3b0a8;
+    --color-slate-600: #c9c6be;
+    --color-slate-700: #dcd9d1;
+    --color-slate-800: #e9e6df;
+    --color-slate-900: #f4f3ef;
+    --color-blue-50: #2a2416;
+    --color-blue-100: #3a321d;
+    --color-blue-200: #5a4b25;
+    --color-amber-100: #4a3d26;
+    --color-amber-900: #f3d9a4;
+    --color-emerald-600: #8ad6ac;
+    --color-emerald-700: #8ad6ac;
     --color-red-50: #3d2826;
-    --color-red-200: #6b3a36;
-    --color-red-300: #8a4a45;
     --color-red-600: #f08a80;
     --color-red-700: #f5a49b;
-    --color-red-800: #f8bbb4;
-    --color-red-900: #f9c9c4;
-    --color-amber-50: #3a3020;
-    --color-amber-100: #4a3d26;
-    --color-amber-200: #5e4d2a;
-    --color-amber-300: #7d673a;
-    --color-amber-600: #e8b65a;
-    --color-amber-700: #edc67c;
-    --color-amber-800: #f0cf8e;
-    --color-amber-900: #f3d9a4;
-    --color-amber-950: #f7e4bf;
-    --color-emerald-50: #223529;
-    --color-emerald-200: #35543f;
-    --color-emerald-600: #6cc795;
-    --color-emerald-700: #8ad6ac;
-    --color-emerald-900: #bfe8cf;
-
-    /*
-     * One hue for each section, so where you are is told by colour. Each has a fill for
-     * the main button, a pale tint for links, selection and progress, and three washes.
-     * The surfaces stay neutral; only these roles change. Every tint is at least 7:1 on a
-     * panel, and white on every fill is at least 4.5:1.
-     */
-    /* Cobalt: the Guide Library, and anything outside a section. */
-    --hue-library-accent: #3b63e0;
-    --hue-library-accent-strong: #2f55cf;
-    --hue-library-link: #a9bffb;
-    --hue-library-link-strong: #c9d7ff;
-    --hue-library-wash-50: #2b3346;
-    --hue-library-wash-100: #36415a;
-    --hue-library-wash-200: #465475;
-    /* Violet: Find a Step. */
-    --hue-steps-accent: #8b57c6;
-    --hue-steps-accent-strong: #7e49b7;
-    --hue-steps-link: #cdb3f3;
-    --hue-steps-link-strong: #e1cffd;
-    --hue-steps-wash-50: #382f44;
-    --hue-steps-wash-100: #493e58;
-    --hue-steps-wash-200: #5e5072;
-    /* Teal: Add Videos. */
-    --hue-videos-accent: #08817e;
-    --hue-videos-accent-strong: #007371;
-    --hue-videos-link: #9cccc9;
-    --hue-videos-link-strong: #c0e1df;
-    --hue-videos-wash-50: #283837;
-    --hue-videos-wash-100: #344847;
-    --hue-videos-wash-200: #445e5c;
-    /* Magenta: Paint Index. */
-    --hue-paints-accent: #bf4483;
-    --hue-paints-accent-strong: #b03576;
-    --hue-paints-link: #f1a8c7;
-    --hue-paints-link-strong: #fcc8de;
-    --hue-paints-wash-50: #432c36;
-    --hue-paints-wash-100: #573946;
-    --hue-paints-wash-200: #714b5b;
-    /* Brass: Database Schema. */
-    --hue-schema-accent: #81733d;
-    --hue-schema-accent-strong: #746630;
-    --hue-schema-link: #c9c1a3;
-    --hue-schema-link-strong: #dfd9c5;
-    --hue-schema-wash-50: #37342b;
-    --hue-schema-wash-100: #474438;
-    --hue-schema-wash-200: #5c5849;
-  }
-
-  /* In a section, the action and selection colours are that section's. Cobalt is the default. */
-  :root[data-section='steps'] {
-    --color-accent: var(--hue-steps-accent);
-    --color-accent-strong: var(--hue-steps-accent-strong);
-    --color-link: var(--hue-steps-link);
-    --color-link-strong: var(--hue-steps-link-strong);
-    --color-blue-50: var(--hue-steps-wash-50);
-    --color-blue-100: var(--hue-steps-wash-100);
-    --color-blue-200: var(--hue-steps-wash-200);
-  }
-
-  :root[data-section='videos'] {
-    --color-accent: var(--hue-videos-accent);
-    --color-accent-strong: var(--hue-videos-accent-strong);
-    --color-link: var(--hue-videos-link);
-    --color-link-strong: var(--hue-videos-link-strong);
-    --color-blue-50: var(--hue-videos-wash-50);
-    --color-blue-100: var(--hue-videos-wash-100);
-    --color-blue-200: var(--hue-videos-wash-200);
-  }
-
-  :root[data-section='paints'] {
-    --color-accent: var(--hue-paints-accent);
-    --color-accent-strong: var(--hue-paints-accent-strong);
-    --color-link: var(--hue-paints-link);
-    --color-link-strong: var(--hue-paints-link-strong);
-    --color-blue-50: var(--hue-paints-wash-50);
-    --color-blue-100: var(--hue-paints-wash-100);
-    --color-blue-200: var(--hue-paints-wash-200);
-  }
-
-  :root[data-section='schema'] {
-    --color-accent: var(--hue-schema-accent);
-    --color-accent-strong: var(--hue-schema-accent-strong);
-    --color-link: var(--hue-schema-link);
-    --color-link-strong: var(--hue-schema-link-strong);
-    --color-blue-50: var(--hue-schema-wash-50);
-    --color-blue-100: var(--hue-schema-wash-100);
-    --color-blue-200: var(--hue-schema-wash-200);
+    color: var(--color-slate-900);
   }
 }
 
@@ -411,6 +381,34 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Engraved capitals: a nameplate, or the name of a place in the app. */
+@utility plate {
+  font-family: var(--font-plate);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+/* A paint as a dab on a pot lid: round, with a white rim so dark and light paints both show. */
+@utility dab {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.22);
+}
+
+/* The engraved plate on the front of a plinth. Its two brass tones are the metal's own sheen. */
+.nameplate {
+  background: linear-gradient(#d8b970, #b08d4a);
+  color: #231b08;
+}
+
 
 /* Official Google Sign-In Material Button Styling */
 .gsi-material-button {

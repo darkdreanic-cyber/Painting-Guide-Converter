@@ -3,7 +3,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { ArrowLeft, ArrowRight, ExternalLink, X } from 'lucide-react';
 import type { GuideStep, PaintingGuide } from '../types/paintingGuide';
 import { parseTimestampToSeconds } from '../utils/guideDb';
-import { findStepPhoto } from '../utils/stepPhotos';
+import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { StepPhoto } from './StepPhoto';
@@ -102,6 +102,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
   const photo = findStepPhoto(guide, step);
   const paintByName = new Map(guide.paints.map((p) => [p.name.toLowerCase(), p]));
   const watch = watchLink(guide, step);
+  const finished = finishedPhotos(guide)[0];
 
   // On the page's own layer, clear of the spacing and stacking of wherever it was opened from.
   return createPortal(
@@ -111,28 +112,40 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
       aria-label={`${guide.title}, step by step`}
       className="fixed inset-0 z-50 flex flex-col bg-surface"
     >
-      <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-2">
+      <header className="on-plinth flex items-center gap-3 bg-surface px-4 py-2">
         <button type="button" onClick={onClose} aria-label="Close" className={iconButton}>
           <X className="size-5" aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-slate-900">{guide.title}</p>
+          <p className="plate truncate text-sm text-brass-pale">{guide.model.name}</p>
           <p className="text-[13px] text-slate-600 tabular-nums" aria-live="polite">
             Step {index + 1} of {guide.steps.length}
+            <span className="max-sm:hidden">
+              <span aria-hidden="true"> · </span>
+              {guide.title}
+            </span>
           </p>
         </div>
+        {finished && (
+          // The finished model stays in sight, to check the work against.
+          <img
+            src={finished.dataUrl}
+            alt={`The finished ${guide.model.name}`}
+            className="h-12 w-16 shrink-0 rounded-xs object-cover"
+          />
+        )}
       </header>
       <div
         role="progressbar"
         aria-label="Steps done"
         aria-valuemin={0}
         aria-valuemax={guide.steps.length}
-        aria-valuenow={index + 1}
-        className="h-1 bg-slate-200"
+        aria-valuenow={index}
+        className="h-1.5 bg-slate-200"
       >
         <div
-          className="h-full origin-left bg-link transition-transform duration-300"
-          style={{ transform: `scaleX(${(index + 1) / guide.steps.length})` }}
+          className="h-full origin-left bg-brass-deep transition-transform duration-300"
+          style={{ transform: `scaleX(${index / guide.steps.length})` }}
         />
       </div>
 
@@ -155,27 +168,27 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
               </>
             )}
           </p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 text-balance">{step.title}</h2>
+          <h2 className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">{step.title}</h2>
           <p className="mt-4 text-lg leading-relaxed text-slate-800">{step.instruction}</p>
 
           {step.paintsUsed.length > 0 && (
-            <ul aria-label="Paints for this step" className="mt-6 flex flex-wrap gap-2">
+            <ul aria-label="Paints for this step" className="mt-7 flex flex-wrap gap-x-8 gap-y-5">
               {step.paintsUsed.map((name) => {
                 const paint = paintByName.get(name.toLowerCase());
                 return (
                   <li
                     key={name}
-                    className="flex items-center gap-2.5 rounded-lg border border-slate-200 py-2 pr-3.5 pl-2"
+                    className="flex items-center gap-4"
                   >
                     <span
                       aria-hidden="true"
-                      className="size-8 shrink-0 rounded-md border border-slate-300"
+                      className="dab size-20 border-4"
                       style={{ backgroundColor: paint?.hexColor ?? 'transparent' }}
                     />
-                    <span className="text-base leading-tight text-slate-900">
+                    <span className="text-xl font-semibold leading-tight text-slate-900">
                       {name}
                       {paint && (
-                        <span className="block text-[13px] text-slate-600">
+                        <span className="mt-0.5 block text-sm font-normal text-slate-600">
                           {[paint.brand, paint.range].filter(Boolean).join(' · ')}
                         </span>
                       )}

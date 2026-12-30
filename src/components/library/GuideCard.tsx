@@ -38,22 +38,18 @@ function Status({ guide }: { guide: PaintingGuide }) {
   );
 }
 
-function Swatches({ guide, max }: { guide: PaintingGuide; max: number }) {
+/** A guide's paints as a row of pot lids. One line high: a lid that doesn't fit drops out of sight whole. */
+function Pots({ guide, max, size = 'size-4' }: { guide: PaintingGuide; max: number; size?: string }) {
   if (guide.paints.length === 0) {return null;}
   return (
     <span className="flex items-center gap-1" aria-hidden="true">
-      {/* One line high: a swatch that doesn't fit wraps out of sight whole, never cut in half. */}
-      <span className="flex flex-wrap gap-1 h-4 overflow-hidden min-w-0">
+      <span className="flex flex-wrap gap-1 overflow-hidden min-w-0 max-h-[1.375rem] p-px">
         {guide.paints.slice(0, max).map((p) => (
-          <span
-            key={p.id}
-            className="size-4 rounded-xs border border-slate-300 shrink-0"
-            style={{ backgroundColor: p.hexColor }}
-          />
+          <span key={p.id} className={`dab ${size}`} style={{ backgroundColor: p.hexColor }} />
         ))}
       </span>
       {guide.paints.length > max && (
-        <span className="pl-0.5 text-[11px] font-mono text-slate-500 tabular-nums shrink-0">
+        <span className="pl-0.5 text-xs text-slate-500 tabular-nums shrink-0">
           +{guide.paints.length - max}
         </span>
       )}
@@ -66,43 +62,45 @@ const counts = (guide: PaintingGuide) =>
     guide.steps.length === 1 ? 'step' : 'steps'
   }`;
 
-/** A guide recognised by its finished model. The whole card opens it. */
+/**
+ * A guide as a model on its plinth: the photo above, and below it a black block engraved
+ * with the model's name and set with its paints. The whole thing opens the guide.
+ */
 export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
   return (
-    <article className="group relative flex flex-col bg-surface border border-slate-200 rounded-lg hover:border-slate-300 transition-colors">
-      <div className="aspect-4/3 overflow-hidden rounded-t-[7px] bg-slate-100 border-b border-slate-200">
+    <article className="group relative flex flex-col shadow-[0_8px_16px_rgb(0_0_0/0.16)]">
+      <div className="aspect-4/3 overflow-hidden rounded-t-sm bg-slate-100">
         <GuideThumb guide={guide} />
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-3.5 pb-1.5 sm:pb-1.5 min-w-0">
-        <h3 className="text-sm font-semibold text-slate-900">
+      <div className="on-plinth flex flex-1 flex-col gap-1 bg-surface px-3 pt-2.5 pb-1 min-w-0 rounded-b-sm">
+        <h3>
           <button
             type="button"
             onClick={() => onOpen(guide)}
-            className="block w-full text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-link"
+            className="block w-full text-left after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-plinth"
           >
-            <span className="line-clamp-3 sm:line-clamp-2">{guide.title}</span>
+            <span className="plate block text-xs leading-snug text-brass-pale line-clamp-2">
+              {guide.model.name}
+            </span>
+            <span className="mt-1 block text-xs font-normal text-slate-700 truncate">
+              {factionOf(guide)}
+            </span>
+            <span className="mt-0.5 block text-xs font-normal text-slate-600 truncate">{guide.title}</span>
           </button>
         </h3>
-        <p className="text-xs text-slate-600">
-          <span className="font-medium text-slate-800">{guide.model.name}</span>
-          <span aria-hidden="true"> · </span>
-          {factionOf(guide)}
-        </p>
         {guide.faction.colorSchemeSummary && (
-          <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-            {guide.faction.colorSchemeSummary}
-          </p>
+          <p className="text-xs text-slate-500 truncate">{guide.faction.colorSchemeSummary}</p>
         )}
         <div className="mt-auto pt-1.5">
-          <Swatches guide={guide} max={8} />
+          <Pots guide={guide} max={8} />
         </div>
-      </div>
-      <div className="flex items-center justify-between gap-2 pl-3 sm:pl-3.5 pr-1 pb-1">
-        <span className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 tabular-nums">
-          <Status guide={guide} />
-          {!guide.progress && <span className="truncate">{counts(guide)}</span>}
-        </span>
-        <div className="relative">{menu}</div>
+        <div className="flex items-center justify-between gap-2 -mr-2">
+          <span className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 tabular-nums">
+            <Status guide={guide} />
+            {!guide.progress && <span className="truncate">{counts(guide)}</span>}
+          </span>
+          <div className="relative">{menu}</div>
+        </div>
       </div>
     </article>
   );
@@ -142,7 +140,7 @@ export function GuideRow({ guide, onOpen, menu }: GuideCardProps) {
         </p>
       </div>
       <div className="max-sm:hidden shrink-0 flex flex-col items-end gap-1.5">
-        <Swatches guide={guide} max={6} />
+        <Pots guide={guide} max={6} />
         <span className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
           <Status guide={guide} />
           {!guide.progress && !needsReview(guide) && counts(guide)}

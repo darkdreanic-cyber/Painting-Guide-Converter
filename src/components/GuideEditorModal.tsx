@@ -652,7 +652,7 @@ export function GuideEditorModal({
           <button
             type="submit"
             form="guide-editor-form"
-            className="px-5 py-2 text-sm font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+            className="px-5 py-2 text-sm font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
           >
             {initialGuide ? 'Save Changes' : 'Save Guide'}
           </button>

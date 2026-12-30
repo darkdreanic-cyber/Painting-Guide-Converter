@@ -97,15 +97,6 @@ function ViewLoading() {
 
 type ActiveTab = 'library' | 'steps' | 'drive' | 'paints' | 'schema';
 
-/** The colour each section goes by, as named in index.css. */
-const SECTION_OF: Record<ActiveTab, string> = {
-  library: 'library',
-  steps: 'steps',
-  drive: 'videos',
-  paints: 'paints',
-  schema: 'schema',
-};
-
 interface ToastBanner {
   id: string;
   tone: 'success' | 'error';
@@ -194,10 +185,6 @@ export default function App() {
   /** A step chosen in Find a Step: its guide opens step by step, there. */
   const [openStep, setOpenStep] = useState<{ guideId: string; index: number } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  // On the page itself, so dialogs and the workbench, which sit outside the app's own box, follow it.
-  useEffect(() => {
-    document.documentElement.dataset.section = SECTION_OF[activeTab];
-  }, [activeTab]);
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
   });
@@ -784,8 +771,6 @@ export default function App() {
     { id: 'schema', label: 'Database Schema', icon: Database },
   ];
 
-  const ActiveIcon = navItems.find((item) => item.id === activeTab)?.icon ?? BookOpen;
-
   const breadcrumbLabel =
     selectedGuide && activeTab === 'library'
       ? `Guide Library / ${selectedGuide.title}`
@@ -793,21 +778,21 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-page text-slate-900 flex">
-      <aside className="no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-64 shrink-0 bg-surface border-r border-slate-200">
-        <div className="h-16 px-6 flex items-center border-b border-slate-200">
+      <aside className="on-plinth no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-[5.5rem] xl:w-60 shrink-0 bg-surface">
+        <div className="h-16 px-2 xl:px-5 flex items-center lg:max-xl:justify-center">
           <button
             type="button"
             onClick={() => {
               setActiveTab('library');
               setSelectedGuideId(null);
             }}
-            className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap"
+            className="plate text-[11px] leading-snug text-brass lg:max-xl:text-center xl:text-sm xl:whitespace-nowrap"
           >
-            Brushwork Codex
+            Brush<br className="xl:hidden" />work <br className="xl:hidden" />Codex
           </button>
         </div>
 
-        <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
+        <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto p-2 xl:p-3 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -820,22 +805,18 @@ export default function App() {
                   if (item.id !== 'library') {setSelectedGuideId(null);}
                 }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors lg:max-xl:flex-col lg:max-xl:justify-center lg:max-xl:gap-1.5 lg:max-xl:px-1 lg:max-xl:py-3 lg:max-xl:text-xs lg:max-xl:leading-tight xl:whitespace-nowrap ${
                   isActive
-                    ? 'bg-link/10 text-link'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 active:bg-slate-200/60'
+                    ? 'bg-brass text-plinth font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-200'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <Icon
-                    className="w-4 h-4 shrink-0"
-                    style={{ color: `var(--hue-${SECTION_OF[item.id]}-link)` }}
-                    aria-hidden="true"
-                  />
+                <span className="flex items-center gap-2.5 lg:max-xl:flex-col lg:max-xl:gap-1.5 lg:max-xl:text-center">
+                  <Icon className="size-5 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
                 </span>
                 {typeof item.count === 'number' && (
-                  <span className="text-xs font-mono tabular-nums opacity-75">
+                  <span className="text-xs font-mono tabular-nums opacity-75 lg:max-xl:hidden">
                     {item.count}
                   </span>
                 )}
@@ -845,22 +826,24 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 space-y-3">
+        <div className="p-2 xl:p-4 border-t border-slate-200 space-y-2 xl:space-y-3">
           {needsOwnGeminiKey && (
             <button
               type="button"
               onClick={() => {
                 setGeminiKeyDialogOpen(true);
               }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+              aria-label="Gemini API key"
+              title="Gemini API key"
+              className="w-full flex items-center gap-2 min-h-11 px-3 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors lg:max-xl:justify-center"
             >
-              <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Gemini API key
+              <KeyRound className="size-4 shrink-0" aria-hidden="true" />
+              <span className="lg:max-xl:hidden">Gemini API key</span>
             </button>
           )}
           {user ? (
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 lg:max-xl:justify-center">
+              <div className="min-w-0 lg:max-xl:hidden">
                 <p className="text-xs font-semibold text-slate-900 truncate">
                   {user.displayName || 'Google Account'}
                 </p>
@@ -882,9 +865,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleLogin(false)}
-              className="w-full px-3 py-2 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press"
+              className="w-full min-h-11 px-2 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press leading-tight"
             >
-              Connect Google Drive
+              Sign in<span className="lg:max-xl:hidden"> with Google</span>
             </button>
           )}
         </div>
@@ -904,10 +887,10 @@ export default function App() {
           />
           <div
             ref={drawerRef}
-            className="sheet-left relative w-64 max-w-[80vw] bg-surface h-full flex flex-col border-r border-slate-200 z-10"
+            className="on-plinth sheet-left relative w-64 max-w-[80vw] bg-surface h-full flex flex-col z-10"
           >
             <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
-              <span className="font-[family-name:var(--font-display)] text-base font-bold text-slate-900">
+              <span className="plate text-sm text-brass">
                 Brushwork Codex
               </span>
               <button
@@ -939,11 +922,7 @@ export default function App() {
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <Icon
-                    className="w-4 h-4 shrink-0"
-                    style={{ color: `var(--hue-${SECTION_OF[item.id]}-link)` }}
-                    aria-hidden="true"
-                  />
+                      <Icon className="size-5 shrink-0" aria-hidden="true" />
                       <span>{item.label}</span>
                     </span>
                     {typeof item.count === 'number' && (
@@ -991,7 +970,7 @@ export default function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Stays put while the page scrolls underneath it. */}
-        <header className="material no-print sticky top-0 z-30 h-16 border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
+        <header className="no-print sticky top-0 z-30 h-16 bg-page px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1001,12 +980,7 @@ export default function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-blue-50 text-link max-sm:hidden">
-              <ActiveIcon className="size-4" aria-hidden="true" />
-            </span>
-            <span className="text-sm font-semibold text-slate-900 truncate">
-              {breadcrumbLabel}
-            </span>
+            <span className="plate text-[13px] text-slate-800 truncate">{breadcrumbLabel}</span>
           </div>
 
           <div className="flex items-center gap-4 shrink-0">
@@ -1017,12 +991,7 @@ export default function App() {
                 setEditingGuide(null);
                 setEditorOpen(true);
               }}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs rounded-md press whitespace-nowrap shrink-0 ${
-                // The library's own Continue button is the one filled action while a guide is on the bench.
-                activeTab === 'library' && guides.some((g) => g.progress)
-                  ? 'font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50'
-                  : 'font-semibold text-white bg-accent hover:bg-accent-strong'
-              }`}
+              className="inline-flex items-center gap-1.5 min-h-11 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               New Guide

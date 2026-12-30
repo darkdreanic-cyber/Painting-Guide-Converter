@@ -258,7 +258,7 @@ export function PaintIndexView({
                 <button
                   type="button"
                   onClick={copyShoppingList}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
                 >
                   {/* Both labels share one cell, so the button keeps its width. */}
                   <span className="grid">
@@ -375,7 +375,7 @@ export function PaintIndexView({
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2.5">
                         <span
-                          className="w-4 h-4 rounded-xs border border-slate-300 shrink-0"
+                          className="dab size-7"
                           style={{ backgroundColor: entry.hexColor }}
                           aria-hidden="true"
                         />
