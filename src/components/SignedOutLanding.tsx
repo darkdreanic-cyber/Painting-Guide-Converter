@@ -7,8 +7,8 @@ interface SignedOutLandingProps {
   notice: string | null;
 }
 
-const STUDIO_HERO_IMAGE =
-  '/src/assets/images/workbench_painting_studio_1798582205059.jpg';
+// BASE_URL keeps this working when the app is served from a sub-path (GitHub Pages).
+const STUDIO_HERO_IMAGE = `${import.meta.env.BASE_URL}src/assets/images/workbench_painting_studio_1798582205059.jpg`;
 
 export function SignedOutLanding({
   onSignIn,

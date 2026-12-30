@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Database,
   Film,
+  KeyRound,
   LogOut,
   Menu,
   Palette,
@@ -64,6 +65,12 @@ import { PaintIndexView } from './components/PaintIndexView';
 import { SchemaView } from './components/SchemaView';
 import { GuideEditorModal } from './components/GuideEditorModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { GeminiKeyDialog } from './components/GeminiKeyDialog';
+import {
+  GeminiKeyMissingError,
+  getStoredGeminiKey,
+  hasAnalysisServer,
+} from './services/browserAnalysis';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 
 type ActiveTab = 'library' | 'drive' | 'paints' | 'schema';
@@ -122,6 +129,27 @@ export default function App() {
   );
   const [isConfirmBusy, setIsConfirmBusy] = useState(false);
   const [toast, setToast] = useState<ToastBanner | null>(null);
+  // Static hosting (no Express backend): Gemini runs in the browser with the user's own key.
+  const [needsOwnGeminiKey, setNeedsOwnGeminiKey] = useState(false);
+  const [geminiKeyDialogOpen, setGeminiKeyDialogOpen] = useState(false);
+
+  useEffect(() => {
+    void hasAnalysisServer().then((hasServer) => setNeedsOwnGeminiKey(!hasServer));
+  }, []);
+
+  const setJobMessage = (jobId: string, message: string) =>
+    setJobs((prev) =>
+      prev.map((j) => (j.id === jobId ? { ...j, message } : j))
+    );
+
+  /** Returns false (and opens the key dialog) when a Gemini key is required but missing. */
+  const ensureGeminiReady = (): boolean => {
+    if (needsOwnGeminiKey && !getStoredGeminiKey()) {
+      setGeminiKeyDialogOpen(true);
+      return false;
+    }
+    return true;
+  };
 
   const showToast = (tone: 'success' | 'error', message: string) => {
     const id = generateId('toast');
@@ -507,6 +535,7 @@ export default function App() {
       handleAuthExpired();
       return;
     }
+    if (!ensureGeminiReady()) return;
 
     if (keepScreenAwake) {
       void wakeLock.requestNow();
@@ -544,6 +573,7 @@ export default function App() {
           video,
           folderPath: video.folderPath || folderPath,
           instructorHint: instructorHint || undefined,
+          onProgress: (message) => setJobMessage(jobId, message),
         });
 
         setDb((prev) => upsertGuideInDb(prev, extractedGuide));
@@ -570,6 +600,9 @@ export default function App() {
           handleAuthExpired();
           return;
         }
+        if (err instanceof GeminiKeyMissingError) {
+          setGeminiKeyDialogOpen(true);
+        }
         const msg =
           err instanceof Error ? err.message : 'Failed to analyze video.';
         setJobs((prev) =>
@@ -584,6 +617,7 @@ export default function App() {
   };
 
   const handleAnalyzeLocalVideo = async (file: File, instructorHint: string) => {
+    if (!ensureGeminiReady()) return;
     if (keepScreenAwake) {
       void wakeLock.requestNow();
     }
@@ -603,6 +637,7 @@ export default function App() {
       const extractedGuide = await analyzeLocalVideoOnServer({
         file,
         instructorHint: instructorHint || undefined,
+        onProgress: (message) => setJobMessage(jobId, message),
       });
       setDb((prev) => upsertGuideInDb(prev, extractedGuide));
       persistGuideToCloud(extractedGuide);
@@ -772,6 +807,18 @@ export default function App() {
         </nav>
 
         <div className="p-4 border-t border-slate-200 space-y-3">
+          {needsOwnGeminiKey && (
+            <button
+              type="button"
+              onClick={() => {
+                setGeminiKeyDialogOpen(true);
+              }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+            >
+              <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              Gemini API key
+            </button>
+          )}
           {user ? (
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -862,6 +909,21 @@ export default function App() {
                 );
               })}
             </nav>
+            <div className="px-3 pb-2">
+              {needsOwnGeminiKey && (
+            <button
+              type="button"
+              onClick={() => {
+                setGeminiKeyDialogOpen(true);
+                setMobileNavOpen(false);
+              }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+            >
+              <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              Gemini API key
+            </button>
+          )}
+            </div>
             {user && (
               <div className="p-4 border-t border-slate-200 flex items-center justify-between">
                 <span className="text-xs text-slate-600 truncate">
@@ -1036,6 +1098,12 @@ export default function App() {
           }}
         />
       )}
+
+      <GeminiKeyDialog
+        open={geminiKeyDialogOpen}
+        onClose={() => setGeminiKeyDialogOpen(false)}
+        onSaved={() => showToast('success', 'Gemini settings saved in this browser.')}
+      />
 
       <ConfirmDialog
         open={Boolean(pendingConfirm)}
