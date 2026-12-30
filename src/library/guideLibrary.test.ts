@@ -192,6 +192,31 @@ test('removing the last photo sticks', async () => {
   expect(library.getState().guides[0].finishedImages).toEqual([]);
 });
 
+test('photos survive when the page closes halfway through the first upload', async () => {
+  const cloud = new MemoryCloud();
+  const laptop = browser(cloud);
+  let library = await laptop.open();
+  const withPhoto = guide('a', { finishedImages: [photo('one')] });
+  cloud.photosFail = true;
+  library.save(withPhoto);
+  await library.sync();
+  expect(cloud.guidesOf('ann')[0].finishedImages).toEqual([]);
+  expect(library.getState().unsyncedCount).toBe(1);
+
+  // Even if this device never recorded that the guide had been created.
+  const lost = browser(cloud);
+  await lost.device.put('ann', [
+    { id: 'a', guide: library.getState().guides[0], unsynced: true, revision: null },
+  ]);
+  cloud.photosFail = false;
+  library = await lost.open();
+  expect(library.getState().guides[0].finishedImages).toHaveLength(1);
+  expect(library.getState().unsyncedCount).toBe(0);
+  library = await laptop.open();
+  expect(library.getState().guides[0].finishedImages).toHaveLength(1);
+  expect(cloud.guidesOf('ann')[0].finishedImages).toHaveLength(1);
+});
+
 test('two people on one browser never see or upload each other’s guides', async () => {
   const cloud = new MemoryCloud();
   const shared = browser(cloud);

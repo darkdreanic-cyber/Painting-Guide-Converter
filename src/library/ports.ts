@@ -19,15 +19,25 @@ export interface CloudGuideRef {
   load(): Promise<PaintingGuide>;
 }
 
-/** Seam: the copy that syncs between a person's devices. */
+/**
+ * Seam: the copy that syncs between a person's devices. Guides passed in must
+ * already be cut down with toCloudForm().
+ */
 export interface CloudStore {
   /** Every guide in the account. Must fail rather than return a partial or cached list. */
   list(accountId: string): Promise<CloudGuideRef[]>;
   /**
-   * Writes a guide and returns its new revision. Fails with a 'conflict' when the
-   * cloud copy is not at `expected` (null: the guide should not exist yet).
+   * Adds a guide without its photos and returns its revision. Photos follow with
+   * save(), so an interrupted upload is never mistaken for a finished one. Fails
+   * with a 'conflict' if this account already has the guide, or 'refused' if the
+   * id can't be used.
    */
-  save(accountId: string, guide: PaintingGuide, expected: string | null): Promise<string>;
+  create(accountId: string, guide: PaintingGuide): Promise<string>;
+  /**
+   * Replaces a guide and its photos and returns the new revision. Fails with a
+   * 'conflict' when the cloud copy is not at `expected`.
+   */
+  save(accountId: string, guide: PaintingGuide, expected: string): Promise<string>;
   /** Fails with a 'conflict' when the cloud copy is not at `expected`. */
   remove(accountId: string, guideId: string, expected: string): Promise<void>;
 }

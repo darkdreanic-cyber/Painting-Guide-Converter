@@ -92,6 +92,12 @@ function cloudFormOf(guide: PaintingGuide): CloudForm {
 
 const isNewer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 
+/** The page closed after this guide was created in the cloud but before its photos followed. */
+function isUnfinishedUpload(here: GuideRecord, there: PaintingGuide): boolean {
+  if (!here.guide || here.revision !== null || there.finishedImages.length > 0) return false;
+  return sameContent({ ...cloudFormOf(here.guide).guide, finishedImages: [] }, there);
+}
+
 function describe(err: unknown): string {
   const kind = err instanceof CloudError ? err.kind : 'other';
   if (kind === 'offline') return 'You appear to be offline.';
@@ -447,6 +453,9 @@ class Session {
     const guide = await ref.load();
     if (!this.active) return;
     if (this.records.get(ref.id) !== replacing) throw new CloudError('conflict');
+    if (replacing?.guide && isUnfinishedUpload(replacing, guide)) {
+      return this.upload(replacing, ref.revision);
+    }
     // The cloud may hold a cut-down copy of what is already here; keep the full one.
     const same = replacing?.guide && sameContent(cloudFormOf(replacing.guide).guide, guide);
     this.change([
@@ -462,32 +471,51 @@ class Session {
   private async upload(record: GuideRecord, expected: string | null) {
     const { cloud } = this.deps;
     const form = cloudFormOf(record.guide!).guide;
+    if (expected !== null) {
+      this.uploaded(record, await cloud.save(this.accountId, form, expected), true);
+      return;
+    }
+
     let id = record.id;
     let revision: string;
     try {
-      revision = await cloud.save(this.accountId, form, expected);
+      revision = await cloud.create(this.accountId, form);
     } catch (err) {
-      const refused = err instanceof CloudError && err.kind === 'refused';
-      if (!refused || expected !== null) throw err;
+      if (!(err instanceof CloudError && err.kind === 'refused')) throw err;
       // The id may belong to a guide in someone else's account (a shared backup or browser).
       id = generateId('guide');
-      revision = await cloud.save(this.accountId, { ...form, id }, null);
+      revision = await cloud.create(this.accountId, { ...form, id });
     }
-    if (!this.active) return;
+    const hasPhotos = form.finishedImages.length > 0;
+    const created = this.uploaded(record, revision, !hasPhotos, id);
+    // If it was edited meanwhile, the next pass uploads the new version, photos included.
+    if (hasPhotos && created) await this.upload(created, revision);
+  }
 
-    // An edit or deletion may have happened during the upload; it stays unsynced.
+  /**
+   * Records what the cloud now holds. Returns the updated record, or null if the
+   * guide was edited or deleted during the upload, which stays unsynced.
+   */
+  private uploaded(
+    record: GuideRecord,
+    revision: string,
+    complete: boolean,
+    id = record.id
+  ): GuideRecord | null {
     const now = this.records.get(record.id);
-    if (!now) return;
+    if (!this.active || !now) return null;
+    const untouched = now === record;
     const next: GuideRecord = {
       ...now,
       id,
       guide: now.guide && id !== now.id ? { ...now.guide, id } : now.guide,
-      unsynced: now !== record,
+      unsynced: !(untouched && complete),
       revision,
     };
     if (id !== record.id) this.forget(record.id);
     this.change([next]);
-    if (next.unsynced) this.wantPass = true;
+    if (!untouched) this.wantPass = true;
+    return untouched ? next : null;
   }
 
   private async removeFromCloud(record: GuideRecord, expected: string) {

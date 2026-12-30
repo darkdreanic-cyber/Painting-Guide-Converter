@@ -45,6 +45,8 @@ export class MemoryCloud implements CloudStore {
   failing = new Map<string, CloudErrorKind>();
   /** Runs before each save takes effect, to interleave other events. */
   beforeSave: (() => void | Promise<void>) | null = null;
+  /** Makes every write after the first creation fail. */
+  photosFail = false;
   saves = 0;
   lists = 0;
   private docs = new Map<string, { owner: string; guide: PaintingGuide; revision: string }>();
@@ -71,7 +73,14 @@ export class MemoryCloud implements CloudStore {
         load: async () => copy({ ...d.guide, id, updatedAt: d.revision }),
       }));
   }
-  async save(accountId: string, guide: PaintingGuide, expected: string | null) {
+  async create(accountId: string, guide: PaintingGuide) {
+    return this.write(accountId, { ...guide, finishedImages: [] }, null);
+  }
+  async save(accountId: string, guide: PaintingGuide, expected: string) {
+    if (this.photosFail) throw new CloudError('other');
+    return this.write(accountId, guide, expected);
+  }
+  private async write(accountId: string, guide: PaintingGuide, expected: string | null) {
     this.check();
     await this.beforeSave?.();
     const failure = this.failing.get(guide.title);
