@@ -237,14 +237,16 @@ async function analyzeVideoFileWithGemini(params: {
   }
 }
 
-type DriveVideoRequestField =
-  | 'fileId'
-  | 'fileName'
-  | 'mimeType'
-  | 'folderPath'
-  | 'webViewLink'
-  | 'durationLabel'
-  | 'instructorHint';
+/** Untrusted request body; each field is checked before use. */
+interface DriveVideoRequest {
+  fileId?: unknown;
+  fileName?: unknown;
+  mimeType?: unknown;
+  folderPath?: unknown;
+  webViewLink?: unknown;
+  durationLabel?: unknown;
+  instructorHint?: unknown;
+}
 
 /** Express 4 ignores returned promises, so forward rejections to its error handler. */
 function asyncHandler(
@@ -279,7 +281,7 @@ async function startServer() {
       webViewLink,
       durationLabel,
       instructorHint,
-    } = (req.body ?? {}) as Partial<Record<DriveVideoRequestField, unknown>>;
+    } = (req.body ?? {}) as DriveVideoRequest;
 
     if (
       typeof fileId !== 'string' ||

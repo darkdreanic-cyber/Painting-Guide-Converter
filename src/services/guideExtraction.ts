@@ -310,6 +310,12 @@ export interface ShowcaseCandidate {
   caption: string;
 }
 
+interface UncheckedShowcaseItem {
+  timestamp?: unknown;
+  angle?: unknown;
+  caption?: unknown;
+}
+
 /** Picks the moments to grab finished-model frames from, clamped to the video length. */
 export function buildShowcaseCandidates(
   showcaseList: unknown,
@@ -320,7 +326,7 @@ export function buildShowcaseCandidates(
   if (Array.isArray(showcaseList)) {
     for (const item of showcaseList.slice(0, 4)) {
       if (!item || typeof item !== 'object') {continue;}
-      const rec = item as Record<string, unknown>;
+      const rec = item as UncheckedShowcaseItem;
       const tsStr = typeof rec.timestamp === 'string' ? rec.timestamp.trim() : '';
       const sec = parseTimestampToSeconds(tsStr);
       if (sec !== null) {

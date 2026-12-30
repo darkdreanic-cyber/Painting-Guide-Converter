@@ -13,10 +13,16 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
+import type { FieldValue } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import type {
+  FactionSpec,
   FinishedModelImage,
+  GuideMetadata,
+  GuideStep,
+  PaintColor,
   PaintingGuide,
+  SourceVideoRef,
 } from '../types/paintingGuide';
 import { sanitizeGuide } from '../utils/guideDb';
 import { app, auth } from './googleAuth';
@@ -118,12 +124,23 @@ type StoredGuide = Omit<PaintingGuide, 'createdAt' | 'updatedAt'> & {
   updatedAt: unknown;
 };
 
+type ImageUpdate = Pick<FinishedModelImage, 'caption' | 'angle' | 'timestamp'> & {
+  sortOrder: number;
+};
+
+type ImageCreate = ImageUpdate &
+  Pick<FinishedModelImage, 'dataUrl' | 'source' | 'driveFileId'> & {
+    ownerId: string;
+    guideId: string;
+    createdAt: FieldValue;
+  };
+
 const knownRemoteGuideIds = new Set<string>();
 
 function buildMutableGuideFields(guide: PaintingGuide) {
   const clean = sanitizeGuide(guide);
 
-  const sourceVideo: Record<string, unknown> = {
+  const sourceVideo: SourceVideoRef = {
     fileName: clampStr(clean.sourceVideo.fileName, 240) || 'Manual entry',
   };
   if (clean.sourceVideo.driveFileId) {
@@ -152,7 +169,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
     sourceVideo.analyzedAt = clampStr(clean.sourceVideo.analyzedAt, 60);
   }
 
-  const faction: Record<string, unknown> = {
+  const faction: FactionSpec = {
     name: clampStr(clean.faction.name, 120) || 'Unassigned',
     colorSchemeSummary: clampStr(clean.faction.colorSchemeSummary, 400),
   };
@@ -167,7 +184,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
     ? clean.metadata.difficulty
     : 'Intermediate';
 
-  const metadata: Record<string, unknown> = {
+  const metadata: GuideMetadata = {
     difficulty: safeDifficulty,
     primer: clampStr(clean.metadata.primer, 240) || 'Not specified',
     brushesAndTools: clean.metadata.brushesAndTools
@@ -197,7 +214,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
   }
 
   const paints = clean.paints.slice(0, 50).map((p) => {
-    const entry: Record<string, unknown> = {
+    const entry: PaintColor = {
       id: toSafeDocId(p.id, 'paint'),
       name: clampStr(p.name, 120) || 'Unspecified Paint',
       brand: clampStr(p.brand, 80) || 'Other',
@@ -219,14 +236,14 @@ function buildMutableGuideFields(guide: PaintingGuide) {
       id: 'paint_unspecified',
       name: 'Not specified',
       brand: 'Other',
-      finish: 'Other',
+      finish: 'Matte',
       hexColor: '#94A3B8',
       areaApplied: 'General',
     });
   }
 
   const steps = clean.steps.slice(0, 60).map((s, idx) => {
-    const entry: Record<string, unknown> = {
+    const entry: GuideStep = {
       stepNumber: idx + 1,
       section: clampStr(s.section, 80) || 'General',
       title: clampStr(s.title, 160) || `Step ${idx + 1}`,
@@ -423,7 +440,7 @@ export async function saveGuideToFirestore(
       const imgRef = doc(db, imagesPath, safeImgId);
 
       if (existingImgIds.has(safeImgId)) {
-        const updatePayload: Record<string, unknown> = {
+        const updatePayload: ImageUpdate = {
           caption: clampStr(img.caption || `Finished view ${idx + 1}`, 200),
           sortOrder: idx,
         };
@@ -437,7 +454,7 @@ export async function saveGuideToFirestore(
         )
           ? img.source
           : 'uploaded';
-        const createPayload: Record<string, unknown> = {
+        const createPayload: ImageCreate = {
           ownerId: uid,
           guideId: safeGuideId,
           dataUrl: img.dataUrl,

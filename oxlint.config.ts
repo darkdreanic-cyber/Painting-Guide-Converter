@@ -7,7 +7,6 @@ export default defineConfig({
   ignorePatterns: [...cloudflare.ignorePatterns, 'dist/**'],
   rules: {
     // Temporarily disabled while migrating; evaluated one rule per commit.
-    'quality/no-unsafe-dictionary-type': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
   },
   overrides: [
