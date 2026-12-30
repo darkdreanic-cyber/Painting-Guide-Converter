@@ -8,7 +8,6 @@ export default defineConfig({
   rules: {
     // Temporarily disabled while migrating; evaluated one rule per commit.
     '@nkzw/no-instanceof': 'off',
-    'import/consistent-type-specifier-style': 'off',
     'no-promise-executor-return': 'off',
     'quality/no-chained-type-assertions': 'off',
     'quality/no-conditional-empty-object-spread': 'off',

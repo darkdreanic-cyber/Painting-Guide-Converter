@@ -3,16 +3,8 @@
 // an API key the user stores in this browser only.
 import { GoogleGenAI } from '@google/genai';
 import type { FinishedModelImage, PaintingGuide } from '../types/paintingGuide';
-import {
-  buildContextPrompt,
-  buildGuideFromModelJson,
-  buildShowcaseCandidates,
-  candidateToImage,
-  DEFAULT_GEMINI_MODEL,
-  GUIDE_EXTRACTION_SCHEMA,
-  SYSTEM_INSTRUCTION,
-  type GuideSourceParams,
-} from './guideExtraction';
+import { buildContextPrompt, buildGuideFromModelJson, buildShowcaseCandidates, candidateToImage, DEFAULT_GEMINI_MODEL, GUIDE_EXTRACTION_SCHEMA, SYSTEM_INSTRUCTION } from './guideExtraction';
+import type { GuideSourceParams } from './guideExtraction';
 
 const GEMINI_KEY_STORAGE = 'brushwork_codex_gemini_api_key';
 const GEMINI_MODEL_STORAGE = 'brushwork_codex_gemini_model';
