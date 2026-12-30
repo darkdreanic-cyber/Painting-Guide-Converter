@@ -23,13 +23,13 @@ export function saveOwnedPaints(owned: Set<string>): void {
 
 export interface ShoppingList {
   /** Every paint the chosen guides call for. */
-  needed: PaintCatalogEntry[];
+  needed: Array<PaintCatalogEntry>;
   /** The ones not ticked as owned. */
-  missing: PaintCatalogEntry[];
+  missing: Array<PaintCatalogEntry>;
 }
 
 export function buildShoppingList(
-  catalog: PaintCatalogEntry[],
+  catalog: Array<PaintCatalogEntry>,
   guideIds: Iterable<string>,
   owned: Set<string>
 ): ShoppingList {
@@ -41,14 +41,14 @@ export function buildShoppingList(
 }
 
 /** Plain-text list grouped by brand, ready to paste into a note or a shop's search. */
-export function formatShoppingList(missing: PaintCatalogEntry[], guideTitles: string[]): string {
-  if (missing.length === 0) return 'You already own every paint these guides need.';
-  const byBrand = new Map<string, PaintCatalogEntry[]>();
+export function formatShoppingList(missing: Array<PaintCatalogEntry>, guideTitles: Array<string>): string {
+  if (missing.length === 0) {return 'You already own every paint these guides need.';}
+  const byBrand = new Map<string, Array<PaintCatalogEntry>>();
   for (const entry of missing) {
     byBrand.set(entry.brand, [...(byBrand.get(entry.brand) || []), entry]);
   }
   const lines = [`Paints to buy (${missing.length})`];
-  if (guideTitles.length > 0) lines.push(`For: ${guideTitles.join('; ')}`);
+  if (guideTitles.length > 0) {lines.push(`For: ${guideTitles.join('; ')}`);}
   for (const [brand, entries] of byBrand) {
     lines.push('', `${brand}:`);
     for (const entry of entries) {

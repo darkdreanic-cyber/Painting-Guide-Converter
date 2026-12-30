@@ -35,7 +35,7 @@ export interface EnqueueResult {
 }
 
 interface QueueOptions {
-  guides: PaintingGuide[];
+  guides: Array<PaintingGuide>;
   getDriveToken: () => string | null;
   /** A guide was extracted; store it. */
   onGuide: (guide: PaintingGuide) => void;
@@ -67,11 +67,11 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
  * and pause/resume when Google Drive access or the Gemini key is missing.
  */
 export function useExtractionQueue(options: QueueOptions) {
-  const [jobs, setJobs] = useState<ExtractionJob[]>([]);
+  const [jobs, setJobs] = useState<Array<ExtractionJob>>([]);
   const [pauseReason, setPauseReason] = useState<QueuePauseReason>(null);
 
   // Refs are the source of truth for the worker loop; state mirrors them for rendering.
-  const jobsRef = useRef<ExtractionJob[]>([]);
+  const jobsRef = useRef<Array<ExtractionJob>>([]);
   const sourcesRef = useRef(new Map<string, JobSource>());
   const pausedRef = useRef<QueuePauseReason>(null);
   const currentRef = useRef<{ jobId: string; abort: AbortController } | null>(null);
@@ -79,10 +79,15 @@ export function useExtractionQueue(options: QueueOptions) {
     succeeded: 0,
     failed: 0,
   });
+  // Latest callbacks and guides, without re-creating the worker loop on every render.
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
+  // pump() re-enters itself after each job; going through a ref keeps that legal for hooks.
+  const pumpRef = useRef<() => void>(() => {});
 
-  const commit = useCallback((next: ExtractionJob[]) => {
+  const commit = useCallback((next: Array<ExtractionJob>) => {
     jobsRef.current = next;
     setJobs(next);
   }, []);
@@ -102,9 +107,9 @@ export function useExtractionQueue(options: QueueOptions) {
   }, []);
 
   const pump = useCallback(() => {
-    if (currentRef.current || pausedRef.current) return;
+    if (currentRef.current || pausedRef.current) {return;}
     const next = jobsRef.current.find((j) => j.status === 'queued');
-    if (!next) return;
+    if (!next) {return;}
     const source = sourcesRef.current.get(next.id);
     if (!source) {
       patchJob(next.id, {
@@ -112,7 +117,7 @@ export function useExtractionQueue(options: QueueOptions) {
         error: 'The source video is no longer available. Add it again.',
         message: 'The source video is no longer available. Add it again.',
       });
-      pump();
+      pumpRef.current();
       return;
     }
 
@@ -143,7 +148,7 @@ export function useExtractionQueue(options: QueueOptions) {
           let guide: PaintingGuide;
           if (source.kind === 'drive') {
             const token = opts().getDriveToken();
-            if (!token) throw new DriveAuthError();
+            if (!token) {throw new DriveAuthError();}
             guide = await analyzeDriveVideoOnServer({
               accessToken: token,
               video: source.video,
@@ -176,7 +181,7 @@ export function useExtractionQueue(options: QueueOptions) {
             } for ${guide.model.name} (${guide.faction.name}).`,
           });
           return;
-        } catch (err) {
+        } catch (error) {
           if (abort.signal.aborted) {
             patchJob(next.id, {
               status: 'cancelled',
@@ -185,7 +190,7 @@ export function useExtractionQueue(options: QueueOptions) {
             });
             return;
           }
-          if (err instanceof DriveAuthError) {
+          if (error instanceof DriveAuthError) {
             // Keep the job (and everything behind it) queued until Drive is reconnected.
             patchJob(next.id, {
               status: 'queued',
@@ -196,7 +201,7 @@ export function useExtractionQueue(options: QueueOptions) {
             opts().onDriveAuthExpired();
             return;
           }
-          if (err instanceof GeminiKeyMissingError) {
+          if (error instanceof GeminiKeyMissingError) {
             patchJob(next.id, {
               status: 'queued',
               attempts: attempt - 1,
@@ -206,7 +211,7 @@ export function useExtractionQueue(options: QueueOptions) {
             opts().onGeminiKeyMissing();
             return;
           }
-          const msg = err instanceof Error ? err.message : 'Failed to analyze video.';
+          const msg = error instanceof Error ? error.message : 'Failed to analyze video.';
           if (isRetryableErrorMessage(msg) && attempt <= MAX_AUTO_RETRIES) {
             const waitMs = retryDelayMs(attempt);
             patchJob(next.id, {
@@ -243,18 +248,22 @@ export function useExtractionQueue(options: QueueOptions) {
       if (!stillActive) {
         const tally = tallyRef.current;
         tallyRef.current = { succeeded: 0, failed: 0 };
-        if (tally.succeeded + tally.failed > 0) opts().onDrained(tally);
+        if (tally.succeeded + tally.failed > 0) {opts().onDrained(tally);}
       }
-      pump();
+      pumpRef.current();
     });
   }, [patchJob, pause]);
 
+  useEffect(() => {
+    pumpRef.current = pump;
+  }, [pump]);
+
   const enqueue = useCallback(
     (
-      entries: { job: Omit<ExtractionJob, 'id' | 'status' | 'message'>; source: JobSource }[],
+      entries: Array<{ job: Omit<ExtractionJob, 'id' | 'status' | 'message'>; source: JobSource }>,
       includeExisting: boolean
     ): EnqueueResult => {
-      const created: ExtractionJob[] = [];
+      const created: Array<ExtractionJob> = [];
       let skipped = 0;
       for (const entry of entries) {
         const identity = {
@@ -289,7 +298,7 @@ export function useExtractionQueue(options: QueueOptions) {
 
   const enqueueDriveVideos = useCallback(
     (
-      videos: DriveFileItem[],
+      videos: Array<DriveFileItem>,
       fallbackFolderPath: string,
       instructorHint: string,
       includeExisting = false
@@ -310,7 +319,7 @@ export function useExtractionQueue(options: QueueOptions) {
   );
 
   const enqueueLocalFiles = useCallback(
-    (files: File[], instructorHint: string, includeExisting = false) => {
+    (files: Array<File>, instructorHint: string, includeExisting = false) => {
       const videos = files.filter(isLikelyVideoFile).sort((x, y) =>
         (x.webkitRelativePath || x.name).localeCompare(
           y.webkitRelativePath || y.name,
@@ -397,15 +406,15 @@ export function useExtractionQueue(options: QueueOptions) {
   const clearFinished = useCallback(() => {
     const keep = jobsRef.current.filter(isActiveJob);
     const keepIds = new Set(keep.map((j) => j.id));
-    for (const id of [...sourcesRef.current.keys()]) {
-      if (!keepIds.has(id)) sourcesRef.current.delete(id);
+    for (const id of Array.from(sourcesRef.current.keys())) {
+      if (!keepIds.has(id)) {sourcesRef.current.delete(id);}
     }
     commit(keep);
   }, [commit]);
 
   /** Call once the thing the queue was waiting for (Drive access, Gemini key) is back. */
   const resume = useCallback(() => {
-    if (!pausedRef.current) return;
+    if (!pausedRef.current) {return;}
     pausedRef.current = null;
     setPauseReason(null);
     pump();

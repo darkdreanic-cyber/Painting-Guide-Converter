@@ -1,8 +1,8 @@
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import {
   buildShowcaseCandidates,
   candidateToImage,
@@ -12,7 +12,7 @@ import type { FinishedModelImage } from '../src/types/paintingGuide.ts';
 const execFileAsync = promisify(execFile);
 
 export interface FrameExtractionResult {
-  images: FinishedModelImage[];
+  images: Array<FinishedModelImage>;
   /** Why there are fewer photos than expected, in words a person can act on. */
   problem?: string;
 }
@@ -22,7 +22,7 @@ const isMissingBinary = (err: unknown) =>
 
 function parseFfmpegDuration(stderr: string): number | null {
   const m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(stderr);
-  if (!m) return null;
+  if (!m) {return null;}
   const secs = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
   return Number.isFinite(secs) && secs > 0 ? secs : null;
 }
@@ -40,15 +40,15 @@ export async function getVideoDurationSeconds(
       { timeout: 20_000 }
     );
     const val = Number(stdout.trim());
-    if (Number.isFinite(val) && val > 0) return val;
+    if (Number.isFinite(val) && val > 0) {return val;}
   } catch {
     // fall through to ffmpeg
   }
   try {
     // "ffmpeg -i file" with no output exits non-zero but prints the duration to stderr.
     await execFileAsync(ffmpegPath, ['-hide_banner', '-i', videoPath], { timeout: 20_000 });
-  } catch (err) {
-    return parseFfmpegDuration(String((err as { stderr?: unknown })?.stderr ?? ''));
+  } catch (error) {
+    return parseFfmpegDuration(String((error as { stderr?: unknown })?.stderr ?? ''));
   }
   return null;
 }
@@ -77,16 +77,16 @@ async function captureFrameAtSecond(
       { timeout: 60_000 }
     );
     const buf = await fs.promises.readFile(outPath);
-    if (buf.length === 0) return { dataUrl: null, detail: 'ffmpeg wrote an empty image' };
+    if (buf.length === 0) {return { dataUrl: null, detail: 'ffmpeg wrote an empty image' };}
     return { dataUrl: `data:image/jpeg;base64,${buf.toString('base64')}` };
-  } catch (err) {
-    if (isMissingBinary(err) && (err as NodeJS.ErrnoException).path !== outPath) {
+  } catch (error) {
+    if (isMissingBinary(error) && (error as NodeJS.ErrnoException).path !== outPath) {
       return { dataUrl: null, missingFfmpeg: true };
     }
-    const stderr = String((err as { stderr?: unknown })?.stderr ?? '').trim();
+    const stderr = String((error as { stderr?: unknown })?.stderr ?? '').trim();
     return {
       dataUrl: null,
-      detail: stderr.split('\n').slice(-2).join(' ') || (err as Error).message,
+      detail: stderr.split('\n').slice(-2).join(' ') || (error as Error).message,
     };
   } finally {
     await fs.promises.unlink(outPath).catch(() => {});
@@ -106,12 +106,12 @@ export async function extractFinishedModelFrames(
   const ffmpegPath = options.ffmpegPath || 'ffmpeg';
   const duration = await getVideoDurationSeconds(videoPath, ffmpegPath, options.ffprobePath);
   const candidates = buildShowcaseCandidates(showcaseList, duration);
-  const images: FinishedModelImage[] = [];
+  const images: Array<FinishedModelImage> = [];
   let lastDetail = '';
 
   const tryCapture = async (index: number): Promise<'ok' | 'failed' | 'no-ffmpeg'> => {
     const shot = await captureFrameAtSecond(videoPath, candidates[index].seconds, ffmpegPath);
-    if (shot.missingFfmpeg) return 'no-ffmpeg';
+    if (shot.missingFfmpeg) {return 'no-ffmpeg';}
     if (!shot.dataUrl) {
       lastDetail = shot.detail || '';
       return 'failed';
@@ -135,11 +135,11 @@ export async function extractFinishedModelFrames(
     const fallback = buildShowcaseCandidates([], duration);
     candidates.length = 0;
     candidates.push(...fallback);
-    if (candidates.length > 0) await tryCapture(0);
+    if (candidates.length > 0) {await tryCapture(0);}
   }
 
-  if (images.length > 0) return { images };
-  if (lastDetail) console.warn(`Finished-model frame capture failed: ${lastDetail}`);
+  if (images.length > 0) {return { images };}
+  if (lastDetail) {console.warn(`Finished-model frame capture failed: ${lastDetail}`);}
   return {
     images,
     problem:

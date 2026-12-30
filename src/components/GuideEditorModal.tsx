@@ -1,7 +1,5 @@
-import {
-  useState,
-  type FormEvent,
-} from 'react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import {
   AlertCircle,
   X,
@@ -131,7 +129,7 @@ export function GuideEditorModal({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  if (!open) return null;
+  if (!open) {return null;}
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();

@@ -31,7 +31,7 @@ interface GuideDetailViewProps {
   onDelete: (guide: PaintingGuide) => void;
   onMarkReviewed: (guide: PaintingGuide) => void;
   onExportToDrive: (guide: PaintingGuide) => void;
-  onAddFinishedImages: (guide: PaintingGuide, newImages: FinishedModelImage[]) => void;
+  onAddFinishedImages: (guide: PaintingGuide, newImages: Array<FinishedModelImage>) => void;
   onFilterByPaint: (paintName: string) => void;
   onFilterByFaction: (factionName: string) => void;
 }
@@ -59,13 +59,9 @@ export function GuideDetailView({
   const activeImage = images[safeIndex] || null;
 
   useEffect(() => {
-    setActiveImageIndex(0);
-  }, [guide.id]);
-
-  useEffect(() => {
-    if (!lightboxOpen) return;
+    if (!lightboxOpen) {return;}
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightboxOpen(false);
+      if (e.key === 'Escape') {setLightboxOpen(false);}
       if (e.key === 'ArrowRight' && images.length > 1) {
         setActiveImageIndex((idx) => (idx + 1) % images.length);
       }
@@ -89,8 +85,8 @@ export function GuideDetailView({
     anchor.href = url;
     anchor.download = `${guide.title
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '') || 'painting-guide'}.md`;
+      .replaceAll(/[^a-z0-9]+/g, '-')
+      .replaceAll(/(^-|-$)/g, '') || 'painting-guide'}.md`;
     anchor.click();
     URL.revokeObjectURL(url);
   };
@@ -100,18 +96,18 @@ export function GuideDetailView({
   ) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (files.length === 0) return;
+    if (files.length === 0) {return;}
 
     setIsUploadingPhotos(true);
     setUploadError(null);
     try {
-      const added: FinishedModelImage[] = [];
+      const added: Array<FinishedModelImage> = [];
       for (const file of files) {
         const dataUrl = await compressImageFileToDataUrl(file, 960, 0.84);
         added.push({
           id: generateId('img'),
           dataUrl,
-          caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+          caption: file.name.replace(/\.[^.]+$/, '').replaceAll(/[-_]+/g, ' '),
           angle: 'Showcase',
           source: 'uploaded',
         });
@@ -120,9 +116,9 @@ export function GuideDetailView({
         onAddFinishedImages(guide, added);
         setActiveImageIndex(images.length);
       }
-    } catch (err) {
+    } catch (error) {
       setUploadError(
-        err instanceof Error ? err.message : 'Could not add selected image.'
+        error instanceof Error ? error.message : 'Could not add selected image.'
       );
     } finally {
       setIsUploadingPhotos(false);

@@ -64,14 +64,14 @@ export function ExtractionQueuePanel({
   // Tick once a second while work is running so elapsed time and the estimate stay live.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!hasActive) return;
+    if (!hasActive) {return;}
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [hasActive]);
 
   const summary = useMemo(() => summarizeQueue(jobs, now), [jobs, now]);
 
-  if (jobs.length === 0) return null;
+  if (jobs.length === 0) {return null;}
 
   const finishedCount = summary.completed + summary.failed + summary.cancelled;
   const headline = hasActive
@@ -192,6 +192,7 @@ export function ExtractionQueuePanel({
 
       <ul className="divide-y divide-slate-100 max-h-[28rem] overflow-y-auto">
         {jobs.map((job) => {
+          const { guideId } = job;
           const running = isActiveJob(job) && job.status !== 'queued';
           return (
             <li
@@ -229,10 +230,10 @@ export function ExtractionQueuePanel({
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                {job.status === 'completed' && job.guideId && (
+                {job.status === 'completed' && guideId && (
                   <button
                     type="button"
-                    onClick={() => onOpenGuideById(job.guideId!)}
+                    onClick={() => onOpenGuideById(guideId)}
                     className={`${smallBtn} font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100`}
                   >
                     Review guide

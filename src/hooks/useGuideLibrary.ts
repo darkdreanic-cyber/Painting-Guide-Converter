@@ -22,20 +22,22 @@ export function useGuideLibrary(uid: string | undefined, onSyncError: (message: 
   const [db, setDb] = useState<PaintingGuideDatabase>(() => loadLocalDatabase());
   const [isHydrated, setIsHydrated] = useState(false);
   const onSyncErrorRef = useRef(onSyncError);
-  onSyncErrorRef.current = onSyncError;
+  useEffect(() => {
+    onSyncErrorRef.current = onSyncError;
+  }, [onSyncError]);
 
   // IndexedDB holds the full-size photos that may not fit in localStorage.
   useEffect(() => {
     let cancelled = false;
-    loadIndexedDbDatabase()
+    void loadIndexedDbDatabase()
       .then((idbDb) => {
-        if (cancelled) return;
+        if (cancelled) {return;}
         if (idbDb && idbDb.guides.length > 0) {
           setDb((prev) => mergeDatabases(prev, idbDb));
         }
       })
       .finally(() => {
-        if (!cancelled) setIsHydrated(true);
+        if (!cancelled) {setIsHydrated(true);}
       });
     return () => {
       cancelled = true;
@@ -43,13 +45,13 @@ export function useGuideLibrary(uid: string | undefined, onSyncError: (message: 
   }, []);
 
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated) {return;}
     saveLocalDatabase(db);
   }, [db, isHydrated]);
 
   // On sign-in: pull the cloud library in, and push up anything that only exists here.
   useEffect(() => {
-    if (!uid || !isHydrated) return;
+    if (!uid || !isHydrated) {return;}
     let cancelled = false;
 
     const syncCloudGuides = async () => {
@@ -58,7 +60,7 @@ export function useGuideLibrary(uid: string | undefined, onSyncError: (message: 
           loadGuidesFromCloud(uid),
           loadIndexedDbDatabase(),
         ]);
-        if (cancelled) return;
+        if (cancelled) {return;}
         const localBaseline = idbDb
           ? mergeDatabases(loadLocalDatabase(), idbDb)
           : loadLocalDatabase();
@@ -78,11 +80,13 @@ export function useGuideLibrary(uid: string | undefined, onSyncError: (message: 
         }
 
         for (const localGuide of localOnlyGuides) {
-          if (cancelled) break;
+          if (cancelled) {break;}
           await saveGuideToCloud(uid, localGuide);
         }
-      } catch (err) {
-        if (!cancelled) onSyncErrorRef.current(formatCloudSyncError(err));
+      } catch (error) {
+        if (!cancelled) {
+          onSyncErrorRef.current(formatCloudSyncError(error));
+        }
       }
     };
 
@@ -94,9 +98,9 @@ export function useGuideLibrary(uid: string | undefined, onSyncError: (message: 
 
   const pushToCloud = useCallback(
     (guide: PaintingGuide) => {
-      if (!uid) return;
-      void saveGuideToCloud(uid, guide).catch((err) => {
-        onSyncErrorRef.current(formatCloudSyncError(err));
+      if (!uid) {return;}
+      void saveGuideToCloud(uid, guide).catch((error: unknown) => {
+        onSyncErrorRef.current(formatCloudSyncError(error));
       });
     },
     [uid]
@@ -117,12 +121,12 @@ export function useGuideLibrary(uid: string | undefined, onSyncError: (message: 
   const removeGuide = useCallback(
     async (guideId: string): Promise<boolean> => {
       setDb((prev) => deleteGuideFromDb(prev, guideId));
-      if (!uid) return true;
+      if (!uid) {return true;}
       try {
         await deleteGuideFromCloud(uid, guideId);
         return true;
-      } catch (err) {
-        onSyncErrorRef.current(formatCloudSyncError(err));
+      } catch (error) {
+        onSyncErrorRef.current(formatCloudSyncError(error));
         return false;
       }
     },
@@ -133,7 +137,7 @@ export function useGuideLibrary(uid: string | undefined, onSyncError: (message: 
   const mergeIn = useCallback(
     (incoming: PaintingGuideDatabase, pushGuides = false) => {
       setDb((prev) => mergeDatabases(prev, incoming));
-      if (pushGuides) incoming.guides.forEach(pushToCloud);
+      if (pushGuides) {incoming.guides.forEach(pushToCloud);}
     },
     [pushToCloud]
   );

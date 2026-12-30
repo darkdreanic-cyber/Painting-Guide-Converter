@@ -13,12 +13,12 @@ import {
 } from '../utils/paintShopping';
 
 interface PaintIndexViewProps {
-  catalog: PaintCatalogEntry[];
-  guides: PaintingGuide[];
+  catalog: Array<PaintCatalogEntry>;
+  guides: Array<PaintingGuide>;
   onSelectPaint: (paintName: string) => void;
 }
 
-const COLOR_FAMILIES: ColorFamily[] = [
+const COLOR_FAMILIES: Array<ColorFamily> = [
   'Red',
   'Orange',
   'Yellow',
@@ -54,16 +54,16 @@ export function PaintIndexView({
   const toggleOwned = (key: string) =>
     setOwned((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      if (next.has(key)) {next.delete(key);}
+      else {next.add(key);}
       return next;
     });
 
   const togglePlanned = (guideId: string) =>
     setPlannedGuideIds((prev) => {
       const next = new Set(prev);
-      if (next.has(guideId)) next.delete(guideId);
-      else next.add(guideId);
+      if (next.has(guideId)) {next.delete(guideId);}
+      else {next.add(guideId);}
       return next;
     });
 
@@ -101,11 +101,11 @@ export function PaintIndexView({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return catalog.filter((entry) => {
-      if (planning && !neededKeys.has(entry.key)) return false;
-      if (ownedFilter === 'owned' && !owned.has(entry.key)) return false;
-      if (ownedFilter === 'missing' && owned.has(entry.key)) return false;
-      if (brandFilter && entry.brand !== brandFilter) return false;
-      if (familyFilter && entry.colorFamily !== familyFilter) return false;
+      if (planning && !neededKeys.has(entry.key)) {return false;}
+      if (ownedFilter === 'owned' && !owned.has(entry.key)) {return false;}
+      if (ownedFilter === 'missing' && owned.has(entry.key)) {return false;}
+      if (brandFilter && entry.brand !== brandFilter) {return false;}
+      if (familyFilter && entry.colorFamily !== familyFilter) {return false;}
       if (q) {
         const hay = [
           entry.name,
@@ -118,7 +118,7 @@ export function PaintIndexView({
         ]
           .join(' ')
           .toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.includes(q)) {return false;}
       }
       return true;
     });

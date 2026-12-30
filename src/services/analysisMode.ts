@@ -33,8 +33,8 @@ export function getStoredGeminiModel(): string {
 export function saveGeminiSettings(apiKey: string, model: string): void {
   const key = apiKey.trim();
   const mdl = model.trim();
-  if (key) window.localStorage.setItem(GEMINI_KEY_STORAGE, key);
-  else window.localStorage.removeItem(GEMINI_KEY_STORAGE);
+  if (key) {window.localStorage.setItem(GEMINI_KEY_STORAGE, key);}
+  else {window.localStorage.removeItem(GEMINI_KEY_STORAGE);}
   if (mdl && mdl !== DEFAULT_GEMINI_MODEL) {
     window.localStorage.setItem(GEMINI_MODEL_STORAGE, mdl);
   } else {
@@ -55,8 +55,10 @@ export function getServerInfo(): Promise<ServerInfo> {
   if (!serverProbe) {
     serverProbe = fetch('/api/health')
       .then(async (res) => {
-        const data = res.ok ? await res.json().catch(() => null) : null;
-        const available = Boolean(data && data.ok === true);
+        const data = res.ok
+          ? ((await res.json().catch(() => null)) as { ok?: boolean; local?: boolean } | null)
+          : null;
+        const available = data?.ok === true;
         return { available, local: available && data.local === true };
       })
       .catch(() => ({ available: false, local: false }));

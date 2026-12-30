@@ -5,7 +5,6 @@ import {
 import type {
   PaintColor,
   PaintFinish,
-  PaintingGuide,
 } from '../../types/paintingGuide';
 import {
   generateId,

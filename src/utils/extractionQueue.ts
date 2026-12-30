@@ -21,7 +21,7 @@ export function isActiveJob(job: ExtractionJob): boolean {
  * re-encoded copy counts as a different video).
  */
 export function findExistingGuide(
-  guides: PaintingGuide[],
+  guides: Array<PaintingGuide>,
   video: VideoIdentity
 ): PaintingGuide | undefined {
   if (video.driveFileId) {
@@ -38,7 +38,7 @@ export function findExistingGuide(
 }
 
 /** True if this video is already waiting or running in the queue. */
-export function isAlreadyQueued(jobs: ExtractionJob[], video: VideoIdentity): boolean {
+export function isAlreadyQueued(jobs: Array<ExtractionJob>, video: VideoIdentity): boolean {
   const name = video.fileName.toLowerCase();
   return jobs.some(
     (j) =>
@@ -71,16 +71,18 @@ export interface QueueSummary {
   etaMs: number | null;
 }
 
-export function summarizeQueue(jobs: ExtractionJob[], now: number): QueueSummary {
+export function summarizeQueue(jobs: Array<ExtractionJob>, now: number): QueueSummary {
   const completed = jobs.filter((j) => j.status === 'completed');
   const failed = jobs.filter((j) => j.status === 'error').length;
   const cancelled = jobs.filter((j) => j.status === 'cancelled').length;
   const active = jobs.filter(isActiveJob);
   const total = jobs.length;
 
-  const durations = completed
-    .filter((j) => j.startedAt !== undefined && j.finishedAt !== undefined)
-    .map((j) => j.finishedAt! - j.startedAt!);
+  const durations = completed.flatMap((j) =>
+    j.startedAt !== undefined && j.finishedAt !== undefined
+      ? [j.finishedAt - j.startedAt]
+      : []
+  );
   let etaMs: number | null = null;
   if (active.length > 0 && durations.length > 0) {
     const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
@@ -103,8 +105,8 @@ export function summarizeQueue(jobs: ExtractionJob[], now: number): QueueSummary
 
 export function formatEta(ms: number): string {
   const mins = Math.round(ms / 60_000);
-  if (mins < 1) return 'under a minute left';
-  if (mins < 60) return `about ${mins} min left`;
+  if (mins < 1) {return 'under a minute left';}
+  if (mins < 60) {return `about ${mins} min left`;}
   const hours = Math.floor(mins / 60);
   return `about ${hours} h ${mins % 60} min left`;
 }

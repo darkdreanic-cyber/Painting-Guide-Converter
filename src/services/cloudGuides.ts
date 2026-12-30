@@ -4,7 +4,7 @@ import type { PaintingGuide } from '../types/paintingGuide';
 
 const firestore = () => import('./firestoreGuides');
 
-export async function loadGuidesFromCloud(uid: string): Promise<PaintingGuide[]> {
+export async function loadGuidesFromCloud(uid: string): Promise<Array<PaintingGuide>> {
   return (await firestore()).loadGuidesFromFirestore(uid);
 }
 

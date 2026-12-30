@@ -12,14 +12,14 @@ export const IMAGE_ANGLES = [
   'Showcase',
 ];
 
-export const DIFFICULTIES: GuideDifficulty[] = [
+export const DIFFICULTIES: Array<GuideDifficulty> = [
   'Beginner',
   'Intermediate',
   'Advanced',
   'Display',
 ];
 
-export const PAINT_FINISHES: PaintFinish[] = [
+export const PAINT_FINISHES: Array<PaintFinish> = [
   'Matte',
   'Satin',
   'Gloss',

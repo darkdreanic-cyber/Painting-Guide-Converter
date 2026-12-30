@@ -99,9 +99,11 @@ test('timestamps written loosely by a model still parse', () => {
   assert.equal(parseTimestampToSeconds(''), null);
 });
 
+const err = (status: number, body = '') =>
+  Object.assign(new Error(`${status} API error occurred`), { status, body });
+
 test('Gemini errors are translated and classified', () => {
   const where = 'Check the key.';
-  const err = (status: number, body = '') => Object.assign(new Error(`${status} API error occurred`), { status, body });
   assert.match(describeGeminiError(err(400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}'), 'm', where).message, /rejected the API key.*Check the key/);
   assert.match(describeGeminiError(err(404), 'gemini-x', where).message, /"gemini-x" is not available/);
   assert.match(describeGeminiError(err(429), 'm', where).message, /rate limit/i);
@@ -128,7 +130,7 @@ test('duplicate detection matches Drive ids, or local name plus exact size', () 
   assert.equal(findExistingGuide(guides, { fileName: 'armor.mp4', sizeBytes: 501 }), undefined, 'same name, different file');
   assert.equal(findExistingGuide(guides, { fileName: 'a.mp4', sizeBytes: 1000 }), undefined, 'local file never matches a Drive guide');
 
-  const jobs: ExtractionJob[] = [
+  const jobs: Array<ExtractionJob> = [
     { id: '1', fileName: 'x.mp4', sizeBytes: 5, status: 'queued', message: '' },
     { id: '2', fileName: 'y.mp4', sizeBytes: 5, status: 'error', message: '' },
     { id: '3', fileId: 'abc', fileName: 'd.mp4', status: 'analyzing', message: '' },
@@ -140,7 +142,7 @@ test('duplicate detection matches Drive ids, or local name plus exact size', () 
 
 test('queue summary counts states and estimates time from finished jobs', () => {
   const now = 1_000_000;
-  const jobs: ExtractionJob[] = [
+  const jobs: Array<ExtractionJob> = [
     { id: '1', fileName: 'a', status: 'completed', message: '', startedAt: now - 300_000, finishedAt: now - 180_000 },
     { id: '2', fileName: 'b', status: 'error', message: '' },
     { id: '3', fileName: 'c', status: 'cancelled', message: '' },

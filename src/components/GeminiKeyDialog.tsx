@@ -8,27 +8,21 @@ import {
 import { DEFAULT_GEMINI_MODEL } from '../services/guideExtraction';
 
 interface GeminiKeyDialogProps {
-  open: boolean;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function GeminiKeyDialog({ open, onClose, onSaved }: GeminiKeyDialogProps) {
-  const [apiKey, setApiKey] = useState('');
-  const [model, setModel] = useState(DEFAULT_GEMINI_MODEL);
+export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
+  const [apiKey, setApiKey] = useState(getStoredGeminiKey);
+  const [model, setModel] = useState(getStoredGeminiModel);
 
   useEffect(() => {
-    if (!open) return;
-    setApiKey(getStoredGeminiKey());
-    setModel(getStoredGeminiModel());
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {onClose();}
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [onClose]);
 
   const inputClass =
     'mt-1.5 w-full px-3 py-2 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30 focus:border-[#1D4ED8]';

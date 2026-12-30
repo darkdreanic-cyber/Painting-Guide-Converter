@@ -17,7 +17,7 @@ import type {
 import { needsReview } from '../utils/guideDb';
 
 interface GuideLibraryViewProps {
-  guides: PaintingGuide[];
+  guides: Array<PaintingGuide>;
   totalGuideCount: number;
   /** Guides extracted by Gemini that have not been checked yet. */
   reviewCount: number;
@@ -32,7 +32,7 @@ interface GuideLibraryViewProps {
   onGoToDriveVideos: () => void;
 }
 
-const COLOR_FAMILIES: ColorFamily[] = [
+const COLOR_FAMILIES: Array<ColorFamily> = [
   'Red',
   'Orange',
   'Yellow',
@@ -46,7 +46,7 @@ const COLOR_FAMILIES: ColorFamily[] = [
   'Metallic',
 ];
 
-const DIFFICULTIES: GuideDifficulty[] = [
+const DIFFICULTIES: Array<GuideDifficulty> = [
   'Beginner',
   'Intermediate',
   'Advanced',

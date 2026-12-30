@@ -1,10 +1,12 @@
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
+
+const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
 
 export interface CompressedVideo {
   path: string;
@@ -24,7 +26,7 @@ export async function compressVideoForUpload(
   options: { signal?: AbortSignal; ffmpegPath?: string; enabled?: boolean } = {}
 ): Promise<CompressedVideo | null> {
   const enabled = options.enabled ?? process.env.VIDEO_COMPRESSION !== 'off';
-  if (!enabled) return null;
+  if (!enabled) {return null;}
   const outPath = path.join(
     os.tmpdir(),
     `brushwork_small_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp4`
@@ -56,15 +58,16 @@ export async function compressVideoForUpload(
       await fs.promises.unlink(outPath).catch(() => {});
       return null;
     }
-    const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
     console.log(
       `Compressed video ${mb(inputSize)} MB -> ${mb(size)} MB in ${((Date.now() - started) / 1000).toFixed(1)}s`
     );
     return { path: outPath, size };
-  } catch (err) {
+  } catch (error) {
     await fs.promises.unlink(outPath).catch(() => {});
-    if (options.signal?.aborted) throw err;
-    const code = (err as NodeJS.ErrnoException)?.code;
+    if (options.signal?.aborted) {
+      throw error;
+    }
+    const code = (error as NodeJS.ErrnoException)?.code;
     console.warn(
       code === 'ENOENT'
         ? 'ffmpeg not found; uploading the original video uncompressed.'

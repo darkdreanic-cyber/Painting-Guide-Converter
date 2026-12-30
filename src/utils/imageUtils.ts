@@ -31,9 +31,9 @@ export async function compressImageFileToDataUrl(
         const dataUrl = canvas.toDataURL('image/jpeg', quality);
         URL.revokeObjectURL(objectUrl);
         resolve(dataUrl);
-      } catch (err) {
+      } catch (error) {
         URL.revokeObjectURL(objectUrl);
-        reject(err);
+        reject(error);
       }
     };
     img.onerror = () => {
@@ -73,8 +73,8 @@ export async function shrinkDataUrlToFit(
   dataUrl: string,
   maxChars: number
 ): Promise<string | null> {
-  if (dataUrl.length <= maxChars) return dataUrl;
-  if (!dataUrl.startsWith('data:image/')) return null;
+  if (dataUrl.length <= maxChars) {return dataUrl;}
+  if (!dataUrl.startsWith('data:image/')) {return null;}
   let img: HTMLImageElement;
   try {
     img = await loadImage(dataUrl);
@@ -83,7 +83,7 @@ export async function shrinkDataUrlToFit(
   }
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
+  if (!ctx) {return null;}
   const longest = Math.max(img.naturalWidth, img.naturalHeight) || 1;
   for (const [maxDimension, quality] of [
     [960, 0.72],
@@ -97,7 +97,7 @@ export async function shrinkDataUrlToFit(
     canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const candidate = canvas.toDataURL('image/jpeg', quality);
-    if (candidate.length <= maxChars) return candidate;
+    if (candidate.length <= maxChars) {return candidate;}
   }
   return null;
 }

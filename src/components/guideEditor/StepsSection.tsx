@@ -4,7 +4,6 @@ import {
 } from 'lucide-react';
 import type {
   GuideStep,
-  PaintingGuide,
 } from '../../types/paintingGuide';
 import type { EditorSectionProps } from './types';
 

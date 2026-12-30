@@ -3,6 +3,7 @@
 // an API key the user stores in this browser only.
 import { GoogleGenAI } from '@google/genai';
 import type { FinishedModelImage, PaintingGuide } from '../types/paintingGuide';
+import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction';
 import {
   buildContextPrompt,
   buildGuideFromModelJson,
@@ -13,7 +14,6 @@ import {
   isModelNotFoundError,
   GUIDE_EXTRACTION_SCHEMA,
   SYSTEM_INSTRUCTION,
-  type GuideSourceParams,
 } from './guideExtraction';
 import {
   GeminiKeyMissingError,
@@ -46,7 +46,7 @@ function waitForEvent(
 async function captureShowcaseFrames(
   video: Blob,
   showcaseList: unknown
-): Promise<FinishedModelImage[]> {
+): Promise<Array<FinishedModelImage>> {
   const url = URL.createObjectURL(video);
   const el = document.createElement('video');
   el.muted = true;
@@ -55,7 +55,7 @@ async function captureShowcaseFrames(
   try {
     const loaded = waitForEvent(el, 'loadeddata', 20_000);
     el.src = url;
-    if (!(await loaded) || !el.videoWidth) return [];
+    if (!(await loaded) || !el.videoWidth) {return [];}
 
     const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
     const candidates = buildShowcaseCandidates(showcaseList, duration);
@@ -64,13 +64,13 @@ async function captureShowcaseFrames(
     canvas.width = Math.round(el.videoWidth * scale);
     canvas.height = Math.round(el.videoHeight * scale);
     const ctx = canvas.getContext('2d');
-    if (!ctx) return [];
+    if (!ctx) {return [];}
 
-    const images: FinishedModelImage[] = [];
+    const images: Array<FinishedModelImage> = [];
     for (let i = 0; i < candidates.length; i += 1) {
       const seeked = waitForEvent(el, 'seeked', 10_000);
       el.currentTime = candidates[i].seconds;
-      if (!(await seeked)) continue;
+      if (!(await seeked)) {continue;}
       ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
       images.push(
         candidateToImage(candidates[i], i, canvas.toDataURL('image/jpeg', 0.72))
@@ -101,7 +101,7 @@ export async function analyzeVideoInBrowser(
     }
   };
   const apiKey = getStoredGeminiKey();
-  if (!apiKey) throw new GeminiKeyMissingError();
+  if (!apiKey) {throw new GeminiKeyMissingError();}
 
   const hinted = source.mimeType || video.type;
   const mimeType = hinted && hinted.startsWith('video/') ? hinted : 'video/mp4';
@@ -128,9 +128,11 @@ export async function analyzeVideoInBrowser(
       if (Date.now() - started > 300_000) {
         throw new Error('Timed out waiting for Gemini to process the uploaded video.');
       }
-      await new Promise((r) => setTimeout(r, 2500));
+      await new Promise((r) => {
+        setTimeout(r, 2500);
+      });
       throwIfAborted();
-      if (!file.name) break;
+      if (!file.name) {break;}
       file = await ai.files.get({ name: file.name });
     }
     if (file.state === 'FAILED') {
@@ -138,7 +140,7 @@ export async function analyzeVideoInBrowser(
         'Gemini could not process this video file format. Try an MP4 or WebM video.'
       );
     }
-    if (!file.uri) throw new Error('Uploaded video did not return a playable URI.');
+    if (!file.uri) {throw new Error('Uploaded video did not return a playable URI.');}
 
     onProgress?.('Extracting steps, paints, model, and faction...');
     const videoUri = file.uri;
@@ -166,8 +168,10 @@ export async function analyzeVideoInBrowser(
     let interaction;
     try {
       interaction = await runExtraction(usedModel);
-    } catch (err) {
-      if (!isModelNotFoundError(err) || usedModel === GEMINI_FALLBACK_MODEL) throw err;
+    } catch (error) {
+      if (!isModelNotFoundError(error) || usedModel === GEMINI_FALLBACK_MODEL) {
+        throw error;
+      }
       // The configured model does not exist for this key: switch to one that does and remember it.
       usedModel = GEMINI_FALLBACK_MODEL;
       interaction = await runExtraction(usedModel);
@@ -175,13 +179,13 @@ export async function analyzeVideoInBrowser(
     }
 
     const rawJson = interaction.output_text?.trim();
-    if (!rawJson) throw new Error('Gemini returned an empty response for this video.');
+    if (!rawJson) {throw new Error('Gemini returned an empty response for this video.');}
 
     throwIfAborted();
     onProgress?.('Capturing finished model photos...');
     const finishedImages = await captureShowcaseFrames(
       video,
-      JSON.parse(rawJson).finishedModelShowcase
+      (JSON.parse(rawJson) as GeneratedGuideJson).finishedModelShowcase
     );
     if (finishedImages.length === 0) {
       onWarning?.(
@@ -189,9 +193,9 @@ export async function analyzeVideoInBrowser(
       );
     }
     return buildGuideFromModelJson(rawJson, params, finishedImages);
-  } catch (err) {
+  } catch (error) {
     throw describeGeminiError(
-      err,
+      error,
       usedModel,
       'Check it under "Gemini API key" in the sidebar.'
     );
