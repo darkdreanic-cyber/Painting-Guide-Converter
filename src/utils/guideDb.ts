@@ -16,7 +16,7 @@ export const DRIVE_DATABASE_FILENAME = 'brushwork-codex-guides.json';
 export const LOCAL_STORAGE_DB_KEY = 'brushwork_codex_guides_db_v1';
 
 export function normalizeHexColor(input: string | undefined): string {
-  if (!input) return '#64748B';
+  if (!input) {return '#64748B';}
   const cleaned = input.trim().replace(/^#/, '');
   if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
     const expanded = cleaned
@@ -63,19 +63,19 @@ export function classifyColorFamily(hexInput: string, finish?: string): ColorFam
       hue = (r - g) / delta + 4;
     }
     hue = Math.round(hue * 60);
-    if (hue < 0) hue += 360;
+    if (hue < 0) {hue += 360;}
   }
 
   // Earthy browns: orange/warm red-yellow with lower lightness or muted saturation
   if (hue >= 15 && hue <= 48 && (lightness < 0.44 || (lightness < 0.56 && saturation < 0.55))) {
     return 'Brown';
   }
-  if (hue < 16 || hue >= 340) return 'Red';
-  if (hue < 45) return 'Orange';
-  if (hue < 72) return 'Yellow';
-  if (hue < 162) return 'Green';
-  if (hue < 200) return 'Cyan';
-  if (hue < 260) return 'Blue';
+  if (hue < 16 || hue >= 340) {return 'Red';}
+  if (hue < 45) {return 'Orange';}
+  if (hue < 72) {return 'Yellow';}
+  if (hue < 162) {return 'Green';}
+  if (hue < 200) {return 'Cyan';}
+  if (hue < 260) {return 'Blue';}
   return 'Purple';
 }
 
@@ -94,10 +94,10 @@ export function generateId(prefix: string): string {
 }
 
 export function parseTimestampToSeconds(timestamp?: string): number | null {
-  if (!timestamp) return null;
+  if (!timestamp) {return null;}
   const cleaned = timestamp.trim();
   const parts = cleaned.split(':').map((p) => Number(p));
-  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) {return null;}
   if (parts.length === 2) {
     return parts[0] * 60 + parts[1];
   }
@@ -288,7 +288,7 @@ export function filterGuides(
       ]
         .join(' ')
         .toLowerCase();
-      if (!modelHaystack.includes(modelToken)) return false;
+      if (!modelHaystack.includes(modelToken)) {return false;}
     }
 
     if (factionFilter) {
@@ -296,15 +296,15 @@ export function filterGuides(
         guide.faction.name.toLowerCase() === factionFilter ||
         (guide.faction.subfaction || '').toLowerCase() === factionFilter ||
         guide.faction.name.toLowerCase().includes(factionFilter);
-      if (!matchesFaction) return false;
+      if (!matchesFaction) {return false;}
     }
 
     if (gameSystemFilter) {
-      if (guide.model.gameSystem.toLowerCase() !== gameSystemFilter) return false;
+      if (guide.model.gameSystem.toLowerCase() !== gameSystemFilter) {return false;}
     }
 
     if (instructorFilter) {
-      if (guide.instructor.toLowerCase() !== instructorFilter) return false;
+      if (guide.instructor.toLowerCase() !== instructorFilter) {return false;}
     }
 
     if (difficultyFilter && guide.metadata.difficulty !== difficultyFilter) {
@@ -324,21 +324,21 @@ export function filterGuides(
           .toLowerCase();
         return hay.includes(paintToken);
       });
-      if (!matchesPaint) return false;
+      if (!matchesPaint) {return false;}
     }
 
     if (brandFilter) {
       const hasBrand = guide.paints.some(
         (p) => p.brand.toLowerCase() === brandFilter
       );
-      if (!hasBrand) return false;
+      if (!hasBrand) {return false;}
     }
 
     if (colorFamilyFilter) {
       const hasColorFamily = guide.paints.some(
         (p) => classifyColorFamily(p.hexColor, p.finish) === colorFamilyFilter
       );
-      if (!hasColorFamily) return false;
+      if (!hasColorFamily) {return false;}
     }
 
     if (searchTokens.length > 0) {
@@ -378,7 +378,7 @@ export function filterGuides(
       const allMatch = searchTokens.every((token) =>
         fullSearchCorpus.includes(token)
       );
-      if (!allMatch) return false;
+      if (!allMatch) {return false;}
     }
 
     return true;
@@ -407,7 +407,7 @@ export function buildFacetSummary(guides: PaintingGuide[]): FacetSummary {
     const map = new Map<string, number>();
     for (const raw of values) {
       const val = raw.trim();
-      if (!val) continue;
+      if (!val) {continue;}
       map.set(val, (map.get(val) || 0) + 1);
     }
     return Array.from(map.entries())
@@ -578,9 +578,9 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
 }
 
 export function formatDurationMs(durationMillis?: string): string {
-  if (!durationMillis) return '—';
+  if (!durationMillis) {return '—';}
   const totalSeconds = Math.floor(Number(durationMillis) / 1000);
-  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return '—';
+  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {return '—';}
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
@@ -590,7 +590,7 @@ export function formatDurationMs(durationMillis?: string): string {
 
 export function formatBytes(bytesInput?: string | number): string {
   const bytes = typeof bytesInput === 'string' ? Number(bytesInput) : bytesInput;
-  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '—';
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) {return '—';}
   const units = ['B', 'KB', 'MB', 'GB'];
   let idx = 0;
   let value = bytes;

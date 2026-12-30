@@ -45,8 +45,8 @@ export function getStoredGeminiModel(): string {
 export function saveGeminiSettings(apiKey: string, model: string): void {
   const key = apiKey.trim();
   const mdl = model.trim();
-  if (key) window.localStorage.setItem(GEMINI_KEY_STORAGE, key);
-  else window.localStorage.removeItem(GEMINI_KEY_STORAGE);
+  if (key) {window.localStorage.setItem(GEMINI_KEY_STORAGE, key);}
+  else {window.localStorage.removeItem(GEMINI_KEY_STORAGE);}
   if (mdl && mdl !== DEFAULT_GEMINI_MODEL) {
     window.localStorage.setItem(GEMINI_MODEL_STORAGE, mdl);
   } else {
@@ -61,7 +61,7 @@ export function hasAnalysisServer(): Promise<boolean> {
   if (!serverProbe) {
     serverProbe = fetch('/api/health')
       .then(async (res) => {
-        if (!res.ok) return false;
+        if (!res.ok) {return false;}
         const data = await res.json().catch(() => null);
         return Boolean(data && data.ok === true);
       })
@@ -103,7 +103,7 @@ async function captureShowcaseFrames(
   try {
     const loaded = waitForEvent(el, 'loadeddata', 20_000);
     el.src = url;
-    if (!(await loaded) || !el.videoWidth) return [];
+    if (!(await loaded) || !el.videoWidth) {return [];}
 
     const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
     const candidates = buildShowcaseCandidates(showcaseList, duration);
@@ -112,13 +112,13 @@ async function captureShowcaseFrames(
     canvas.width = Math.round(el.videoWidth * scale);
     canvas.height = Math.round(el.videoHeight * scale);
     const ctx = canvas.getContext('2d');
-    if (!ctx) return [];
+    if (!ctx) {return [];}
 
     const images: FinishedModelImage[] = [];
     for (let i = 0; i < candidates.length; i += 1) {
       const seeked = waitForEvent(el, 'seeked', 10_000);
       el.currentTime = candidates[i].seconds;
-      if (!(await seeked)) continue;
+      if (!(await seeked)) {continue;}
       ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
       images.push(
         candidateToImage(candidates[i], i, canvas.toDataURL('image/jpeg', 0.72))
@@ -155,7 +155,7 @@ export async function analyzeVideoInBrowser(
   onProgress?: (message: string) => void
 ): Promise<PaintingGuide> {
   const apiKey = getStoredGeminiKey();
-  if (!apiKey) throw new GeminiKeyMissingError();
+  if (!apiKey) {throw new GeminiKeyMissingError();}
 
   const hinted = source.mimeType || video.type;
   const mimeType = hinted && hinted.startsWith('video/') ? hinted : 'video/mp4';
@@ -178,7 +178,7 @@ export async function analyzeVideoInBrowser(
         throw new Error('Timed out waiting for Gemini to process the uploaded video.');
       }
       await new Promise((r) => setTimeout(r, 2500));
-      if (!file.name) break;
+      if (!file.name) {break;}
       file = await ai.files.get({ name: file.name });
     }
     if (file.state === 'FAILED') {
@@ -186,7 +186,7 @@ export async function analyzeVideoInBrowser(
         'Gemini could not process this video file format. Try an MP4 or WebM video.'
       );
     }
-    if (!file.uri) throw new Error('Uploaded video did not return a playable URI.');
+    if (!file.uri) {throw new Error('Uploaded video did not return a playable URI.');}
 
     onProgress?.('Extracting steps, paints, model, and faction...');
     const interaction = await ai.interactions.create({
@@ -205,7 +205,7 @@ export async function analyzeVideoInBrowser(
     });
 
     const rawJson = interaction.output_text?.trim();
-    if (!rawJson) throw new Error('Gemini returned an empty response for this video.');
+    if (!rawJson) {throw new Error('Gemini returned an empty response for this video.');}
 
     onProgress?.('Capturing finished model photos...');
     const finishedImages = await captureShowcaseFrames(

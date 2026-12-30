@@ -57,7 +57,7 @@ function openIdb(): Promise<IDBDatabase | null> {
 
 export async function loadIndexedDbDatabase(): Promise<PaintingGuideDatabase | null> {
   const idb = await openIdb();
-  if (!idb) return null;
+  if (!idb) {return null;}
   return new Promise((resolve) => {
     try {
       const tx = idb.transaction(IDB_STORE, 'readonly');
@@ -80,7 +80,7 @@ export async function saveIndexedDbDatabase(
   db: PaintingGuideDatabase
 ): Promise<void> {
   const idb = await openIdb();
-  if (!idb) return;
+  if (!idb) {return;}
   return new Promise((resolve) => {
     try {
       const tx = idb.transaction(IDB_STORE, 'readwrite');
@@ -103,7 +103,7 @@ export async function saveIndexedDbDatabase(
 export function loadLocalDatabase(): PaintingGuideDatabase {
   try {
     const raw = window.localStorage.getItem(LOCAL_STORAGE_DB_KEY);
-    if (!raw) return createEmptyDatabase();
+    if (!raw) {return createEmptyDatabase();}
     return normalizeDatabase(JSON.parse(raw) as PaintingGuideDatabase);
   } catch {
     return createEmptyDatabase();
@@ -142,9 +142,9 @@ export function saveLocalDatabase(db: PaintingGuideDatabase): void {
 export function loadPickedDriveVideos(): DriveFileItem[] {
   try {
     const raw = window.localStorage.getItem(PICKED_VIDEOS_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) {return [];}
     const parsed = JSON.parse(raw) as DriveFileItem[];
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) {return [];}
     return parsed.filter(
       (item) =>
         item && typeof item.id === 'string' && typeof item.name === 'string'
@@ -180,7 +180,7 @@ export function savePickedDriveVideos(videos: DriveFileItem[]): void {
 export function loadRootPaintingFolder(): SavedRootFolder | null {
   try {
     const raw = window.localStorage.getItem(ROOT_FOLDER_STORAGE_KEY);
-    if (!raw) return null;
+    if (!raw) {return null;}
     const parsed = JSON.parse(raw) as SavedRootFolder;
     if (
       parsed &&
@@ -215,9 +215,9 @@ export function saveRootPaintingFolder(folder: SavedRootFolder | null): void {
 export function loadScannedFolderVideos(): DriveFileItem[] {
   try {
     const raw = window.localStorage.getItem(SCANNED_FOLDER_VIDEOS_KEY);
-    if (!raw) return [];
+    if (!raw) {return [];}
     const parsed = JSON.parse(raw) as DriveFileItem[];
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) {return [];}
     return parsed.filter(
       (item) =>
         item && typeof item.id === 'string' && typeof item.name === 'string'

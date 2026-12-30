@@ -59,9 +59,9 @@ export function GuideDetailView({
   }, [guide.id]);
 
   useEffect(() => {
-    if (!lightboxOpen) return;
+    if (!lightboxOpen) {return;}
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightboxOpen(false);
+      if (e.key === 'Escape') {setLightboxOpen(false);}
       if (e.key === 'ArrowRight' && images.length > 1) {
         setActiveImageIndex((idx) => (idx + 1) % images.length);
       }
@@ -96,7 +96,7 @@ export function GuideDetailView({
   ) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (files.length === 0) return;
+    if (files.length === 0) {return;}
 
     setIsUploadingPhotos(true);
     setUploadError(null);

@@ -122,7 +122,7 @@ export function DriveVideosView({
 
   const filteredVideos = useMemo(() => {
     const q = searchInput.trim().toLowerCase();
-    if (!q) return allVideos;
+    if (!q) {return allVideos;}
     return allVideos.filter((v) => {
       const hay = `${v.name} ${v.folderPath || ''}`.toLowerCase();
       return hay.includes(q);
@@ -167,17 +167,17 @@ export function DriveVideosView({
     setError(null);
     fetchGrantedDriveScopes(accessToken)
       .then((scopes) => {
-        if (cancelled) return;
+        if (cancelled) {return;}
         setGrantedScopes(scopes);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled) {return;}
         if (err instanceof DriveAuthError) {
           onAuthExpired();
         }
       })
       .finally(() => {
-        if (!cancelled) setCheckingScopes(false);
+        if (!cancelled) {setCheckingScopes(false);}
       });
 
     return () => {
@@ -227,7 +227,7 @@ export function DriveVideosView({
         }
       );
 
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {return;}
 
       setScannedVideos(
         result.videos.map((v) => ({
@@ -240,7 +240,7 @@ export function DriveVideosView({
       setSelectedIds(new Set());
       lastScannedKeyRef.current = `${activeToken}::${folder.id}`;
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {return;}
       if (err instanceof DriveAuthError) {
         onAuthExpired();
         return;
@@ -345,7 +345,7 @@ export function DriveVideosView({
         });
         setSelectedIds((prev) => {
           const next = new Set(prev);
-          for (const item of picked) next.add(item.id);
+          for (const item of picked) {next.add(item.id);}
           return next;
         });
       }
@@ -363,8 +363,8 @@ export function DriveVideosView({
   const toggleSelectVideo = (videoId: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(videoId)) next.delete(videoId);
-      else next.add(videoId);
+      if (next.has(videoId)) {next.delete(videoId);}
+      else {next.add(videoId);}
       return next;
     });
   };
@@ -390,7 +390,7 @@ export function DriveVideosView({
       return;
     }
     const selectedVideos = allVideos.filter((v) => selectedIds.has(v.id));
-    if (selectedVideos.length === 0) return;
+    if (selectedVideos.length === 0) {return;}
     onAnalyzeDriveVideos(
       selectedVideos,
       rootFolder?.name || 'Google Drive',
@@ -401,7 +401,7 @@ export function DriveVideosView({
 
   const handleLocalFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {return;}
     onAnalyzeLocalVideo(file, instructorHint.trim());
     e.target.value = '';
   };

@@ -98,7 +98,7 @@ function toSafeDocId(rawId: string, prefix: string): string {
   const cleaned = (rawId || '')
     .replace(/[^a-zA-Z0-9_-]/g, '_')
     .slice(0, 128);
-  if (cleaned.length >= 1) return cleaned;
+  if (cleaned.length >= 1) {return cleaned;}
   return `${prefix}_${Date.now().toString(36)}`;
 }
 
@@ -199,7 +199,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
       hexColor: clampStr(p.hexColor, 16) || '#64748B',
       areaApplied: clampStr(p.areaApplied, 160) || 'General',
     };
-    if (p.range) entry.range = clampStr(p.range, 80);
+    if (p.range) {entry.range = clampStr(p.range, 80);}
     if (p.alternatives && p.alternatives.length > 0) {
       entry.alternatives = p.alternatives
         .slice(0, 10)
@@ -230,10 +230,10 @@ function buildMutableGuideFields(guide: PaintingGuide) {
         .map((p) => clampStr(p, 100))
         .filter(Boolean),
     };
-    if (s.timestamp) entry.timestamp = clampStr(s.timestamp, 20);
-    if (s.technique) entry.technique = clampStr(s.technique, 100);
-    if (s.thinningRatio) entry.thinningRatio = clampStr(s.thinningRatio, 80);
-    if (s.instructorTip) entry.instructorTip = clampStr(s.instructorTip, 500);
+    if (s.timestamp) {entry.timestamp = clampStr(s.timestamp, 20);}
+    if (s.technique) {entry.technique = clampStr(s.technique, 100);}
+    if (s.thinningRatio) {entry.thinningRatio = clampStr(s.thinningRatio, 80);}
+    if (s.instructorTip) {entry.instructorTip = clampStr(s.instructorTip, 500);}
     return entry;
   });
   if (steps.length === 0) {
@@ -411,7 +411,7 @@ export async function saveGuideToFirestore(
 
     for (let idx = 0; idx < incomingImages.length; idx += 1) {
       const img = incomingImages[idx];
-      if (!img.dataUrl || img.dataUrl.length > 450000) continue;
+      if (!img.dataUrl || img.dataUrl.length > 450000) {continue;}
       const safeImgId = toSafeDocId(img.id, `img_${idx + 1}`);
       desiredIds.add(safeImgId);
       const imgRef = doc(db, imagesPath, safeImgId);
@@ -421,8 +421,8 @@ export async function saveGuideToFirestore(
           caption: clampStr(img.caption || `Finished view ${idx + 1}`, 200),
           sortOrder: idx,
         };
-        if (img.angle) updatePayload.angle = clampStr(img.angle, 60);
-        if (img.timestamp) updatePayload.timestamp = clampStr(img.timestamp, 20);
+        if (img.angle) {updatePayload.angle = clampStr(img.angle, 60);}
+        if (img.timestamp) {updatePayload.timestamp = clampStr(img.timestamp, 20);}
         await updateDoc(imgRef, updatePayload);
       } else {
         const allowedSources = ['video-frame', 'uploaded', 'drive', 'url'] as const;
@@ -440,8 +440,8 @@ export async function saveGuideToFirestore(
           sortOrder: idx,
           createdAt: serverTimestamp(),
         };
-        if (img.angle) createPayload.angle = clampStr(img.angle, 60);
-        if (img.timestamp) createPayload.timestamp = clampStr(img.timestamp, 20);
+        if (img.angle) {createPayload.angle = clampStr(img.angle, 60);}
+        if (img.timestamp) {createPayload.timestamp = clampStr(img.timestamp, 20);}
         if (img.driveFileId) {
           createPayload.driveFileId = clampStr(img.driveFileId, 128);
         }

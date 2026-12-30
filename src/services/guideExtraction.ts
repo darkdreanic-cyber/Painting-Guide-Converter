@@ -301,7 +301,7 @@ export function buildShowcaseCandidates(
 
   if (Array.isArray(showcaseList)) {
     for (const item of showcaseList.slice(0, 4)) {
-      if (!item || typeof item !== 'object') continue;
+      if (!item || typeof item !== 'object') {continue;}
       const rec = item as Record<string, unknown>;
       const tsStr = typeof rec.timestamp === 'string' ? rec.timestamp.trim() : '';
       const sec = parseTimestampToSeconds(tsStr);

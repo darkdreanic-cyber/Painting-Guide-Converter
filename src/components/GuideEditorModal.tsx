@@ -180,12 +180,12 @@ export function GuideEditorModal({
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const photoUploadRef = useRef<HTMLInputElement | null>(null);
 
-  if (!open) return null;
+  if (!open) {return null;}
 
   const handleUploadPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (files.length === 0) return;
+    if (files.length === 0) {return;}
 
     setIsProcessingImage(true);
     setImageError(null);
@@ -215,12 +215,12 @@ export function GuideEditorModal({
   };
 
   const handlePickDrivePhotos = async () => {
-    if (!accessToken) return;
+    if (!accessToken) {return;}
     setIsProcessingImage(true);
     setImageError(null);
     try {
       const picked = await pickDriveImages(accessToken);
-      if (picked.length === 0) return;
+      if (picked.length === 0) {return;}
 
       const added: FinishedModelImage[] = [];
       for (const file of picked) {
@@ -263,7 +263,7 @@ export function GuideEditorModal({
   };
 
   const promoteImageToPrimary = (idx: number) => {
-    if (idx <= 0) return;
+    if (idx <= 0) {return;}
     setDraft((prev) => {
       const list = [...prev.finishedImages];
       const [picked] = list.splice(idx, 1);

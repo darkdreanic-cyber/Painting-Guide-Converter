@@ -37,8 +37,8 @@ export function PaintIndexView({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return catalog.filter((entry) => {
-      if (brandFilter && entry.brand !== brandFilter) return false;
-      if (familyFilter && entry.colorFamily !== familyFilter) return false;
+      if (brandFilter && entry.brand !== brandFilter) {return false;}
+      if (familyFilter && entry.colorFamily !== familyFilter) {return false;}
       if (q) {
         const hay = [
           entry.name,
@@ -51,7 +51,7 @@ export function PaintIndexView({
         ]
           .join(' ')
           .toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.includes(q)) {return false;}
       }
       return true;
     });

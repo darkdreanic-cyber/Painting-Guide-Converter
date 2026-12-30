@@ -92,7 +92,7 @@ async function captureFrameAtSecond(
       { timeout: 15_000 }
     );
     const buf = await fs.promises.readFile(outPath);
-    if (buf.length === 0) return null;
+    if (buf.length === 0) {return null;}
     return `data:image/jpeg;base64,${buf.toString('base64')}`;
   } catch {
     return null;
@@ -110,7 +110,7 @@ async function extractFinishedModelFrames(
   const images: FinishedModelImage[] = [];
   for (let i = 0; i < candidates.length; i += 1) {
     const dataUrl = await captureFrameAtSecond(videoPath, candidates[i].seconds);
-    if (dataUrl) images.push(candidateToImage(candidates[i], i, dataUrl));
+    if (dataUrl) {images.push(candidateToImage(candidates[i], i, dataUrl));}
   }
   return images;
 }
@@ -169,7 +169,7 @@ async function analyzeVideoFileWithGemini(params: {
           );
         }
         await new Promise((r) => setTimeout(r, 2500));
-        if (!currentFile.name) break;
+        if (!currentFile.name) {break;}
         currentFile = await ai.files.get({ name: currentFile.name });
       }
       if (currentFile.state === 'FAILED') {

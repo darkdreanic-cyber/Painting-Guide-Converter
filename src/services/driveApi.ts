@@ -72,7 +72,7 @@ export async function fetchGrantedDriveScopes(
       verified: true,
     };
   } catch (err) {
-    if (err instanceof DriveAuthError) throw err;
+    if (err instanceof DriveAuthError) {throw err;}
     return {
       hasDriveFile: true,
       hasDriveMetadata: false,
@@ -290,7 +290,7 @@ export async function listVideosRecursivelyInFolder(
 
     let pageToken: string | undefined;
     do {
-      if (options?.signal?.aborted) break;
+      if (options?.signal?.aborted) {break;}
 
       const parentExpr = `'${current.id.replace(/'/g, "\\'")}' in parents`;
       const typeExpr =
@@ -373,7 +373,7 @@ export async function listVideosRecursivelyInFolder(
 
   allVideos.sort((a, b) => {
     const pathCmp = (a.folderPath || '').localeCompare(b.folderPath || '');
-    if (pathCmp !== 0) return pathCmp;
+    if (pathCmp !== 0) {return pathCmp;}
     return a.name.localeCompare(b.name);
   });
 
@@ -440,7 +440,7 @@ export async function findDriveDatabaseFile(
     `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
     accessToken
   );
-  if (!res.ok) return null;
+  if (!res.ok) {return null;}
   const data = await res.json();
   const files: DriveFileItem[] = Array.isArray(data.files) ? data.files : [];
   return files[0] || null;
@@ -450,7 +450,7 @@ export async function loadDatabaseFromDrive(
   accessToken: string
 ): Promise<{ db: PaintingGuideDatabase; fileId: string } | null> {
   const file = await findDriveDatabaseFile(accessToken);
-  if (!file) return null;
+  if (!file) {return null;}
 
   const res = await driveFetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,
@@ -710,7 +710,7 @@ async function analyzeDriveVideoInBrowser(params: {
 
 function formatDurationMillisSimple(ms: string): string {
   const totalSec = Math.floor(Number(ms) / 1000);
-  if (!Number.isFinite(totalSec) || totalSec <= 0) return '';
+  if (!Number.isFinite(totalSec) || totalSec <= 0) {return '';}
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;

@@ -163,13 +163,13 @@ export default function App() {
     let cancelled = false;
     loadIndexedDbDatabase()
       .then((idbDb) => {
-        if (cancelled) return;
+        if (cancelled) {return;}
         if (idbDb && idbDb.guides.length > 0) {
           setDb((prev) => mergeDatabases(prev, idbDb));
         }
       })
       .finally(() => {
-        if (!cancelled) setIsIdbHydrated(true);
+        if (!cancelled) {setIsIdbHydrated(true);}
       });
     return () => {
       cancelled = true;
@@ -177,7 +177,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!isIdbHydrated) return;
+    if (!isIdbHydrated) {return;}
     saveLocalDatabase(db);
   }, [db, isIdbHydrated]);
 
@@ -207,7 +207,7 @@ export default function App() {
 
   useEffect(() => {
     const uid = user?.uid;
-    if (!uid || !isIdbHydrated) return;
+    if (!uid || !isIdbHydrated) {return;}
     let cancelled = false;
 
     const syncCloudGuides = async () => {
@@ -216,7 +216,7 @@ export default function App() {
           loadGuidesFromFirestore(uid),
           loadIndexedDbDatabase(),
         ]);
-        if (cancelled) return;
+        if (cancelled) {return;}
         const localBaseline = idbDb
           ? mergeDatabases(loadLocalDatabase(), idbDb)
           : loadLocalDatabase();
@@ -236,7 +236,7 @@ export default function App() {
         }
 
         for (const localGuide of localOnlyGuides) {
-          if (cancelled) break;
+          if (cancelled) {break;}
           await saveGuideToFirestore(uid, localGuide);
         }
       } catch (err) {
@@ -312,7 +312,7 @@ export default function App() {
     const wasAlreadySignedIn = Boolean(user);
     try {
       const result = await googleSignIn({ forceConsent });
-      if (!result) return;
+      if (!result) {return;}
       setUser(result.user);
       setToken(result.accessToken);
       setNeedsAuth(false);
@@ -373,7 +373,7 @@ export default function App() {
 
   const persistGuideToCloud = (guide: PaintingGuide) => {
     const uid = user?.uid;
-    if (!uid) return;
+    if (!uid) {return;}
     void saveGuideToFirestore(uid, guide).catch((err) => {
       showToast('error', formatFirestoreUserMessage(err));
     });
@@ -535,7 +535,7 @@ export default function App() {
       handleAuthExpired();
       return;
     }
-    if (!ensureGeminiReady()) return;
+    if (!ensureGeminiReady()) {return;}
 
     if (keepScreenAwake) {
       void wakeLock.requestNow();
@@ -617,7 +617,7 @@ export default function App() {
   };
 
   const handleAnalyzeLocalVideo = async (file: File, instructorHint: string) => {
-    if (!ensureGeminiReady()) return;
+    if (!ensureGeminiReady()) {return;}
     if (keepScreenAwake) {
       void wakeLock.requestNow();
     }
@@ -698,7 +698,7 @@ export default function App() {
   };
 
   const handleRunPendingConfirm = async () => {
-    if (!pendingConfirm) return;
+    if (!pendingConfirm) {return;}
     setIsConfirmBusy(true);
     try {
       await pendingConfirm.onConfirm();
@@ -783,7 +783,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setActiveTab(item.id);
-                  if (item.id !== 'library') setSelectedGuideId(null);
+                  if (item.id !== 'library') {setSelectedGuideId(null);}
                 }}
                 aria-current={isActive ? 'page' : undefined}
                 className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
@@ -887,7 +887,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setActiveTab(item.id);
-                      if (item.id !== 'library') setSelectedGuideId(null);
+                      if (item.id !== 'library') {setSelectedGuideId(null);}
                       setMobileNavOpen(false);
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
@@ -1077,7 +1077,7 @@ export default function App() {
               canSyncDrive={Boolean(token)}
               isSyncingDrive={isSyncingDrive}
               onSyncFromDrive={() => {
-                if (token) syncFromDriveWithToken(token, false);
+                if (token) {syncFromDriveWithToken(token, false);}
               }}
               onRequestSaveToDrive={requestSaveLibraryToDrive}
               onImportDatabaseJson={handleImportDatabaseJson}

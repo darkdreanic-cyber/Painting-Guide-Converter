@@ -29,7 +29,7 @@ export function ConfirmDialog({
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {return;}
     cancelBtnRef.current?.focus();
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isBusy) {
@@ -40,7 +40,7 @@ export function ConfirmDialog({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, isBusy, onCancel]);
 
-  if (!open) return null;
+  if (!open) {return null;}
 
   return (
     <div
