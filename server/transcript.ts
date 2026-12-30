@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { promisify } from 'node:util';
@@ -177,7 +178,74 @@ export async function downloadFile(
   }
 }
 
+/** Where finished transcripts are kept, so making a video's guide again need not listen to it again. */
+const transcriptCacheDir = () => process.env.BRUSHWORK_TRANSCRIPTS_DIR || path.join(LOCAL_MODELS_DIR, 'transcripts');
+/** Kept transcripts are small; this many is years of use. */
+const MOST_TRANSCRIPTS = 1000;
+
+const cacheFile = (key: string) =>
+  path.join(transcriptCacheDir(), `${createHash('sha1').update(key).digest('hex')}.json`);
+
+async function readCachedTranscript(key: string | undefined): Promise<Array<SpokenLine> | null> {
+  if (!key) {return null;}
+  try {
+    const lines: unknown = JSON.parse(await fs.promises.readFile(cacheFile(key), 'utf8'));
+    return Array.isArray(lines) && lines.length > 0 ? (lines as Array<SpokenLine>) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function cacheTranscript(key: string | undefined, lines: Array<SpokenLine>): Promise<void> {
+  if (!key || lines.length === 0) {return;}
+  try {
+    await fs.promises.mkdir(transcriptCacheDir(), { recursive: true });
+    await fs.promises.writeFile(cacheFile(key), JSON.stringify(lines));
+    // The oldest go once there are too many.
+    const kept = await fs.promises.readdir(transcriptCacheDir());
+    if (kept.length > MOST_TRANSCRIPTS) {
+      const aged = await Promise.all(
+        kept.map(async (name) => ({ name, at: (await fs.promises.stat(path.join(transcriptCacheDir(), name))).mtimeMs }))
+      );
+      aged.sort((a, b) => a.at - b.at);
+      await Promise.all(
+        aged.slice(0, kept.length - MOST_TRANSCRIPTS).map((old) => fs.promises.unlink(path.join(transcriptCacheDir(), old.name)))
+      );
+    }
+  } catch {
+    // Not kept: the next run listens again.
+  }
+}
+
+/** Fewer lines than this is a stray caption or a chapter list, not what was said. */
+const FEWEST_SUBTITLE_LINES = 5;
+
+/**
+ * The video's own subtitles, when it carries a text track of them. More accurate than
+ * listening, and read in a moment. Null when there is none, or it cannot be read as text.
+ */
+export async function readEmbeddedSubtitles(
+  videoPath: string,
+  options: { ffmpegPath?: string; signal?: AbortSignal } = {}
+): Promise<Array<SpokenLine> | null> {
+  try {
+    const { stdout } = await execFileAsync(
+      options.ffmpegPath ?? 'ffmpeg',
+      ['-loglevel', 'error', '-i', videoPath, '-map', '0:s:0', '-f', 'srt', '-'],
+      { timeout: 120_000, maxBuffer: 32 * 1024 * 1024, signal: options.signal }
+    );
+    const lines = parseSrt(stdout.replaceAll(/<[^>]+>/g, ''));
+    return lines.length >= FEWEST_SUBTITLE_LINES ? lines : null;
+  } catch (error) {
+    if (options.signal?.aborted) {throw error;}
+    // No subtitle track, or one made of pictures: listen instead.
+    return null;
+  }
+}
+
 export interface TranscribeOptions {
+  /** Names this video among kept transcripts: the same key gets the same transcript back without listening again. */
+  cacheKey?: string;
   /** Names likely to be said in this video: its title, its folder, factions and models already in the library. */
   aboutVideo?: string;
   ffmpegPath?: string;
@@ -186,16 +254,26 @@ export interface TranscribeOptions {
 }
 
 /**
- * What is said in the video, with times. Returns null when no speech-to-text tool is
- * installed, and throws when one is installed but fails.
+ * What is said in the video, with times: a transcript kept from an earlier run, the
+ * video's own subtitles, or failing those Whisper. Returns null when there are no
+ * subtitles and no speech-to-text tool is installed, and throws when one is installed
+ * but fails.
  */
 export async function transcribeVideo(
   videoPath: string,
   options: TranscribeOptions = {}
 ): Promise<Array<SpokenLine> | null> {
-  const { ffmpegPath = 'ffmpeg', signal, onProgress } = options;
+  const { ffmpegPath = 'ffmpeg', signal, onProgress, cacheKey } = options;
+  const kept = await readCachedTranscript(cacheKey);
+  if (kept) {return kept;}
+  const subtitles = await readEmbeddedSubtitles(videoPath, { ffmpegPath, signal });
+  if (subtitles) {
+    await cacheTranscript(cacheKey, subtitles);
+    return subtitles;
+  }
   const tool = await findTranscriber(ffmpegPath);
   if (!tool) {return null;}
+  onProgress?.('Listening to what is said...');
   const model = await speechModelPath(onProgress, signal);
   const language = process.env.WHISPER_LANGUAGE || 'auto';
   const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'brushwork_speech_'));
@@ -229,7 +307,9 @@ export async function transcribeVideo(
         { timeout, signal, cwd: workDir }
       );
     }
-    return parseSrt(await fs.promises.readFile(path.join(workDir, 'speech.srt'), 'utf8'));
+    const heard = parseSrt(await fs.promises.readFile(path.join(workDir, 'speech.srt'), 'utf8'));
+    await cacheTranscript(cacheKey, heard);
+    return heard;
   } finally {
     await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
   }

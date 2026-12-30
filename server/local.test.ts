@@ -23,7 +23,7 @@ import {
 } from './localExtraction.ts';
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
 import { isUnnamed, joinParts, linesWithin, partCount, partRanges, settleIdentity, shortTip, showcaseTimes } from './localParts.ts';
-import { downloadFile, parseSrt, transcriptText, whisperPrompt } from './transcript.ts';
+import { downloadFile, parseSrt, readEmbeddedSubtitles, resetTranscriber, transcribeVideo, transcriptText, whisperPrompt } from './transcript.ts';
 
 const GB = 1024 ** 3;
 
@@ -856,4 +856,39 @@ test('what the model would not name is filled in from what the file itself says'
   assert.equal(torn.faction?.name, 'Unknown');
   assert.equal(torn.title, 'Citadel Masterclass Ep.10 - Silver Armour with Blue Undertones');
   assert.equal(settleIdentity({ instructor: 'Unknown' }, { fileName: 'a.mp4' }).instructor, 'Unknown');
+});
+
+test('a video\'s own subtitles are used when it carries them, and the transcript is kept for next time', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
+  const srt = path.join(dir, 'subs.srt');
+  fs.writeFileSync(
+    srt,
+    Array.from({ length: 6 }, (_, i) => `${i + 1}\n00:00:${String(i * 5).padStart(2, '0')},000 --> 00:00:${String(i * 5 + 4).padStart(2, '0')},000\n<i>Line ${i + 1}</i> of the tutorial.\n`).join('\n')
+  );
+  const subtitled = path.join(dir, 'subtitled.mp4');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', clip, '-i', srt, '-c', 'copy', '-c:s', 'mov_text', subtitled]);
+
+  const lines = await readEmbeddedSubtitles(subtitled);
+  assert.equal(lines?.length, 6);
+  assert.deepEqual(lines?.[1], { seconds: 5, text: 'Line 2 of the tutorial.' });
+  assert.equal(await readEmbeddedSubtitles(clip), null, 'a video without any is listened to instead');
+
+  // With subtitles there is a transcript even where no speech-to-text tool is installed.
+  process.env.BRUSHWORK_TRANSCRIPTS_DIR = path.join(dir, 'transcripts');
+  process.env.WHISPER_CLI = path.join(dir, 'no-such-whisper');
+  resetTranscriber();
+  try {
+    const first = await transcribeVideo(subtitled, { cacheKey: 'subtitled.mp4:1:auto', ffmpegPath: 'ffmpeg' });
+    assert.equal(first?.length, 6);
+    assert.equal(fs.readdirSync(path.join(dir, 'transcripts')).length, 1, 'kept for the next run');
+    // The next run does not open the video at all: the file can even be gone.
+    const again = await transcribeVideo(path.join(dir, 'gone.mp4'), { cacheKey: 'subtitled.mp4:1:auto' });
+    assert.deepEqual(again, first);
+    // Another video, or the same name at another size, is another transcript.
+    assert.equal((await transcribeVideo(subtitled, { cacheKey: 'other.mp4:2:auto' }))?.length, 6);
+    assert.equal(fs.readdirSync(path.join(dir, 'transcripts')).length, 2);
+  } finally {
+    delete process.env.BRUSHWORK_TRANSCRIPTS_DIR;
+    delete process.env.WHISPER_CLI;
+    resetTranscriber();
+  }
 });

@@ -212,6 +212,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     })(),
     transcribe(filePath, {
       aboutVideo: videoVocabulary(source),
+      cacheKey: `${source.fileName}:${source.fileSize}:${process.env.WHISPER_LANGUAGE || 'auto'}`,
       ffmpegPath,
       signal,
       onProgress: (message) => onProgress?.(message, 'extract'),
