@@ -7,15 +7,10 @@ import {
   buildShowcaseCandidates,
   candidateToImage,
 } from '../src/services/guideExtraction.ts';
+import type { CapturedStills } from '../src/services/geminiExtraction.ts';
 import type { FinishedModelImage } from '../src/types/paintingGuide.ts';
 
 const execFileAsync = promisify(execFile);
-
-export interface FrameExtractionResult {
-  images: Array<FinishedModelImage>;
-  /** Why there are fewer photos than expected, in words a person can act on. */
-  problem?: string;
-}
 
 const isMissingBinary = (err: unknown) =>
   (err as NodeJS.ErrnoException | null)?.code === 'ENOENT';
@@ -102,7 +97,7 @@ export async function extractFinishedModelFrames(
   videoPath: string,
   showcaseList: unknown,
   options: { ffmpegPath?: string; ffprobePath?: string } = {}
-): Promise<FrameExtractionResult> {
+): Promise<CapturedStills> {
   const ffmpegPath = options.ffmpegPath || 'ffmpeg';
   const duration = await getVideoDurationSeconds(videoPath, ffmpegPath, options.ffprobePath);
   const candidates = buildShowcaseCandidates(showcaseList, duration);

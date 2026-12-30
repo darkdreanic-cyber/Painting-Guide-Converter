@@ -8,6 +8,7 @@ import {
   exportGuideToMarkdown,
 } from '../utils/guideDb';
 import { parseDatabaseJson } from '../utils/parseDatabase';
+import type { AnalysisCallbacks } from './geminiExtraction';
 import { describeDriveVideoRefusal, parseGoogleApiError } from './googleApiError';
 import { hasAnalysisServer } from './analysisMode';
 
@@ -423,12 +424,8 @@ export async function exportGuideMarkdownToDrive(
   return { fileId: saved.id, webViewLink: saved.webViewLink };
 }
 
-export interface AnalyzeOptions {
+export interface AnalyzeOptions extends AnalysisCallbacks {
   instructorHint?: string;
-  onProgress?: (message: string) => void;
-  /** Non-fatal problems, e.g. finished-model photos could not be captured. */
-  onWarning?: (message: string) => void;
-  signal?: AbortSignal;
 }
 
 /**
@@ -544,9 +541,7 @@ export async function analyzeLocalVideoOnServer(
         folderPath: params.folderPath,
         instructorHint: params.instructorHint,
       },
-      params.onProgress,
-      params.signal,
-      params.onWarning
+      params
     );
   }
   params.onProgress?.('Sending video to the app...');
@@ -618,9 +613,7 @@ async function analyzeDriveVideoInBrowser(
         ? formatDurationMillisSimple(params.video.videoMediaMetadata.durationMillis)
         : undefined,
     },
-    params.onProgress,
-    params.signal,
-    params.onWarning
+    params
   );
 }
 
