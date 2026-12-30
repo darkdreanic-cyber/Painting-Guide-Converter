@@ -35,7 +35,6 @@ export default defineConfig({
     'unicorn/prefer-number-properties': 'off',
     'unicorn/prefer-single-call': 'off',
     'unicorn/prefer-string-raw': 'off',
-    'unicorn/prefer-string-replace-all': 'off',
   },
   overrides: [
     {

@@ -96,7 +96,7 @@ function clampStr(value: string | undefined, maxLen: number): string {
 
 function toSafeDocId(rawId: string, prefix: string): string {
   const cleaned = (rawId || '')
-    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .replaceAll(/[^a-zA-Z0-9_-]/g, '_')
     .slice(0, 128);
   if (cleaned.length >= 1) {return cleaned;}
   return `${prefix}_${Date.now().toString(36)}`;

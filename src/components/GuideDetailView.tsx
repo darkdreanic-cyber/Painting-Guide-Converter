@@ -85,8 +85,8 @@ export function GuideDetailView({
     anchor.href = url;
     anchor.download = `${guide.title
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '') || 'painting-guide'}.md`;
+      .replaceAll(/[^a-z0-9]+/g, '-')
+      .replaceAll(/(^-|-$)/g, '') || 'painting-guide'}.md`;
     anchor.click();
     URL.revokeObjectURL(url);
   };
@@ -107,7 +107,7 @@ export function GuideDetailView({
         added.push({
           id: generateId('img'),
           dataUrl,
-          caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+          caption: file.name.replace(/\.[^.]+$/, '').replaceAll(/[-_]+/g, ' '),
           angle: 'Showcase',
           source: 'uploaded',
         });

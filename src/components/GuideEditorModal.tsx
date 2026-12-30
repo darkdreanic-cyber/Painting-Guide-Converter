@@ -196,7 +196,7 @@ export function GuideEditorModal({
         added.push({
           id: generateId('img'),
           dataUrl,
-          caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+          caption: file.name.replace(/\.[^.]+$/, '').replaceAll(/[-_]+/g, ' '),
           angle: 'Front',
           source: 'uploaded',
         });
@@ -229,7 +229,7 @@ export function GuideEditorModal({
         added.push({
           id: generateId('img'),
           dataUrl,
-          caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+          caption: file.name.replace(/\.[^.]+$/, '').replaceAll(/[-_]+/g, ' '),
           angle: 'Showcase',
           source: 'drive',
           driveFileId: file.id,

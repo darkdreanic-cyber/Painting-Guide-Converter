@@ -125,7 +125,7 @@ export async function listAuthorizedDriveVideos(
 ): Promise<Array<DriveFileItem>> {
   const fields =
     'files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,isAppAuthorized,videoMediaMetadata)';
-  const escapedQuery = searchQuery.trim().replace(/'/g, "\\'");
+  const escapedQuery = searchQuery.trim().replaceAll('\'', "\\'");
   const parts = ["mimeType contains 'video/'", 'trashed = false'];
   if (escapedQuery) {
     parts.push(`name contains '${escapedQuery}'`);
@@ -174,7 +174,7 @@ export async function listDriveFolderContents(
   const fields =
     'files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,isAppAuthorized,videoMediaMetadata)';
 
-  const escapedQuery = searchQuery.trim().replace(/'/g, "\\'");
+  const escapedQuery = searchQuery.trim().replaceAll('\'', "\\'");
 
   let q: string;
   if (searchAllVideos) {
@@ -184,7 +184,7 @@ export async function listDriveFolderContents(
     }
     q = parts.join(' and ');
   } else {
-    const parentExpr = `'${folderId.replace(/'/g, "\\'")}' in parents`;
+    const parentExpr = `'${folderId.replaceAll('\'', "\\'")}' in parents`;
     const typeExpr =
       "(mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'video/')";
     const parts = [parentExpr, typeExpr, 'trashed = false'];
@@ -292,7 +292,7 @@ export async function listVideosRecursivelyInFolder(
     do {
       if (options?.signal?.aborted) {break;}
 
-      const parentExpr = `'${current.id.replace(/'/g, "\\'")}' in parents`;
+      const parentExpr = `'${current.id.replaceAll('\'', "\\'")}' in parents`;
       const typeExpr =
         "(mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'video/')";
       const q = `${parentExpr} and ${typeExpr} and trashed = false`;
@@ -384,7 +384,7 @@ export async function listDriveImageFiles(
   accessToken: string,
   searchQuery: string = ''
 ): Promise<Array<DriveFileItem>> {
-  const escapedQuery = searchQuery.trim().replace(/'/g, "\\'");
+  const escapedQuery = searchQuery.trim().replaceAll('\'', "\\'");
   const parts = ["mimeType contains 'image/'", 'trashed = false'];
   if (escapedQuery) {
     parts.push(`name contains '${escapedQuery}'`);
@@ -537,8 +537,8 @@ export async function exportGuideMarkdownToDrive(
 ): Promise<{ fileId: string; webViewLink?: string }> {
   const safeSlug = guide.title
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/(^-|-$)/g, '')
     .slice(0, 64);
   const fileName = `${safeSlug || 'painting-guide'}.md`;
   const markdown = exportGuideToMarkdown(guide);
