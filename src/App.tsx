@@ -19,7 +19,6 @@ import type {
   FinishedModelImage,
   GuideFilterQuery,
   PaintingGuide,
-  PaintingGuideDatabase,
 } from './types/paintingGuide';
 import {
   buildFacetSummary,
@@ -63,6 +62,7 @@ import {
 import { useGuideLibrary } from './hooks/useGuideLibrary';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { withoutDeletedGuides } from './utils/cloudSync';
+import { parseDatabaseJson } from './utils/parseDatabase';
 
 type ActiveTab = 'library' | 'drive' | 'paints' | 'schema';
 
@@ -595,17 +595,16 @@ export default function App() {
 
   const handleImportDatabaseJson = async (file: File) => {
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as PaintingGuideDatabase;
-      if (!parsed || !Array.isArray(parsed.guides)) {
-        throw new Error('JSON file does not contain a valid guides array.');
-      }
-      updateDb((prev) => mergeDatabases(prev, parsed));
+      const { db: imported, skipped } = parseDatabaseJson(await file.text());
+      updateDb((prev) => mergeDatabases(prev, imported));
+      const count = imported.guides.length;
       showToast(
         'success',
-        `Imported ${parsed.guides.length} painting ${
-          parsed.guides.length === 1 ? 'guide' : 'guides'
-        }.`
+        `Imported ${count} painting ${count === 1 ? 'guide' : 'guides'}.${
+          skipped > 0
+            ? ` Skipped ${skipped} unreadable ${skipped === 1 ? 'entry' : 'entries'}.`
+            : ''
+        }`
       );
     } catch (err) {
       showToast(

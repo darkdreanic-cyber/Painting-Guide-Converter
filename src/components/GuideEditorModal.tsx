@@ -8,13 +8,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type {
-  FinishedModelImage,
-  GuideDifficulty,
-  GuideStep,
-  PaintColor,
-  PaintFinish,
-  PaintingGuide,
+import {
+  GUIDE_DIFFICULTIES,
+  PAINT_FINISHES,
+  type FinishedModelImage,
+  type GuideDifficulty,
+  type GuideStep,
+  type PaintColor,
+  type PaintFinish,
+  type PaintingGuide,
 } from '../types/paintingGuide';
 import { generateId, normalizeHexColor, validateGuide } from '../utils/guideDb';
 import {
@@ -41,24 +43,6 @@ const IMAGE_ANGLES = [
   'Close-up',
   'Squad / Group',
   'Showcase',
-];
-
-const DIFFICULTIES: GuideDifficulty[] = [
-  'Beginner',
-  'Intermediate',
-  'Advanced',
-  'Display',
-];
-
-const PAINT_FINISHES: PaintFinish[] = [
-  'Matte',
-  'Satin',
-  'Gloss',
-  'Metallic',
-  'Wash / Shade',
-  'Contrast / Speedpaint',
-  'Technical',
-  'Primer',
 ];
 
 const PAINT_BRANDS = [
@@ -678,7 +662,7 @@ export function GuideEditorModal({
                     }
                     className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white text-slate-900"
                   >
-                    {DIFFICULTIES.map((d) => (
+                    {GUIDE_DIFFICULTIES.map((d) => (
                       <option key={d} value={d}>
                         {d}
                       </option>

@@ -8,6 +8,7 @@ import {
   DATABASE_SCHEMA_VERSION,
   LOCAL_STORAGE_DB_KEY,
 } from '../utils/guideDb';
+import { parseDatabase } from '../utils/parseDatabase';
 
 const PICKED_VIDEOS_STORAGE_KEY = 'brushwork_codex_picked_videos_v1';
 const ROOT_FOLDER_STORAGE_KEY = 'brushwork_codex_root_folder_v1';
@@ -21,22 +22,6 @@ type LibraryOwner = string | null;
 
 function ownedKey(base: string, owner: LibraryOwner): string {
   return owner ? `${base}:${owner}` : base;
-}
-
-function normalizeDatabase(
-  parsed: Partial<PaintingGuideDatabase> | null | undefined
-): PaintingGuideDatabase | null {
-  if (!parsed || !Array.isArray(parsed.guides)) return null;
-  return {
-    schemaVersion: parsed.schemaVersion || DATABASE_SCHEMA_VERSION,
-    updatedAt: parsed.updatedAt || new Date().toISOString(),
-    driveSyncFileId: parsed.driveSyncFileId,
-    cloudSync: parsed.cloudSync,
-    guides: parsed.guides.map((g) => ({
-      ...g,
-      finishedImages: Array.isArray(g.finishedImages) ? g.finishedImages : [],
-    })),
-  };
 }
 
 function openIdb(): Promise<IDBDatabase | null> {
@@ -71,9 +56,7 @@ async function readIndexedDb(
       const tx = idb.transaction(IDB_STORE, 'readonly');
       const req = tx.objectStore(IDB_STORE).get(ownedKey(IDB_DB_KEY, owner));
       req.onsuccess = () =>
-        resolve(
-          normalizeDatabase(req.result as PaintingGuideDatabase | undefined)
-        );
+        resolve(parseDatabase(req.result)?.db ?? null);
       req.onerror = () => resolve(null);
       tx.oncomplete = () => idb.close();
       tx.onerror = () => idb.close();
@@ -115,7 +98,7 @@ function readLocalStorage(owner: LibraryOwner): PaintingGuideDatabase | null {
     const raw = window.localStorage.getItem(
       ownedKey(LOCAL_STORAGE_DB_KEY, owner)
     );
-    return raw ? normalizeDatabase(JSON.parse(raw)) : null;
+    return raw ? (parseDatabase(JSON.parse(raw))?.db ?? null) : null;
   } catch {
     return null;
   }

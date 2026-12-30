@@ -7,6 +7,7 @@ import {
   DRIVE_DATABASE_FILENAME,
   exportGuideToMarkdown,
 } from '../utils/guideDb';
+import { parseDatabaseJson } from '../utils/parseDatabase';
 import { analyzeVideoInBrowser, hasAnalysisServer } from './browserAnalysis';
 
 export class DriveAuthError extends Error {
@@ -460,18 +461,8 @@ export async function loadDatabaseFromDrive(
     throw new Error(`Could not load saved guide library from Google Drive (${res.status}).`);
   }
 
-  const parsed = (await res.json()) as PaintingGuideDatabase;
-  if (!parsed || !Array.isArray(parsed.guides)) {
-    return null;
-  }
-
-  return {
-    db: {
-      ...parsed,
-      driveSyncFileId: file.id,
-    },
-    fileId: file.id,
-  };
+  const { db } = parseDatabaseJson(await res.text());
+  return { db: { ...db, driveSyncFileId: file.id }, fileId: file.id };
 }
 
 export async function saveDatabaseToDrive(

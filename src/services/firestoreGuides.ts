@@ -21,6 +21,7 @@ import type {
 } from '../types/paintingGuide';
 import { CLOUD_LIMITS, splitImagesForCloud } from '../utils/cloudSync';
 import { sanitizeGuide } from '../utils/guideDb';
+import { parseGuide } from '../utils/parseDatabase';
 import { app, auth } from './googleAuth';
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -322,37 +323,16 @@ export async function loadGuidesFromFirestore(
         handleFirestoreError(imgErr, OperationType.LIST, imagesPath);
       }
 
-      const nowIso = new Date().toISOString();
-      guides.push(
-        sanitizeGuide({
-          id: docSnap.id,
-          title: String(data.title || ''),
-          instructor: String(data.instructor || ''),
-          sourceVideo: data.sourceVideo || { fileName: 'Manual entry' },
-          model: data.model || {
-            name: 'Unknown Model',
-            unitType: 'Infantry',
-            scale: '28mm',
-            gameSystem: 'Tabletop Miniatures',
-          },
-          faction: data.faction || {
-            name: 'Unassigned',
-            colorSchemeSummary: '',
-          },
-          metadata: data.metadata || {
-            difficulty: 'Intermediate',
-            primer: 'Not specified',
-            brushesAndTools: [],
-            techniques: [],
-          },
-          paints: Array.isArray(data.paints) ? data.paints : [],
-          steps: Array.isArray(data.steps) ? data.steps : [],
-          finishedImages,
-          tags: Array.isArray(data.tags) ? data.tags : [],
-          createdAt: timestampToIso(data.createdAt, nowIso),
-          updatedAt: timestampToIso(data.updatedAt, nowIso),
-        })
-      );
+      const guide = parseGuide({
+        ...data,
+        id: docSnap.id,
+        finishedImages,
+        createdAt: timestampToIso(data.createdAt, ''),
+        updatedAt: timestampToIso(data.updatedAt, ''),
+      });
+      // Sync reads a missing guide as deleted, so never drop one silently.
+      if (!guide) throw new Error(`Cloud guide ${docSnap.id} is unreadable.`);
+      guides.push(guide);
     }
 
     return guides.sort(

@@ -1,14 +1,22 @@
-export type GuideDifficulty = 'Beginner' | 'Intermediate' | 'Advanced' | 'Display';
+export const GUIDE_DIFFICULTIES = [
+  'Beginner',
+  'Intermediate',
+  'Advanced',
+  'Display',
+] as const;
+export type GuideDifficulty = (typeof GUIDE_DIFFICULTIES)[number];
 
-export type PaintFinish =
-  | 'Matte'
-  | 'Satin'
-  | 'Gloss'
-  | 'Metallic'
-  | 'Wash / Shade'
-  | 'Contrast / Speedpaint'
-  | 'Technical'
-  | 'Primer';
+export const PAINT_FINISHES = [
+  'Matte',
+  'Satin',
+  'Gloss',
+  'Metallic',
+  'Wash / Shade',
+  'Contrast / Speedpaint',
+  'Technical',
+  'Primer',
+] as const;
+export type PaintFinish = (typeof PAINT_FINISHES)[number];
 
 export type ColorFamily =
   | 'Red'
@@ -23,7 +31,13 @@ export type ColorFamily =
   | 'Black & White'
   | 'Metallic';
 
-export type FinishedImageSource = 'video-frame' | 'uploaded' | 'drive' | 'url';
+export const FINISHED_IMAGE_SOURCES = [
+  'video-frame',
+  'uploaded',
+  'drive',
+  'url',
+] as const;
+export type FinishedImageSource = (typeof FINISHED_IMAGE_SOURCES)[number];
 
 export interface FinishedModelImage {
   id: string;
