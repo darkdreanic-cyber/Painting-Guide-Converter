@@ -169,7 +169,9 @@ export async function analyzeVideoInBrowser(
       if (Date.now() - started > 300_000) {
         throw new Error('Timed out waiting for Gemini to process the uploaded video.');
       }
-      await new Promise((r) => setTimeout(r, 2500));
+      await new Promise((r) => {
+        setTimeout(r, 2500);
+      });
       if (!file.name) {break;}
       file = await ai.files.get({ name: file.name });
     }

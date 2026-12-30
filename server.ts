@@ -169,7 +169,9 @@ async function analyzeVideoFileWithGemini(params: {
             'Timed out waiting for Gemini to process the uploaded video.'
           );
         }
-        await new Promise((r) => setTimeout(r, 2500));
+        await new Promise((r) => {
+        setTimeout(r, 2500);
+      });
         if (!currentFile.name) {break;}
         currentFile = await ai.files.get({ name: currentFile.name });
       }
