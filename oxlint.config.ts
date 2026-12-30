@@ -16,7 +16,7 @@ export default defineConfig({
     {
       files: [
         // Resets Drive state and starts a scope check whenever the access token changes.
-        'src/components/DriveVideosView.tsx',
+        'src/hooks/useDriveVideos.ts',
         // Mirrors the browser's external wake lock state into React.
         'src/hooks/useScreenWakeLock.ts',
       ],
