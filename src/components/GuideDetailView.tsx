@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCal
 import { lookOf } from '../paints/look';
 import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
+import { answerKeyOf } from '../utils/guideScore';
 import { PaintSwapLine } from './PaintSwapLine';
 import { RANGES, RANGE_NAMES } from '../paints/data/index';
 import { coverageOf } from '../paints/swap';
@@ -25,6 +26,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ClipboardCheck,
   ExternalLink,
   Film,
   FolderPlus,
@@ -85,6 +87,16 @@ interface GuideDetailViewProps {
   onWorkbench: (at: StepViewAt | null) => void;
   /** How many guides, this one included, nobody has checked yet. */
   reviewLeft: number;
+}
+
+/** Saves text as a file in the browser's downloads. */
+function download(text: string, type: string, name: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 /** A step's instruction, with its photo beside it when the guide has one. */
@@ -226,19 +238,11 @@ export function GuideDetailView({
     guide.paints.map((p) => [p.name.toLowerCase(), p])
   );
 
-  const handleDownloadMarkdown = () => {
-    const md = exportGuideToMarkdown(guide);
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${guide.title
-      .toLowerCase()
-      .replaceAll(/[^a-z0-9]+/g, '-')
-      .replaceAll(/(^-|-$)/g, '') || 'painting-guide'}.md`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
+  /** The guide's title as a file name. */
+  const fileStem = guide.title.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/(^-|-$)/g, '') || 'painting-guide';
+  const handleDownloadMarkdown = () => download(exportGuideToMarkdown(guide), 'text/markdown;charset=utf-8', `${fileStem}.md`);
+  // For the scored test set (bun run eval): this guide, as checked, is what its video should make.
+  const handleSaveAnswerKey = () => download(JSON.stringify(answerKeyOf(guide), null, 2), 'application/json', `${fileStem}.case.json`);
 
   const handleQuickPhotoUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -376,6 +380,7 @@ export function GuideDetailView({
                 onSelect: () => setCollectionsOpen(true),
               },
               { label: 'Download as Markdown', icon: Download, onSelect: handleDownloadMarkdown },
+              ...(isFromVideo ? [{ label: 'Save as answer key', icon: ClipboardCheck, onSelect: handleSaveAnswerKey }] : []),
               ...(canExportToDrive
                 ? [{ label: 'Save to Drive', icon: UploadCloud, onSelect: () => onExportToDrive(guide) }]
                 : []),

@@ -10,3 +10,6 @@ coverage/
 e2e/.fixtures/
 test-results/
 playwright-report/
+# The scored test set: answer keys name your own videos, and results are yours.
+eval/cases/
+eval/results/

@@ -1,5 +1,6 @@
 // The local app (bun run app): its own server holds the Gemini key, compresses videos
 // and captures frames with ffmpeg.
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -209,4 +210,51 @@ test('work in hand survives the app being closed and started again', async ({ pa
   // And it is cleared away once the guide is made.
   const kept = JSON.parse(fs.readFileSync(keptWorkFile, 'utf8')) as { compressed?: Array<unknown> };
   expect(kept.compressed).toEqual([]);
+});
+
+test('a checked guide saved as an answer key scores its own video with bun run eval', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  stops.push(gemini.close);
+  gemini.respond = agreeableGemini();
+  const app = await startLocalApp(ports);
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+
+  // The guide as it stands is the answer key for its video.
+  const cases = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_cases_'));
+  const results = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_results_'));
+  await page.getByRole('button', { name: /^More actions for/ }).click();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save as answer key' }).click();
+  await (await downloading).saveAs(path.join(cases, 'captain.case.json'));
+  const key = JSON.parse(fs.readFileSync(path.join(cases, 'captain.case.json'), 'utf8')) as { video: string; expected: { steps: Array<object>; finishedImages?: unknown } };
+  expect(key.video).toBe('Painting a Captain.webm');
+  expect(key.expected.steps).toHaveLength(2);
+  expect(key.expected.finishedImages).toBeUndefined();
+
+  // The runner finds the video by name, sends it to the app, and scores what comes back.
+  // Not spawnSync: the stand-in Gemini lives in this process and has to keep answering.
+  const run = () =>
+    new Promise<string>((resolve) => {
+      execFile(
+        'npx',
+        ['tsx', 'scripts/eval.ts', '--cases', cases, '--results', results, '--app', app.url],
+        { env: { ...process.env, EVAL_VIDEOS: FIXTURES }, timeout: 90_000 },
+        (_error, stdout) => resolve(stdout)
+      );
+    });
+  const first = await run();
+  expect(first).toMatch(/captain +100\.0 +new +100% +100% +100% +100% +100% +\d+s +main model/);
+  expect(first).toContain('Average 100.0 over 1 guide.');
+  // A worse reading of the same video shows as a drop since the last run, with what went missing.
+  gemini.respond = (ask) => (ask.kind === 'guide' ? answer({ ...GUIDE, steps: [GUIDE.steps[0]], faction: { name: 'Unknown' } }) : agreeableGemini()(ask));
+  const second = await run();
+  expect(second).toMatch(/captain +\d+\.\d +-\d+\.\d /);
+  expect(second).toContain('steps missed: Shade');
+  expect(second).toContain('wrong: faction');
 });

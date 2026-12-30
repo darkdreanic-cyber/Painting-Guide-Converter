@@ -244,6 +244,27 @@ The browser tests replace Gemini and Ollama with stand-ins, so they need no key
 and make no real requests. The first time, install the browser they drive:
 `npx playwright install chromium`.
 
+## Measuring changes: the scored test set
+
+`bun run eval` makes a few videos into guides again and scores each against a
+guide you have corrected by hand, so a change to a prompt, a model or a setting
+is measured rather than judged by eye.
+
+1. Open a guide you have checked and put right, and choose *More*, *Save as
+   answer key*. Put the file in `eval/cases/` (the folder is yours alone: it
+   is not committed).
+2. Start the app, set up the way you want to measure: `bun run app`.
+3. Say where the videos are and run it:
+
+   ```
+   EVAL_VIDEOS="D:/Painting videos" bun run eval
+   ```
+
+Each guide gets a score out of 100 (paints 35, steps 35, the paints within
+steps 10, model, faction and instructor 15, step times 5), with the paints and
+steps it missed named, and how the score moved since the last run. Three to
+five videos of different kinds is plenty.
+
 ## Backup model on your own computer
 
 Local app only, and optional. Gemini makes the better guides; this keeps the
