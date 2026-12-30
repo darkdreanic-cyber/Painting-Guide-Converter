@@ -96,7 +96,7 @@ export function generateId(prefix: string): string {
 export function parseTimestampToSeconds(timestamp?: string): number | null {
   if (!timestamp) {return null;}
   const cleaned = timestamp.trim();
-  const parts = cleaned.split(':').map((p) => Number(p));
+  const parts = cleaned.split(':').map(Number);
   if (parts.some((n) => !Number.isFinite(n) || n < 0)) {return null;}
   if (parts.length === 2) {
     return parts[0] * 60 + parts[1];
