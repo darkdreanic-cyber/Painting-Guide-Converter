@@ -176,7 +176,7 @@ export function useExtractionQueue(options: QueueOptions) {
             guideId: guide.id,
             warning,
             finishedAt: Date.now(),
-            message: `Extracted ${guide.paints.length} paints, ${guide.steps.length} steps and ${guide.finishedImages.length} ${
+            message: `Found ${guide.paints.length} paints, ${guide.steps.length} steps and ${guide.finishedImages.length} ${
               guide.finishedImages.length === 1 ? 'photo' : 'photos'
             } for ${guide.model.name} (${guide.faction.name}).`,
           });
@@ -211,7 +211,7 @@ export function useExtractionQueue(options: QueueOptions) {
             opts().onGeminiKeyMissing();
             return;
           }
-          const msg = error instanceof Error ? error.message : 'Failed to analyze video.';
+          const msg = error instanceof Error ? error.message : 'Could not make a guide from this video.';
           if (isRetryableErrorMessage(msg) && attempt <= MAX_AUTO_RETRIES) {
             const waitMs = retryDelayMs(attempt);
             patchJob(next.id, {
@@ -284,7 +284,7 @@ export function useExtractionQueue(options: QueueOptions) {
           ...entry.job,
           id,
           status: 'queued',
-          message: 'Queued for extraction...',
+          message: 'Waiting',
         });
       }
       if (created.length > 0) {
@@ -384,7 +384,7 @@ export function useExtractionQueue(options: QueueOptions) {
                 error: undefined,
                 startedAt: undefined,
                 finishedAt: undefined,
-                message: 'Queued for extraction...',
+                message: 'Waiting',
               }
             : j
         )

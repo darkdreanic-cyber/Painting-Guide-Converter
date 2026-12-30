@@ -25,7 +25,7 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
   }, [onClose]);
 
   const inputClass =
-    'mt-1.5 w-full px-3 py-2 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30 focus:border-[#1D4ED8]';
+    'mt-1.5 w-full px-3 py-2 text-sm font-mono text-slate-900 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/30 focus:border-link';
 
   return (
     <div
@@ -35,7 +35,7 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
       aria-labelledby="gemini-key-dialog-title"
     >
       <form
-        className="w-full max-w-md rounded-lg bg-white border border-slate-200 shadow-lg p-6"
+        className="w-full max-w-md rounded-lg bg-surface border border-slate-200 shadow-lg p-6"
         onSubmit={(e) => {
           e.preventDefault();
           saveGeminiSettings(apiKey, model || DEFAULT_GEMINI_MODEL);
@@ -45,7 +45,7 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 p-2 rounded-md shrink-0 bg-blue-50 text-[#1D4ED8]">
+            <div className="mt-0.5 p-2 rounded-md shrink-0 bg-blue-50 text-link">
               <KeyRound className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -62,7 +62,7 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
                   href="https://aistudio.google.com/apikey"
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-[#1D4ED8] hover:underline"
+                  className="font-medium text-link hover:underline"
                 >
                   Get a key
                 </a>
@@ -109,13 +109,13 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="px-4 py-2 text-sm font-semibold text-white rounded-md transition-colors bg-[#1D4ED8] hover:bg-[#1E40AF]"
+            className="px-4 py-2 text-sm font-semibold text-white rounded-md transition-colors bg-accent hover:bg-accent-strong"
           >
             Save
           </button>

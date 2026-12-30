@@ -145,7 +145,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
             type="button"
             disabled={isProcessingImage}
             onClick={() => photoUploadRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap disabled:opacity-50"
           >
             <ImagePlus className="w-3.5 h-3.5" />
             {isProcessingImage ? 'Processing...' : 'Upload Photos'}
@@ -155,7 +155,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
               type="button"
               disabled={isProcessingImage}
               onClick={handlePickDrivePhotos}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap disabled:opacity-50"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               Pick from Drive
@@ -208,7 +208,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
                         })
                       }
                       placeholder="e.g. Finished front armor and shoulder heraldry"
-                      className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                     />
                   </div>
                   <div className="sm:col-span-4">
@@ -230,7 +230,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
                           angle: e.target.value,
                         })
                       }
-                      className="w-full px-2 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
+                      className="w-full px-2 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                     >
                       {IMAGE_ANGLES.map((ang) => (
                         <option key={ang} value={ang}>
@@ -252,7 +252,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
                       <button
                         type="button"
                         onClick={() => promoteImageToPrimary(idx)}
-                        className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
+                        className="inline-flex items-center gap-1 text-link hover:underline"
                       >
                         <ArrowUp className="w-3 h-3" />
                         Set Primary

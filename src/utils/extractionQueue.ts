@@ -11,6 +11,19 @@ export function isActiveJob(job: ExtractionJob): boolean {
   return job.status === 'queued' || job.status === 'analyzing';
 }
 
+const DISPLAY_ORDER: Record<ExtractionJob['status'], number> = {
+  analyzing: 0,
+  error: 1,
+  queued: 2,
+  completed: 3,
+  cancelled: 4,
+};
+
+/** What is running or needs attention first, so it stays in view in a long queue. */
+export function jobsForDisplay(jobs: Array<ExtractionJob>): Array<ExtractionJob> {
+  return [...jobs].sort((a, b) => DISPLAY_ORDER[a.status] - DISPLAY_ORDER[b.status]);
+}
+
 /**
  * Finds the guide already extracted from this video, if any. Drive videos match
  * on their file id; local files match on name + exact size (a renamed or

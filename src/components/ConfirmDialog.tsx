@@ -50,14 +50,14 @@ export function ConfirmDialog({
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-description"
     >
-      <div className="w-full max-w-md rounded-lg bg-white border border-slate-200 shadow-lg p-6">
+      <div className="w-full max-w-md rounded-lg bg-surface border border-slate-200 shadow-lg p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div
               className={`mt-0.5 p-2 rounded-md shrink-0 ${
                 destructive
                   ? 'bg-red-50 text-red-700'
-                  : 'bg-blue-50 text-[#1D4ED8]'
+                  : 'bg-blue-50 text-link'
               }`}
             >
               <AlertTriangle className="w-4 h-4" aria-hidden="true" />
@@ -104,7 +104,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={isBusy}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
           >
             {cancelLabel}
           </button>
@@ -114,8 +114,8 @@ export function ConfirmDialog({
             disabled={isBusy}
             className={`px-4 py-2 text-sm font-semibold text-white rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
               destructive
-                ? 'bg-red-600 hover:bg-red-700'
-                : 'bg-[#1D4ED8] hover:bg-[#1E40AF]'
+                ? 'bg-danger hover:bg-danger-strong'
+                : 'bg-accent hover:bg-accent-strong'
             }`}
           >
             {isBusy ? 'Working...' : confirmLabel}

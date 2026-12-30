@@ -144,7 +144,7 @@ export function GuideDetailView({
           <button
             type="button"
             onClick={() => onEdit(guide)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
             <Pencil className="w-3.5 h-3.5" />
             Edit
@@ -152,7 +152,7 @@ export function GuideDetailView({
           <button
             type="button"
             onClick={handleDownloadMarkdown}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             Download Markdown
@@ -161,7 +161,7 @@ export function GuideDetailView({
             <button
               type="button"
               onClick={() => onExportToDrive(guide)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors whitespace-nowrap"
             >
               <UploadCloud className="w-3.5 h-3.5" />
               Save to Drive
@@ -170,7 +170,7 @@ export function GuideDetailView({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" />
             Print
@@ -179,7 +179,7 @@ export function GuideDetailView({
             type="button"
             onClick={() => onDelete(guide)}
             aria-label={`Delete guide ${guide.title}`}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-md hover:bg-red-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-surface border border-red-200 rounded-md hover:bg-red-50 transition-colors whitespace-nowrap"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Delete
@@ -203,14 +203,14 @@ export function GuideDetailView({
             <button
               type="button"
               onClick={() => onEdit(guide)}
-              className="px-3 py-2 text-xs font-medium text-amber-950 bg-white border border-amber-300 rounded-md hover:bg-amber-100 transition-colors whitespace-nowrap"
+              className="px-3 py-2 text-xs font-medium text-amber-950 bg-surface border border-amber-300 rounded-md hover:bg-amber-100 transition-colors whitespace-nowrap"
             >
               Fix in editor
             </button>
             <button
               type="button"
               onClick={() => onMarkReviewed(guide)}
-              className="px-3 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap"
+              className="px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors whitespace-nowrap"
             >
               Looks right — mark reviewed
             </button>
@@ -219,14 +219,14 @@ export function GuideDetailView({
       )}
 
       {/* Header Overview */}
-      <div className="bg-white border border-slate-200 rounded-lg p-6">
+      <div className="bg-surface border border-slate-200 rounded-lg p-6">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <span>{guide.model.gameSystem}</span>
           <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={() => onFilterByFaction(guide.faction.name)}
-            className="font-medium text-[#1D4ED8] hover:underline"
+            className="font-medium text-link hover:underline"
           >
             {guide.faction.name}
           </button>
@@ -286,7 +286,7 @@ export function GuideDetailView({
                   href={guide.sourceVideo.webViewLink}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
+                  className="inline-flex items-center gap-1 text-link hover:underline"
                 >
                   <span className="truncate">{guide.sourceVideo.fileName}</span>
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -307,7 +307,7 @@ export function GuideDetailView({
       {/* Finished Model Gallery */}
       <section
         aria-label="Finished model images"
-        className="bg-white border border-slate-200 rounded-lg overflow-hidden"
+        className="bg-surface border border-slate-200 rounded-lg overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -337,7 +337,7 @@ export function GuideDetailView({
               type="button"
               disabled={isUploadingPhotos}
               onClick={() => quickPhotoInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap disabled:opacity-60"
             >
               <Upload className="w-3.5 h-3.5" />
               {isUploadingPhotos ? 'Adding...' : 'Add Finished Photos'}
@@ -378,7 +378,7 @@ export function GuideDetailView({
                   <p className="text-sm font-medium text-white">
                     {activeImage.caption}
                   </p>
-                  <p className="text-xs text-slate-300 mt-0.5">
+                  <p className="text-xs text-white/80 mt-0.5">
                     {activeImage.angle || 'Showcase'}
                     {activeImage.timestamp
                       ? ` · Captured at ${activeImage.timestamp}`
@@ -391,7 +391,7 @@ export function GuideDetailView({
                   </p>
                 </div>
                 {images.length > 1 && (
-                  <span className="text-xs font-mono text-slate-300 tabular-nums">
+                  <span className="text-xs font-mono text-white/80 tabular-nums">
                     {safeIndex + 1} / {images.length}
                   </span>
                 )}
@@ -409,7 +409,7 @@ export function GuideDetailView({
                     aria-pressed={idx === safeIndex}
                     className={`relative w-28 h-20 rounded-md overflow-hidden border-2 shrink-0 bg-slate-950 transition-colors ${
                       idx === safeIndex
-                        ? 'border-[#1D4ED8]'
+                        ? 'border-link'
                         : 'border-slate-200 hover:border-slate-400'
                     }`}
                   >
@@ -446,7 +446,7 @@ export function GuideDetailView({
             <button
               type="button"
               onClick={() => quickPhotoInputRef.current?.click()}
-              className="no-print px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
+              className="no-print px-3.5 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
             >
               Upload Photos
             </button>
@@ -458,7 +458,7 @@ export function GuideDetailView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Steps Column */}
         <div className="lg:col-span-8 space-y-6">
-          <section className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-200">
+          <section className="bg-surface border border-slate-200 rounded-lg divide-y divide-slate-200">
             <div className="px-6 py-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
                 Instructor Steps
@@ -510,7 +510,7 @@ export function GuideDetailView({
                             key={paintName}
                             type="button"
                             onClick={() => onFilterByPaint(paintName)}
-                            className="inline-flex items-center gap-1.5 text-slate-800 hover:text-[#1D4ED8] transition-colors"
+                            className="inline-flex items-center gap-1.5 text-slate-800 hover:text-link transition-colors"
                           >
                             <span
                               className="w-3 h-3 rounded-xs border border-slate-300 shrink-0"
@@ -564,7 +564,7 @@ export function GuideDetailView({
           </section>
 
           {(guide.metadata.basingNotes || guide.metadata.additionalNotes) && (
-            <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
+            <section className="bg-surface border border-slate-200 rounded-lg p-6 space-y-4">
               <h2 className="text-base font-bold text-slate-900">
                 Basing & Additional Information
               </h2>
@@ -594,7 +594,7 @@ export function GuideDetailView({
 
         {/* Paint Ledger & Tools Sidebar */}
         <aside className="lg:col-span-4 space-y-6">
-          <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <section className="bg-surface border border-slate-200 rounded-lg overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
                 Paint Colours
@@ -619,7 +619,7 @@ export function GuideDetailView({
                         <button
                           type="button"
                           onClick={() => onFilterByPaint(paint.name)}
-                          className="text-sm font-semibold text-slate-900 hover:text-[#1D4ED8] text-left truncate"
+                          className="text-sm font-semibold text-slate-900 hover:text-link text-left truncate"
                         >
                           {paint.name}
                         </button>
@@ -646,7 +646,7 @@ export function GuideDetailView({
             </ul>
           </section>
 
-          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="bg-surface border border-slate-200 rounded-lg p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900">
               Tools, Techniques & Tags
             </h2>
@@ -698,7 +698,7 @@ export function GuideDetailView({
           <div className="w-full max-w-5xl flex items-center justify-between text-white mb-4">
             <div>
               <p className="text-sm font-semibold">{activeImage.caption}</p>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-white/80">
                 {guide.model.name} · {activeImage.angle || 'Showcase'}
                 {activeImage.timestamp ? ` · ${activeImage.timestamp}` : ''}
               </p>
@@ -707,7 +707,7 @@ export function GuideDetailView({
               type="button"
               onClick={() => setLightboxOpen(false)}
               aria-label="Close photo inspector"
-              className="p-2 rounded-md text-slate-300 hover:text-white hover:bg-white/10"
+              className="p-2 rounded-md text-white/80 hover:text-white hover:bg-white/10"
             >
               <X className="w-5 h-5" />
             </button>
@@ -723,7 +723,7 @@ export function GuideDetailView({
                   )
                 }
                 aria-label="Previous finished model photo"
-                className="absolute left-2 p-2.5 rounded-full bg-slate-900/80 text-white hover:bg-slate-800"
+                className="absolute left-2 p-2.5 rounded-full bg-black/70 text-white hover:bg-black"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -743,7 +743,7 @@ export function GuideDetailView({
                   setActiveImageIndex((idx) => (idx + 1) % images.length)
                 }
                 aria-label="Next finished model photo"
-                className="absolute right-2 p-2.5 rounded-full bg-slate-900/80 text-white hover:bg-slate-800"
+                className="absolute right-2 p-2.5 rounded-full bg-black/70 text-white hover:bg-black"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>

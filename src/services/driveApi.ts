@@ -47,7 +47,7 @@ export class DriveAuthError extends Error {
 export class DrivePermissionError extends Error {
   reason?: string;
   constructor(
-    message = 'Google Drive has not granted access to this video yet. Click "Pick Painting Videos from Drive" to authorize just the videos you want to extract.',
+    message = 'Google Drive has not granted access to this video yet. Use "Pick single videos" in Add Videos to choose it.',
     reason?: string
   ) {
     super(message);
@@ -209,7 +209,7 @@ export async function listVideosRecursivelyInFolder(
         throw new DrivePermissionError(
           detail.message
             ? `Google Drive declined folder scan (${detail.reason || '403'}): ${detail.message}`
-            : 'Read-only Drive permission is required to scan subfolders automatically. Click "Sign in & Enable Folder Scan" to grant it.',
+            : 'Google Drive has not given permission to look through your folders. Sign in to Google again and tick the Drive box.',
           detail.reason
         );
       }
@@ -468,7 +468,7 @@ function guideFromAnalysisReply(
   if (status === 403 || data.code === 'DRIVE_PERMISSION_REQUIRED') {
     throw new DrivePermissionError(
       message ||
-        'Google Drive has not granted access to this video file yet. Click "Pick Videos from Drive" to authorize just the videos you want to extract.'
+        'Google Drive has not granted access to this video file yet. Use "Pick single videos" in Add Videos to choose it.'
     );
   }
   if (!data.guide) {

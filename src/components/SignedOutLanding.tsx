@@ -21,8 +21,8 @@ export function SignedOutLanding({
   const [imageError, setImageError] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#111827] flex flex-col">
-      <header className="w-full border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-page text-slate-900 flex flex-col">
+      <header className="w-full border-b border-slate-200 bg-surface">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
           <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
             Brushwork Codex
@@ -38,7 +38,7 @@ export function SignedOutLanding({
             type="button"
             onClick={onSignIn}
             disabled={isSigningIn}
-            className="px-4 py-2 text-sm font-semibold text-white bg-[#1D4ED8] rounded-md hover:bg-[#1E40AF] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] disabled:opacity-60"
+            className="px-4 py-2 text-sm font-semibold text-white bg-accent rounded-md hover:bg-accent-strong transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:opacity-60"
           >
             {isSigningIn ? 'Connecting...' : 'Sign in'}
           </button>
@@ -114,7 +114,7 @@ export function SignedOutLanding({
                     <button
                       type="button"
                       onClick={onContinueWithoutSignIn}
-                      className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+                      className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
                     >
                       Continue without signing in
                     </button>
@@ -146,7 +146,7 @@ export function SignedOutLanding({
               <div className="mt-10 pt-8 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6">
                 <div>
                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <Video className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                    <Video className="w-4 h-4 text-link" aria-hidden="true" />
                     <span>Drive Video Scan</span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
@@ -156,7 +156,7 @@ export function SignedOutLanding({
                 </div>
                 <div>
                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <Palette className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                    <Palette className="w-4 h-4 text-link" aria-hidden="true" />
                     <span>Full Paint Ledger</span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
@@ -166,7 +166,7 @@ export function SignedOutLanding({
                 </div>
                 <div>
                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <Database className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                    <Database className="w-4 h-4 text-link" aria-hidden="true" />
                     <span>Indexed Search</span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
@@ -178,7 +178,7 @@ export function SignedOutLanding({
             </div>
 
             <div className="lg:col-span-6 flex">
-              <div className="relative w-full min-h-[340px] lg:min-h-[520px] rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+              <div className="relative w-full min-h-[340px] lg:min-h-[520px] rounded-xl overflow-hidden border border-slate-200 bg-slate-950">
                 {!imageError ? (
                   <img
                     src={STUDIO_HERO_IMAGE}
@@ -188,16 +188,16 @@ export function SignedOutLanding({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-slate-800 to-slate-950 text-slate-200">
-                    <Palette className="w-10 h-10 mb-3 text-slate-400" />
+                  <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-white">
+                    <Palette className="w-10 h-10 mb-3 text-white/60" />
                     <p className="font-semibold text-base">Brushwork Codex Studio</p>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-white/70 mt-1">
                       Miniature painting recipes, steps, and colour indexes
                     </p>
                   </div>
                 )}
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/75 to-transparent pt-14 p-6">
-                  <p className="text-xs font-mono text-slate-200">
+                  <p className="text-xs font-mono text-white/90">
                     Model · Faction · Paint Swatches · Instructor Steps
                   </p>
                   <p className="text-sm font-medium text-white mt-1">

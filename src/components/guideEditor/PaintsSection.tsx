@@ -56,7 +56,7 @@ export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
         <button
           type="button"
           onClick={addPaintRow}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           Add Paint
@@ -89,7 +89,7 @@ export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
                     updatePaint(idx, { name: e.target.value })
                   }
                   placeholder="e.g. Macragge Blue"
-                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div className="sm:col-span-3">
@@ -109,7 +109,7 @@ export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   onChange={(e) =>
                     updatePaint(idx, { brand: e.target.value })
                   }
-                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
                 >
                   {PAINT_BRANDS.map((brand) => (
                     <option key={brand} value={brand}>
@@ -133,7 +133,7 @@ export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
                       finish: e.target.value as PaintFinish,
                     })
                   }
-                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
                 >
                   {PAINT_FINISHES.map((fin) => (
                     <option key={fin} value={fin}>
@@ -152,7 +152,7 @@ export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
                       hexColor: normalizeHexColor(e.target.value),
                     })
                   }
-                  className="w-9 h-8 rounded border border-slate-300 bg-white cursor-pointer p-0.5"
+                  className="w-9 h-8 rounded border border-slate-300 bg-surface cursor-pointer p-0.5"
                 />
                 <button
                   type="button"
@@ -181,7 +181,7 @@ export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
                     updatePaint(idx, { range: e.target.value })
                   }
                   placeholder="Base"
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div>
@@ -199,7 +199,7 @@ export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
                     updatePaint(idx, { areaApplied: e.target.value })
                   }
                   placeholder="e.g. Power armor panels"
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                 />
               </div>
             </div>

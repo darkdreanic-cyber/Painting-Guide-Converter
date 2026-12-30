@@ -54,7 +54,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
         <button
           type="button"
           onClick={addStepRow}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           Add Step
@@ -102,7 +102,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                     updateStep(idx, { section: e.target.value })
                   }
                   placeholder="Armor, Metallics, Skin..."
-                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div className="sm:col-span-6">
@@ -120,7 +120,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                     updateStep(idx, { title: e.target.value })
                   }
                   placeholder="e.g. Apply two thin coats of basecoat"
-                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -138,7 +138,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                     updateStep(idx, { timestamp: e.target.value })
                   }
                   placeholder="03:15"
-                  className="w-full px-2.5 py-1.5 text-sm font-mono rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-sm font-mono rounded-md border border-slate-300 bg-surface"
                 />
               </div>
             </div>
@@ -158,7 +158,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   updateStep(idx, { instruction: e.target.value })
                 }
                 placeholder="Describe how and where the instructor applies the paint..."
-                className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-white"
+                className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
               />
             </div>
 
@@ -175,7 +175,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   value={step.paintsUsed}
                   onChange={(paintsUsed) => updateStep(idx, { paintsUsed })}
                   placeholder="Macragge Blue, Nuln Oil"
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div>
@@ -193,7 +193,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                     updateStep(idx, { technique: e.target.value })
                   }
                   placeholder="Edge Highlighting, Glaze..."
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div>
@@ -211,7 +211,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                     updateStep(idx, { thinningRatio: e.target.value })
                   }
                   placeholder="1:1 water"
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                 />
               </div>
             </div>
@@ -231,7 +231,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   updateStep(idx, { instructorTip: e.target.value })
                 }
                 placeholder="Specific brushstroke advice or warning from the instructor"
-                className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
+                className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
               />
             </div>
           </div>

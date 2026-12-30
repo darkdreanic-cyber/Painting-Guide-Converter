@@ -14,7 +14,6 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import type {
-  DriveFileItem,
   FinishedModelImage,
   GuideFilterQuery,
   PaintingGuide,
@@ -54,7 +53,9 @@ import {
 } from './services/analysisMode';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
-import { isActiveJob, isLikelyVideoFile } from './utils/extractionQueue';
+import { isActiveJob } from './utils/extractionQueue';
+import { EMPTY_DRAFT } from './components/addVideos/draft';
+import type { GuideRequest, VideoDraft } from './components/addVideos/draft';
 
 // Views other than the library load on demand, keeping the first page load small.
 const GuideDetailView = lazy(() =>
@@ -76,7 +77,7 @@ const GuideEditorModal = lazy(() =>
 function ViewLoading() {
   return (
     <div className="py-16 flex justify-center" role="status" aria-label="Loading">
-      <div className="w-6 h-6 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin" />
+      <div className="w-6 h-6 border-2 border-link border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }
@@ -123,9 +124,9 @@ function isAutostartWorkspaceEnabled(): boolean {
 
 function FullPageSpinner({ message }: { message: string }) {
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-page flex items-center justify-center p-6">
       <div className="text-center space-y-2">
-        <div className="w-8 h-8 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin mx-auto" />
+        <div className="w-8 h-8 border-2 border-link border-t-transparent rounded-full animate-spin mx-auto" />
         <p className="text-sm text-slate-600">{message}</p>
       </div>
     </div>
@@ -157,6 +158,7 @@ export default function App() {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingGuide, setEditingGuide] = useState<PaintingGuide | null>(null);
+  const [videoDraft, setVideoDraft] = useState<VideoDraft>(EMPTY_DRAFT);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
   const [isUsingDriveBackup, setIsUsingDriveBackup] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -308,6 +310,7 @@ export default function App() {
     setToken(null);
     setNeedsAuth(true);
     setSelectedGuideId(null);
+    setVideoDraft(EMPTY_DRAFT);
   };
 
   const facets = useMemo(() => buildFacetSummary(guides), [guides]);
@@ -334,15 +337,15 @@ export default function App() {
     onGeminiKeyMissing: () => setGeminiKeyDialogOpen(true),
     onDrained: ({ succeeded, failed, lastGuide, lastError }) => {
       if (succeeded + failed === 1) {
-        if (lastGuide) {showToast('success', `Extracted "${lastGuide.title}".`);}
-        else {showToast('error', lastError || 'Failed to analyze video.');}
+        if (lastGuide) {showToast('success', `Made a guide: "${lastGuide.title}".`);}
+        else {showToast('error', lastError || 'Could not make a guide from that video.');}
         return;
       }
       showToast(
         failed === 0 ? 'success' : 'error',
         failed === 0
-          ? `Extracted ${succeeded} guides.`
-          : `Extracted ${succeeded} of ${succeeded + failed} guides; ${failed} failed. Use Retry failed in the job list.`
+          ? `Made ${succeeded} guides.`
+          : `Made ${succeeded} of ${succeeded + failed} guides. ${failed} failed; retry them in Add Videos.`
       );
     },
   });
@@ -364,6 +367,14 @@ export default function App() {
   const wakeLock = useScreenWakeLock(
     keepScreenAwake && hasActiveExtractionJobs
   );
+
+  // The queue lives in this tab, so closing it would drop everything still waiting.
+  useEffect(() => {
+    if (!hasActiveExtractionJobs) {return;}
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasActiveExtractionJobs]);
 
   const handleSaveGuide = (guide: PaintingGuide) => {
     // Saving from the editor means a person has been through it.
@@ -499,58 +510,25 @@ export default function App() {
     });
   };
 
-  /** Tells the user what happened when videos were added to the queue. */
-  const reportEnqueue = (result: { added: number; skipped: number }, sawVideos: boolean) => {
-    if (!sawVideos) {
-      showToast('error', 'No video files were found in that selection.');
-      return;
-    }
-    const skippedNote =
-      result.skipped > 0
-        ? ` Skipped ${result.skipped} that ${result.skipped === 1 ? 'already has a guide or is' : 'already have guides or are'} already queued.`
-        : '';
-    if (result.added === 0) {
-      showToast(
-        'error',
-        `Nothing to analyze.${skippedNote} Tick "Re-analyze videos that already have guides" to run them again.`
-      );
-    } else if (result.skipped > 0) {
-      showToast(
-        'success',
-        `Queued ${result.added} ${result.added === 1 ? 'video' : 'videos'}.${skippedNote}`
-      );
-    }
-  };
-
-  const handleAnalyzeDriveVideos = (
-    videosToProcess: Array<DriveFileItem>,
-    folderPath: string,
-    instructorHint: string,
-    includeExisting: boolean
-  ) => {
-    if (!token) {
+  /** Queues the picked videos. Returns false when something has to be set up first. */
+  const handleMakeGuides = ({
+    videos,
+    files,
+    instructorHint,
+    includeExisting,
+  }: GuideRequest): boolean => {
+    if (videos.length > 0 && !token) {
       handleAuthExpired();
-      return;
+      return false;
     }
-    if (!ensureGeminiReady()) {return;}
+    if (!ensureGeminiReady()) {return false;}
     if (keepScreenAwake) {void wakeLock.requestNow();}
-    reportEnqueue(
-      queue.enqueueDriveVideos(videosToProcess, folderPath, instructorHint, includeExisting),
-      videosToProcess.length > 0
-    );
-  };
-
-  const handleAnalyzeLocalVideos = (
-    files: Array<File>,
-    instructorHint: string,
-    includeExisting: boolean
-  ) => {
-    if (!ensureGeminiReady()) {return;}
-    if (keepScreenAwake) {void wakeLock.requestNow();}
-    reportEnqueue(
-      queue.enqueueLocalFiles(files, instructorHint, includeExisting),
-      files.some(isLikelyVideoFile)
-    );
+    const fromDrive = queue.enqueueDriveVideos(videos, 'Google Drive', instructorHint, includeExisting);
+    const fromDevice = queue.enqueueLocalFiles(files, instructorHint, includeExisting);
+    if (fromDrive.added + fromDevice.added === 0) {
+      showToast('error', 'Nothing added. These videos already have guides or are already in the queue.');
+    }
+    return true;
   };
 
   const handleRestoreFromFile = async (file: File) => {
@@ -640,7 +618,13 @@ export default function App() {
       icon: BookOpen,
       count: guides.length,
     },
-    { id: 'drive', label: 'Add Videos', icon: Film },
+    {
+      id: 'drive',
+      label: 'Add Videos',
+      icon: Film,
+      // Videos still in the queue, so progress shows from every page.
+      count: jobs.filter(isActiveJob).length || undefined,
+    },
     {
       id: 'paints',
       label: 'Paint Index',
@@ -656,9 +640,9 @@ export default function App() {
       : navItems.find((item) => item.id === activeTab)?.label || 'Guide Library';
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#111827] flex">
+    <div className="min-h-screen bg-page text-slate-900 flex">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-white border-r border-slate-200">
+      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-surface border-r border-slate-200">
         <div className="h-16 px-6 flex items-center border-b border-slate-200">
           <button
             type="button"
@@ -687,7 +671,7 @@ export default function App() {
                 aria-current={isActive ? 'page' : undefined}
                 className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#1D4ED8]/10 text-[#1D4ED8]'
+                    ? 'bg-link/10 text-link'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
                 }`}
               >
@@ -742,7 +726,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleLogin(false)}
-              className="w-full px-3 py-2 text-xs font-semibold text-[#1D4ED8] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
+              className="w-full px-3 py-2 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
             >
               Connect Google Drive
             </button>
@@ -762,7 +746,7 @@ export default function App() {
             className="fixed inset-0 bg-slate-950/50"
             onClick={() => setMobileNavOpen(false)}
           />
-          <div className="relative w-64 max-w-[80vw] bg-white h-full flex flex-col border-r border-slate-200 z-10">
+          <div className="relative w-64 max-w-[80vw] bg-surface h-full flex flex-col border-r border-slate-200 z-10">
             <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
               <span className="font-[family-name:var(--font-display)] text-base font-bold text-slate-900">
                 Brushwork Codex
@@ -791,7 +775,7 @@ export default function App() {
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
                       isActive
-                        ? 'bg-[#1D4ED8]/10 text-[#1D4ED8]'
+                        ? 'bg-link/10 text-link'
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
@@ -843,7 +827,7 @@ export default function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="no-print h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
+        <header className="no-print h-16 bg-surface border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -866,7 +850,7 @@ export default function App() {
                 setEditingGuide(null);
                 setEditorOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               New Guide
@@ -952,11 +936,11 @@ export default function App() {
             <DriveVideosView
               accessToken={token}
               existingGuides={guides}
-              jobs={jobs}
+              draft={videoDraft}
+              onDraftChange={setVideoDraft}
               queue={queue}
               onOpenGeminiKey={() => setGeminiKeyDialogOpen(true)}
-              onAnalyzeDriveVideos={handleAnalyzeDriveVideos}
-              onAnalyzeLocalVideos={handleAnalyzeLocalVideos}
+              onMakeGuides={handleMakeGuides}
               onOpenGuideById={(guideId) => {
                 setSelectedGuideId(guideId);
                 setActiveTab('library');
