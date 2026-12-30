@@ -766,3 +766,64 @@ test('keeping photos in Google Drive is a choice, off until switched on, and ask
   await page.getByRole('button', { name: /^Backups/ }).first().click();
   await expect(page.getByRole('checkbox', { name: 'Keep full-size photos in Google Drive' })).toBeChecked();
 });
+
+test('a batch can be set to start at a time of day, and started early by hand', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(SMALL_VIDEO);
+
+  // Two minutes ago by the clock is tomorrow: the queue must wait, not start.
+  const earlier = await page.evaluate(() => {
+    const at = new Date(Date.now() - 2 * 60_000);
+    return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  });
+  await page.getByText('Options', { exact: false }).first().click();
+  await page.getByLabel('Time to start making guides').fill(earlier);
+  await page.getByRole('button', { name: /^Make/ }).click();
+
+  await expect(page.getByText(/^Waiting until .* to start\. Leave this page open\.$/)).toBeVisible();
+  await expect(jobRows(page).first()).not.toContainText('Check guide');
+  expect(gemini.asked).toHaveLength(0);
+
+  // Started by hand, it runs as usual.
+  await page.getByRole('button', { name: 'Start now' }).click();
+  expect(await finishedRow(page)).toContain('for Primaris Captain (Ultramarines)');
+  // The time was for that batch: the next one starts at once.
+  await expect(page.getByLabel('Time to start making guides')).toHaveCount(0);
+});
+
+test('guides a backup model made are made again by themselves when Gemini\'s allowance returns', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) => {
+    if (ask.kind === 'photos') {return answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });}
+    return ask.model === 'gemini-helium' ? dailyLimit() : answer(GUIDE);
+  };
+  await openHostedSite(page, ports.site);
+  // From a folder the app remembers, so the video can be opened again without being asked for.
+  await chooseFolderWith(page, `http://127.0.0.1:${ports.site}/fixtures`, 'Painting a Captain.webm');
+  await page.getByRole('button', { name: /^Make/ }).click();
+  expect(await finishedRow(page)).toContain('Made with gemini-flash-latest');
+
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.clock.install();
+  await page.getByRole('button', { name: '1 by a backup model' }).click();
+  await page.getByRole('checkbox', { name: 'Do this by itself when Gemini’s allowance is back' }).check();
+
+  // The next day, with the page left open: the allowance is back, and nobody presses anything.
+  gemini.respond = (ask) =>
+    ask.kind === 'guide'
+      ? answer({ ...GUIDE, title: 'Primaris Captain, made by the main model' })
+      : answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });
+  await page.clock.fastForward('25:00:00');
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  // The new guide took the old one's place: none is left from a backup model.
+  await expect(page.getByRole('button', { name: '0 by a backup model' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reset filters' }).first().click();
+  await expect(page.getByRole('main').getByText('Primaris Captain, made by the main model').first()).toBeVisible();
+  await expect(page.getByText(/^Showing 1 of 1 guide|^1 guide\b/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /by a backup model/ })).toHaveCount(0);
+});

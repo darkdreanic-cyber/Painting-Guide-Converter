@@ -46,6 +46,9 @@ interface GuideLibraryViewProps {
   reviewCount: number;
   /** Unchecked guides a stand-in model made, which can be made again. */
   backupCount: number;
+  /** Whether guides from a backup model are made again without asking, once Gemini's daily allowance returns. */
+  autoRedo: boolean;
+  onAutoRedoChange: (on: boolean) => void;
   /** How many guides have a paint that does not match the paint library. */
   mismatchCount: number;
   onRedoBackupGuides: () => void;
@@ -132,6 +135,8 @@ export function GuideLibraryView({
   recentGuideIds,
   reviewCount,
   backupCount,
+  autoRedo,
+  onAutoRedoChange,
   mismatchCount,
   onRedoBackupGuides,
   facets,
@@ -445,6 +450,12 @@ export function GuideLibraryView({
             >
               Make {backupCount === 1 ? 'it' : 'them'} again with the main model
             </button>
+          )}
+          {filters.backupModel && backupCount > 0 && (
+            <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-slate-700">
+              <input type="checkbox" checked={autoRedo} onChange={(e) => onAutoRedoChange(e.target.checked)} className="size-4 accent-link" />
+              Do this by itself when Gemini’s allowance is back
+            </label>
           )}
           {activeSheetFilters.map(([key, label]) => (
             <button

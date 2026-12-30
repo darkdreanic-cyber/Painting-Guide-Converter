@@ -17,6 +17,8 @@ export interface VideoDraft {
   quickScan: boolean;
   /** Make videos again when their guide came from a stand-in model and nobody has checked it. Kept between batches. */
   redoBackups: boolean;
+  /** A time of day to start at ("23:00"), for running overnight. Empty to start at once. */
+  startAt: string;
   tab: LibraryTab;
   search: string;
 }
@@ -30,6 +32,7 @@ export const EMPTY_DRAFT: VideoDraft = {
   repairGlare: false,
   quickScan: false,
   redoBackups: true,
+  startAt: '',
   tab: 'todo',
   search: '',
 };
@@ -43,4 +46,6 @@ export interface GuideRequest {
   repairGlare: boolean;
   quickScan: boolean;
   redoBackups: boolean;
+  /** A time of day to start at; empty to start at once. */
+  startAt?: string;
 }

@@ -22,6 +22,32 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **Pick a better frame yourself.** *Pick from Video* on a guide's photos, and
   *Change photo* on any step, open the video so you can scrub to the right
   moment and keep that frame. Videos are not kept, so you choose the file again.
+- **Recipe book.** Every guide's steps regrouped by what is being painted
+  (armour, gold, leather, skin, cloth, bases), each recipe with its paints in
+  order as swatches, its steps and the photo of its result. It can also be
+  arranged by technique: what each is, and every step that uses it.
+- **Ask your guides.** A question in plain words on the *Find a Step* page is
+  answered from your guides alone, naming the steps it used. In the local app
+  the model on your computer answers, at no cost to Gemini's allowance.
+- **More than one way.** When a tutorial shows a part painted two ways (light
+  skin, then dark skin), the ways are kept apart: the guide shows the fork,
+  the workbench follows the way you pick, and each way is its own recipe.
+- **Paint it with what you own.** Tick your paints in the Paint Index (or have
+  them read off a photo of the shelf), and each guide says how much of it you
+  have. *Show what to use from* rewrites a guide in your own paints, or in any
+  maker's range, with how close each swap is.
+- **Paint library mismatches.** A paint a guide names that the paint library
+  does not hold, spells differently, or has from another maker is flagged with
+  *Did you mean*: one tap puts it right in the list and in every step.
+- **Mixes.** A step that mixes paints shows roughly the mixed colour.
+- **Overnight.** *Start at* holds a batch until a time of day, and guides a
+  backup model made can be made again by themselves when Gemini's allowance
+  returns. Both need the page left open.
+- **Photos in Google Drive.** A choice on the Backups page: full-size photos
+  are copied to a folder in your Drive and only small previews are kept in
+  the app's own cloud.
+- **Kill Team dashboard.** A guide can be saved as a colour scheme for the
+  dashboard's painting pages, which keep the same paints.
 - **Paints as painted swatches.** The app knows some three thousand paints from
   eighteen ranges (Citadel, Vallejo, AK, The Army Painter, Pro Acryl, Scale75
   and more). A paint a guide names is filed under its maker and line, and drawn

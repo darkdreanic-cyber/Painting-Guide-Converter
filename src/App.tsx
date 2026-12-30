@@ -71,6 +71,9 @@ import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDeviceFolders } from './hooks/useDeviceFolders';
 import { openDeviceFile } from './services/deviceFolders';
 import { findGuideVideo } from './services/guideVideo';
+import { nextTimeOfDay } from './utils/schedule';
+import { useLatest } from './hooks/useLatest';
+import { nextDailyReset } from './services/geminiModels';
 import { copyGuidePhotosToDrive, ensurePhotoFolder, photosInDrive, photosToCopy, setDrivePhotoToken, setPhotosInDrive } from './services/drivePhotos';
 import { paintMismatches } from './paints/mismatch';
 import type { DeviceFolder } from './services/deviceFolders';
@@ -115,6 +118,8 @@ function ViewLoading() {
 }
 
 type ActiveTab = Tab;
+
+const AUTO_REDO_KEY = 'brushwork_codex_auto_redo';
 
 interface ToastBanner {
   id: string;
@@ -647,6 +652,23 @@ export default function App() {
     [guides]
   );
   const backupCount = useMemo(() => guides.filter(isRedoCandidate).length, [guides]);
+  /** Counts up each time the allowance has come back and guides are due to be made again. */
+  const [redoDue, setRedoDue] = useState(0);
+  // Guides a backup model made are made again by themselves once Gemini's daily allowance
+  // returns (midnight, Pacific time), if asked to and while this page is open.
+  const [autoRedo, setAutoRedo] = useState(() => {
+    try {
+      return window.localStorage.getItem(AUTO_REDO_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    if (!autoRedo || backupCount === 0) {return undefined;}
+    // A couple of minutes past the reset, so the allowance is surely back.
+    const timer = window.setTimeout(() => setRedoDue((n) => n + 1), nextDailyReset(Date.now()) + 2 * 60_000 - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [autoRedo, backupCount]);
   const mismatchCount = useMemo(() => guides.filter((guide) => paintMismatches(guide).length > 0).length, [guides]);
 
   const requestDeleteGuide = (guide: PaintingGuide) => {
@@ -778,6 +800,7 @@ export default function App() {
     repairGlare,
     quickScan,
     redoBackups,
+    startAt,
   }: GuideRequest): boolean => {
     if (videos.length > 0 && !token) {
       handleAuthExpired();
@@ -785,6 +808,9 @@ export default function App() {
     }
     if (!ensureGeminiReady()) {return false;}
     if (keepScreenAwake) {void wakeLock.requestNow();}
+    // An overnight run: the queue is held before anything is added, so nothing starts early.
+    const startTime = startAt ? nextTimeOfDay(startAt) : null;
+    if (startTime !== null) {queue.holdUntil(startTime);}
     const options = { includeExisting, repairGlare, quickScan, redoBackups };
     const fromDrive = queue.enqueueDriveVideos(videos, 'Google Drive', instructorHint, options);
     const fromDevice = queue.enqueueLocalFiles(files, instructorHint, options);
@@ -848,17 +874,19 @@ export default function App() {
   const device = useDeviceFolders({ onNewFiles: (folder, entries) => void handleWatchedArrivals(folder, entries) });
 
   /** Queues every unchecked guide a stand-in model made, to be made again by the main model. */
-  const handleRedoBackupGuides = () => {
+  const handleRedoBackupGuides = async () => {
     const candidates = guides.filter(isRedoCandidate);
     const fromDrive = candidates.filter((g) => g.sourceVideo.driveFileId);
-    const fromDevice = candidates.length - fromDrive.length;
+    const onDevice = candidates.filter((g) => !g.sourceVideo.driveFileId);
+    if (fromDrive.length > 0 && !token) {
+      handleAuthExpired();
+      return;
+    }
+    if (!ensureGeminiReady()) {return;}
+    // Videos in a folder the app remembers are opened from there; the rest have to be chosen again.
+    const files = (await Promise.all(onDevice.map((g) => findGuideVideo(g, device.folders).catch(() => null)))).filter((file) => file !== null);
+    if (keepScreenAwake && fromDrive.length + files.length > 0) {void wakeLock.requestNow();}
     if (fromDrive.length > 0) {
-      if (!token) {
-        handleAuthExpired();
-        return;
-      }
-      if (!ensureGeminiReady()) {return;}
-      if (keepScreenAwake) {void wakeLock.requestNow();}
       queue.enqueueDriveVideos(
         fromDrive.map((g) => ({
           id: g.sourceVideo.driveFileId ?? '',
@@ -872,15 +900,27 @@ export default function App() {
         ''
       );
     }
+    if (files.length > 0) {queue.enqueueLocalFiles(files, '');}
     setActiveTab('drive');
-    const queued = fromDrive.length > 0 ? `Queued ${fromDrive.length} from Google Drive. ` : '';
+    const queued = fromDrive.length + files.length;
+    const unfound = onDevice.length - files.length;
     showToast(
       'success',
-      fromDevice > 0
-        ? `${queued}${fromDevice} ${fromDevice === 1 ? 'is' : 'are'} from this device: choose ${fromDevice === 1 ? 'the video' : 'their folder'} again here and ${fromDevice === 1 ? 'it is' : 'they are'} made again.`
-        : queued.trim()
+      [
+        queued > 0 ? `Queued ${queued} to be made again.` : '',
+        unfound > 0
+          ? `${unfound} ${unfound === 1 ? 'is' : 'are'} from this device and not in a folder the app remembers: choose ${unfound === 1 ? 'the video' : 'their folder'} again here and ${unfound === 1 ? 'it is' : 'they are'} made again.`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
     );
   };
+  // The allowance is back: whichever of these is current makes the guides again.
+  const redoBackups = useLatest(handleRedoBackupGuides);
+  useEffect(() => {
+    if (redoDue > 0) {void redoBackups.current();}
+  }, [redoDue, redoBackups]);
 
   const handleRestoreFromFile = async (file: File) => {
     try {
@@ -1289,8 +1329,17 @@ export default function App() {
               recentGuideIds={recentGuideIds}
               reviewCount={reviewCount}
               backupCount={backupCount}
+              autoRedo={autoRedo}
+              onAutoRedoChange={(on) => {
+                setAutoRedo(on);
+                try {
+                  window.localStorage.setItem(AUTO_REDO_KEY, on ? '1' : '0');
+                } catch {
+                  // Private browsing: it lasts for this visit.
+                }
+              }}
               mismatchCount={mismatchCount}
-              onRedoBackupGuides={handleRedoBackupGuides}
+              onRedoBackupGuides={() => void handleRedoBackupGuides()}
               facets={facets}
               filters={filters}
               onFiltersChange={setFilters}

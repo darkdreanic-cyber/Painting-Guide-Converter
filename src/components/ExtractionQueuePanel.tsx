@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { clockTime } from '../utils/schedule';
 import {
   AlertCircle,
   Ban,
@@ -122,7 +123,9 @@ export function ExtractionQueuePanel({
       ? 'Google Drive has disconnected. Connect it again and the rest will carry on.'
       : pauseReason === 'gemini-key'
         ? 'A Gemini API key is needed. Add one and the rest will carry on.'
-        : pauseReason === 'daily-limit'
+        : pauseReason === 'scheduled'
+          ? `Waiting until ${queue.resumeAt === null ? 'the time set' : clockTime(queue.resumeAt)} to start. Leave this page open.`
+          : pauseReason === 'daily-limit'
           ? 'Gemini’s daily limit for this API key is used up, so nothing more can be made today. Finished guides are saved. The limit resets overnight (Pacific time); a paid key has much higher limits.'
           : `Gemini is still rate limiting this key after waiting. Nothing is lost: the rest will carry on by itself in about ${holdMinutes} ${holdMinutes === 1 ? 'minute' : 'minutes'}.`;
 
@@ -213,7 +216,9 @@ export function ExtractionQueuePanel({
               ? 'Connect Google Drive'
               : pauseReason === 'gemini-key'
                 ? 'Add Gemini API key'
-                : 'Try now'}
+                : pauseReason === 'scheduled'
+                  ? 'Start now'
+                  : 'Try now'}
           </button>
         </div>
       )}

@@ -430,6 +430,8 @@ export function DriveVideosView({
       pdfs: EMPTY_DRAFT.pdfs,
       instructor: '',
       includeExisting: false,
+      // A start time is for the batch it was set for, not the next one too.
+      startAt: '',
     });
   };
 
@@ -475,6 +477,7 @@ export function DriveVideosView({
       includeExisting: draft.includeExisting,
       repairGlare: draft.repairGlare,
       quickScan: draft.quickScan,
+      startAt: draft.startAt,
       redoBackups: draft.redoBackups,
     };
     if (request.videos.length + request.files.length + request.pdfs.length === 0) {return;}
@@ -689,6 +692,8 @@ export function DriveVideosView({
           onRedoBackupsChange={(redoBackups) => updateDraft({ redoBackups })}
           onRepairGlareChange={(repairGlare) => updateDraft({ repairGlare })}
           onQuickScanChange={(quickScan) => updateDraft({ quickScan })}
+          startAt={draft.startAt}
+          onStartAtChange={(startAt) => updateDraft({ startAt })}
           onInstructorChange={(instructor) => updateDraft({ instructor })}
           onClear={clearPicks}
           onConnectDrive={() => onReconnectDrive(false)}
