@@ -20,10 +20,7 @@ export function useScreenWakeLock(shouldHold: boolean): ScreenWakeLockState {
     shouldHoldRef.current = shouldHold;
   }, [shouldHold]);
 
-  const supported =
-    typeof navigator !== 'undefined' &&
-    'wakeLock' in navigator &&
-    typeof navigator.wakeLock?.request === 'function';
+  const supported = 'wakeLock' in navigator;
 
   const [active, setActive] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -43,7 +40,7 @@ export function useScreenWakeLock(shouldHold: boolean): ScreenWakeLockState {
 
   const acquireLock = useCallback(
     async (force = false) => {
-      if (!supported || typeof document === 'undefined') {return;}
+      if (!supported) {return;}
       if (document.visibilityState !== 'visible') {return;}
       if (sentinelRef.current && !sentinelRef.current.released) {
         setActive(true);
@@ -92,7 +89,7 @@ export function useScreenWakeLock(shouldHold: boolean): ScreenWakeLockState {
   }, [shouldHold, acquireLock, releaseLock]);
 
   useEffect(() => {
-    if (!supported || typeof document === 'undefined') {return;}
+    if (!supported) {return;}
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && shouldHoldRef.current) {

@@ -139,9 +139,9 @@ export function saveLocalDatabase(db: PaintingGuideDatabase): void {
   }
 }
 
-export function loadPickedDriveVideos(): Array<DriveFileItem> {
+function loadVideoList(key: string): Array<DriveFileItem> {
   try {
-    const raw = window.localStorage.getItem(PICKED_VIDEOS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) {return [];}
     const parsed = JSON.parse(raw) as Array<DriveFileItem>;
     if (!Array.isArray(parsed)) {return [];}
@@ -154,9 +154,13 @@ export function loadPickedDriveVideos(): Array<DriveFileItem> {
   }
 }
 
-export function savePickedDriveVideos(videos: Array<DriveFileItem>): void {
+function saveVideoList(
+  key: string,
+  videos: Array<DriveFileItem>,
+  limit: number
+): void {
   try {
-    const sanitized: Array<DriveFileItem> = videos.slice(0, 300).map((v) => ({
+    const sanitized: Array<DriveFileItem> = videos.slice(0, limit).map((v) => ({
       id: v.id,
       name: v.name,
       mimeType: v.mimeType,
@@ -168,13 +172,18 @@ export function savePickedDriveVideos(videos: Array<DriveFileItem>): void {
       videoMediaMetadata: v.videoMediaMetadata,
       isAppAuthorized: v.isAppAuthorized,
     }));
-    window.localStorage.setItem(
-      PICKED_VIDEOS_STORAGE_KEY,
-      JSON.stringify(sanitized)
-    );
+    window.localStorage.setItem(key, JSON.stringify(sanitized));
   } catch {
-    // Ignore storage quota issues for cached video list
+    // Ignore storage quota issues for cached video lists
   }
+}
+
+export function loadPickedDriveVideos(): Array<DriveFileItem> {
+  return loadVideoList(PICKED_VIDEOS_STORAGE_KEY);
+}
+
+export function savePickedDriveVideos(videos: Array<DriveFileItem>): void {
+  saveVideoList(PICKED_VIDEOS_STORAGE_KEY, videos, 300);
 }
 
 export function loadRootPaintingFolder(): SavedRootFolder | null {
@@ -213,41 +222,11 @@ export function saveRootPaintingFolder(folder: SavedRootFolder | null): void {
 }
 
 export function loadScannedFolderVideos(): Array<DriveFileItem> {
-  try {
-    const raw = window.localStorage.getItem(SCANNED_FOLDER_VIDEOS_KEY);
-    if (!raw) {return [];}
-    const parsed = JSON.parse(raw) as Array<DriveFileItem>;
-    if (!Array.isArray(parsed)) {return [];}
-    return parsed.filter(
-      (item) =>
-        item && typeof item.id === 'string' && typeof item.name === 'string'
-    );
-  } catch {
-    return [];
-  }
+  return loadVideoList(SCANNED_FOLDER_VIDEOS_KEY);
 }
 
 export function saveScannedFolderVideos(videos: Array<DriveFileItem>): void {
-  try {
-    const sanitized: Array<DriveFileItem> = videos.slice(0, 500).map((v) => ({
-      id: v.id,
-      name: v.name,
-      mimeType: v.mimeType,
-      size: v.size,
-      modifiedTime: v.modifiedTime,
-      webViewLink: v.webViewLink,
-      thumbnailLink: v.thumbnailLink,
-      folderPath: v.folderPath,
-      videoMediaMetadata: v.videoMediaMetadata,
-      isAppAuthorized: v.isAppAuthorized,
-    }));
-    window.localStorage.setItem(
-      SCANNED_FOLDER_VIDEOS_KEY,
-      JSON.stringify(sanitized)
-    );
-  } catch {
-    // Ignore storage quota issues for cached folder scan
-  }
+  saveVideoList(SCANNED_FOLDER_VIDEOS_KEY, videos, 500);
 }
 
 export function mergeDatabases(

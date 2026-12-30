@@ -22,13 +22,10 @@ import {
   compressBlobToDataUrl,
   compressImageFileToDataUrl,
 } from '../utils/imageUtils';
-import {
-  downloadDriveImageAsBlob,
-} from '../services/driveApi';
+import { downloadDriveImageAsBlob } from '../services/driveApi';
 import { pickDriveImages } from '../services/googlePicker';
 
 interface GuideEditorModalProps {
-  open: boolean;
   initialGuide?: PaintingGuide | null;
   accessToken?: string | null;
   onSave: (guide: PaintingGuide) => void;
@@ -73,6 +70,13 @@ const PAINT_BRANDS = [
   'P3',
   'Other',
 ];
+
+function splitList(value: string): Array<string> {
+  return value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 function buildInitialState(initialGuide?: PaintingGuide | null): PaintingGuide {
   if (initialGuide) {
@@ -158,7 +162,6 @@ function buildInitialState(initialGuide?: PaintingGuide | null): PaintingGuide {
 }
 
 export function GuideEditorModal({
-  open,
   initialGuide,
   accessToken,
   onSave,
@@ -180,8 +183,6 @@ export function GuideEditorModal({
   const [imageError, setImageError] = useState<string | null>(null);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const photoUploadRef = useRef<HTMLInputElement | null>(null);
-
-  if (!open) {return null;}
 
   const handleUploadPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -354,19 +355,10 @@ export function GuideEditorModal({
       ...draft,
       metadata: {
         ...draft.metadata,
-        brushesAndTools: brushesInput
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        techniques: techniquesInput
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
+        brushesAndTools: splitList(brushesInput),
+        techniques: splitList(techniquesInput),
       },
-      tags: tagsInput
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      tags: splitList(tagsInput),
     };
 
     const validation = validateGuide(candidate);
@@ -435,7 +427,6 @@ export function GuideEditorModal({
             </div>
           )}
 
-          {/* Section 1: Core Guide & Model/Faction */}
           <section className="space-y-4">
             <h3 className="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-200">
               01. Overview, Model & Faction
@@ -766,7 +757,6 @@ export function GuideEditorModal({
             </div>
           </section>
 
-          {/* Section 2: Paint Colours */}
           <section className="space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="text-sm font-semibold text-slate-900">
@@ -927,7 +917,6 @@ export function GuideEditorModal({
             </div>
           </section>
 
-          {/* Section 3: Instructor Steps */}
           <section className="space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="text-sm font-semibold text-slate-900">
@@ -1058,10 +1047,7 @@ export function GuideEditorModal({
                         value={step.paintsUsed.join(', ')}
                         onChange={(e) =>
                           updateStep(idx, {
-                            paintsUsed: e.target.value
-                              .split(',')
-                              .map((s) => s.trim())
-                              .filter(Boolean),
+                            paintsUsed: splitList(e.target.value),
                           })
                         }
                         placeholder="Macragge Blue, Nuln Oil"
@@ -1129,7 +1115,6 @@ export function GuideEditorModal({
             </div>
           </section>
 
-          {/* Section 4: Finished Model Photos */}
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
               <h3 className="text-sm font-semibold text-slate-900">
@@ -1279,7 +1264,6 @@ export function GuideEditorModal({
             )}
           </section>
 
-          {/* Section 5: Tools, Techniques & Notes */}
           <section className="space-y-4">
             <h3 className="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-200">
               05. Brushes, Techniques & Basing Notes

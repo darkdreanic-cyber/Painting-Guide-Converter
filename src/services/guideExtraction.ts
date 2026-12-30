@@ -382,9 +382,8 @@ export function buildGuideFromModelJson(
   finishedImages: Array<FinishedModelImage>
 ): PaintingGuide {
   const parsed = JSON.parse(rawJson) as GeneratedGuideJson;
-  const safeMime = params.mimeType;
   const now = new Date().toISOString();
-  const guide: PaintingGuide = sanitizeGuide({
+  return sanitizeGuide({
     id: generateId('guide'),
     title: parsed.title || params.fileName.replace(/\.[^.]+$/, ''),
     instructor: parsed.instructor || params.instructorHint || 'Unknown Instructor',
@@ -392,7 +391,7 @@ export function buildGuideFromModelJson(
       driveFileId: params.driveFileId,
       fileName: params.fileName,
       folderPath: params.folderPath,
-      mimeType: safeMime,
+      mimeType: params.mimeType,
       sizeBytes: params.fileSize,
       webViewLink: params.webViewLink,
       durationLabel: params.durationLabel,
@@ -456,5 +455,4 @@ export function buildGuideFromModelJson(
     createdAt: now,
     updatedAt: now,
   });
-  return guide;
 }

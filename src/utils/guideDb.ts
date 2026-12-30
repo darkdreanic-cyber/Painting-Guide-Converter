@@ -1,5 +1,6 @@
 import type {
   ColorFamily,
+  ExtractionJob,
   FacetItem,
   FacetSummary,
   FinishedModelImage,
@@ -92,6 +93,10 @@ export function generateId(prefix: string): string {
   const randomPart = Math.random().toString(36).slice(2, 8);
   const timePart = Date.now().toString(36);
   return `${prefix}_${timePart}_${randomPart}`;
+}
+
+export function isActiveJob(job: ExtractionJob): boolean {
+  return job.status !== 'completed' && job.status !== 'error';
 }
 
 export function parseTimestampToSeconds(timestamp?: string): number | null {
