@@ -3,7 +3,7 @@
 // The README has the command.
 import { deleteApp, initializeApp } from 'firebase/app';
 import type { FirebaseApp } from 'firebase/app';
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, deleteField, doc, getFirestore, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { afterAll, expect, test } from 'bun:test';
 import { cleanGuide } from './cleanGuide';
 import { toCloudForm } from './cloudForm';
@@ -18,7 +18,7 @@ const apps: Array<FirebaseApp> = [];
 afterAll(() => Promise.all(apps.map(deleteApp)));
 
 /** A separate signed-in Firestore client, as if on its own device. */
-function cloudFor(uid: string) {
+function dbFor(uid: string) {
   const app = initializeApp({ projectId: 'demo-brushwork' }, `app-${apps.length}`);
   apps.push(app);
   const db = getFirestore(app);
@@ -26,8 +26,10 @@ function cloudFor(uid: string) {
   connectFirestoreEmulator(db, host, Number(port), {
     mockUserToken: { sub: uid, email: `${uid}@example.com`, email_verified: true },
   });
-  return createFirestoreCloud(db);
+  return db;
 }
+
+const cloudFor = (uid: string) => createFirestoreCloud(dbFor(uid));
 
 const uid = (name: string) => `${name}_${crypto.randomUUID().slice(0, 8)}`;
 const kindOf = (work: Promise<unknown>): Promise<string> =>
@@ -155,3 +157,95 @@ emulated('lists more than one page of guides', async () => {
   );
   expect(await cloud.list(ann)).toHaveLength(105);
 }, 30_000);
+
+emulated('painting progress and collections travel, and clearing them clears the cloud', async () => {
+  const ann = uid('ann');
+  const id = uid('guide');
+  const bench = await open(ann);
+  const desk = await open(ann);
+
+  bench.save(
+    guide(id, {
+      progress: { stepNumber: 1, at: '2026-01-01T00:00:00.000Z' },
+      collections: ['Crusade army'],
+    })
+  );
+  await bench.sync();
+  expect(bench.getState().syncProblem).toBeNull();
+  await desk.sync();
+  const [seen] = desk.getState().guides;
+  expect(seen?.progress?.stepNumber).toBe(1);
+  expect(seen?.collections).toEqual(['Crusade army']);
+
+  desk.save({ ...seen, progress: undefined, collections: [] });
+  await desk.sync();
+  expect(desk.getState().syncProblem).toBeNull();
+  await bench.sync();
+  const [after] = bench.getState().guides;
+  expect(after?.progress).toBeUndefined();
+  expect(after?.collections).toBeUndefined();
+});
+
+emulated('a guide with every optional detail filled in is accepted', async () => {
+  const ann = uid('ann');
+  const cloud = cloudFor(ann);
+  const full = toCloudForm(
+    cleanGuide({
+      id: uid('guide'),
+      title: 'Everything',
+      instructor: 'Ana',
+      sourceVideo: {
+        driveFileId: 'abc',
+        fileName: 'v.mp4',
+        folderPath: 'Tutorials/Blue',
+        mimeType: 'video/mp4',
+        sizeBytes: 1200,
+        webViewLink: 'https://example.com/v',
+        durationLabel: '1:15:10',
+        analyzedAt: '2026-01-01T00:00:00.000Z',
+      },
+      model: { name: 'Intercessor', unitType: 'Infantry', scale: '28mm', gameSystem: '40k' },
+      faction: { name: 'Ultramarines', subfaction: '2nd Company', colorSchemeSummary: 'Blue' },
+      metadata: {
+        difficulty: 'Advanced',
+        estimatedTimeMinutes: 90,
+        primer: 'Black',
+        brushesAndTools: ['Size 1'],
+        techniques: ['Glazing'],
+        basingNotes: 'Sand',
+        additionalNotes: 'Varnish',
+      },
+      paints: [{ id: 'p1', name: 'Nuln Oil', brand: 'Citadel', finish: 'Wash / Shade' }],
+      steps: [{ title: 'Wash', instruction: 'Apply.', paintsUsed: ['Nuln Oil'] }],
+      tags: ['needs-review'],
+      progress: { stepNumber: 1, at: '2026-01-01T00:00:00.000Z' },
+      collections: ['Crusade army', 'Display'],
+    })!
+  ).guide;
+  const revision = await cloud.create(ann, full);
+  expect(await kindOf(cloud.save(ann, { ...full, title: 'Everything, edited' }, revision))).toBe('ok');
+});
+
+emulated('the rules refuse a guide that is incomplete or carries anything unlisted', async () => {
+  const ann = uid('ann');
+  const g = toCloudForm(guide(uid('guide'))).guide;
+  await cloudFor(ann).create(ann, g);
+  const ref = doc(dbFor(ann), 'paintingGuides', g.id);
+  const write = (change: object) =>
+    updateDoc(ref, { ...change, updatedAt: serverTimestamp() }).then(
+      () => 'ok',
+      (error: unknown) => (error as { code?: string }).code
+    );
+
+  expect(await write({ title: deleteField() })).toBe('permission-denied');
+  expect(await write({ model: { name: 'Only a name' } })).toBe('permission-denied');
+  expect(await write({ metadata: deleteField() })).toBe('permission-denied');
+  expect(await write({ ownerId: 'someone_else' })).toBe('permission-denied');
+  expect(await write({ extra: true })).toBe('permission-denied');
+  expect(await write({ progress: { stepNumber: -1, at: 'now' } })).toBe('permission-denied');
+  expect(await write({ progress: { stepNumber: 1 } })).toBe('permission-denied');
+  expect(await write({ progress: { stepNumber: 1, at: 'now', more: 1 } })).toBe('permission-denied');
+  expect(await write({ collections: 'Army' })).toBe('permission-denied');
+  expect(await write({ collections: [7] })).toBe('permission-denied');
+  expect(await write({ progress: { stepNumber: 2, at: 'now' }, collections: ['Army'] })).toBe('ok');
+});
