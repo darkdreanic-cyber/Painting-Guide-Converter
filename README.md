@@ -31,8 +31,11 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   nothing already done is repeated. If it keeps refusing, the queue holds and
   resumes by itself. A daily limit is reported as such.
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
-  detail: faster and lighter on rate limits, but small text such as paint pot
-  labels can be missed.
+  detail and half as many frames, with the least reasoning: faster and lighter
+  on rate limits, but small text such as paint pot labels can be missed.
+- **Less waiting in the extract step.** Requests ask Gemini for a low thinking
+  level, since turning a tutorial into a guide is mostly transcription. If a
+  model rejects the setting, the request is sent again without it.
 - **Two at a time in the local app.** While Gemini reads one video, the next
   is fetched, compressed and uploaded. It drops back to one at a time as soon
   as Gemini rate limits.
@@ -106,7 +109,8 @@ This builds the site, starts the server on `http://localhost:3000` (reachable
 from this computer only), and opens it in your browser. Stop it with Ctrl+C.
 
 Options (set in `.env`): `PORT` to change the port, `GEMINI_MODEL` to change
-the model, `VIDEO_COMPRESSION=off` to upload originals.
+the model (a Flash model such as `gemini-flash-latest` answers faster than a
+Pro one), `VIDEO_COMPRESSION=off` to upload originals.
 
 ## Local development
 

@@ -2,6 +2,8 @@
 // Must stay free of Node-only and DOM-only APIs.
 import { describeGeminiError, GEMINI_FALLBACK_MODEL, isModelNotFoundError } from './guideExtraction.ts';
 import { SDK_RETRY_CODES, withRateLimitRetry } from './geminiRetry.ts';
+import { QUICK, withTuning } from './geminiTuning.ts';
+import type { GenerationTuning } from './geminiTuning.ts';
 
 /** Photo clean-up is optional, so it waits out a rate limit once and then lets the guide through. */
 const PHOTO_RETRY = { maxWaits: 1 };
@@ -49,7 +51,7 @@ const LOCATE_SCHEMA = {
   required: ['boxes'],
 };
 
-interface LocateRequest {
+interface LocateRequest extends GenerationTuning {
   model: string;
   system_instruction: string;
   input: Array<ImageInput | { type: 'text'; text: string }>;
@@ -110,7 +112,7 @@ export async function locateModels(
   const { ai, signal, photos, subject, whereToFixKey } = options;
   if (photos.length === 0) {return [];}
   const ask = (model: string) =>
-    withRateLimitRetry(() => ai.interactions.create(
+    withRateLimitRetry(() => withTuning((tuned) => ai.interactions.create(
       {
         model,
         system_instruction: LOCATE_INSTRUCTION,
@@ -125,9 +127,11 @@ export async function locateModels(
         ],
         response_format: { type: 'text', mime_type: 'application/json', schema: LOCATE_SCHEMA },
         store: false,
+        // Finding a model in a photo needs no deliberation.
+        ...(tuned ? { generation_config: { thinking_level: QUICK } } : null),
       },
       { signal, retry_codes: SDK_RETRY_CODES }
-    ), { ...PHOTO_RETRY, signal });
+    )), { ...PHOTO_RETRY, signal });
 
   let model = options.model;
   try {

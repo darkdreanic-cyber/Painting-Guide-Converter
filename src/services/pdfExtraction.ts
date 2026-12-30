@@ -12,6 +12,8 @@ import {
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
 import type { AnalysisCallbacks, GeminiClient } from './geminiExtraction.ts';
 import { SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
+import { CAREFUL, withTuning } from './geminiTuning.ts';
+import type { GenerationTuning } from './geminiTuning.ts';
 
 export const PDF_MIME_TYPE = 'application/pdf';
 /** A PDF can hold a whole book of schemes; more than this is almost certainly a misread. */
@@ -111,7 +113,7 @@ export interface PdfGuideDraft {
 
 type DocumentInput = { type: 'document'; mime_type: string } & ({ data: string } | { uri: string });
 
-interface PdfScanRequest {
+interface PdfScanRequest extends GenerationTuning {
   model: string;
   system_instruction: string;
   input: Array<DocumentInput | { type: 'text'; text: string }>;
@@ -257,19 +259,22 @@ export async function scanPdfForGuides({
 
   const askGemini = async (document: DocumentInput) => {
     const send = () =>
-      ai.interactions.create(
-        {
-          model: usedModel,
-          system_instruction: PDF_SYSTEM_INSTRUCTION,
-          input: [document, { type: 'text', text: buildPdfContextPrompt(source) }],
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: PDF_GUIDES_SCHEMA,
+      withTuning((tuned) =>
+        ai.interactions.create(
+          {
+            model: usedModel,
+            system_instruction: PDF_SYSTEM_INSTRUCTION,
+            input: [document, { type: 'text', text: buildPdfContextPrompt(source) }],
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: PDF_GUIDES_SCHEMA,
+            },
+            store: false,
+            ...(tuned ? { generation_config: { thinking_level: CAREFUL } } : null),
           },
-          store: false,
-        },
-        { signal, retry_codes: SDK_RETRY_CODES }
+          { signal, retry_codes: SDK_RETRY_CODES }
+        )
       );
     // A rate limit is waited out here, and only this request is sent again.
     const ask = () =>

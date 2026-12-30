@@ -16,6 +16,8 @@ import {
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
 import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
+import { CAREFUL, QUICK, QUICK_SCAN_FPS, withTuning } from './geminiTuning.ts';
+import type { GenerationTuning } from './geminiTuning.ts';
 
 const PROCESSING_TIMEOUT_MS = 300_000;
 
@@ -26,12 +28,18 @@ interface GeminiFile {
   state?: string;
 }
 
-type VideoInput = { type: 'video'; mime_type: string; resolution?: 'low' } & (
+type VideoInput = {
+  type: 'video';
+  mime_type: string;
+  resolution?: 'low';
+  /** How densely Gemini samples the video. */
+  processing?: { type: 'static'; fps: number };
+} & (
   | { data: string }
   | { uri: string }
 );
 
-interface ExtractionRequest {
+interface ExtractionRequest extends GenerationTuning {
   model: string;
   system_instruction: string;
   input: Array<VideoInput | { type: 'text'; text: string }>;
@@ -170,22 +178,35 @@ export async function extractGuideWithGemini({
     let lowDetail = startLowDetail;
     const send = async () => {
       try {
-        return await ai.interactions.create(
-          {
-            model: usedModel,
-            system_instruction: SYSTEM_INSTRUCTION,
-            input: [
-              lowDetail ? { ...videoInput, resolution: 'low' } : videoInput,
-              { type: 'text', text: buildContextPrompt(source) },
-            ],
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: GUIDE_EXTRACTION_SCHEMA,
+        return await withTuning((tuned) =>
+          ai.interactions.create(
+            {
+              model: usedModel,
+              system_instruction: SYSTEM_INSTRUCTION,
+              input: [
+                {
+                  ...videoInput,
+                  ...(lowDetail ? { resolution: 'low' as const } : null),
+                  // Quick scan also looks at fewer frames.
+                  ...(tuned && startLowDetail
+                    ? { processing: { type: 'static' as const, fps: QUICK_SCAN_FPS } }
+                    : null),
+                },
+                { type: 'text', text: buildContextPrompt(source) },
+              ],
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: GUIDE_EXTRACTION_SCHEMA,
+              },
+              store: false,
+              // Less private reasoning before the answer: the bulk of the wait in this step.
+              ...(tuned
+                ? { generation_config: { thinking_level: startLowDetail ? QUICK : CAREFUL } }
+                : null),
             },
-            store: false,
-          },
-          { signal, retry_codes: SDK_RETRY_CODES }
+            { signal, retry_codes: SDK_RETRY_CODES }
+          )
         );
       } catch (error) {
         // Too much video for the per-minute allowance: the next try sends it at low
