@@ -99,6 +99,49 @@ const samePaints = (a: Array<string> | undefined, b: Array<string> | undefined) 
   (a ?? []).length > 0 &&
   (a ?? []).map((n) => n.toLowerCase()).sort().join('|') === (b ?? []).map((n) => n.toLowerCase()).sort().join('|');
 
+type DraftStep = NonNullable<PartAnswer['steps']>[number];
+
+/** The words of an instruction, for telling the same instruction told twice. */
+const told = (step: DraftStep) => (step.instruction ?? '').toLowerCase().replaceAll(/[^a-z0-9]+/g, ' ').trim();
+
+/** True when two steps are one action written down twice. */
+function isRepeat(earlier: DraftStep, later: DraftStep, adjacent: boolean): boolean {
+  const sameTitle = sameWords(earlier.title, later.title);
+  const sameArea = sameWords(earlier.section, later.section);
+  const paints = samePaints(earlier.paintsUsed, later.paintsUsed);
+  const apart = secondsBetween(earlier.timestamp, later.timestamp);
+  // Word for word the same instruction is a repeat whatever else differs.
+  if (told(earlier).length > 20 && told(earlier) === told(later)) {return true;}
+  // The same step by name: on the same area with the same paints, or at about the same moment.
+  if (sameTitle && ((sameArea && paints) || apart <= 30)) {return true;}
+  // Next to each other under another title, but the same paint on the same area within a minute.
+  return adjacent && sameArea && paints && apart <= 60;
+}
+
+/**
+ * Steps with each action written once. A model reading a video in parts tells some
+ * steps again in a later part, and one left to run sometimes repeats itself outright.
+ * The first telling keeps its place and its time, and takes the fuller instruction.
+ */
+export function withoutRepeats(steps: Array<DraftStep>): Array<DraftStep> {
+  const kept: Array<DraftStep> = [];
+  for (const step of steps) {
+    const index = kept.findIndex((earlier, i) => isRepeat(earlier, step, i === kept.length - 1));
+    if (index === -1) {
+      kept.push(step);
+      continue;
+    }
+    const earlier = kept[index];
+    kept[index] = {
+      ...step,
+      ...earlier,
+      instruction: (step.instruction ?? '').length > (earlier.instruction ?? '').length ? step.instruction : earlier.instruction,
+      instructorTip: earlier.instructorTip ?? step.instructorTip,
+    };
+  }
+  return kept;
+}
+
 /**
  * Puts the parts' answers together in order. A step still under way when one part ends
  * is usually written again at the start of the next: the two are made one, keeping the
@@ -109,31 +152,7 @@ export function joinParts(
   /** Moments found by looking for the finished model on purpose: these come first. */
   found: PartAnswer['finishedModelShowcase'] = []
 ): PartAnswer {
-  const steps: NonNullable<PartAnswer['steps']> = [];
-  parts.forEach((part) => {
-    (Array.isArray(part.steps) ? part.steps : []).forEach((step, i) => {
-      const last = steps.at(-1);
-      const straddles =
-        i === 0 &&
-        last !== undefined &&
-        (sameWords(last.title, step.title) ||
-          // Under another title, but the same paint on the same area within a minute: the same action.
-          (sameWords(last.section, step.section) &&
-            samePaints(last.paintsUsed, step.paintsUsed) &&
-            secondsBetween(last.timestamp, step.timestamp) <= 60));
-      if (!straddles) {
-        steps.push(step);
-        return;
-      }
-      steps[steps.length - 1] = {
-        ...step,
-        ...last,
-        instruction:
-          (step.instruction ?? '').length > (last.instruction ?? '').length ? step.instruction : last.instruction,
-        instructorTip: last.instructorTip ?? step.instructorTip,
-      };
-    });
-  });
+  const steps = withoutRepeats(parts.flatMap((part) => (Array.isArray(part.steps) ? part.steps : [])));
   const moments = parts.map((part) => (Array.isArray(part.finishedModelShowcase) ? part.finishedModelShowcase : []));
   return {
     paints: parts.flatMap((part) => (Array.isArray(part.paints) ? part.paints : [])),

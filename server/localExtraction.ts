@@ -35,6 +35,7 @@ import {
   SHOWCASE_BRIEF,
   SHOWCASE_SCHEMA,
   showcaseTimes,
+  withoutRepeats,
 } from './localParts.ts';
 import type { PartAnswer, PartRange } from './localParts.ts';
 import { transcribeVideo, transcriptText } from './transcript.ts';
@@ -410,8 +411,9 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     rawJson = JSON.stringify({
       // Whatever it would not commit to is filled in from the file's own name where that says.
       ...settleIdentity(answer, source),
+      // Each action once, however many times it was told.
       steps: Array.isArray(answer.steps)
-        ? answer.steps.map((step) => ({ ...step, instructorTip: shortTip(step.instructorTip) }))
+        ? withoutRepeats(answer.steps).map((step) => ({ ...step, instructorTip: shortTip(step.instructorTip) }))
         : answer.steps,
     });
   } catch {

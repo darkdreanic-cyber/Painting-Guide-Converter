@@ -22,7 +22,7 @@ import {
   sampleFrames,
 } from './localExtraction.ts';
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
-import { isUnnamed, joinParts, linesWithin, partCount, partRanges, settleIdentity, shortTip, showcaseTimes } from './localParts.ts';
+import { isUnnamed, joinParts, linesWithin, partCount, partRanges, settleIdentity, shortTip, showcaseTimes, withoutRepeats } from './localParts.ts';
 import { downloadFile, parseSrt, readEmbeddedSubtitles, resetTranscriber, transcribeVideo, transcriptText, whisperPrompt } from './transcript.ts';
 
 const GB = 1024 ** 3;
@@ -915,4 +915,31 @@ test('a video\'s own subtitles are used when it carries them, and the transcript
     delete process.env.WHISPER_CLI;
     resetTranscriber();
   }
+});
+
+const toldStep = (title: string, timestamp: string, instruction: string, paintsUsed: Array<string>, section = 'Armour') => ({ title, timestamp, instruction, paintsUsed, section });
+
+test('a step told more than once is kept once, wherever in the guide the repeats are', () => {
+  const steps = withoutRepeats([
+    toldStep('Basecoat', '0:20', 'Two thin coats of blue over the armour.', ['Macragge Blue']),
+    toldStep('Shade', '2:10', 'Wash the recesses.', ['Nuln Oil']),
+    // A later part tells the basecoat again, more fully, under the same name.
+    toldStep('Basecoat', '4:05', 'Two thin coats of blue over all the armour panels, letting each dry.', ['Macragge Blue']),
+    toldStep('Edge highlight', '5:00', 'Sharpest edges only, with the side of the brush.', ['Calgar Blue']),
+    // The model repeats itself outright, twice.
+    toldStep('Edge highlight', '5:00', 'Sharpest edges only, with the side of the brush.', ['Calgar Blue']),
+    toldStep('Highlight the edges', '5:02', 'Sharpest edges only, with the side of the brush.', ['Calgar Blue']),
+    // The same name on another area with another paint is its own step.
+    toldStep('Basecoat', '7:30', 'Leadbelcher over the gun casing.', ['Leadbelcher'], 'Weapon'),
+    // And so is a second go at the same area with the same paint under another name, minutes on.
+    toldStep('Second highlight', '9:10', 'A finer line on the very corners.', ['Calgar Blue']),
+  ]);
+  assert.deepEqual(steps.map((s) => `${s.timestamp} ${s.title} (${s.section})`), [
+    '0:20 Basecoat (Armour)',
+    '2:10 Shade (Armour)',
+    '5:00 Edge highlight (Armour)',
+    '7:30 Basecoat (Weapon)',
+    '9:10 Second highlight (Armour)',
+  ]);
+  assert.match(steps[0].instruction ?? '', /letting each dry/, 'the fuller telling is kept, at the first one\'s place and time');
 });
