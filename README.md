@@ -169,6 +169,18 @@ Options (set in `.env`): `PORT` to change the port, `GEMINI_MODEL` to change
 the model (a Flash model such as `gemini-flash-latest` answers faster than a
 Pro one), `VIDEO_COMPRESSION=off` to upload originals.
 
+### A desktop shortcut (Windows)
+
+Double-click `Make Desktop Shortcut.cmd` once. It puts a "Brushwork Codex"
+shortcut on your desktop that runs `Start Brushwork Codex.cmd`, which:
+
+1. fetches the latest version (`git pull`), carrying on with what you have if
+   you are offline;
+2. installs anything the update added (`bun install`);
+3. builds and starts the app, which opens in your browser.
+
+Keep the window it opens while you use the app; closing it stops the app.
+
 ## Local development
 
 ```sh
