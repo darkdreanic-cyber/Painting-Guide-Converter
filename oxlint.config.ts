@@ -8,7 +8,6 @@ export default defineConfig({
   rules: {
     // Temporarily disabled while migrating; evaluated one rule per commit.
     'quality/no-unsafe-dictionary-type': 'off',
-    'typescript/no-unsafe-call': 'off',
     'typescript/no-unsafe-argument': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
   },
