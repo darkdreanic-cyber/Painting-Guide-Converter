@@ -6,6 +6,7 @@ import { GUIDE_EXTRACTION_SCHEMA } from '../src/services/guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from '../src/services/guideExtraction.ts';
 import { parseTimestampToSeconds } from '../src/utils/guideDb.ts';
 import type { SpokenLine } from './transcript.ts';
+import { settledMoments } from './videoShots.ts';
 
 export interface PartRange {
   start: number;
@@ -40,7 +41,12 @@ Give only finishedModelShowcase.`;
  * Where to look for the finished model: a few moments from the opening, where many
  * videos show the result before they begin, and more from the closing stretch.
  */
-export function showcaseTimes(durationSeconds: number): Array<number> {
+export function showcaseTimes(durationSeconds: number, cuts: Array<number> = []): Array<number> {
+  // Where the video's shots are known, look into the longest of them: a long, settled
+  // shot is how a tutorial shows the model off.
+  const openingShots = settledMoments(cuts, 0, Math.min(durationSeconds * 0.08, 120), 3);
+  const closingShots = settledMoments(cuts, durationSeconds * 0.72, durationSeconds, 11);
+  if (openingShots && closingShots) {return [...openingShots, ...closingShots];}
   const opening = [0.01, 0.03, 0.05].map((share) => Math.min(share * durationSeconds, 90 * (share / 0.05)));
   // A long sign-off can push the last good look at the model well before the end.
   const closing = Array.from({ length: 11 }, (_, i) => durationSeconds * (0.78 + (i * 0.215) / 10));

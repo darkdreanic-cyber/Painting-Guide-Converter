@@ -40,6 +40,7 @@ import {
 import type { PartAnswer, PartRange } from './localParts.ts';
 import { transcribeVideo, transcriptText } from './transcript.ts';
 import { getVideoDurationSeconds, sampleFrames } from './videoFrames.ts';
+import { cutsOf } from './videoShots.ts';
 
 export { sampleFrames } from './videoFrames.ts';
 
@@ -206,6 +207,8 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     return { width, tokensPerFrame };
   };
 
+  // Where the shots are is wanted later, for finding the finished model: started now, ready by then.
+  void cutsOf(filePath, { ffmpegPath });
   // Speech and the measuring are worked out side by side; neither needs the other.
   const [costs, spoken] = await Promise.all([
     (async () => {
@@ -352,7 +355,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     // A look for the finished model on its own: the parts are busy with the painting.
     const looking = `Looking for the finished model, on this computer with ${model.name}...`;
     onProgress?.(looking, 'extract');
-    const moments = showcaseTimes(duration);
+    const moments = showcaseTimes(duration, await cutsOf(filePath, { ffmpegPath }));
     const found = await ask({
       range: whole,
       wantedFrames: moments.length,

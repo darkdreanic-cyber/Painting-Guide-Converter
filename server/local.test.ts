@@ -23,6 +23,7 @@ import {
 } from './localExtraction.ts';
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
 import { isUnnamed, joinParts, linesWithin, partCount, partRanges, settleIdentity, shortTip, showcaseTimes, withoutRepeats } from './localParts.ts';
+import { awayFromCuts, cutsNear, detectCuts, settledMoments, shotsWithin } from './videoShots.ts';
 import { downloadFile, parseSrt, readEmbeddedSubtitles, resetTranscriber, transcribeVideo, transcriptText, whisperPrompt } from './transcript.ts';
 
 const GB = 1024 ** 3;
@@ -942,4 +943,53 @@ test('a step told more than once is kept once, wherever in the guide the repeats
     '9:10 Second highlight (Armour)',
   ]);
   assert.match(steps[0].instruction ?? '', /letting each dry/, 'the fuller telling is kept, at the first one\'s place and time');
+});
+
+test('photos are taken clear of the cuts between shots', () => {
+  const cuts = [20, 40, 41.5];
+  assert.equal(awayFromCuts(10, cuts), 10, 'nowhere near a cut: left alone');
+  // A cut is just ahead: stay in the shot being aimed at.
+  assert.equal(awayFromCuts(19.5, cuts), 18.8);
+  // A cut has only just happened: a little further into the new shot.
+  assert.equal(awayFromCuts(20.4, cuts), 21.2);
+  assert.equal(awayFromCuts(0.2, [0.5]), 0, 'never before the start');
+  assert.equal(awayFromCuts(33, []), 33);
+
+  assert.deepEqual(shotsWithin(cuts, 15, 45), [{ start: 15, end: 20 }, { start: 20, end: 40 }, { start: 40, end: 41.5 }, { start: 41.5, end: 45 }]);
+  // The middles of the longest shots, in the order they come; a blink of a shot is passed over.
+  assert.deepEqual(settledMoments(cuts, 0, 60, 2), [10, 30]);
+  assert.deepEqual(settledMoments(cuts, 0, 60, 10), [10, 30, 50.8]);
+  assert.equal(settledMoments([], 0, 60, 3), null, 'with too few shots to go by, nothing is claimed');
+
+  // With the shots known, the finished model is looked for inside the longest of them.
+  const many = Array.from({ length: 40 }, (_, i) => i * 15 + 7);
+  const looked = showcaseTimes(600, many);
+  assert.ok(looked.every((t) => t <= 48 || t >= 432), looked.join(','));
+  assert.ok(looked.every((t) => many.every((cut) => Math.abs(cut - t) >= 1)), 'never on a cut');
+  assert.equal(showcaseTimes(600, [300]).length, 14, 'without enough shots, the fixed points stand');
+});
+
+test('cuts are found in a real video in a moment', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
+  const threeShots = path.join(dir, 'shots.mp4');
+  execFileSync('ffmpeg', [
+    '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=10',
+    '-f', 'lavfi', '-i', 'smptebars=size=320x180:rate=10',
+    '-f', 'lavfi', '-i', 'color=c=white:size=320x180:rate=10',
+    '-filter_complex', '[0:v]trim=0:8,setpts=PTS-STARTPTS[a];[1:v]trim=0:8,setpts=PTS-STARTPTS[b];[2:v]trim=0:8,setpts=PTS-STARTPTS[c];[a][b][c]concat=n=3:v=1[v]',
+    // Encoded the ordinary way, which starts a new keyframe at each cut.
+    '-map', '[v]', '-c:v', 'libx264', '-preset', 'veryfast', threeShots,
+  ]);
+  const cuts = await detectCuts(threeShots);
+  assert.deepEqual(cuts.map((cut) => Math.round(cut)), [8, 16]);
+
+  // Around one moment the cut is found to the frame, however the video was encoded.
+  const noKeyframes = path.join(dir, 'shots-plain.mp4');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', threeShots, '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '600', noKeyframes]);
+  assert.deepEqual(await detectCuts(noKeyframes), [], 'no keyframes at the cuts: the quick look sees none');
+  const near = await cutsNear(noKeyframes, 8.6);
+  assert.equal(near.length, 1);
+  assert.ok(Math.abs(near[0] - 8) < 0.25, `found at ${near[0]}`);
+  assert.deepEqual(await cutsNear(noKeyframes, 4), [], 'and none where there is none');
+  assert.deepEqual(await detectCuts(path.join(dir, 'no-such-video.mp4')), [], 'a video that cannot be read simply has no known cuts');
 });
