@@ -32,6 +32,7 @@ import type { LocalModelInfo } from '../services/analysisMode';
 import type { ExtractionQueue } from '../hooks/useExtractionQueue';
 import { isRedoCandidate } from '../utils/guideMaker';
 import { DriveCard } from './addVideos/DriveCard';
+import { LeftOverCard } from './addVideos/LeftOverCard';
 import { LocalVideosCard } from './addVideos/LocalVideosCard';
 import { MakeGuidesBar } from './addVideos/MakeGuidesBar';
 import { PdfGuidesCard } from './addVideos/PdfGuidesCard';
@@ -463,6 +464,8 @@ export function DriveVideosView({
       }}
       onDrop={handleDrop}
     >
+      <LeftOverCard queue={queue} />
+
       <div ref={queueRef} tabIndex={-1} className="outline-none empty:hidden">
         <ExtractionQueuePanel
           queue={queue}

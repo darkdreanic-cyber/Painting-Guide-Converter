@@ -1,8 +1,14 @@
 import { useRef } from 'react';
 import { FileVideo, X } from 'lucide-react';
 import { formatBytes } from '../../utils/guideDb';
+import { pickFiles, pickFolder } from '../../utils/fileOrigins';
 import { fileKey, videoTitle } from '../../utils/videoPicks';
 import { iconButton, secondaryButton } from './styles';
+
+const VIDEO_FILES = {
+  description: 'Videos',
+  accept: { 'video/*': ['.mp4', '.m4v', '.mov', '.mkv', '.avi', '.webm'] },
+};
 
 interface LocalVideosCardProps {
   files: Array<File>;
@@ -27,6 +33,16 @@ export function LocalVideosCard({
     const chosen = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (chosen.length > 0) {onAddFiles(chosen);}
+  };
+
+  /**
+   * Where the browser has it, a picker that also lets a waiting video be found again
+   * after the app is closed; otherwise the ordinary file input.
+   */
+  const choose = async (pick: () => Promise<Array<File> | null>, input: HTMLInputElement | null) => {
+    const chosen = await pick().catch(() => null);
+    if (chosen === null) {input?.click();}
+    else if (chosen.length > 0) {onAddFiles(chosen);}
   };
 
   return (
@@ -95,13 +111,17 @@ export function LocalVideosCard({
           className="hidden"
           aria-label="Folder of videos on this device"
         />
-        <button type="button" onClick={() => filesInputRef.current?.click()} className={secondaryButton}>
+        <button
+          type="button"
+          onClick={() => void choose(() => pickFiles(VIDEO_FILES), filesInputRef.current)}
+          className={secondaryButton}
+        >
           Choose videos
         </button>
         {/* Phone browsers can't pick folders. */}
         <button
           type="button"
-          onClick={() => folderInputRef.current?.click()}
+          onClick={() => void choose(pickFolder, folderInputRef.current)}
           className={`${secondaryButton} max-sm:hidden`}
         >
           Choose a folder

@@ -16,6 +16,7 @@ import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts
 import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
 import { askFirstAvailable, extractionModels, standInNote } from './geminiModels.ts';
 import { HeldWork, isResumableFailure } from './heldWork.ts';
+import type { HeldStorage } from './heldWork.ts';
 import { withMaker } from '../utils/guideMaker.ts';
 import { CAREFUL, QUICK, QUICK_SCAN_FPS, withTuning } from './geminiTuning.ts';
 import type { GenerationTuning } from './geminiTuning.ts';
@@ -116,15 +117,28 @@ export interface GeminiExtractionOptions extends AnalysisCallbacks {
    * key carries on from it instead of uploading again.
    */
   resumeKey?: string;
+  /**
+   * Also keep the upload when the attempt is cancelled. For the server, where a
+   * cancelled request may only mean that the browser was closed mid-video.
+   */
+  keepOnCancel?: boolean;
 }
 
 /** Gemini keeps an upload for 48 hours; half that leaves a wide margin. */
 const UPLOAD_HOLD_MS = 24 * 60 * 60 * 1000;
 
-/** Uploads kept from attempts that failed for a passing reason, by resume key. */
-const heldUploads = new HeldWork<{ name: string; discard: () => void }>(UPLOAD_HOLD_MS, 8, (upload) =>
-  upload.discard()
-);
+/**
+ * Uploads in hand, by resume key: the name Gemini gave each one. Recorded as soon as an
+ * upload exists and removed when its guide is made, so an attempt that fails for a
+ * passing reason, or is cut off by the app closing, can be carried on from. Dropped
+ * entries need no cleaning up: Gemini expires uploads by itself.
+ */
+const heldUploads = new HeldWork<string>(UPLOAD_HOLD_MS, 8);
+
+/** Keeps the record of uploads in `storage`, so it outlives the page or the app being closed. */
+export function persistHeldUploads(storage: HeldStorage<string>): void {
+  heldUploads.attach(storage);
+}
 
 /** True when an earlier attempt's upload is being kept for this key. */
 export function hasHeldUpload(resumeKey: string | undefined): boolean {
@@ -163,6 +177,7 @@ export async function extractGuideWithGemini({
   lowDetail: startLowDetail = false,
   pollIntervalMs = 1000,
   resumeKey,
+  keepOnCancel = false,
 }: GeminiExtractionOptions): Promise<PaintingGuide> {
   let uploadedName: string | undefined;
   let usedModel = model;
@@ -174,14 +189,15 @@ export async function extractGuideWithGemini({
 
   /** The upload an earlier attempt left behind, if Gemini still has it. */
   const earlierUpload = async () => {
-    const held = heldUploads.take(resumeKey);
-    if (!held) {return null;}
+    const name = heldUploads.get(resumeKey);
+    if (!name) {return null;}
     try {
-      const file = await ai.files.get({ name: held.name });
+      const file = await ai.files.get({ name });
       if (file.name && file.state !== 'FAILED') {return file;}
     } catch {
       // Expired or deleted: upload again.
     }
+    heldUploads.take(resumeKey);
     return null;
   };
 
@@ -202,6 +218,8 @@ export async function extractGuideWithGemini({
       onProgress?.('Gemini is processing the video...', 'process');
     }
     uploadedName = current.name;
+    // On record from now: whatever stops this attempt, the next can carry on from here.
+    if (resumeKey && current.name) {heldUploads.put(resumeKey, current.name);}
 
     const started = Date.now();
     while (current.state === 'PROCESSING' && current.name) {
@@ -312,14 +330,14 @@ export async function extractGuideWithGemini({
     return withMaker(buildGuideFromModelJson(rawJson, source, stills.images), madeByStandIn ? 'backup' : 'main');
   } catch (error) {
     const described = describeGeminiError(error, usedModel, whereToFixKey);
-    if (uploadedName && resumeKey && !signal?.aborted && isResumableFailure(described)) {
-      // Likely to work next time: keep the upload so that attempt starts from here.
-      const name = uploadedName;
-      heldUploads.put(resumeKey, { name, discard: () => discardUpload(name) });
-      uploadedName = undefined;
-    }
+    // Failed in a way that will pass: the upload stays on record for the next attempt.
+    const keep = signal?.aborted ? keepOnCancel : isResumableFailure(described);
+    if (resumeKey && keep) {uploadedName = undefined;}
     throw described;
   } finally {
-    if (uploadedName) {discardUpload(uploadedName);}
+    if (uploadedName) {
+      heldUploads.take(resumeKey);
+      discardUpload(uploadedName);
+    }
   }
 }

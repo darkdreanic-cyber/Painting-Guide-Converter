@@ -52,6 +52,19 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   the opening and a few from the closing stretch are captured and judged, and
   used when the picked moments give fewer than two good photos. Frames a
   short answer left unjudged are asked about again rather than dropped.
+- **The queue survives a restart.** Videos still waiting when the app is
+  closed are offered again next time ("Carry on where you left off?"). Drive
+  videos always can be; files from this device can when they were chosen with
+  the Choose buttons in Chrome or Edge, which may ask permission for the
+  folder again. Dropped files, and files in other browsers, need choosing
+  again. In the local app the work in hand on each video (download, compressed
+  copy, upload to Gemini) is recorded on disk as it is done, so it survives a
+  restart too.
+- **Stand-in guides are made again.** A guide made by a backup Gemini model
+  or by the model on this computer is tagged `backup-model` or `local-model`.
+  Until someone has checked it, adding its video again makes the guide again,
+  and replaces it only if a better model made the new one. The library has a
+  chip to find these and a button to queue them.
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
   detail and half as many frames, with the least reasoning: faster and lighter
   on rate limits, but small text such as paint pot labels can be missed.

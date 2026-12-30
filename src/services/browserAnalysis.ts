@@ -12,7 +12,7 @@ import {
   candidateToImage,
   spareImage,
 } from './guideExtraction';
-import { extractGuideWithGemini, videoMimeType } from './geminiExtraction';
+import { extractGuideWithGemini, persistHeldUploads, videoMimeType } from './geminiExtraction';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import {
   GeminiKeyMissingError,
@@ -20,6 +20,14 @@ import {
   getStoredGeminiModel,
   saveGeminiSettings,
 } from './analysisMode';
+
+// The record of uploads in hand is kept in this browser, so a video cut short by a
+// reload or a closed tab is carried on from its upload instead of sent again.
+const HELD_UPLOADS_KEY = 'brushwork_codex_uploads_in_hand';
+persistHeldUploads({
+  load: () => JSON.parse(window.localStorage.getItem(HELD_UPLOADS_KEY) || '[]') as Array<[string, { value: string; until: number }]>,
+  save: (entries) => window.localStorage.setItem(HELD_UPLOADS_KEY, JSON.stringify(entries)),
+});
 
 function waitForEvent(
   target: HTMLVideoElement,

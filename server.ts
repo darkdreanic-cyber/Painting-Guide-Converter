@@ -17,9 +17,11 @@ import type { GuideSourceParams } from './src/services/guideExtraction.ts';
 import {
   extractGuideWithGemini,
   hasHeldUpload,
+  persistHeldUploads,
   videoMimeType,
 } from './src/services/geminiExtraction.ts';
 import { HeldWork, isResumableFailure } from './src/services/heldWork.ts';
+import type { HeldStorage } from './src/services/heldWork.ts';
 import type { AnalysisCallbacks } from './src/services/geminiExtraction.ts';
 import {
   describeDriveVideoRefusal,
@@ -165,16 +167,47 @@ const removeFile = (file: string) => {
     // Already gone.
   }
 };
-/** How long files from a failed attempt are kept for the next one. */
+/** How long a video's files are kept for another attempt at it. */
 const FILE_HOLD_MS = 6 * 60 * 60 * 1000;
-/** Compressed copies kept when an attempt failed for a passing reason, by resume key. */
+/**
+ * Compressed copies in hand, by resume key. Recorded as soon as one exists and removed
+ * when its guide is made, so an attempt that fails for a passing reason, or is cut
+ * short by the app closing, is carried on from rather than started over.
+ */
 const heldCompressed = new HeldWork<{ path: string; size: number }>(FILE_HOLD_MS, 6, (copy) => removeFile(copy.path));
-/** Videos downloaded from Drive, kept the same way so a retry need not download again. */
+/** Videos downloaded from Drive, kept the same way so the next attempt need not download again. */
 const heldDownloads = new HeldWork<string>(FILE_HOLD_MS, 4, removeFile);
-process.on('exit', () => {
-  heldCompressed.clear();
-  heldDownloads.clear();
-});
+
+// The record of what is in hand is kept on disk, so it is still there after a restart.
+const KEPT_WORK_FILE = process.env.BRUSHWORK_KEPT_FILE || path.join(os.tmpdir(), 'brushwork_kept_work.json');
+/** One list of entries per kind of kept work. */
+interface KeptWorkFile {
+  compressed?: unknown;
+  downloads?: unknown;
+  uploads?: unknown;
+}
+function readKeptWork(): KeptWorkFile {
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(KEPT_WORK_FILE, 'utf8'));
+    return typeof parsed === 'object' && parsed !== null ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+function keptWorkStorage<T>(section: keyof KeptWorkFile): HeldStorage<T> {
+  return {
+    load: () => {
+      const entries = readKeptWork()[section];
+      return Array.isArray(entries) ? (entries as Array<[string, { value: T; until: number }]>) : [];
+    },
+    save: (entries) => {
+      fs.writeFileSync(KEPT_WORK_FILE, JSON.stringify({ ...readKeptWork(), [section]: entries }));
+    },
+  };
+}
+heldCompressed.attach(keptWorkStorage('compressed'));
+heldDownloads.attach(keptWorkStorage('downloads'));
+persistHeldUploads(keptWorkStorage('uploads'));
 
 /** Makes the guide with Gemini, or with the model on this computer when Gemini cannot be used today. */
 async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGuide> {
@@ -222,7 +255,7 @@ async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<
   // A video already small enough to send in one request gains nothing from the wait.
   const alreadySmall = source.fileSize <= INLINE_VIDEO_LIMIT_BYTES;
   // An earlier attempt at this video may have left its compressed copy, or its upload.
-  const earlier = heldCompressed.take(resumeKey);
+  const earlier = heldCompressed.get(resumeKey);
   const earlierCopy = earlier && fs.existsSync(earlier.path) ? earlier : null;
   const skipCompression = alreadySmall || earlierCopy !== null || hasHeldUpload(resumeKey);
   if (earlierCopy) {onProgress?.('Carrying on from the earlier attempt...', 'compress');}
@@ -230,7 +263,9 @@ async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<
   const compressed =
     earlierCopy ??
     (skipCompression ? null : await compressVideoForUpload(filePath, source.fileSize, { signal }));
-  let keepCompressed = false;
+  // On record from now: whatever stops this attempt, the next can carry on from the copy.
+  if (compressed && resumeKey) {heldCompressed.put(resumeKey, compressed);}
+  let finishedWith = true;
   const mimeType = videoMimeType(source.mimeType);
   const upload = compressed
     ? { ...compressed, mimeType: 'video/mp4' }
@@ -266,14 +301,19 @@ async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<
       signal,
       lowDetail,
       resumeKey,
+      // A cancelled request may only mean the browser was closed mid-video.
+      keepOnCancel: true,
     });
   } catch (error) {
-    // Overloaded, rate limited or a dropped connection: the next attempt starts from here.
-    keepCompressed = Boolean(compressed && resumeKey && !signal?.aborted && isResumableFailure(error));
+    // Overloaded, rate limited, a dropped connection, or stopped partway: the copy
+    // stays for the next attempt. Only a failure that will not pass makes it useless.
+    finishedWith = !(resumeKey && (signal?.aborted || isResumableFailure(error)));
     throw error;
   } finally {
-    if (compressed && keepCompressed && resumeKey) {heldCompressed.put(resumeKey, compressed);}
-    else if (compressed) {await fs.promises.unlink(compressed.path).catch(() => {});}
+    if (compressed && finishedWith) {
+      heldCompressed.take(resumeKey);
+      await fs.promises.unlink(compressed.path).catch(() => {});
+    }
   }
 }
 
@@ -374,12 +414,12 @@ async function startServer() {
 
     const resumeKey = `drive:${fileId}`;
     // A download kept from an attempt that failed for a passing reason.
-    const earlierDownload = heldDownloads.take(resumeKey);
+    const earlierDownload = heldDownloads.get(resumeKey);
     const reuseDownload = earlierDownload !== undefined && fs.existsSync(earlierDownload);
     const tmpFilePath = reuseDownload
       ? earlierDownload
       : path.join(os.tmpdir(), `brushwork_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`);
-    let keepDownload = false;
+    let finishedWithDownload = true;
 
     const report = createReporter(req, res);
     try {
@@ -422,6 +462,8 @@ async function startServer() {
         const nodeStream = Readable.from(driveRes.body);
         await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
         downloadedType = driveRes.headers.get('content-type');
+        // On record from now, so an attempt cut short need not download it again.
+        heldDownloads.put(resumeKey, tmpFilePath);
       }
 
       const stat = await fs.promises.stat(tmpFilePath);
@@ -456,13 +498,18 @@ async function startServer() {
 
       report.done(guide);
     } catch (error) {
+      // Stopped partway (the browser may only have been closed): the download stays.
+      finishedWithDownload = false;
       if (report.signal.aborted || isAbortError(error)) {return;}
       console.error('Drive video analysis failed:', error);
-      keepDownload = isResumableFailure(error) && fs.existsSync(tmpFilePath);
+      finishedWithDownload = !isResumableFailure(error);
       report.fail(500, failureBody(error, 'Failed to analyze painting video.'));
     } finally {
-      if (keepDownload) {heldDownloads.put(resumeKey, tmpFilePath);}
-      else {await fs.promises.unlink(tmpFilePath).catch(() => {});}
+      // Kept only while it is on record; an early refusal from Drive leaves nothing to keep.
+      if (finishedWithDownload || heldDownloads.get(resumeKey) !== tmpFilePath) {
+        if (heldDownloads.get(resumeKey) === tmpFilePath) {heldDownloads.take(resumeKey);}
+        await fs.promises.unlink(tmpFilePath).catch(() => {});
+      }
     }
   }));
 

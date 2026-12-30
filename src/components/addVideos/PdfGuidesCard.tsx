@@ -1,8 +1,11 @@
 import { useRef } from 'react';
 import { FileText, X } from 'lucide-react';
 import { formatBytes } from '../../utils/guideDb';
+import { pickFiles, pickFolder } from '../../utils/fileOrigins';
 import { fileKey, videoTitle } from '../../utils/videoPicks';
 import { iconButton, secondaryButton } from './styles';
+
+const PDF_FILES = { description: 'PDF guides', accept: { 'application/pdf': ['.pdf'] } };
 
 interface PdfGuidesCardProps {
   files: Array<File>;
@@ -27,6 +30,13 @@ export function PdfGuidesCard({
     const chosen = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (chosen.length > 0) {onAddFiles(chosen);}
+  };
+
+  /** A picker that lets a waiting PDF be found again after the app is closed, where the browser has one. */
+  const choose = async (pick: () => Promise<Array<File> | null>, input: HTMLInputElement | null) => {
+    const chosen = await pick().catch(() => null);
+    if (chosen === null) {input?.click();}
+    else if (chosen.length > 0) {onAddFiles(chosen);}
   };
 
   return (
@@ -69,13 +79,17 @@ export function PdfGuidesCard({
           aria-label="Folder of PDFs on this device"
         />
         <div className="flex shrink-0 flex-wrap gap-2">
-          <button type="button" onClick={() => inputRef.current?.click()} className={secondaryButton}>
+          <button
+            type="button"
+            onClick={() => void choose(() => pickFiles(PDF_FILES), inputRef.current)}
+            className={secondaryButton}
+          >
             Choose PDFs
           </button>
           {/* Phone browsers can't pick folders. */}
           <button
             type="button"
-            onClick={() => folderInputRef.current?.click()}
+            onClick={() => void choose(pickFolder, folderInputRef.current)}
             className={`${secondaryButton} max-sm:hidden`}
           >
             Choose a folder
