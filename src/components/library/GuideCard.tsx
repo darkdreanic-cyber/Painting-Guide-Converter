@@ -68,18 +68,19 @@ const counts = (guide: PaintingGuide) =>
  */
 export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
   return (
-    <article className="group relative flex flex-col shadow-[0_8px_16px_rgb(0_0_0/0.16)]">
-      <div className="aspect-4/3 overflow-hidden rounded-t-sm bg-slate-100">
+    <article className="group relative flex flex-col">
+      {/* Narrower than the block beneath, so the black reads as the base the model stands on. */}
+      <div className="mx-3 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
         <GuideThumb guide={guide} />
       </div>
-      <div className="on-plinth flex flex-1 flex-col gap-1 bg-surface px-3 pt-2.5 pb-1 min-w-0 rounded-b-sm">
+      <div className="on-plinth stand flex flex-1 flex-col gap-1 bg-surface px-3 pt-2.5 pb-1 min-w-0 rounded-xs">
         <h3>
           <button
             type="button"
             onClick={() => onOpen(guide)}
             className="block w-full text-left after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-plinth"
           >
-            <span className="plate block text-xs leading-snug text-brass-pale line-clamp-2">
+            <span className="plate block text-sm leading-snug text-brass-pale line-clamp-2">
               {guide.model.name}
             </span>
             <span className="mt-1 block text-xs font-normal text-slate-700 truncate">

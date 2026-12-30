@@ -517,7 +517,7 @@ export function DriveVideosView({
         />
       </div>
 
-      <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-surface">
+      <div className="divide-y divide-slate-200 overflow-hidden rounded-md bg-surface stand">
         <DeviceSection
           device={device}
           isDropTarget={isDropTarget}

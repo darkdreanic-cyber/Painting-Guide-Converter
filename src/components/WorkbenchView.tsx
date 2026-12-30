@@ -131,7 +131,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
           <img
             src={finished.dataUrl}
             alt={`The finished ${guide.model.name}`}
-            className="h-12 w-16 shrink-0 rounded-xs object-cover"
+            className="h-12 w-16 shrink-0 rounded-xs object-cover lg:hidden"
           />
         )}
       </header>
@@ -144,13 +144,14 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
         className="h-1.5 bg-slate-200"
       >
         <div
-          className="h-full origin-left bg-brass-deep transition-transform duration-300"
+          className="h-full origin-left bg-plinth transition-transform duration-300"
           style={{ transform: `scaleX(${index / guide.steps.length})` }}
         />
       </div>
 
       <div className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
-        <article ref={swipeRef} key={index} className="mx-auto w-full max-w-3xl px-5 py-6">
+        <div className="mx-auto flex w-full max-w-6xl items-start">
+        <article ref={swipeRef} key={index} className="min-w-0 flex-1 px-5 py-6 lg:px-8">
           {photo && (
             <StepPhoto
               photo={photo}
@@ -158,17 +159,17 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
               className="mx-auto mb-5 w-full max-w-xl"
             />
           )}
-          <p className="text-sm text-slate-600">
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">{step.title}</h2>
+          <p className="mt-1.5 text-sm text-slate-600">
             {step.section}
             {step.timestamp && (
               <>
                 {' '}
                 <span aria-hidden="true">·</span>{' '}
-                <span className="font-mono tabular-nums">{step.timestamp}</span>
+                <span className="font-mono tabular-nums">{step.timestamp} in the video</span>
               </>
             )}
           </p>
-          <h2 className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">{step.title}</h2>
           <p className="mt-4 text-lg leading-relaxed text-slate-800">{step.instruction}</p>
 
           {step.paintsUsed.length > 0 && (
@@ -232,6 +233,20 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
             </a>
           )}
         </article>
+        {finished && (
+          // On a wide screen the finished model stays beside the step, large enough to check the work against.
+          <aside className="sticky top-0 w-80 shrink-0 py-6 pr-8 max-lg:hidden">
+            <img
+              src={finished.dataUrl}
+              alt={`The finished ${guide.model.name}`}
+              className="mx-4 block aspect-4/3 w-[calc(100%-2rem)] rounded-t-xs object-cover"
+            />
+            <div className="on-plinth stand rounded-xs bg-surface px-3 py-2.5 text-center">
+              <p className="plate text-xs text-brass-pale">Finished model</p>
+            </div>
+          </aside>
+        )}
+        </div>
       </div>
 
       <footer className="flex gap-3 border-t border-slate-200 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

@@ -11,8 +11,6 @@ colors:
   brass: "#c7a45c"
   brass-pale: "#e9cf91"
   brass-deep: "#9a7a36"
-  nameplate-light: "#d8b970"
-  nameplate-shade: "#b08d4a"
   nameplate-ink: "#231b08"
   bronze-ink: "#4f3505"
   bronze-ink-deep: "#2f1f02"
@@ -150,7 +148,7 @@ components:
     rounded: "{rounded.sm}"
     padding: "10px 12px 4px"
   nameplate:
-    backgroundColor: "{colors.nameplate-light}"
+    backgroundColor: "{colors.brass}"
     textColor: "{colors.nameplate-ink}"
     typography: "{typography.plate}"
     rounded: "{rounded.xs}"
@@ -214,7 +212,7 @@ A neutral table with one metal: greys and black carry the structure, brass marks
 - **Brass** (#c7a45c): the app name in the rail and the fill of the current rail item, which carries Plinth Black lettering (7.8:1).
 - **Pale Brass** (#e9cf91): lettering on black: model names on plinths and the workbench header, and the label of the filled action (`on-accent`, 12.1:1 on Plinth Black). Inside a black block it is also the link colour.
 - **Deep Brass** (#9a7a36): the workbench's step progress fill.
-- **Nameplate Light / Shade / Ink** (#d8b970 to #b08d4a, lettering #231b08): the engraved plate on the bench plinth. The two brass tones are the metal's own sheen, the one gradient in the system.
+- **Nameplate Ink** (#231b08 on Brass): the engraved plate on a bench or guide plinth is one flat Brass with dark lettering.
 
 ### Tertiary
 - **Bronze Ink** (#4f3505) and **Deep Bronze Ink** (#2f1f02): links, focus outlines, text selection, checkbox ticks, progress on a card, and "in progress" figures (`link`, `link-strong`). Reads at 10.3:1 on a card and 4.9:1 on the backdrop.
@@ -276,15 +274,13 @@ Every control is at least 44px tall. The bench's Continue button is 52px and the
 
 ## Elevation & Depth
 
-Objects on the table cast a shadow; panels do not. The bench plinth, shelf cards and the bench's entry card sit on the backdrop with a soft, downward cast shadow and no border. Panels on inner pages (guide details, paint index, folder lists) are flat Card White with a 1px Rule Grey edge. Things that open over the page (menus, dialogs, side sheets, toasts) take a deeper ambient shadow, and dialogs and sheets sit over a 50% black scrim that blurs the page by 12px.
+Everything that stands on the backdrop casts the same single soft shadow and has no border: plinths, entry cards, and the panels of every page (the `stand` utility). On a plinth the shadow belongs to the black block only, and the photo above it is inset narrower, so the block reads as the base the model stands on.
 
 One bar floats: the "make guides" dock, which uses a see-through raised material (78% Raised White, 24px blur) and goes solid when the browser has no blur support or the owner asks for reduced transparency or more contrast.
 
 ### Shadow Vocabulary
-- **Cast, shelf** (`0 8px 16px rgb(0 0 0 / 0.16)`): a guide card on the shelf. The "Recently opened" card uses the same offset at 0.14.
-- **Cast, bench card** (`0 10px 18px rgb(0 0 0 / 0.16)`): the entry card holding the next step.
-- **Cast, bench plinth** (`0 12px 22px rgb(0 0 0 / 0.2)`): the large plinth; the heaviest object on the table.
-- **Lid ring** (`0 0 0 1px rgb(0 0 0 / 0.22)`): the hairline outside a dab's white rim.
+- **Stand** (`0 8px 18px rgb(0 0 0 / 0.16)`): the one cast shadow, on plinth blocks, entry cards and panels.
+- **Lid ring** (`0 0 0 1px rgb(0 0 0 / 0.45)`): the hairline outside a dab's white rim, strong enough to hold a pale paint on an off-white card.
 - **Overlay** (Tailwind `shadow-lg` for menus, dialogs and toasts; `shadow-xl` for side sheets; `shadow-sm` for the selected segment).
 - **Dock** (`inset 0 1px 0 rgb(255 255 255 / 0.07), 0 12px 32px rgb(0 0 0 / 0.28)`): the floating bar.
 
@@ -340,6 +336,18 @@ A paint is shown as a dab on a pot lid: a filled circle in the paint's own hex w
 ### Motion
 Interface motion is short and physical. Colour changes take 150ms with plain `ease`. Pressable things sink to 0.97 scale in 60ms and return in 160ms on `cubic-bezier(0.23, 1, 0.32, 1)`. Dialogs, sheets, toasts and the dock arrive on a no-overshoot spring over 600ms and leave faster (150ms to 200ms) on the same ease-out curve; nothing overshoots on its way out. Under reduced motion nothing moves or changes size, and fades and colour changes stay.
 
+### Guide masthead
+The guide page opens as the bench does: the finished photo, inset, above a black block with the nameplate and every paint as a dab; beside it an entry card with the title, a line of game, faction and instructor beneath it, the scheme, the details and the one filled action, Start painting. Steps list their number and video time in two tabular columns either side of the title.
+
+### Paint rack
+Paint Index shows paints as pots grouped by colour family: each tile an entry card with a 56px dab, the name, brand and finish, the hex, an Owned tick and a link to the guides that use it.
+
+### Folder rows and the options fold
+On Add Videos, folders are rows of one panel, with a progress line only once work has started. In the Make guides bar, settings that rarely change sit behind an "Options" fold that says which are on.
+
+### Fonts
+Julius Sans One and Public Sans ship with the app from `src/assets/fonts`, so the lettering holds offline.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -357,7 +365,7 @@ Interface motion is short and physical. Colour changes take 150ms with plain `ea
 ### Don't:
 - **Don't** treat `blue-50`, `blue-100` or `blue-200` as blue. They are brass washes for selected and pointed-at states.
 - **Don't** add section hues or any accent beyond brass and bronze; saturated colour belongs to paints and photos.
-- **Don't** put a gradient on the backdrop, a card or a button. The nameplate's brass sheen is the only gradient.
+- **Don't** put a gradient anywhere: the backdrop, cards, buttons and the nameplate are all flat.
 - **Don't** set sentences, instructions, buttons or figures in Julius Sans One, and don't use plate capitals as a small label above a heading.
 - **Don't** use `slate-400` or lighter for text on the backdrop (3.4:1), or `slate-300` for text anywhere.
 - **Don't** give a plinth card a border, or a flat panel a cast shadow. Objects cast shadows; panels have edges.

@@ -129,7 +129,7 @@ export function ExtractionQueuePanel({
   return (
     <section
       aria-labelledby="queue-heading"
-      className="overflow-hidden rounded-xl border border-slate-200 bg-surface"
+      className="overflow-hidden rounded-md bg-surface stand"
     >
       <div className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">

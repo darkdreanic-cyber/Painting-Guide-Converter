@@ -24,11 +24,20 @@ export function GuideThumb({ guide, swatches = 8 }: { guide: PaintingGuide; swat
       </span>
     );
   }
-  // No photo yet: the scheme's own paints, edge to edge, so the guide is still known by its colours.
+  // No photo yet: the scheme's own paints stand in for the model, as dabs on the backdrop.
   return (
-    <span className="size-full flex" title="No model photo yet: these are the guide's paints">
+    <span
+      className={`size-full flex flex-wrap content-center justify-center bg-page ${
+        swatches > 4 ? 'gap-1.5 p-3' : 'gap-0.5 p-1'
+      }`}
+      title="No model photo yet: these are the guide's paints"
+    >
       {paints.map((p) => (
-        <span key={p.id} className="h-full flex-1" style={{ backgroundColor: p.hexColor }} />
+        <span
+          key={p.id}
+          className={`dab ${swatches > 4 ? 'size-9' : 'size-3.5 border'}`}
+          style={{ backgroundColor: p.hexColor }}
+        />
       ))}
     </span>
   );

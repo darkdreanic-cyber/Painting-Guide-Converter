@@ -39,7 +39,7 @@ export function LeftOverCard({ queue }: { queue: ExtractionQueue }) {
   return (
     <section
       aria-label="Left over from last time"
-      className="rounded-xl border border-slate-200 bg-surface p-5"
+      className="rounded-md bg-surface stand p-5"
     >
       {waiting > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">

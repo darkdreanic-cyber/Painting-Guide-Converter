@@ -768,13 +768,11 @@ export default function App() {
       icon: Palette,
       count: paintCatalog.length,
     },
-    { id: 'schema', label: 'Database Schema', icon: Database },
+    { id: 'schema', label: 'Backups', icon: Database },
   ];
 
-  const breadcrumbLabel =
-    selectedGuide && activeTab === 'library'
-      ? `Guide Library / ${selectedGuide.title}`
-      : navItems.find((item) => item.id === activeTab)?.label || 'Guide Library';
+  // The guide's own title lives on its page; the bar only says which place this is.
+  const breadcrumbLabel = navItems.find((item) => item.id === activeTab)?.label || 'Guide Library';
 
   return (
     <div className="min-h-screen bg-page text-slate-900 flex">
@@ -980,8 +978,25 @@ export default function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="plate text-[13px] text-slate-800 truncate">{breadcrumbLabel}</span>
+            <span className="plate text-[13px] text-slate-800 whitespace-nowrap">{breadcrumbLabel}</span>
           </div>
+
+          {activeTab === 'library' && !selectedGuide && guides.length > 0 && (
+            <div className="relative min-w-0 flex-1 max-w-md max-sm:hidden">
+              <Search
+                className="size-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search guides"
+                value={filters.searchText || ''}
+                onChange={(e) => setFilters((was) => ({ ...was, searchText: e.target.value }))}
+                placeholder="Search guides, models, paints"
+                className="w-full min-h-11 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
+              />
+            </div>
+          )}
 
           <div className="flex items-center gap-4 shrink-0">
             <SyncStatus library={libraryState} onRetry={() => void library.sync()} />

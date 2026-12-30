@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { finishedPhotos } from '../utils/stepPhotos';
 import {
   Check,
+  ChevronDown,
   CloudDownload,
   CloudUpload,
   Copy,
@@ -80,7 +81,7 @@ export function SchemaView({
 
   return (
     <div className="space-y-6">
-      <section className="bg-surface border border-slate-200 rounded-lg p-6 space-y-5">
+      <section className="bg-surface rounded-md stand p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
@@ -151,40 +152,22 @@ export function SchemaView({
           </div>
         </div>
 
-        <dl className="pt-4 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-5 text-sm">
-          <div>
-            <dt className="text-xs text-slate-500">Schema Version</dt>
-            <dd className="mt-1 font-mono font-semibold text-slate-900">
-              {DATABASE_SCHEMA_VERSION}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Guide Records</dt>
-            <dd className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
-              {guides.length}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Indexed Paints</dt>
-            <dd className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
-              {totalPaints}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Instructor Steps</dt>
-            <dd className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
-              {totalSteps}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Finished Photos</dt>
-            <dd className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
-              {totalImages}
-            </dd>
-          </div>
-        </dl>
+        <p className="pt-4 border-t border-slate-200 text-sm text-slate-700 tabular-nums">
+          Your library holds {guides.length} {guides.length === 1 ? 'guide' : 'guides'}, {totalSteps}{' '}
+          steps, {totalPaints} paint entries and {totalImages} photos.
+        </p>
       </section>
 
+      {/* How the data is laid out: for the curious, not for painting. */}
+      <details className="group">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm font-medium text-slate-800 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link [&::-webkit-details-marker]:hidden">
+          <ChevronDown
+            className="size-4 -rotate-90 transition-transform duration-200 ease-out group-open:rotate-0"
+            aria-hidden="true"
+          />
+          Advanced: how the data is stored (version {DATABASE_SCHEMA_VERSION})
+        </summary>
+        <div className="pt-3">
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -264,7 +247,7 @@ export function SchemaView({
             {entities.map((entity) => (
               <div
                 key={entity.tableName}
-                className="bg-surface border border-slate-200 rounded-lg overflow-hidden"
+                className="bg-surface rounded-md stand overflow-hidden"
               >
                 <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-baseline justify-between gap-2">
                   <div>
@@ -332,6 +315,8 @@ export function SchemaView({
           </div>
         )}
       </section>
+        </div>
+      </details>
     </div>
   );
 }

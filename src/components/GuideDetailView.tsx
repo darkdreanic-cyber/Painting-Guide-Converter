@@ -282,18 +282,6 @@ export function GuideDetailView({
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          {guide.steps.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setWorkbenchAt('resume')}
-              className="inline-flex items-center gap-2 min-h-12 px-5 text-base font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
-            >
-              <Brush className="size-4" />
-              {guide.progress && nextStep !== null && nextStep > 1
-                ? `Continue at step ${nextStep}`
-                : 'Start painting'}
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setCollectionsOpen(true)}
@@ -391,8 +379,61 @@ export function GuideDetailView({
         </div>
       )}
 
-      <div className="bg-surface border border-slate-200 rounded-lg p-6">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+      {/* The guide as the model on its plinth, with what it is and how to begin beside it. */}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:items-stretch lg:gap-7">
+        <div className="flex flex-col max-md:mx-auto max-md:w-full max-md:max-w-80">
+          <div className="mx-5 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
+            {images[0] ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveImageIndex(0);
+                  setLightboxOpen(true);
+                }}
+                aria-label={`Look closely at the finished ${guide.model.name}`}
+                className="block size-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plinth"
+              >
+                <img src={images[0].dataUrl} alt="" className="size-full object-cover" />
+              </button>
+            ) : (
+              <span className="flex size-full items-center justify-center px-4 text-center text-sm text-slate-600">
+                No photo of the finished model yet
+              </span>
+            )}
+          </div>
+          <div className="on-plinth stand flex-1 bg-surface px-3.5 pt-3.5 pb-4 rounded-xs">
+            <div className="nameplate rounded-xs px-3 py-2 text-center">
+              <p className="plate text-lg leading-tight">{guide.model.name}</p>
+              <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">
+                {guide.faction.subfaction
+                  ? `${guide.faction.name} · ${guide.faction.subfaction}`
+                  : guide.faction.name}
+              </p>
+            </div>
+            {guide.paints.length > 0 && (
+              <div className="mt-3 flex flex-wrap justify-center gap-1.5" aria-hidden="true">
+                {guide.paints.map((paint) => (
+                  <span
+                    key={paint.id}
+                    className="dab size-6"
+                    style={{ backgroundColor: paint.hexColor }}
+                    title={paint.name}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="stand min-w-0 rounded-md bg-surface p-6">
+        <h1
+          className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
+          style={{ textWrap: 'balance' }}
+        >
+          {guide.title}
+        </h1>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-slate-600">
           <span>{guide.model.gameSystem}</span>
           <span aria-hidden="true">·</span>
           <button
@@ -411,13 +452,6 @@ export function GuideDetailView({
           <span aria-hidden="true">·</span>
           <span>Instructor: {guide.instructor}</span>
         </div>
-
-        <h1
-          className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
-          style={{ textWrap: 'balance' }}
-        >
-          {guide.title}
-        </h1>
 
         {guide.faction.colorSchemeSummary && (
           <p className="mt-2 text-sm text-slate-600 max-w-3xl leading-relaxed">
@@ -474,11 +508,26 @@ export function GuideDetailView({
             )}
           </div>
         </dl>
+        {guide.steps.length > 0 && (
+          <div className="no-print mt-6">
+            <button
+              type="button"
+              onClick={() => setWorkbenchAt('resume')}
+              className="inline-flex items-center gap-2 min-h-12 px-5 text-base font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+            >
+              <Brush className="size-4" />
+              {guide.progress && nextStep !== null && nextStep > 1
+                ? `Continue at step ${nextStep}`
+                : 'Start painting'}
+            </button>
+          </div>
+        )}
+        </div>
       </div>
 
       <section
         aria-label="Finished model images"
-        className="bg-surface border border-slate-200 rounded-lg overflow-hidden"
+        className="bg-surface rounded-md stand overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -627,7 +676,7 @@ export function GuideDetailView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-6">
-          <section className="bg-surface border border-slate-200 rounded-lg divide-y divide-slate-200">
+          <section className="bg-surface rounded-md stand divide-y divide-slate-200">
             <div className="px-6 py-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
                 Instructor Steps
@@ -688,26 +737,15 @@ export function GuideDetailView({
                   </button>
                 )}
                 <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="flex items-baseline gap-3">
-                    <span className="text-xs font-mono font-semibold text-slate-400 tabular-nums">
-                      {String(step.stepNumber).padStart(2, '0')}.
-                    </span>
-                    <h3 className="text-base font-semibold text-slate-900">
-                      {step.title}
-                    </h3>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <span>{step.section}</span>
-                    {step.timestamp && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">
-                          {step.timestamp}
-                        </span>
-                      </>
-                    )}
-                  </div>
+                <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-baseline gap-x-0">
+                  <span className="text-sm font-semibold text-slate-500 tabular-nums">
+                    {String(step.stepNumber).padStart(2, '0')}
+                  </span>
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {step.title}
+                    <span className="ml-2 text-[13px] font-normal text-slate-500">{step.section}</span>
+                  </h3>
+                  <span className="pl-3 text-[13px] text-slate-500 tabular-nums">{step.timestamp ?? ''}</span>
                 </div>
 
                 <StepBody guide={guide} step={step} />
@@ -780,7 +818,7 @@ export function GuideDetailView({
           </section>
 
           {(guide.metadata.basingNotes || guide.metadata.additionalNotes) && (
-            <section className="bg-surface border border-slate-200 rounded-lg p-6 space-y-4">
+            <section className="bg-surface rounded-md stand p-6 space-y-4">
               <h2 className="text-base font-bold text-slate-900">
                 Basing & Additional Information
               </h2>
@@ -809,7 +847,7 @@ export function GuideDetailView({
         </div>
 
         <aside className="lg:col-span-4 space-y-6">
-          <section className="bg-surface border border-slate-200 rounded-lg overflow-hidden">
+          <section className="bg-surface rounded-md stand overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
                 Paint Colours
@@ -866,7 +904,7 @@ export function GuideDetailView({
             </ul>
           </section>
 
-          <section className="bg-surface border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="bg-surface rounded-md stand p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900">
               Tools, Techniques & Tags
             </h2>

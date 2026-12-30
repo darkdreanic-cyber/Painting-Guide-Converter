@@ -64,7 +64,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
   if (!lead) {
     if (recent.length === 0) {return null;}
     return (
-      <section aria-labelledby="recent-heading" className="bg-surface rounded-md p-3 shadow-[0_8px_16px_rgb(0_0_0/0.14)]">
+      <section aria-labelledby="recent-heading" className="stand bg-surface rounded-md p-3">
         <h2 id="recent-heading" className="plate px-1.5 pt-1 pb-1.5 text-xs text-slate-700">
           Recently opened
         </h2>
@@ -88,17 +88,17 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
   return (
     <section
       aria-labelledby="resume-heading"
-      className="grid grid-cols-1 gap-5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:items-end lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-7"
+      className="grid grid-cols-1 gap-5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:items-stretch lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-7"
     >
       <h2 id="resume-heading" className="sr-only">
         On the bench
       </h2>
 
-      <div className="shadow-[0_12px_22px_rgb(0_0_0/0.2)] max-sm:mx-auto max-sm:w-full max-sm:max-w-72">
-        <div className="aspect-4/3 overflow-hidden rounded-t-sm bg-slate-100">
+      <div className="flex flex-col max-sm:mx-auto max-sm:w-full max-sm:max-w-72">
+        <div className="mx-5 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
           <GuideThumb guide={lead} />
         </div>
-        <div className="on-plinth bg-surface px-3.5 pt-3.5 pb-4 rounded-b-sm">
+        <div className="on-plinth stand flex-1 bg-surface px-3.5 pt-3.5 pb-4 rounded-xs">
           <div className="nameplate rounded-xs px-3 py-2 text-center">
             <p className="plate text-base leading-tight sm:text-lg">{lead.model.name}</p>
             <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">{factionOf(lead)}</p>
@@ -113,18 +113,9 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
         </div>
       </div>
 
-      <div className="min-w-0 rounded-md bg-surface shadow-[0_10px_18px_rgb(0_0_0/0.16)]">
-        <div className="px-5 pt-5 pb-5 sm:px-6">
-          <p className="text-sm text-slate-600 tabular-nums">
-            {describeProgress(lead)}
-            {step?.timestamp && (
-              <>
-                <span aria-hidden="true"> · </span>
-                {step.timestamp} in the video
-              </>
-            )}
-          </p>
-          <p className="mt-1 text-2xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[1.75rem] text-balance">
+      <div className="stand flex min-w-0 flex-col rounded-md bg-surface">
+        <div className="flex-1 px-5 pt-5 pb-5 sm:px-6">
+          <p className="text-2xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[1.75rem] text-balance">
             {step ? step.title : lead.title}
           </p>
           {step ? (
@@ -165,6 +156,12 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
             <div className="min-w-40 flex-1">
               <p className="mb-1.5 text-[13px] text-slate-600 tabular-nums">
                 {done} of {total} steps done
+                {step?.timestamp && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    next is at {step.timestamp} in the video
+                  </>
+                )}
               </p>
               <div
                 role="progressbar"

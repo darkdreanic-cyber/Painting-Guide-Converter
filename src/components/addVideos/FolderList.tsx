@@ -243,7 +243,7 @@ export function FolderList({
       </h2>
 
       {rows.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-surface px-5 py-4">
+        <div className="rounded-md bg-surface stand px-5 py-4">
           <p className="mb-2.5 text-sm text-slate-600 tabular-nums">
             {overall.done === overall.total ? (
               <span className="font-medium text-emerald-700">
@@ -277,7 +277,7 @@ export function FolderList({
       )}
 
       {pickedFiles.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
+        <div className="overflow-hidden rounded-md bg-surface stand">
           <h3 className="flex min-h-12 items-center justify-between gap-3 px-4 font-sans text-sm font-medium tracking-normal text-slate-900">
             Added for this batch
             <span className="font-mono text-xs font-normal text-slate-500 tabular-nums">{pickedFiles.length}</span>
@@ -319,12 +319,12 @@ export function FolderList({
                   onClick={() => onTabChange(id)}
                   className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
                     tab === id
-                      ? 'bg-slate-200 font-medium text-slate-900'
+                      ? 'bg-plinth font-medium text-brass-pale'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
                   {label}
-                  <span className={`tabular-nums ${id === 'failed' ? 'text-red-700' : 'text-slate-600'}`}>
+                  <span className={`tabular-nums ${tab === id ? '' : id === 'failed' ? 'text-red-700' : 'text-slate-600'}`}>
                     {tabCounts[id]}
                   </span>
                 </button>
@@ -371,7 +371,7 @@ export function FolderList({
       )}
 
       {groups.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="stand divide-y divide-slate-200 overflow-hidden rounded-md bg-surface">
           {groups.map((group) => {
             const all = folderRows.get(group.key) ?? group.rows;
             const counts = tally(all.map((row) => row.status.state));
@@ -384,7 +384,7 @@ export function FolderList({
             const panelId = `folder-${group.key.replaceAll(/[^a-zA-Z0-9]+/g, '-')}`;
 
             return (
-              <li key={group.key} className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
+              <li key={group.key}>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 pl-1.5 pr-3">
                   <h3 className="min-w-0 flex-1 basis-64 font-sans tracking-normal">
                     <button
@@ -415,9 +415,12 @@ export function FolderList({
                             </>
                           )}
                         </span>
-                        <span className="mt-2 block max-w-80">
-                          <Progress counts={counts} label={`Guides made in ${group.label}`} />
-                        </span>
+                        {/* A bar only once there is progress to show; the count says the rest. */}
+                        {counts.done > 0 && (
+                          <span className="mt-2 block max-w-80">
+                            <Progress counts={counts} label={`Guides made in ${group.label}`} />
+                          </span>
+                        )}
                       </span>
                     </button>
                   </h3>
