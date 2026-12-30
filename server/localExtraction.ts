@@ -28,6 +28,7 @@ import {
   partBrief,
   partCount,
   partRanges,
+  settleIdentity,
   shortTip,
   SHOWCASE_BRIEF,
   SHOWCASE_SCHEMA,
@@ -155,7 +156,7 @@ export function localSystemInstruction(hasTranscript: boolean): string {
   }
   return SYSTEM_INSTRUCTION.replace(
     watch,
-    `${given}\nWrite the painting guide a hobbyist could follow at the workbench without rewatching the video.\nA local reading gets names wrong more easily than anything else, so for the model, unit, game system and faction: use a name only if it is in the file name, the folder, the transcript or text in a frame. Do not work it out from the colours or the look of the miniature. Where nothing names it, write "Unknown". The file name and folder are the most reliable of these: a transcript mishears names.
+    `${given}\nWrite the painting guide a hobbyist could follow at the workbench without rewatching the video.\nName the model, unit, game system and faction the way the video does: from what the instructor says, text in a frame, the file name or the folder. Use what you know of the hobby to give the full, correctly spelled name for what was said or written (a transcript mishears names: "storm cast" is the Stormcast Eternals, of Warhammer Age of Sigmar). The one thing not to do is decide a faction from the colours alone. Give your best reading. Write "Unknown" for a field only when none of those sources points to anything at all. The title is never "Unknown": when the subject is unclear, make it from the file name.
 instructorTip is one short sentence at most; detail belongs in the instruction.
 Every step must have a timestamp: the time of the transcript line or frame where it starts. Every step's photoTimestamp must be the time of a frame you were shown in which you can see the miniature, not the palette, a paint pot or a hand loading a brush: look at the frames between this step's start and the next step's, and take the last one that shows the miniature. Every timestamp you give must be one of the times you were shown, written the same way (for example 4:35). For the finished model photos, give the times of frames in which you can see the finished model; if no frame shows it finished, give the last few frame times.`
   );
@@ -386,7 +387,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
       notes: [
         `The steps have been written down already: ${(joined.steps ?? []).map((step) => step.title).join('; ')}.`,
         `Paints used: ${Array.from(new Set((joined.paints ?? []).map((paint) => paint.name))).join(', ')}.`,
-        'Give only the title, instructor, model, faction, metadata and tags.',
+        'Give only the title, instructor, model, faction, metadata and tags. The opening of the transcript and the file name usually say what is being painted and for which army: commit to your best reading of them.',
         buildContextPrompt(source),
       ],
       schema: IDENTITY_SCHEMA,
@@ -400,11 +401,12 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     }
   }
 
-  // Tips kept to a sentence or two, however the model wrote them.
+  // Tips kept to a sentence or two, however the model wrote them, and names it left blank filled in.
   try {
     const answer = JSON.parse(rawJson) as GeneratedGuideJson;
     rawJson = JSON.stringify({
-      ...answer,
+      // Whatever it would not commit to is filled in from the file's own name where that says.
+      ...settleIdentity(answer, source),
       steps: Array.isArray(answer.steps)
         ? answer.steps.map((step) => ({ ...step, instructorTip: shortTip(step.instructorTip) }))
         : answer.steps,

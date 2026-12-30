@@ -22,7 +22,7 @@ import {
   sampleFrames,
 } from './localExtraction.ts';
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
-import { joinParts, linesWithin, partCount, partRanges, shortTip, showcaseTimes } from './localParts.ts';
+import { isUnnamed, joinParts, linesWithin, partCount, partRanges, settleIdentity, shortTip, showcaseTimes } from './localParts.ts';
 import { downloadFile, parseSrt, transcriptText, whisperPrompt } from './transcript.ts';
 
 const GB = 1024 ** 3;
@@ -410,7 +410,8 @@ test('a video is read locally from frames and a transcript, and the guide is bui
     assert.match(last, /intercessor\.mp4/);
     assert.match(last, /Paints: Macragge Blue \(Citadel\)/, 'the library summary goes to the local model too');
     assert.match(last, /Citadel paint names, spelled correctly[^]*Balor Brown/, 'and how paint names are really spelled');
-    assert.match(sent.messages[0].content, /Do not work it out from the colours/);
+    assert.match(sent.messages[0].content, /Give your best reading/);
+    assert.match(sent.messages[0].content, /The title is never "Unknown"/);
     assert.match(sent.messages[0].content, /Every step must have a timestamp/);
     assert.match(sent.messages[0].content, /photoTimestamp must be the time of a frame you were shown in which you can see the miniature/);
     assert.ok(format.properties.steps.items.required.includes('photoTimestamp'), 'and say when to photograph it');
@@ -820,4 +821,39 @@ test('an instructor\'s tip is kept to a sentence or two, however much the model 
   // One sentence too long by itself is cut at a word.
   const runOn = shortTip(`Remember ${'to keep the brush moving and '.repeat(20)}never stop`) ?? '';
   assert.ok(runOn.length <= 221 && runOn.endsWith('…') && !/\s…$/.test(runOn), runOn);
+});
+
+test('what the model would not name is filled in from what the file itself says', () => {
+  assert.ok(isUnnamed('Unknown') && isUnnamed('unknown faction') && isUnnamed('') && isUnnamed('N/A') && isUnnamed(undefined) && isUnnamed('Not specified'));
+  assert.ok(!isUnnamed('Stormcast Eternals') && !isUnnamed('Nonesuch Guard'));
+
+  const source = {
+    fileName: 'Citadel_Masterclass Ep.10 - Silver Armour with Blue Undertones.mp4',
+    folderPath: 'Tutorials / Stormcast Eternals',
+    instructorHint: 'Louise Sugden',
+    libraryContext: 'Factions: Stormcast Eternals; Ultramarines\nModels: Liberator; Primaris Captain',
+  };
+  const settled = settleIdentity(
+    { title: 'Unknown - Unknown', instructor: 'Unknown Instructor', model: { name: 'Unknown', scale: '32mm' }, faction: { name: 'Unknown' } },
+    source
+  );
+  assert.equal(settled.title, 'Citadel Masterclass Ep.10 - Silver Armour with Blue Undertones');
+  assert.equal(settled.instructor, 'Louise Sugden');
+  // The folder names one faction the library already has: that is the faction.
+  assert.equal(settled.faction?.name, 'Stormcast Eternals');
+  // Nothing in the file's name or folder names a model the library has: left for a person.
+  assert.deepEqual(settled.model, { name: 'Unknown', scale: '32mm' });
+
+  // What the model did commit to is never overridden.
+  const sure = settleIdentity(
+    { title: 'Liberator - silver armour', instructor: 'Duncan Rhodes', model: { name: 'Liberator' }, faction: { name: 'Hammers of Sigmar' } },
+    source
+  );
+  assert.deepEqual([sure.title, sure.instructor, sure.model?.name, sure.faction?.name], ['Liberator - silver armour', 'Duncan Rhodes', 'Liberator', 'Hammers of Sigmar']);
+
+  // Two factions in the path is no evidence for either; with nothing to go on, a blank stays a blank.
+  const torn = settleIdentity({ title: '', faction: { name: 'Unknown' } }, { ...source, folderPath: 'Stormcast Eternals vs Ultramarines' });
+  assert.equal(torn.faction?.name, 'Unknown');
+  assert.equal(torn.title, 'Citadel Masterclass Ep.10 - Silver Armour with Blue Undertones');
+  assert.equal(settleIdentity({ instructor: 'Unknown' }, { fileName: 'a.mp4' }).instructor, 'Unknown');
 });
