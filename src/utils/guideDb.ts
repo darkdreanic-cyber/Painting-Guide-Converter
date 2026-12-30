@@ -524,9 +524,13 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
     lines.push(`- **Source Video:** ${guide.sourceVideo.fileName}`);
   }
 
-  lines.push('', '## Paint List', '');
-  lines.push('| Paint | Brand | Range | Finish | Hex | Area Applied |');
-  lines.push('| --- | --- | --- | --- | --- | --- |');
+  lines.push(
+    '',
+    '## Paint List',
+    '',
+    '| Paint | Brand | Range | Finish | Hex | Area Applied |',
+    '| --- | --- | --- | --- | --- | --- |'
+  );
   for (const paint of guide.paints) {
     lines.push(
       `| ${paint.name} | ${paint.brand} | ${paint.range || '—'} | ${paint.finish} | \`${paint.hexColor}\` | ${paint.areaApplied} |`
@@ -536,9 +540,11 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
   lines.push('', '## Step-by-Step Instructions', '');
   for (const step of guide.steps) {
     const timeTag = step.timestamp ? ` (${step.timestamp})` : '';
-    lines.push(`### ${step.stepNumber}. ${step.section}: ${step.title}${timeTag}`);
-    lines.push('');
-    lines.push(step.instruction);
+    lines.push(
+      `### ${step.stepNumber}. ${step.section}: ${step.title}${timeTag}`,
+      '',
+      step.instruction
+    );
     if (step.paintsUsed.length > 0) {
       lines.push(`- **Paints:** ${step.paintsUsed.join(', ')}`);
     }
