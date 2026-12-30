@@ -19,6 +19,7 @@ import {
 } from './analysisMode';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import { isAlternateImage, isSpareImage, promotedSpareId } from './guideExtraction';
+import { madeBy } from '../utils/guideMaker';
 import type { LocatedModel, PhotoGeminiClient, PhotoInput } from './photoGemini';
 import {
   FRAMES_PER_SHEET,
@@ -325,6 +326,19 @@ export async function polishGuidePhotos(
     for (const choice of choices) {leftOut.delete(choice.item.group.photo.id);}
     keptInProgress = true;
   }
+  // A guide made by the model on this computer had its photos judged by that same model,
+  // which is far less sure a judge than Gemini. When it turns down every frame, the moment
+  // it first named as showing the finished model is kept all the same, and said to be unconfirmed.
+  let keptUnconfirmed = false;
+  if (choices.length === 0 && madeBy(guide) === 'local') {
+    const firstNamed = groups.find((group) => !group.spare && group.candidates.some((index) => loaded[index]));
+    const index = firstNamed?.candidates.find((candidate) => loaded[candidate]);
+    if (firstNamed && index !== undefined) {
+      choices.push({ item: { group: firstNamed, index }, score: 1 });
+      leftOut.delete(firstNamed.photo.id);
+      keptUnconfirmed = true;
+    }
+  }
   // Best first, so the strongest photo is the guide's cover, and one of each view before repeats.
   const chosen = pickGuidePhotos(choices);
 
@@ -370,6 +384,11 @@ export async function polishGuidePhotos(
     finished.push({ ...group.photo, dataUrl, caption, angle });
   }
 
+  if (keptUnconfirmed) {
+    problems.push(
+      'The photo of the finished model could not be confirmed: it is the moment the model on this computer picked, kept as it was. Replace it in the guide if it is wrong.'
+    );
+  }
   if (keptInProgress) {
     problems.push(
       'No clear photo of the finished model was found, so the closest views of it being painted were kept. You can replace them in the guide.'

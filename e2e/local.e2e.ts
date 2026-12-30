@@ -16,6 +16,7 @@ import {
   GUIDE,
   jobRows,
   makeGuidesFrom,
+  NOT_THE_MODEL,
   openLocalApp,
   overloaded,
   portsFor,
@@ -83,6 +84,23 @@ test('with Gemini spent for the day, the model on this computer makes the guide'
 
   await page.getByRole('button', { name: /Guide Library/ }).first().click();
   await expect(page.getByRole('button', { name: '1 by a backup model' })).toBeVisible();
+});
+
+test('a local model that turns down every photo still leaves the guide the one it first picked', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  // As a judge it is far less sure than Gemini: here it finds fault with every frame.
+  const ollama = await fakeOllama(ports.ollama, () => ({ ...NOT_THE_MODEL }));
+  stops.push(gemini.close, ollama.close);
+  gemini.respond = () => dailyLimit();
+  const app = await startLocalApp(ports, { ollama: true });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+
+  const row = await finishedRow(page);
+  expect(row).toContain('and 1 photo for');
+  expect(row).toContain('The photo of the finished model could not be confirmed');
 });
 
 test('work in hand survives the app being closed and started again', async ({ page }, testInfo) => {

@@ -22,7 +22,7 @@ import {
   sampleFrames,
 } from './localExtraction.ts';
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
-import { joinParts, linesWithin, partCount, partRanges, showcaseTimes } from './localParts.ts';
+import { joinParts, linesWithin, partCount, partRanges, shortTip, showcaseTimes } from './localParts.ts';
 import { downloadFile, parseSrt, transcriptText, whisperPrompt } from './transcript.ts';
 
 const GB = 1024 ** 3;
@@ -616,8 +616,9 @@ test('a longer video is split into parts of a few minutes; a short one is read w
 
   // The finished model is looked for at the opening and across the closing stretch.
   const looked = showcaseTimes(600);
-  assert.equal(looked.length, 12);
-  assert.deepEqual(looked.slice(0, 4), [6, 18, 30, 510]);
+  assert.equal(looked.length, 14);
+  // From 78% of the way through: a long sign-off can push the last good look well before the end.
+  assert.deepEqual(looked.slice(0, 4), [6, 18, 30, 468]);
   assert.equal(looked.at(-1), 597);
   assert.ok(showcaseTimes(7200).slice(0, 3).every((t) => t <= 90), 'never far into a long video for its opening');
 
@@ -749,8 +750,8 @@ test('a longer video is read part by part, each written in full, then what was p
     assert.match(text(ollama.chats[3]), /Steps written down from the earlier parts, so they are not repeated: Basecoat; Shade\./);
     // The look for the finished model sees the opening and the close, and no transcript.
     const looked = times(ollama.chats[4]);
-    assert.equal(looked.length, 12);
-    assert.ok(looked.every((t) => t <= 30 || t >= 510), `opening and close only: ${looked.join(',')}`);
+    assert.equal(looked.length, 14);
+    assert.ok(looked.every((t) => t <= 30 || t >= 468), `opening and close only: ${looked.join(',')}`);
     assert.match(text(ollama.chats[4]), /whole model fully painted/);
     assert.doesNotMatch(text(ollama.chats[4]), /Transcript:/);
     // The last request sees the whole transcript and what the parts found.
@@ -802,4 +803,21 @@ test('a part that cannot be read is left out with a note, and asking to be quick
     delete process.env.LOCAL_MODEL_DETAIL;
     await ollama.close();
   }
+});
+
+test('an instructor\'s tip is kept to a sentence or two, however much the model wrote', () => {
+  assert.equal(shortTip('Two thin coats beat one thick coat.'), 'Two thin coats beat one thick coat.');
+  assert.equal(shortTip('  Keep it   off the\nflat panels. '), 'Keep it off the flat panels.');
+  assert.equal(shortTip(''), undefined);
+  assert.equal(shortTip(undefined), undefined);
+
+  const paragraph =
+    'Keep the wash off the flat panels. If it pools, lift it with a clean damp brush before it dries. ' +
+    'The instructor then goes on to explain at some length how the recesses should be approached from the top of the model downwards, ' +
+    'working one armour plate at a time and never going back over an area that has started to dry.';
+  assert.equal(shortTip(paragraph), 'Keep the wash off the flat panels. If it pools, lift it with a clean damp brush before it dries.');
+
+  // One sentence too long by itself is cut at a word.
+  const runOn = shortTip(`Remember ${'to keep the brush moving and '.repeat(20)}never stop`) ?? '';
+  assert.ok(runOn.length <= 221 && runOn.endsWith('…') && !/\s…$/.test(runOn), runOn);
 });
