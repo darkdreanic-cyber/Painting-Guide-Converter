@@ -115,6 +115,69 @@ async function extractFinishedModelFrames(
   return images;
 }
 
+const IS_LOCAL_APP = process.argv.includes('--local');
+const COMPRESSION_ENABLED = process.env.VIDEO_COMPRESSION !== 'off';
+
+/**
+ * Shrinks a video before it is sent to Gemini: 480p, 2 fps, mono speech-quality
+ * audio. Gemini samples video at roughly one frame per second, so this keeps what
+ * the model actually uses while cutting upload size dramatically. Timestamps are
+ * unchanged. Returns null (use the original) if ffmpeg is missing, fails, or
+ * does not make the file smaller.
+ */
+async function compressVideoForUpload(
+  inputPath: string,
+  inputSize: number
+): Promise<{ path: string; size: number } | null> {
+  if (!COMPRESSION_ENABLED) return null;
+  const outPath = path.join(
+    os.tmpdir(),
+    `brushwork_small_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp4`
+  );
+  const started = Date.now();
+  try {
+    await execFileAsync(
+      'ffmpeg',
+      [
+        '-y',
+        '-i', inputPath,
+        '-map', '0:v:0',
+        '-map', '0:a:0?',
+        '-vf', "fps=2,scale=-2:'min(480,ih)'",
+        '-c:v', 'libx264',
+        '-preset', 'veryfast',
+        '-crf', '30',
+        '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac',
+        '-ac', '1',
+        '-b:a', '48k',
+        '-movflags', '+faststart',
+        outPath,
+      ],
+      { timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024 }
+    );
+    const { size } = await fs.promises.stat(outPath);
+    if (size === 0 || size >= inputSize) {
+      await fs.promises.unlink(outPath).catch(() => {});
+      return null;
+    }
+    const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
+    console.log(
+      `Compressed video ${mb(inputSize)} MB -> ${mb(size)} MB in ${((Date.now() - started) / 1000).toFixed(1)}s`
+    );
+    return { path: outPath, size };
+  } catch (err) {
+    await fs.promises.unlink(outPath).catch(() => {});
+    const code = (err as NodeJS.ErrnoException)?.code;
+    console.warn(
+      code === 'ENOENT'
+        ? 'ffmpeg not found; uploading the original video uncompressed.'
+        : 'Video compression failed; uploading the original video.'
+    );
+    return null;
+  }
+}
+
 async function analyzeVideoFileWithGemini(params: {
   filePath: string;
   fileSize: number;
@@ -135,24 +198,29 @@ async function analyzeVideoFileWithGemini(params: {
   const contextLines = buildContextPrompt(params);
 
   let uploadedGeminiFileName: string | null = null;
+  // Gemini gets the compressed copy; finished-model frames still come from the original.
+  const compressed = await compressVideoForUpload(params.filePath, params.fileSize);
+  const uploadPath = compressed?.path ?? params.filePath;
+  const uploadSize = compressed?.size ?? params.fileSize;
+  const uploadMime = compressed ? 'video/mp4' : safeMime;
 
   try {
     let videoBlock:
       | { type: 'video'; mime_type: string; data: string }
       | { type: 'video'; mime_type: string; uri: string };
 
-    if (params.fileSize <= INLINE_VIDEO_LIMIT_BYTES) {
-      const fileBuffer = await fs.promises.readFile(params.filePath);
+    if (uploadSize <= INLINE_VIDEO_LIMIT_BYTES) {
+      const fileBuffer = await fs.promises.readFile(uploadPath);
       videoBlock = {
         type: 'video',
-        mime_type: safeMime,
+        mime_type: uploadMime,
         data: fileBuffer.toString('base64'),
       };
     } else {
       const uploaded = await ai.files.upload({
-        file: params.filePath,
+        file: uploadPath,
         config: {
-          mimeType: safeMime,
+          mimeType: uploadMime,
           displayName: params.fileName.slice(0, 120),
         },
       });
@@ -221,6 +289,9 @@ async function analyzeVideoFileWithGemini(params: {
       finishedImages
     );
   } finally {
+    if (compressed) {
+      await fs.promises.unlink(compressed.path).catch(() => {});
+    }
     if (uploadedGeminiFileName) {
       try {
         await ai.files.delete({ name: uploadedGeminiFileName });
@@ -369,13 +440,7 @@ async function startServer() {
 
   app.post(
     '/api/analyze-uploaded-video',
-    express.raw({ type: 'video/*', limit: '200mb' }),
     async (req, res) => {
-      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
-        res.status(400).json({ error: 'No video data received.' });
-        return;
-      }
-
       const rawName = String(req.headers['x-file-name'] || 'uploaded-video.mp4');
       const fileName = decodeURIComponent(rawName).slice(0, 200);
       const instructorHint = req.headers['x-instructor-hint']
@@ -389,10 +454,16 @@ async function startServer() {
       );
 
       try {
-        await fs.promises.writeFile(tmpFilePath, req.body);
+        // Stream straight to disk so large videos never sit in memory.
+        await pipeline(req, fs.createWriteStream(tmpFilePath));
+        const { size } = await fs.promises.stat(tmpFilePath);
+        if (size === 0) {
+          res.status(400).json({ error: 'No video data received.' });
+          return;
+        }
         const guide = await analyzeVideoFileWithGemini({
           filePath: tmpFilePath,
-          fileSize: req.body.length,
+          fileSize: size,
           mimeType,
           fileName,
           instructorHint,
@@ -413,7 +484,7 @@ async function startServer() {
 
   const httpServer = http.createServer(app);
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV !== 'production' && !IS_LOCAL_APP) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, ws: { server: httpServer } },
@@ -428,8 +499,31 @@ async function startServer() {
     });
   }
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Brushwork Codex server listening on http://localhost:${PORT}`);
+  // The local app holds your Gemini key, so it only listens on this machine.
+  httpServer.listen(PORT, IS_LOCAL_APP ? '127.0.0.1' : '0.0.0.0', () => {
+    const url = `http://localhost:${PORT}`;
+    console.log(`Brushwork Codex server listening on ${url}`);
+    if (IS_LOCAL_APP) {
+      execFile('ffmpeg', ['-version'], (err) => {
+        if (err) {
+          console.warn(
+            'ffmpeg was not found on your PATH. Videos will upload uncompressed and finished-model photos will be skipped. Install ffmpeg to fix this.'
+          );
+        }
+      });
+      if (!process.env.GEMINI_API_KEY) {
+        console.warn('GEMINI_API_KEY is not set. Add it to a .env file in this folder.');
+      }
+      if (!process.argv.includes('--no-open')) {
+        const opener =
+          process.platform === 'win32'
+            ? { cmd: 'cmd', args: ['/c', 'start', '', url] }
+            : process.platform === 'darwin'
+              ? { cmd: 'open', args: [url] }
+              : { cmd: 'xdg-open', args: [url] };
+        execFile(opener.cmd, opener.args, () => {});
+      }
+    }
   });
 }
 

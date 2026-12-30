@@ -37,6 +37,35 @@ One-time setup:
 4. Open the site, sign in, and paste a Gemini API key
    (<https://aistudio.google.com/apikey>) under *Gemini API key* in the sidebar.
 
+## Running as a local app (fastest)
+
+Runs the whole app on your own computer. Videos are shrunk with `ffmpeg`
+(480p, 2 fps, mono audio) before going to Gemini, which typically cuts upload
+size by 10x or more. Gemini samples video at about one frame per second, so
+extraction quality is not expected to suffer. Finished-model photos are still
+taken from the original full-quality video.
+
+One-time setup:
+
+1. Install [Bun](https://bun.sh) and [ffmpeg](https://ffmpeg.org/download.html)
+   (`winget install Gyan.FFmpeg`, `brew install ffmpeg`, or `apt install ffmpeg`).
+2. `bun install`
+3. Create a `.env` file in this folder containing `GEMINI_API_KEY=your-key`.
+4. For the Drive picker, add `http://localhost:3000` to the OAuth client's
+   *Authorized JavaScript origins* (same place as step 3 of the Pages setup).
+
+Then start it with:
+
+```sh
+bun run app
+```
+
+This builds the site, starts the server on `http://localhost:3000` (reachable
+from this computer only), and opens it in your browser. Stop it with Ctrl+C.
+
+Options (set in `.env`): `PORT` to change the port, `GEMINI_MODEL` to change
+the model, `VIDEO_COMPRESSION=off` to upload originals.
+
 ## Local development
 
 ```sh
@@ -47,7 +76,3 @@ bun run dev            # Express + Vite on http://localhost:3000
 
 Other scripts: `bun run lint` (typecheck), `bun test`, `bun run build`
 (static site in `dist/`), `bun run preview` (serve `dist/` in static mode).
-
-Server mode needs `ffmpeg`/`ffprobe` on the PATH for finished-model frames.
-`GEMINI_MODEL` overrides the default model on the server; in static mode the
-model is editable in the *Gemini API key* dialog.
