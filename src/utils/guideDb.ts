@@ -147,7 +147,7 @@ export function validateGuide(guide: Partial<PaintingGuide>): GuideValidationRes
 
 export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
   const now = new Date().toISOString();
-  const paints: PaintColor[] = (raw.paints || []).map((paint, idx) => ({
+  const paints: Array<PaintColor> = (raw.paints || []).map((paint, idx) => ({
     id: paint.id?.trim() || generateId(`paint_${idx + 1}`),
     name: paint.name.trim(),
     brand: paint.brand?.trim() || 'Other',
@@ -170,7 +170,7 @@ export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
     instructorTip: step.instructorTip?.trim() || undefined,
   }));
 
-  const finishedImages: FinishedModelImage[] = (raw.finishedImages || [])
+  const finishedImages: Array<FinishedModelImage> = (raw.finishedImages || [])
     .filter((img) => img && typeof img.dataUrl === 'string' && img.dataUrl.trim().length > 0)
     .map((img, idx) => ({
       id: img.id?.trim() || generateId(`img_${idx + 1}`),
@@ -260,9 +260,9 @@ export function deleteGuideFromDb(
 }
 
 export function filterGuides(
-  guides: PaintingGuide[],
+  guides: Array<PaintingGuide>,
   query: GuideFilterQuery
-): PaintingGuide[] {
+): Array<PaintingGuide> {
   const searchTokens = (query.searchText || '')
     .toLowerCase()
     .split(/\s+/)
@@ -402,8 +402,8 @@ export function filterGuides(
   });
 }
 
-export function buildFacetSummary(guides: PaintingGuide[]): FacetSummary {
-  const countMap = (values: string[]) => {
+export function buildFacetSummary(guides: Array<PaintingGuide>): FacetSummary {
+  const countMap = (values: Array<string>) => {
     const map = new Map<string, number>();
     for (const raw of values) {
       const val = raw.trim();
@@ -420,8 +420,8 @@ export function buildFacetSummary(guides: PaintingGuide[]): FacetSummary {
   const gameSystems = countMap(guides.map((g) => g.model.gameSystem));
   const instructors = countMap(guides.map((g) => g.instructor));
 
-  const brandList: string[] = [];
-  const paintNameList: string[] = [];
+  const brandList: Array<string> = [];
+  const paintNameList: Array<string> = [];
   const familyCounts = new Map<ColorFamily, number>();
 
   for (const guide of guides) {
@@ -461,7 +461,7 @@ export function buildFacetSummary(guides: PaintingGuide[]): FacetSummary {
   };
 }
 
-export function extractPaintCatalog(guides: PaintingGuide[]): PaintCatalogEntry[] {
+export function extractPaintCatalog(guides: Array<PaintingGuide>): Array<PaintCatalogEntry> {
   const catalog = new Map<string, PaintCatalogEntry>();
 
   for (const guide of guides) {
@@ -503,7 +503,7 @@ export function extractPaintCatalog(guides: PaintingGuide[]): PaintCatalogEntry[
 }
 
 export function exportGuideToMarkdown(guide: PaintingGuide): string {
-  const lines: string[] = [
+  const lines: Array<string> = [
     `# ${guide.title}`,
     '',
     `- **Instructor:** ${guide.instructor}`,
@@ -601,7 +601,7 @@ export function formatBytes(bytesInput?: string | number): string {
   return `${value.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
 }
 
-export function getDatabaseSchemaSpec(): SchemaEntitySpec[] {
+export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
   return [
     {
       tableName: 'painting_guides',

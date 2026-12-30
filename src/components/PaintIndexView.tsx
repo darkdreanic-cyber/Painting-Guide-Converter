@@ -3,11 +3,11 @@ import { Palette, Search } from 'lucide-react';
 import type { ColorFamily, PaintCatalogEntry } from '../types/paintingGuide';
 
 interface PaintIndexViewProps {
-  catalog: PaintCatalogEntry[];
+  catalog: Array<PaintCatalogEntry>;
   onSelectPaint: (paintName: string) => void;
 }
 
-const COLOR_FAMILIES: ColorFamily[] = [
+const COLOR_FAMILIES: Array<ColorFamily> = [
   'Red',
   'Orange',
   'Yellow',

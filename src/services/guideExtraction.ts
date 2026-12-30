@@ -296,8 +296,8 @@ export interface ShowcaseCandidate {
 export function buildShowcaseCandidates(
   showcaseList: unknown,
   duration: number | null
-): ShowcaseCandidate[] {
-  const candidates: ShowcaseCandidate[] = [];
+): Array<ShowcaseCandidate> {
+  const candidates: Array<ShowcaseCandidate> = [];
 
   if (Array.isArray(showcaseList)) {
     for (const item of showcaseList.slice(0, 4)) {
@@ -355,7 +355,7 @@ export function candidateToImage(
 export function buildGuideFromModelJson(
   rawJson: string,
   params: GuideSourceParams,
-  finishedImages: FinishedModelImage[]
+  finishedImages: Array<FinishedModelImage>
 ): PaintingGuide {
   const parsed = JSON.parse(rawJson);
   const safeMime = params.mimeType;

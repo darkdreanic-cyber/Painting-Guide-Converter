@@ -94,7 +94,7 @@ function waitForEvent(
 async function captureShowcaseFrames(
   video: Blob,
   showcaseList: unknown
-): Promise<FinishedModelImage[]> {
+): Promise<Array<FinishedModelImage>> {
   const url = URL.createObjectURL(video);
   const el = document.createElement('video');
   el.muted = true;
@@ -114,7 +114,7 @@ async function captureShowcaseFrames(
     const ctx = canvas.getContext('2d');
     if (!ctx) {return [];}
 
-    const images: FinishedModelImage[] = [];
+    const images: Array<FinishedModelImage> = [];
     for (let i = 0; i < candidates.length; i += 1) {
       const seeked = waitForEvent(el, 'seeked', 10_000);
       el.currentTime = candidates[i].seconds;

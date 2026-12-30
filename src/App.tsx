@@ -84,7 +84,7 @@ interface ToastBanner {
 interface PendingConfirm {
   title: string;
   description: string;
-  details?: string[];
+  details?: Array<string>;
   confirmLabel: string;
   destructive?: boolean;
   onConfirm: () => Promise<void> | void;
@@ -121,7 +121,7 @@ export default function App() {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingGuide, setEditingGuide] = useState<PaintingGuide | null>(null);
-  const [jobs, setJobs] = useState<ExtractionJob[]>([]);
+  const [jobs, setJobs] = useState<Array<ExtractionJob>>([]);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
   const [isSyncingDrive, setIsSyncingDrive] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -392,7 +392,7 @@ export default function App() {
 
   const handleAddFinishedImages = (
     guide: PaintingGuide,
-    newImages: FinishedModelImage[]
+    newImages: Array<FinishedModelImage>
   ) => {
     const updated = sanitizeGuide({
       ...guide,
@@ -527,7 +527,7 @@ export default function App() {
   };
 
   const handleAnalyzeDriveVideos = async (
-    videosToProcess: DriveFileItem[],
+    videosToProcess: Array<DriveFileItem>,
     folderPath: string,
     instructorHint: string
   ) => {
@@ -541,7 +541,7 @@ export default function App() {
       void wakeLock.requestNow();
     }
 
-    const createdJobs: ExtractionJob[] = videosToProcess.map((v) => ({
+    const createdJobs: Array<ExtractionJob> = videosToProcess.map((v) => ({
       id: generateId('job'),
       fileId: v.id,
       fileName: v.name,
@@ -729,12 +729,12 @@ export default function App() {
     );
   }
 
-  const navItems: {
+  const navItems: Array<{
     id: ActiveTab;
     label: string;
     icon: typeof BookOpen;
     count?: number;
-  }[] = [
+  }> = [
     {
       id: 'library',
       label: 'Guide Library',

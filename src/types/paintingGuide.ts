@@ -63,8 +63,8 @@ export interface GuideMetadata {
   difficulty: GuideDifficulty;
   estimatedTimeMinutes?: number;
   primer: string;
-  brushesAndTools: string[];
-  techniques: string[];
+  brushesAndTools: Array<string>;
+  techniques: Array<string>;
   basingNotes?: string;
   additionalNotes?: string;
 }
@@ -77,7 +77,7 @@ export interface PaintColor {
   finish: PaintFinish;
   hexColor: string;
   areaApplied: string;
-  alternatives?: string[];
+  alternatives?: Array<string>;
 }
 
 export interface GuideStep {
@@ -86,7 +86,7 @@ export interface GuideStep {
   title: string;
   timestamp?: string;
   instruction: string;
-  paintsUsed: string[];
+  paintsUsed: Array<string>;
   technique?: string;
   thinningRatio?: string;
   instructorTip?: string;
@@ -100,10 +100,10 @@ export interface PaintingGuide {
   model: ModelSpec;
   faction: FactionSpec;
   metadata: GuideMetadata;
-  paints: PaintColor[];
-  steps: GuideStep[];
-  finishedImages: FinishedModelImage[];
-  tags: string[];
+  paints: Array<PaintColor>;
+  steps: Array<GuideStep>;
+  finishedImages: Array<FinishedModelImage>;
+  tags: Array<string>;
   createdAt: string;
   updatedAt: string;
 }
@@ -112,7 +112,7 @@ export interface PaintingGuideDatabase {
   schemaVersion: string;
   updatedAt: string;
   driveSyncFileId?: string;
-  guides: PaintingGuide[];
+  guides: Array<PaintingGuide>;
 }
 
 export type GuideSortOption =
@@ -141,13 +141,13 @@ export interface FacetItem<T extends string = string> {
 }
 
 export interface FacetSummary {
-  models: FacetItem[];
-  factions: FacetItem[];
-  gameSystems: FacetItem[];
-  instructors: FacetItem[];
-  paintBrands: FacetItem[];
-  paintNames: FacetItem[];
-  colorFamilies: FacetItem<ColorFamily>[];
+  models: Array<FacetItem>;
+  factions: Array<FacetItem>;
+  gameSystems: Array<FacetItem>;
+  instructors: Array<FacetItem>;
+  paintBrands: Array<FacetItem>;
+  paintNames: Array<FacetItem>;
+  colorFamilies: Array<FacetItem<ColorFamily>>;
 }
 
 export interface PaintCatalogEntry {
@@ -159,9 +159,9 @@ export interface PaintCatalogEntry {
   hexColor: string;
   colorFamily: ColorFamily;
   usageCount: number;
-  guideIds: string[];
-  factions: string[];
-  models: string[];
+  guideIds: Array<string>;
+  factions: Array<string>;
+  models: Array<string>;
 }
 
 export interface GuideValidationResult {
@@ -183,7 +183,7 @@ export interface SchemaEntitySpec {
   description: string;
   primaryKey: string;
   foreignKey?: string;
-  fields: SchemaFieldSpec[];
+  fields: Array<SchemaFieldSpec>;
 }
 
 export interface DriveFileItem {
@@ -194,7 +194,7 @@ export interface DriveFileItem {
   modifiedTime?: string;
   thumbnailLink?: string;
   webViewLink?: string;
-  parents?: string[];
+  parents?: Array<string>;
   folderPath?: string;
   isAppAuthorized?: boolean;
   videoMediaMetadata?: {

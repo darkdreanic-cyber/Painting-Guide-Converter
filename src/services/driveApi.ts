@@ -32,7 +32,7 @@ export interface GrantedDriveScopes {
   hasDriveFile: boolean;
   hasDriveMetadata: boolean;
   hasDriveReadonly: boolean;
-  rawScopes: string[];
+  rawScopes: Array<string>;
   verified: boolean;
 }
 
@@ -122,7 +122,7 @@ async function driveFetch(
 export async function listAuthorizedDriveVideos(
   accessToken: string,
   searchQuery: string = ''
-): Promise<DriveFileItem[]> {
+): Promise<Array<DriveFileItem>> {
   const fields =
     'files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,isAppAuthorized,videoMediaMetadata)';
   const escapedQuery = searchQuery.trim().replace(/'/g, "\\'");
@@ -161,7 +161,7 @@ export async function listAuthorizedDriveVideos(
   }
 
   const data = await res.json();
-  const files: DriveFileItem[] = Array.isArray(data.files) ? data.files : [];
+  const files: Array<DriveFileItem> = Array.isArray(data.files) ? data.files : [];
   return files.filter((f) => f.mimeType.startsWith('video/'));
 }
 
@@ -170,7 +170,7 @@ export async function listDriveFolderContents(
   folderId: string = 'root',
   searchQuery: string = '',
   searchAllVideos: boolean = false
-): Promise<{ folders: DriveFileItem[]; videos: DriveFileItem[] }> {
+): Promise<{ folders: Array<DriveFileItem>; videos: Array<DriveFileItem> }> {
   const fields =
     'files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,isAppAuthorized,videoMediaMetadata)';
 
@@ -226,7 +226,7 @@ export async function listDriveFolderContents(
   }
 
   const data = await res.json();
-  const files: DriveFileItem[] = Array.isArray(data.files) ? data.files : [];
+  const files: Array<DriveFileItem> = Array.isArray(data.files) ? data.files : [];
 
   const folders = files.filter(
     (f) => f.mimeType === 'application/vnd.google-apps.folder'
@@ -243,7 +243,7 @@ export interface RecursiveFolderScanProgress {
 }
 
 export interface RecursiveFolderScanResult {
-  videos: DriveFileItem[];
+  videos: Array<DriveFileItem>;
   foldersScanned: number;
   truncated: boolean;
 }
@@ -267,7 +267,7 @@ export async function listVideosRecursivelyInFolder(
   ];
   const visitedFolders = new Set<string>([rootFolderId]);
   const seenVideoIds = new Set<string>();
-  const allVideos: DriveFileItem[] = [];
+  const allVideos: Array<DriveFileItem> = [];
   let foldersScanned = 0;
   let truncated = false;
 
@@ -333,7 +333,7 @@ export async function listVideosRecursivelyInFolder(
       }
 
       const data = await res.json();
-      const files: DriveFileItem[] = Array.isArray(data.files)
+      const files: Array<DriveFileItem> = Array.isArray(data.files)
         ? data.files
         : [];
 
@@ -383,7 +383,7 @@ export async function listVideosRecursivelyInFolder(
 export async function listDriveImageFiles(
   accessToken: string,
   searchQuery: string = ''
-): Promise<DriveFileItem[]> {
+): Promise<Array<DriveFileItem>> {
   const escapedQuery = searchQuery.trim().replace(/'/g, "\\'");
   const parts = ["mimeType contains 'image/'", 'trashed = false'];
   if (escapedQuery) {
@@ -410,7 +410,7 @@ export async function listDriveImageFiles(
   }
 
   const data = await res.json();
-  return Array.isArray(data.files) ? (data.files as DriveFileItem[]) : [];
+  return Array.isArray(data.files) ? (data.files as Array<DriveFileItem>) : [];
 }
 
 export async function downloadDriveImageAsBlob(
@@ -442,7 +442,7 @@ export async function findDriveDatabaseFile(
   );
   if (!res.ok) {return null;}
   const data = await res.json();
-  const files: DriveFileItem[] = Array.isArray(data.files) ? data.files : [];
+  const files: Array<DriveFileItem> = Array.isArray(data.files) ? data.files : [];
   return files[0] || null;
 }
 

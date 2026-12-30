@@ -177,7 +177,7 @@ function loadGooglePickerApi(): Promise<void> {
 export async function pickDriveVideos(
   accessToken: string,
   parentFolderId?: string
-): Promise<DriveFileItem[]> {
+): Promise<Array<DriveFileItem>> {
   await loadGooglePickerApi();
   const pickerApi = window.google?.picker;
   if (!pickerApi) {
@@ -221,7 +221,7 @@ export async function pickDriveVideos(
     const picker = builder
       .setCallback((data) => {
         if (data.action === pickerApi.Action.PICKED && data.docs) {
-          const items: DriveFileItem[] = data.docs
+          const items: Array<DriveFileItem> = data.docs
             .filter(
               (doc) => doc.mimeType !== 'application/vnd.google-apps.folder'
             )
@@ -249,7 +249,7 @@ export async function pickDriveVideos(
 
 export async function pickDriveImages(
   accessToken: string
-): Promise<DriveFileItem[]> {
+): Promise<Array<DriveFileItem>> {
   await loadGooglePickerApi();
   const pickerApi = window.google?.picker;
   if (!pickerApi) {
@@ -275,7 +275,7 @@ export async function pickDriveImages(
     const picker = builder
       .setCallback((data) => {
         if (data.action === pickerApi.Action.PICKED && data.docs) {
-          const items: DriveFileItem[] = data.docs.map((doc) => ({
+          const items: Array<DriveFileItem> = data.docs.map((doc) => ({
             id: doc.id,
             name: doc.name,
             mimeType: doc.mimeType || 'image/jpeg',

@@ -42,10 +42,10 @@ export interface FirestoreErrorInfo {
     emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
     tenantId?: string | null;
-    providerInfo?: {
+    providerInfo?: Array<{
       providerId?: string | null;
       email?: string | null;
-    }[];
+    }>;
   };
 }
 
@@ -270,7 +270,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
 
 export async function loadGuidesFromFirestore(
   uid: string
-): Promise<PaintingGuide[]> {
+): Promise<Array<PaintingGuide>> {
   const collectionPath = 'paintingGuides';
   try {
     const q = query(
@@ -279,14 +279,14 @@ export async function loadGuidesFromFirestore(
       limit(100)
     );
     const snap = await getDocs(q);
-    const guides: PaintingGuide[] = [];
+    const guides: Array<PaintingGuide> = [];
     knownRemoteGuideIds.clear();
 
     for (const docSnap of snap.docs) {
       knownRemoteGuideIds.add(docSnap.id);
       const data = docSnap.data();
       const imagesPath = `${collectionPath}/${docSnap.id}/images`;
-      let finishedImages: FinishedModelImage[] = [];
+      let finishedImages: Array<FinishedModelImage> = [];
 
       try {
         const imgQuery = query(

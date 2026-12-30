@@ -43,14 +43,14 @@ const IMAGE_ANGLES = [
   'Showcase',
 ];
 
-const DIFFICULTIES: GuideDifficulty[] = [
+const DIFFICULTIES: Array<GuideDifficulty> = [
   'Beginner',
   'Intermediate',
   'Advanced',
   'Display',
 ];
 
-const PAINT_FINISHES: PaintFinish[] = [
+const PAINT_FINISHES: Array<PaintFinish> = [
   'Matte',
   'Satin',
   'Gloss',
@@ -190,7 +190,7 @@ export function GuideEditorModal({
     setIsProcessingImage(true);
     setImageError(null);
     try {
-      const added: FinishedModelImage[] = [];
+      const added: Array<FinishedModelImage> = [];
       for (const file of files) {
         const dataUrl = await compressImageFileToDataUrl(file, 960, 0.84);
         added.push({
@@ -222,7 +222,7 @@ export function GuideEditorModal({
       const picked = await pickDriveImages(accessToken);
       if (picked.length === 0) {return;}
 
-      const added: FinishedModelImage[] = [];
+      const added: Array<FinishedModelImage> = [];
       for (const file of picked) {
         const blob = await downloadDriveImageAsBlob(accessToken, file.id);
         const dataUrl = await compressBlobToDataUrl(blob, 960, 0.84);

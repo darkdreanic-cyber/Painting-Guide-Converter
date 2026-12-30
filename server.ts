@@ -104,10 +104,10 @@ async function captureFrameAtSecond(
 async function extractFinishedModelFrames(
   videoPath: string,
   showcaseList: unknown
-): Promise<FinishedModelImage[]> {
+): Promise<Array<FinishedModelImage>> {
   const duration = await getVideoDurationSeconds(videoPath);
   const candidates = buildShowcaseCandidates(showcaseList, duration);
-  const images: FinishedModelImage[] = [];
+  const images: Array<FinishedModelImage> = [];
   for (let i = 0; i < candidates.length; i += 1) {
     const dataUrl = await captureFrameAtSecond(videoPath, candidates[i].seconds);
     if (dataUrl) {images.push(candidateToImage(candidates[i], i, dataUrl));}

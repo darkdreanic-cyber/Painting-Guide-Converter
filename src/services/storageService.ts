@@ -139,11 +139,11 @@ export function saveLocalDatabase(db: PaintingGuideDatabase): void {
   }
 }
 
-export function loadPickedDriveVideos(): DriveFileItem[] {
+export function loadPickedDriveVideos(): Array<DriveFileItem> {
   try {
     const raw = window.localStorage.getItem(PICKED_VIDEOS_STORAGE_KEY);
     if (!raw) {return [];}
-    const parsed = JSON.parse(raw) as DriveFileItem[];
+    const parsed = JSON.parse(raw) as Array<DriveFileItem>;
     if (!Array.isArray(parsed)) {return [];}
     return parsed.filter(
       (item) =>
@@ -154,9 +154,9 @@ export function loadPickedDriveVideos(): DriveFileItem[] {
   }
 }
 
-export function savePickedDriveVideos(videos: DriveFileItem[]): void {
+export function savePickedDriveVideos(videos: Array<DriveFileItem>): void {
   try {
-    const sanitized: DriveFileItem[] = videos.slice(0, 300).map((v) => ({
+    const sanitized: Array<DriveFileItem> = videos.slice(0, 300).map((v) => ({
       id: v.id,
       name: v.name,
       mimeType: v.mimeType,
@@ -212,11 +212,11 @@ export function saveRootPaintingFolder(folder: SavedRootFolder | null): void {
   }
 }
 
-export function loadScannedFolderVideos(): DriveFileItem[] {
+export function loadScannedFolderVideos(): Array<DriveFileItem> {
   try {
     const raw = window.localStorage.getItem(SCANNED_FOLDER_VIDEOS_KEY);
     if (!raw) {return [];}
-    const parsed = JSON.parse(raw) as DriveFileItem[];
+    const parsed = JSON.parse(raw) as Array<DriveFileItem>;
     if (!Array.isArray(parsed)) {return [];}
     return parsed.filter(
       (item) =>
@@ -227,9 +227,9 @@ export function loadScannedFolderVideos(): DriveFileItem[] {
   }
 }
 
-export function saveScannedFolderVideos(videos: DriveFileItem[]): void {
+export function saveScannedFolderVideos(videos: Array<DriveFileItem>): void {
   try {
-    const sanitized: DriveFileItem[] = videos.slice(0, 500).map((v) => ({
+    const sanitized: Array<DriveFileItem> = videos.slice(0, 500).map((v) => ({
       id: v.id,
       name: v.name,
       mimeType: v.mimeType,

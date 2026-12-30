@@ -43,10 +43,10 @@ import { formatBytes, formatDurationMs } from '../utils/guideDb';
 
 interface DriveVideosViewProps {
   accessToken: string | null;
-  existingGuides: PaintingGuide[];
-  jobs: ExtractionJob[];
+  existingGuides: Array<PaintingGuide>;
+  jobs: Array<ExtractionJob>;
   onAnalyzeDriveVideos: (
-    videos: DriveFileItem[],
+    videos: Array<DriveFileItem>,
     folderPath: string,
     instructorHint: string
   ) => void;
@@ -81,10 +81,10 @@ export function DriveVideosView({
   const [rootFolder, setRootFolder] = useState<SavedRootFolder | null>(() =>
     loadRootPaintingFolder()
   );
-  const [scannedVideos, setScannedVideos] = useState<DriveFileItem[]>(() =>
+  const [scannedVideos, setScannedVideos] = useState<Array<DriveFileItem>>(() =>
     loadScannedFolderVideos()
   );
-  const [pickedVideos, setPickedVideos] = useState<DriveFileItem[]>(() =>
+  const [pickedVideos, setPickedVideos] = useState<Array<DriveFileItem>>(() =>
     loadPickedDriveVideos()
   );
   const [foldersScannedCount, setFoldersScannedCount] = useState<number>(0);

@@ -5,7 +5,7 @@ interface ConfirmDialogProps {
   open: boolean;
   title: string;
   description: string;
-  details?: string[];
+  details?: Array<string>;
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;

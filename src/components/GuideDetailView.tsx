@@ -28,7 +28,7 @@ interface GuideDetailViewProps {
   onEdit: (guide: PaintingGuide) => void;
   onDelete: (guide: PaintingGuide) => void;
   onExportToDrive: (guide: PaintingGuide) => void;
-  onAddFinishedImages: (guide: PaintingGuide, newImages: FinishedModelImage[]) => void;
+  onAddFinishedImages: (guide: PaintingGuide, newImages: Array<FinishedModelImage>) => void;
   onFilterByPaint: (paintName: string) => void;
   onFilterByFaction: (factionName: string) => void;
 }
@@ -101,7 +101,7 @@ export function GuideDetailView({
     setIsUploadingPhotos(true);
     setUploadError(null);
     try {
-      const added: FinishedModelImage[] = [];
+      const added: Array<FinishedModelImage> = [];
       for (const file of files) {
         const dataUrl = await compressImageFileToDataUrl(file, 960, 0.84);
         added.push({
