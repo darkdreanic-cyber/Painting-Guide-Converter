@@ -163,15 +163,15 @@ test('queue summary counts states and estimates time from finished jobs', () => 
   assert.deepEqual([retryDelayMs(1), retryDelayMs(2), retryDelayMs(3), retryDelayMs(9)], [15_000, 45_000, 90_000, 90_000]);
 });
 
-test('stages follow the source, and ones that never happen are dropped', () => {
+test('stages follow the source, and the bar keeps its parts when some are skipped', () => {
   const stages = plannedStages({ fromDrive: true, onServer: true });
   assert.deepEqual(stages, ['fetch', 'compress', 'upload', 'process', 'extract', 'photos']);
   assert.deepEqual(plannedStages({ fromDrive: false, onServer: false }), ['upload', 'process', 'extract', 'photos']);
   assert.equal(plannedStages({ fromDrive: true, onServer: false }).includes('compress'), false);
 
-  // A small video goes inline, so it is never uploaded.
+  // A small video goes inline, so it is never uploaded: those parts stay, and show as passed.
   const small = enterStage({ stage: 'compress', stages }, 'extract');
-  assert.deepEqual(small, { stage: 'extract', stages: ['fetch', 'compress', 'extract', 'photos'] });
+  assert.deepEqual(small, { stage: 'extract', stages });
   assert.deepEqual(enterStage(small, undefined), small, 'a message without a stage changes nothing');
   assert.deepEqual(enterStage(small, 'fetch'), small, 'never goes backwards');
 });

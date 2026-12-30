@@ -1,7 +1,7 @@
 // bun run local-model: says whether the backup model on this computer is ready, and what is missing.
 import 'dotenv/config';
 import { spawnSync } from 'node:child_process';
-import { findLocalModel, ollamaUrl } from './localModel.ts';
+import { findLocalModel, ollamaUrl, SUGGESTED_MODEL } from './localModel.ts';
 import { findTranscriber, LOCAL_MODELS_DIR } from './transcript.ts';
 
 const say = (ok: boolean, text: string) => console.log(`${ok ? '  ready  ' : '  MISSING'}  ${text}`);
@@ -16,8 +16,12 @@ say(
   status.model !== null,
   status.model
     ? `Ollama at ${ollamaUrl()}, using ${status.model.name}${process.env.OLLAMA_MODEL ? '' : ' (set OLLAMA_MODEL in .env to choose another)'}`
-    : `${status.problem} Install Ollama from ollama.com, then: ollama pull qwen3-vl:8b`
+    : `${status.problem} Install Ollama from ollama.com, then: ollama pull ${SUGGESTED_MODEL}`
 );
+
+if (status.model?.thinks) {
+  console.log(`           ${status.model.name} thinks before it answers, which is slow and can stall. Better: ollama pull ${SUGGESTED_MODEL}`);
+}
 
 const transcriber = hasFfmpeg ? await findTranscriber() : null;
 say(

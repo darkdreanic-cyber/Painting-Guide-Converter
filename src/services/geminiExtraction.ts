@@ -225,7 +225,7 @@ export async function extractGuideWithGemini({
     const ask = () =>
       withRateLimitRetry(send, {
         signal,
-        onWait: (waitMs, attempt) => onProgress?.(waitMessage(waitMs, attempt)),
+        onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
       });
     // Each model has its own daily allowance: when one is used up, the next carries on.
     const choice = await askFirstAvailable(extractionModels(model), (candidate) => {
@@ -233,7 +233,9 @@ export async function extractGuideWithGemini({
       return ask();
     });
     if (choice.reason === 'unavailable') {onModelReplaced(choice.model);}
-    if (choice.reason === 'daily-limit') {onWarning?.(standInNote(choice.model, model));}
+    if (choice.reason === 'daily-limit' || choice.reason === 'busy') {
+      onWarning?.(standInNote(choice.model, model, choice.reason));
+    }
     return choice.value;
   };
 

@@ -14,10 +14,12 @@ import {
   frameTimes,
   localSystemInstruction,
   locateModelsLocally,
+  planFrames,
+  resetFrameCosts,
   sampleFrames,
 } from './localExtraction.ts';
-import { askLocalModel, findLocalModel, ollamaUrl } from './localModel.ts';
-import { parseSrt, transcriptText } from './transcript.ts';
+import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
+import { downloadFile, parseSrt, transcriptText } from './transcript.ts';
 
 const GB = 1024 ** 3;
 
@@ -43,15 +45,22 @@ interface FakeOllama {
   url: string;
   /** Bodies of the chat requests received, in order. */
   chats: Array<ChatBody>;
+  /** How many times it was asked what a frame costs. */
+  probes: () => number;
   close: () => Promise<void>;
 }
 
 /** A stand-in for Ollama: lists models, reports what each can do, and answers chats. */
 async function fakeOllama(options: {
   models?: Array<{ name: string; size: number; capabilities: Array<string> }>;
-  answer?: (chat: ChatBody, n: number) => string | { status: number; error: string } | { streamError: string };
+  /** Tokens it says one frame costs, per frame width in pixels of JPEG data. */
+  tokensPerFrame?: number;
+  /** What it reports as loaded, for the graphics-memory check. */
+  loaded?: Array<{ name: string; size: number; size_vram: number }>;
+  answer?: (chat: ChatBody, n: number) => string | { status: number; error: string } | { streamError: string } | { thinksForever: true };
 }): Promise<FakeOllama> {
   const chats: Array<ChatBody> = [];
+  let probes = 0;
   const models = options.models ?? [];
   const server = http.createServer((req, res) => {
     let raw = '';
@@ -66,6 +75,12 @@ async function fakeOllama(options: {
         const found = models.find((m) => m.name === body.model);
         if (found) {sendJson(res, 200, { capabilities: found.capabilities });}
         else {sendJson(res, 404, { error: 'model not found' });}
+      } else if (req.url === '/api/ps') {
+        sendJson(res, 200, { models: options.loaded ?? [] });
+      } else if (req.url === '/api/chat' && body.stream === false) {
+        // The question "what does this cost?": answered with a count, nothing written.
+        probes += 1;
+        sendJson(res, 200, { prompt_eval_count: (options.tokensPerFrame ?? 300) + 12, message: { content: '' } });
       } else if (req.url === '/api/chat') {
         chats.push(body);
         const answer = options.answer?.(body, chats.length) ?? '{}';
@@ -74,6 +89,12 @@ async function fakeOllama(options: {
           return;
         }
         res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+        if (typeof answer === 'object' && 'thinksForever' in answer) {
+          const thought = `${JSON.stringify({ message: { content: '', thinking: 'Hmm, let me consider that. '.repeat(40) } })}\n`;
+          const timer = setInterval(() => res.write(thought), 5);
+          res.on('close', () => clearInterval(timer));
+          return;
+        }
         if (typeof answer === 'object') {
           res.end(`${JSON.stringify({ error: answer.streamError })}\n`);
           return;
@@ -94,6 +115,7 @@ async function fakeOllama(options: {
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     chats,
+    probes: () => probes,
     close: () => new Promise((resolve) => {
       server.close(() => resolve());
     }),
@@ -112,17 +134,20 @@ test('the local model is the largest one that reads images and fits comfortably'
     models: [
       { name: 'text-only:70b', size: 20 * GB, capabilities: ['completion'] },
       { name: 'small-vl:8b', size: 6 * GB, capabilities: ['completion', 'vision'] },
-      { name: 'big-vl:30b', size: 20 * GB, capabilities: ['completion', 'vision', 'thinking'] },
+      { name: 'thinker-vl:24b', size: 15 * GB, capabilities: ['completion', 'vision', 'thinking'] },
+      { name: 'mid-vl:24b', size: 14 * GB, capabilities: ['completion', 'vision'] },
+      { name: 'big-vl:32b', size: 21 * GB, capabilities: ['completion', 'vision'] },
       { name: 'huge-vl:235b', size: 140 * GB, capabilities: ['completion', 'vision'] },
     ],
   });
   try {
+    // Not the largest (too big to run well with a long video), and not the one that thinks first.
     assert.deepEqual(await findLocalModel({ baseUrl: ollama.url, wanted: '' }), {
-      model: { name: 'big-vl:30b', thinks: true },
+      model: { name: 'mid-vl:24b', thinks: false, sizeBytes: 14 * GB },
     });
-    // A named model wins, with or without Ollama's ":latest".
-    assert.deepEqual(await findLocalModel({ baseUrl: ollama.url, wanted: 'small-vl:8b' }), {
-      model: { name: 'small-vl:8b', thinks: false },
+    // A named model wins, whatever its size.
+    assert.deepEqual(await findLocalModel({ baseUrl: ollama.url, wanted: 'thinker-vl:24b' }), {
+      model: { name: 'thinker-vl:24b', thinks: true, sizeBytes: 15 * GB },
     });
     const missing = await findLocalModel({ baseUrl: ollama.url, wanted: 'nope' });
     assert.equal(missing.model, null);
@@ -140,6 +165,16 @@ test('the local model is the largest one that reads images and fits comfortably'
     assert.equal((await findLocalModel({ baseUrl: onlyHuge.url, wanted: '' })).model?.name, 'huge-vl:235b');
   } finally {
     await onlyHuge.close();
+  }
+
+  // A model that thinks is still used when it is all there is.
+  const onlyThinker = await fakeOllama({
+    models: [{ name: 'thinker-vl:8b', size: 6 * GB, capabilities: ['vision', 'thinking'] }],
+  });
+  try {
+    assert.deepEqual((await findLocalModel({ baseUrl: onlyThinker.url, wanted: '' })).model, { name: 'thinker-vl:8b', thinks: true, sizeBytes: 6 * GB });
+  } finally {
+    await onlyThinker.close();
   }
 
   const none = await fakeOllama({ models: [{ name: 't', size: GB, capabilities: ['completion'] }] });
@@ -198,6 +233,20 @@ test('the local model’s failures are reported in its own words', async () => {
   }
 });
 
+test('a model that only thinks is cut off and the fix is named', async () => {
+  const ollama = await fakeOllama({ answer: () => ({ thinksForever: true }) });
+  try {
+    const started = Date.now();
+    await assert.rejects(
+      askLocalModel({ baseUrl: ollama.url, model: { name: 'thinker-vl:8b', thinks: true }, messages: [], schema: {}, contextTokens: 8192, answerTokens: 10 }),
+      /thinker-vl:8b keeps thinking instead of answering.*ollama pull qwen3-vl:8b-instruct/
+    );
+    assert.ok(Date.now() - started < 3000, 'without waiting for the whole answer');
+  } finally {
+    await ollama.close();
+  }
+});
+
 test('subtitles become timed lines, without silence or music markers', () => {
   const srt = [
     '1\r\n00:00:01,500 --> 00:00:04,000\r\nHi, I\'m Duncan.\r\n',
@@ -234,6 +283,24 @@ test('frames are spread evenly, about one for every 12 seconds, within limits', 
   assert.equal(frameCountFor(60, 48), 16, 'a short video still gets a fair look');
   assert.equal(frameCountFor(360, 48), 30);
   assert.equal(frameCountFor(3600, 48), 48, 'a long one stays within what the model can take in');
+});
+
+test('frames are planned to fit the model: full size if there is room, else smaller, else fewer', () => {
+  const costs = [{ width: 640, tokensPerFrame: 1000 }, { width: 448, tokensPerFrame: 500 }];
+  assert.deepEqual(planFrames(30, 40_000, costs), { width: 640, count: 30, tokens: 30_000 });
+  assert.deepEqual(planFrames(30, 20_000, costs), { width: 448, count: 30, tokens: 15_000 });
+  assert.deepEqual(planFrames(30, 10_000, costs), { width: 448, count: 20, tokens: 10_000 });
+  assert.deepEqual(planFrames(30, 1000, costs), { width: 448, count: 8, tokens: 4000 }, 'never fewer than eight');
+  // A model that charges the same whatever the size gains nothing from shrinking.
+  const flat = [{ width: 640, tokensPerFrame: 1080 }, { width: 448, tokensPerFrame: 1050 }];
+  assert.equal(planFrames(48, 20_000, flat).count, 19);
+});
+
+test('a larger model is given less to hold in mind, to stay on the graphics card', () => {
+  assert.equal(defaultContextFor({ name: 'small', thinks: false, sizeBytes: 6 * GB }), 65_536);
+  assert.equal(defaultContextFor({ name: 'mid', thinks: false, sizeBytes: 15 * GB }), 32_768);
+  assert.equal(defaultContextFor({ name: 'big', thinks: false, sizeBytes: 21 * GB }), 16_384);
+  assert.equal(defaultContextFor({ name: 'unknown', thinks: false }), 16_384);
 });
 
 test('a local model’s box is kept only when it makes sense, with room to spare', () => {
@@ -287,6 +354,7 @@ const GUIDE = {
 };
 
 test('a video is read locally from frames and a transcript, and the guide is built the usual way', { skip: !hasFfmpeg }, async () => {
+  resetFrameCosts();
   const ollama = await fakeOllama({ answer: () => JSON.stringify(GUIDE) });
   const progress: Array<string> = [];
   const warnings: Array<string> = [];
@@ -329,11 +397,47 @@ test('a video is read locally from frames and a transcript, and the guide is bui
     assert.match(last, /\[0:02\] Hi, I am Duncan\. Basecoat with Macragge Blue\./);
     assert.match(last, /intercessor\.mp4/);
     assert.match(last, /Paints: Macragge Blue \(Citadel\)/, 'the library summary goes to the local model too');
-    const context = sent.options?.num_ctx ?? 0;
-    assert.ok(context >= 8192 && context <= 32_768, `context was ${context}`);
+    // 16 frames at a measured 300 tokens each, plus the brief, transcript and answer.
+    assert.equal(sent.options?.num_ctx, 14_336);
+    assert.equal(ollama.probes(), 2, 'the cost of a frame is asked once per size');
 
     assert.match(progress[0], /Gemini’s daily limit is used up\. Reading the video on this computer with big-vl:30b/);
     assert.match(warnings.join(' '), /Made on this computer with big-vl:30b\. A local model sees only some frames/);
+    assert.doesNotMatch(warnings.join(' '), /did not fit/);
+  } finally {
+    await ollama.close();
+  }
+});
+
+test('a model whose frames are dear is shown fewer, and one that spills out of graphics memory is called out', { skip: !hasFfmpeg }, async () => {
+  resetFrameCosts();
+  const ollama = await fakeOllama({
+    answer: () => JSON.stringify(GUIDE),
+    tokensPerFrame: 1080,
+    loaded: [{ name: 'big-vl:32b', size: 30 * GB, size_vram: 22 * GB }],
+  });
+  const warnings: Array<string> = [];
+  try {
+    await extractGuideWithLocalModel({
+      baseUrl: ollama.url, model: { name: 'big-vl:32b', thinks: false, sizeBytes: 21 * GB }, filePath: clip,
+      source: { fileName: 'a.mp4', mimeType: 'video/mp4', fileSize: 1 }, because: '',
+      captureStills: async () => ({ images: [] }), transcribe: async () => null,
+      onWarning: (message) => warnings.push(message),
+    });
+    const sent = ollama.chats[0];
+    // 16,384 to work with, less the answer and brief: room for eight frames at 1,080 tokens, not sixteen.
+    assert.equal(sent.messages.filter((m) => m.images).length, 8);
+    assert.equal(sent.options?.num_ctx, 16_384);
+    assert.match(warnings[0], /big-vl:32b did not fit in the graphics card’s memory, so it ran slowly/);
+
+    // The measurement is remembered: the next video does not ask again.
+    const asked = ollama.probes();
+    await extractGuideWithLocalModel({
+      baseUrl: ollama.url, model: { name: 'big-vl:32b', thinks: false, sizeBytes: 21 * GB }, filePath: clip,
+      source: { fileName: 'b.mp4', mimeType: 'video/mp4', fileSize: 1 }, because: '',
+      captureStills: async () => ({ images: [] }), transcribe: async () => null,
+    });
+    assert.equal(ollama.probes(), asked);
   } finally {
     await ollama.close();
   }
@@ -409,5 +513,44 @@ test('photos are judged one at a time, and one bad answer does not spoil the res
     assert.deepEqual(sent.messages[1], { role: 'user', content: 'This image should show: Intercessor (Ultramarines).', images: ['AAAA'] });
   } finally {
     await ollama.close();
+  }
+});
+
+test('a download lands only when it is whole', async () => {
+  const body = Buffer.alloc(300_000, 7);
+  const server = http.createServer((req, res) => {
+    if (req.url === '/missing') {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    if (req.url === '/moved') {
+      res.writeHead(302, { Location: '/model.bin' });
+      res.end();
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+    res.end(body);
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork-download-'));
+  const target = path.join(folder, 'nested', 'model.bin');
+  try {
+    // Model hosts answer with a redirect to where the file really is.
+    await downloadFile(`${base}/moved`, target, 100_000);
+    assert.equal(fs.statSync(target).size, body.length);
+
+    const short = path.join(folder, 'short.bin');
+    await assert.rejects(downloadFile(`${base}/model.bin`, short, 1_000_000), /incomplete/);
+    assert.deepEqual(fs.readdirSync(folder), ['nested'], 'nothing half-finished is left behind');
+
+    await assert.rejects(downloadFile(`${base}/missing`, short, 1), /could not be downloaded \(404\)/);
+  } finally {
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
   }
 });

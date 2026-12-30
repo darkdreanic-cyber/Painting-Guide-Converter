@@ -28,6 +28,15 @@ export class GeminiRateLimitError extends Error {
   }
 }
 
+/** Thrown when Gemini stayed overloaded or unavailable through every wait. */
+export class GeminiBusyError extends Error {
+  constructor() {
+    // "503" and "try again" keep this recognisable to the queue as worth another go.
+    super('Gemini is overloaded (503) and stayed that way after waiting. The queue will try again shortly.');
+    this.name = 'GeminiBusyError';
+  }
+}
+
 function errorText(error: unknown): string {
   const rec = (error ?? {}) as { message?: unknown; body?: unknown };
   const body = typeof rec.body === 'string' ? rec.body : '';
@@ -52,19 +61,38 @@ export function parseRateLimit(error: unknown): RateLimitInfo | null {
 }
 
 /**
- * Passed with every request. The Gemini SDK would otherwise send a rate-limited request
- * again by itself, up to four times within seconds, using up the allowance it is waiting
- * for. It still retries brief network and server faults.
+ * True for Gemini's "try again later" answers: the model is overloaded or briefly down.
+ * Nothing is wrong with the request, so the same request is worth sending again.
  */
-export const SDK_RETRY_CODES = ['408', '409', '5XX'];
+export function isBusyError(error: unknown): boolean {
+  if (error instanceof GeminiBusyError) {return true;}
+  const status = Number((error as { status?: unknown } | null)?.status);
+  if ([500, 502, 503, 504].includes(status)) {return true;}
+  return /\bUNAVAILABLE\b|overloaded|\b50[0234]\b.*(unavailable|internal|deadline)|DEADLINE_EXCEEDED/i.test(errorText(error));
+}
+
+/**
+ * Passed with every request. Left to itself the Gemini SDK sends a refused request
+ * again up to four times, silently: for a rate limit that uses up the allowance being
+ * waited for, and for an overloaded model it means minutes of nothing visible before
+ * the job fails anyway. Both are handled here instead, where the wait can be shown and
+ * another model tried. The SDK still retries a timed-out or conflicting request.
+ */
+export const SDK_RETRY_CODES = ['408', '409'];
 
 /** How every rate-limit wait message starts, so the queue can tell one when it sees it. */
 export const RATE_LIMIT_NOTICE = 'Gemini is rate limiting this key.';
 
-/** The words shown while waiting out a rate limit. */
-export function waitMessage(waitMs: number, attempt: number): string {
-  return `${RATE_LIMIT_NOTICE} Waiting ${Math.round(waitMs / 1000)}s, then carrying on from here (wait ${attempt} of ${MAX_RATE_LIMIT_WAITS})...`;
+/** The words shown while waiting out a rate limit, or an overloaded Gemini. */
+export function waitMessage(waitMs: number, attempt: number, busy = false): string {
+  const seconds = Math.round(waitMs / 1000);
+  return busy
+    ? `Gemini is overloaded (503). Waiting ${seconds}s, then carrying on from here (wait ${attempt} of ${BUSY_WAITS_MS.length})...`
+    : `${RATE_LIMIT_NOTICE} Waiting ${seconds}s, then carrying on from here (wait ${attempt} of ${MAX_RATE_LIMIT_WAITS})...`;
 }
+
+/** Waits when Gemini is overloaded. Short: another model is tried next, which is usually quicker. */
+export const BUSY_WAITS_MS = [8000, 20_000];
 
 /** How many times one request is sent again after a rate limit before giving up. */
 export const MAX_RATE_LIMIT_WAITS = 4;
@@ -87,8 +115,8 @@ let quietUntil = 0;
 
 export interface RateLimitRetryOptions {
   signal?: AbortSignal;
-  /** Called before each wait, so the user can see why nothing is moving. */
-  onWait?: (waitMs: number, attempt: number) => void;
+  /** Called before each wait, so the user can see why nothing is moving. `busy`: Gemini is overloaded, not rate limiting. */
+  onWait?: (waitMs: number, attempt: number, busy: boolean) => void;
   /** Fewer for requests the job can do without (photo clean-up). */
   maxWaits?: number;
   /** For tests. */
@@ -115,14 +143,16 @@ function sleepFor(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * Runs one Gemini request. If it is refused for rate limiting, waits and sends the same
- * request again, a few times. Daily limits are not waited on. Other errors pass straight
- * through. Throws GeminiRateLimitError when waiting did not help.
+ * Runs one Gemini request. If it is refused for rate limiting, or Gemini is overloaded,
+ * waits and sends the same request again, a few times. Daily limits are not waited on.
+ * Other errors pass straight through. Throws GeminiRateLimitError or GeminiBusyError
+ * when waiting did not help.
  */
 export async function withRateLimitRetry<T>(
   request: () => PromiseLike<T>,
   { signal, onWait, maxWaits = MAX_RATE_LIMIT_WAITS, sleep = sleepFor, now = Date.now }: RateLimitRetryOptions = {}
 ): Promise<T> {
+  let busyWaits = 0;
   for (let attempt = 1; ; attempt += 1) {
     const hold = quietUntil - now();
     if (hold > 0) {await sleep(hold, signal);}
@@ -130,11 +160,21 @@ export async function withRateLimitRetry<T>(
       return await request();
     } catch (error) {
       const info = parseRateLimit(error);
-      if (!info) {throw error;}
+      if (!info) {
+        if (!isBusyError(error) || signal?.aborted) {throw error;}
+        // Overloaded: this model's trouble, not the key's, so other requests are not held back.
+        if (busyWaits >= Math.min(BUSY_WAITS_MS.length, maxWaits)) {throw new GeminiBusyError();}
+        const waitMs = BUSY_WAITS_MS[busyWaits];
+        busyWaits += 1;
+        attempt -= 1;
+        onWait?.(waitMs, busyWaits, true);
+        await sleep(waitMs, signal);
+        continue;
+      }
       if (info.daily || attempt > maxWaits) {throw new GeminiRateLimitError(info);}
       const waitMs = rateLimitWaitMs(info, attempt);
       quietUntil = Math.max(quietUntil, now() + waitMs);
-      onWait?.(waitMs, attempt);
+      onWait?.(waitMs, attempt, false);
       await sleep(waitMs, signal);
     }
   }

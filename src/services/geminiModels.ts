@@ -1,7 +1,7 @@
 // Which Gemini model to ask, and what to do when one cannot answer. Free API keys get a
 // separate daily allowance for each model, so when one runs out the next can carry on.
 // Shared by the server and the browser: no Node-only or DOM-only APIs.
-import { GeminiRateLimitError } from './geminiRetry.ts';
+import { GeminiBusyError, GeminiRateLimitError } from './geminiRetry.ts';
 import { GEMINI_FALLBACK_MODEL, isModelNotFoundError } from './guideExtraction.ts';
 
 /** The lighter model: a much larger free daily allowance, somewhat less careful. */
@@ -24,6 +24,10 @@ export function photoModels(configured: string): Array<string> {
 
 /** Models whose daily allowance is used up, and when it comes back (epoch ms). */
 const spentUntil = new Map<string, number>();
+/** Models that stayed overloaded through a request's waits, and when to try them again (epoch ms). */
+const busyUntil = new Map<string, number>();
+/** How long an overloaded model is passed over before it is tried again. */
+const BUSY_REST_MS = 3 * 60_000;
 /** Models this API key cannot use at all. */
 const unavailable = new Set<string>();
 
@@ -46,14 +50,15 @@ export interface ModelChoice<T> {
   /** The model that answered. */
   model: string;
   /** Why it was not the first choice, when it was not. */
-  reason?: 'daily-limit' | 'unavailable';
+  reason?: 'daily-limit' | 'busy' | 'unavailable';
 }
 
 /**
  * Asks the first model that can answer. A model that does not exist for this key is
  * skipped for the session; one whose daily allowance is used up is skipped until the
- * allowances reset. Any other failure is the caller's to handle. Throws a daily
- * rate-limit error only when every model's allowance is gone.
+ * allowances reset; one that is overloaded is passed over for a few minutes. Any other
+ * failure is the caller's to handle. Throws a daily rate-limit error only when every
+ * model's allowance is gone, and a busy error when the rest are overloaded.
  */
 export async function askFirstAvailable<T>(
   models: Array<string>,
@@ -63,6 +68,12 @@ export async function askFirstAvailable<T>(
   let reason: ModelChoice<T>['reason'];
   let notFound: Error | undefined;
   let anySpent = false;
+  let busy: GeminiBusyError | undefined;
+  // An overloaded model is passed over only while another can answer: with none left, it is asked anyway.
+  const resting = (model: string) => (busyUntil.get(model) ?? 0) > now();
+  const awake = models.filter(
+    (model) => !unavailable.has(model) && (spentUntil.get(model) ?? 0) <= now() && !resting(model)
+  );
   for (const model of models) {
     if (unavailable.has(model)) {
       reason ??= 'unavailable';
@@ -71,6 +82,10 @@ export async function askFirstAvailable<T>(
     if ((spentUntil.get(model) ?? 0) > now()) {
       anySpent = true;
       reason = 'daily-limit';
+      continue;
+    }
+    if (resting(model) && awake.length > 0) {
+      reason ??= 'busy';
       continue;
     }
     try {
@@ -84,11 +99,17 @@ export async function askFirstAvailable<T>(
         spentUntil.set(model, nextDailyReset(now()));
         anySpent = true;
         reason = 'daily-limit';
+      } else if (error instanceof GeminiBusyError) {
+        busyUntil.set(model, now() + BUSY_REST_MS);
+        busy = error;
+        reason ??= 'busy';
       } else {
         throw error;
       }
     }
   }
+  // Overloaded models may answer in a minute, so that is the failure to report when there is one.
+  if (busy) {throw busy;}
   if (anySpent) {
     throw new GeminiRateLimitError({ daily: true, tokens: false });
   }
@@ -101,13 +122,15 @@ export function allSpent(models: Array<string>, now: number = Date.now()): boole
   return usable.length > 0 && usable.every((model) => (spentUntil.get(model) ?? 0) > now);
 }
 
-/** What to tell the user when a lighter model stood in because of a daily limit. */
-export function standInNote(used: string, wanted: string): string {
-  return `Made with ${used}, because today's allowance for ${wanted} is used up. It is a lighter model, so check this guide a little more carefully.`;
+/** What to tell the user when another model stood in. */
+export function standInNote(used: string, wanted: string, reason: 'daily-limit' | 'busy' = 'daily-limit'): string {
+  const why = reason === 'busy' ? `${wanted} was overloaded` : `today's allowance for ${wanted} is used up`;
+  return `Made with ${used}, because ${why}. It is a lighter model, so check this guide a little more carefully.`;
 }
 
 /** For tests: forget which models are spent or unavailable. */
 export function resetModelState(): void {
   spentUntil.clear();
+  busyUntil.clear();
   unavailable.clear();
 }

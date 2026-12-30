@@ -18,7 +18,7 @@ import {
 } from '../src/services/photoGemini.ts';
 import type { LocatedModel, PhotoInput, PhotoVerdict } from '../src/services/photoGemini.ts';
 import type { PaintingGuide } from '../src/types/paintingGuide.ts';
-import { askLocalModel } from './localModel.ts';
+import { askLocalModel, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
 import type { LocalMessage, LocalModel } from './localModel.ts';
 import { transcribeVideo, transcriptText } from './transcript.ts';
 import { getVideoDurationSeconds } from './videoFrames.ts';
@@ -33,15 +33,19 @@ const numberFromEnv = (name: string, fallback: number, min: number, max: number)
   return Number.isFinite(value) && value > 0 ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
 };
 
-/** Frames are sent this wide: enough to read a paint pot held to the camera. */
-const FRAME_WIDTH = 640;
-/** Roughly what one frame costs the model, in tokens. Varies by model; this errs high. */
-const TOKENS_PER_FRAME = 340;
+/**
+ * Frame widths, best first. The larger is used when the wanted number of frames fits
+ * the model at that size; otherwise the smaller, which still reads on-screen text.
+ */
+const FRAME_WIDTHS = [640, 448];
 const ANSWER_TOKENS = 6000;
-/** Instructions, schema and the answer's working room. */
-const OVERHEAD_TOKENS = 3000;
+/** Room kept for the instructions and the request's own wrapping. */
+const OVERHEAD_TOKENS = 2000;
+/** The transcript is the main source, so it is given room before the frames: up to this much. */
+const TRANSCRIPT_TOKENS = 8000;
 const CHARS_PER_TOKEN = 3.5;
 const FRAMES_AT_ONCE = 6;
+const FEWEST_FRAMES = 8;
 
 export interface VideoFrame {
   seconds: number;
@@ -63,9 +67,9 @@ export function frameCountFor(durationSeconds: number, limit: number): number {
 export async function sampleFrames(
   videoPath: string,
   times: Array<number>,
-  options: { ffmpegPath?: string; signal?: AbortSignal } = {}
+  options: { ffmpegPath?: string; signal?: AbortSignal; width?: number } = {}
 ): Promise<Array<VideoFrame>> {
-  const { ffmpegPath = 'ffmpeg', signal } = options;
+  const { ffmpegPath = 'ffmpeg', signal, width = FRAME_WIDTHS[0] } = options;
   const frames: Array<VideoFrame | null> = Array.from({ length: times.length }, () => null);
   let next = 0;
   const worker = async () => {
@@ -80,7 +84,7 @@ export async function sampleFrames(
             '-ss', times[index].toFixed(2),
             '-i', videoPath,
             '-frames:v', '1',
-            '-vf', `scale='min(${FRAME_WIDTH},iw)':-2`,
+            '-vf', `scale='min(${width},iw)':-2`,
             '-q:v', '5',
             '-f', 'image2pipe', '-c:v', 'mjpeg', '-',
           ],
@@ -95,6 +99,37 @@ export async function sampleFrames(
   };
   await Promise.all(Array.from({ length: FRAMES_AT_ONCE }, worker));
   return frames.filter((frame): frame is VideoFrame => frame !== null);
+}
+
+/** What one frame costs each model at each width, measured once and remembered. */
+const frameCosts = new Map<string, number>();
+
+/** For tests: forget measured frame costs. */
+export function resetFrameCosts(): void {
+  frameCosts.clear();
+}
+
+export interface FramePlan {
+  width: number;
+  count: number;
+  /** Tokens the frames will take in all. */
+  tokens: number;
+}
+
+/**
+ * How many frames to show, and how large: the wanted number at the larger size if the
+ * model has room, else at the smaller size, else as many small ones as fit.
+ */
+export function planFrames(
+  wanted: number,
+  budgetTokens: number,
+  costs: Array<{ width: number; tokensPerFrame: number }>
+): FramePlan {
+  const fits = costs.find((c) => wanted * c.tokensPerFrame <= budgetTokens);
+  if (fits) {return { width: fits.width, count: wanted, tokens: wanted * fits.tokensPerFrame };}
+  const smallest = costs.at(-1) ?? { width: FRAME_WIDTHS[0], tokensPerFrame: 1100 };
+  const count = Math.max(FEWEST_FRAMES, Math.min(wanted, Math.floor(budgetTokens / smallest.tokensPerFrame)));
+  return { width: smallest.width, count, tokens: count * smallest.tokensPerFrame };
 }
 
 /** Gemini's brief, reworded for a model that is handed frames and a transcript. */
@@ -131,16 +166,35 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     model, filePath, source, because, captureStills, baseUrl, ffmpegPath,
     onProgress, onWarning, signal, transcribe = transcribeVideo,
   } = options;
-  const contextLimit = numberFromEnv('LOCAL_MODEL_CONTEXT', 32_768, 8192, 262_144);
+  const contextLimit = numberFromEnv('LOCAL_MODEL_CONTEXT', defaultContextFor(model), 8192, 262_144);
   const frameLimit = numberFromEnv('LOCAL_MODEL_FRAMES', 48, 8, 240);
 
   onProgress?.(`${because} Reading the video on this computer with ${model.name}...`.trim(), 'extract');
   const duration = await getVideoDurationSeconds(filePath, ffmpegPath);
   if (!duration) {throw new Error('This video could not be read on this computer. Is ffmpeg installed?');}
 
-  // Frames and speech are worked out side by side; neither needs the other.
-  const [frames, spoken] = await Promise.all([
-    sampleFrames(filePath, frameTimes(duration, frameCountFor(duration, frameLimit)), { ffmpegPath, signal }),
+  // What one frame costs this model at each size, asked of the model itself the first time.
+  const measureFrame = async (width: number) => {
+    const key = `${model.name}@${width}`;
+    const known = frameCosts.get(key);
+    if (known) {return { width, tokensPerFrame: known };}
+    const [probe] = await sampleFrames(filePath, [duration / 2], { ffmpegPath, signal, width });
+    const measured = probe
+      ? await countPromptTokens({ baseUrl, model, signal, messages: [{ role: 'user', content: 'Frame.', images: [probe.data] }] })
+      : null;
+    // Unmeasured: assume the dearest kind of model, so the request still fits.
+    const tokensPerFrame = measured ?? Math.round((width * width * 9) / 16 / 200);
+    if (measured) {frameCosts.set(key, measured);}
+    return { width, tokensPerFrame };
+  };
+
+  // Speech and the measuring are worked out side by side; neither needs the other.
+  const [costs, spoken] = await Promise.all([
+    (async () => {
+      const list = [];
+      for (const width of FRAME_WIDTHS) {list.push(await measureFrame(width));}
+      return list;
+    })(),
     transcribe(filePath, {
       ffmpegPath,
       signal,
@@ -151,19 +205,27 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
       return null;
     }),
   ]);
-  if (frames.length === 0) {throw new Error('No frames could be read from this video.');}
   const hasTranscript = Boolean(spoken && spoken.length > 0);
-
-  const frameTokens = frames.length * TOKENS_PER_FRAME;
-  const transcriptBudget = Math.max(2000, (contextLimit - frameTokens - ANSWER_TOKENS - OVERHEAD_TOKENS) * CHARS_PER_TOKEN);
-  const transcript = hasTranscript ? transcriptText(spoken ?? [], transcriptBudget) : '';
+  const systemInstruction = localSystemInstruction(hasTranscript);
+  const fixedTokens = ANSWER_TOKENS + OVERHEAD_TOKENS + Math.ceil(systemInstruction.length / CHARS_PER_TOKEN);
+  const transcript = hasTranscript
+    ? transcriptText(spoken ?? [], Math.min(TRANSCRIPT_TOKENS, (contextLimit - fixedTokens) / 3) * CHARS_PER_TOKEN)
+    : '';
+  const transcriptTokens = Math.ceil(transcript.length / CHARS_PER_TOKEN);
+  const plan = planFrames(
+    frameCountFor(duration, frameLimit),
+    contextLimit - fixedTokens - transcriptTokens,
+    costs
+  );
+  const frames = await sampleFrames(filePath, frameTimes(duration, plan.count), { ffmpegPath, signal, width: plan.width });
+  if (frames.length === 0) {throw new Error('No frames could be read from this video.');}
   const contextTokens = Math.min(
     contextLimit,
-    Math.max(8192, Math.ceil((frameTokens + transcript.length / CHARS_PER_TOKEN + ANSWER_TOKENS + OVERHEAD_TOKENS) / 1024) * 1024)
+    Math.max(8192, Math.ceil((plan.tokens + transcriptTokens + fixedTokens) / 1024) * 1024)
   );
 
   const messages: Array<LocalMessage> = [
-    { role: 'system', content: localSystemInstruction(hasTranscript) },
+    { role: 'system', content: systemInstruction },
     // One message per frame, so each picture sits right beside its own time.
     ...frames.map((frame, i): LocalMessage => ({
       role: 'user',
@@ -208,6 +270,11 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   onProgress?.('Capturing finished model frames...', 'photos');
   const stills = await captureStills(showcase);
   if (stills.problem) {onWarning?.(stills.problem);}
+  if ((await runsOnGraphicsCard(model, baseUrl)) === false) {
+    onWarning?.(
+      `${model.name} did not fit in the graphics card’s memory, so it ran slowly. Use a smaller model, or lower LOCAL_MODEL_CONTEXT in .env.`
+    );
+  }
   onWarning?.(
     `${because} Made on this computer with ${model.name}${hasTranscript ? '' : ', from pictures only (no speech-to-text tool is installed)'}. A local model sees only some frames, so check the paints and steps carefully.`.trim()
   );

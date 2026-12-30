@@ -125,21 +125,34 @@ async function speechModelPath(
   const existing = await fs.promises.stat(target).catch(() => null);
   if (existing && existing.size > SPEECH_MODEL_MIN_BYTES) {return target;}
 
-  await fs.promises.mkdir(LOCAL_MODELS_DIR, { recursive: true });
   onProgress?.('Downloading the speech model (about 550 MB, first time only)...');
-  const res = await fetch(SPEECH_MODEL_URL, { signal });
+  await downloadFile(process.env.WHISPER_MODEL_URL || SPEECH_MODEL_URL, target, SPEECH_MODEL_MIN_BYTES, signal);
+  return target;
+}
+
+/**
+ * Downloads a file into place. It is written under another name first, so a download
+ * that is cut short is never mistaken for the finished file.
+ */
+export async function downloadFile(
+  url: string,
+  target: string,
+  minBytes: number,
+  signal?: AbortSignal
+): Promise<void> {
+  await fs.promises.mkdir(path.dirname(target), { recursive: true });
+  const res = await fetch(url, { signal });
   if (!res.ok || !res.body) {throw new Error(`The speech model could not be downloaded (${res.status}).`);}
   const partial = `${target}.part`;
   try {
     await pipeline(Readable.from(res.body), fs.createWriteStream(partial), { signal });
     const size = (await fs.promises.stat(partial)).size;
-    if (size < SPEECH_MODEL_MIN_BYTES) {throw new Error('The speech model download was incomplete.');}
+    if (size < minBytes) {throw new Error('The speech model download was incomplete.');}
     await fs.promises.rename(partial, target);
   } catch (error) {
     await fs.promises.unlink(partial).catch(() => {});
     throw error;
   }
-  return target;
 }
 
 export interface TranscribeOptions {

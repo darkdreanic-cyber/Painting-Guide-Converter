@@ -70,7 +70,7 @@ export function plannedStages(source: {
   kind?: ExtractionJob['kind'];
 }): Array<ExtractionStage> {
   if (source.kind === 'pdf') {
-    // Small PDFs skip the upload; enterStage drops those stages when it happens.
+    // Small PDFs skip the upload; those stages then show as passed.
     return [
       ...(source.onServer || source.fromDrive ? (['fetch'] as const) : []),
       'upload',
@@ -89,7 +89,11 @@ export function plannedStages(source: {
   ];
 }
 
-/** Moves a job on to `stage`, dropping planned stages it turned out not to need. */
+/**
+ * Moves a job on to `stage`. Planned stages it turned out not to need (a small video is
+ * sent in one request, with no upload) stay in the bar and simply show as passed: a bar
+ * that loses parts halfway looks broken.
+ */
 export function enterStage(
   job: Pick<ExtractionJob, 'stage' | 'stages'>,
   stage: ExtractionStage | undefined
@@ -98,7 +102,7 @@ export function enterStage(
   const from = job.stage ? stages.indexOf(job.stage) : -1;
   const to = stage ? stages.indexOf(stage) : -1;
   if (to <= from) {return { stage: job.stage, stages: job.stages };}
-  return { stage, stages: stages.filter((_, i) => i <= from || i >= to) };
+  return { stage, stages };
 }
 
 /** 0..1 share of a job's stages that are behind it. */

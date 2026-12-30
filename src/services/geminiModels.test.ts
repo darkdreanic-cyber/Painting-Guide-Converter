@@ -7,8 +7,9 @@ import {
   nextDailyReset,
   photoModels,
   resetModelState,
+  standInNote,
 } from './geminiModels';
-import { GeminiRateLimitError } from './geminiRetry';
+import { GeminiBusyError, GeminiRateLimitError } from './geminiRetry';
 import { GEMINI_FALLBACK_MODEL } from './guideExtraction';
 
 const daily = () => new GeminiRateLimitError({ daily: true, tokens: false });
@@ -101,4 +102,52 @@ test('allowances reset at midnight Pacific, summer and winter', () => {
   assert.equal(nextDailyReset(Date.UTC(2026, 6, 1, 19, 0, 0)) - Date.UTC(2026, 6, 1, 19, 0, 0), 12 * 3600 * 1000);
   // One second before midnight.
   assert.equal(nextDailyReset(Date.UTC(2026, 11, 31, 7, 59, 59)) - Date.UTC(2026, 11, 31, 7, 59, 59), 1000);
+});
+
+test('an overloaded model is passed over for a few minutes, then tried again', async () => {
+  resetModelState();
+  const asked: Array<string> = [];
+  let time = 1_000_000;
+  let mainIsBusy = true;
+  const ask = async (model: string) => {
+    asked.push(model);
+    if (model === 'main' && mainIsBusy) {throw new GeminiBusyError();}
+    return `guide from ${model}`;
+  };
+  assert.deepEqual(await askFirstAvailable(['main', 'lite'], ask, () => time), {
+    value: 'guide from lite', model: 'lite', reason: 'busy',
+  });
+  // The next video does not knock on the overloaded model again straight away.
+  asked.length = 0;
+  await askFirstAvailable(['main', 'lite'], ask, () => time);
+  assert.deepEqual(asked, ['lite']);
+  // A few minutes on, it is tried again, and has recovered.
+  time += 4 * 60_000;
+  mainIsBusy = false;
+  asked.length = 0;
+  assert.equal((await askFirstAvailable(['main', 'lite'], ask, () => time)).model, 'main');
+  assert.match(standInNote('lite', 'main', 'busy'), /Made with lite, because main was overloaded/);
+});
+
+test('with every model overloaded the job fails as busy, not as out for the day, and they are asked again next time', async () => {
+  resetModelState();
+  let calls = 0;
+  const ask = async () => {
+    calls += 1;
+    throw new GeminiBusyError();
+  };
+  await assert.rejects(askFirstAvailable(['a', 'b'], ask), GeminiBusyError);
+  assert.equal(calls, 2);
+  // Nothing else can answer, so resting models are asked rather than failing unasked.
+  await assert.rejects(askFirstAvailable(['a', 'b'], ask), GeminiBusyError);
+  assert.equal(calls, 4);
+
+  // One spent for the day and one overloaded: still "busy", because that one may recover in a minute.
+  resetModelState();
+  await assert.rejects(
+    askFirstAvailable(['spent', 'busy'], async (model) => {
+      throw model === 'spent' ? new GeminiRateLimitError({ daily: true, tokens: false }) : new GeminiBusyError();
+    }),
+    GeminiBusyError
+  );
 });

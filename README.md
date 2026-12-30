@@ -39,6 +39,10 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   Gemini model's daily allowance is spent, videos are read by a model running
   on this computer through [Ollama](https://ollama.com) instead of waiting for
   tomorrow. See [Backup model](#backup-model-on-your-own-computer).
+- **Overloaded Gemini (503).** When Gemini answers that a model is overloaded,
+  the app waits briefly and sends the same request again, then moves to the
+  next model for a few minutes, instead of failing the video and starting it
+  over.
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
   detail and half as many frames, with the least reasoning: faster and lighter
   on rate limits, but small text such as paint pot labels can be missed.
@@ -169,12 +173,15 @@ plenty of memory (12 GB or more; 24 GB or more for the larger models).
 1. Install [Ollama](https://ollama.com) and pull a model that can read images:
 
    ```
-   ollama pull qwen3-vl:8b
+   ollama pull qwen3-vl:8b-instruct
    ```
 
-   Larger models read more carefully and need more memory. The app picks the
-   largest installed model that reads images and fits comfortably; set
-   `OLLAMA_MODEL` in `.env` to choose one yourself.
+   Use a model that answers directly rather than one that "thinks" first
+   (in Ollama's library, the `-instruct` tags of `qwen3-vl`): thinking models
+   are slow here and can stall. Larger models such as `mistral-small3.2:24b`
+   or `qwen3-vl:32b-instruct` read more carefully and need more memory. The
+   app picks the largest installed model that reads images, answers directly
+   and is under 16 GB; set `OLLAMA_MODEL` in `.env` to choose one yourself.
 
 2. Optional, but guides are much better with it: speech to text. Download a
    [whisper.cpp](https://github.com/ggml-org/whisper.cpp/releases) release for
@@ -192,9 +199,13 @@ plenty of memory (12 GB or more; 24 GB or more for the larger models).
 
 How it differs from Gemini:
 
-- A local model cannot watch a video. It is shown up to 48 frames spread
-  through the video, each labelled with its time, and the transcript. Things
-  shown between those frames and never said are missed.
+- A local model cannot watch a video. It is shown frames spread through the
+  video (up to 48, or fewer when the model has no room for more: a frame can
+  cost it over a thousand tokens), each labelled with its time, and the
+  transcript. Things shown between those frames and never said are missed.
+- If a guide's note says the model did not fit in the graphics card's memory,
+  use a smaller model or lower `LOCAL_MODEL_CONTEXT`: it runs many times
+  slower once it spills over.
 - Without speech to text it works from the frames alone, which is much weaker.
 - Photos are still scored and cropped, one at a time, but local models find
   the miniature less precisely, so crops are looser. AI glare repair and PDFs
