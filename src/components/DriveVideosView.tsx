@@ -156,7 +156,6 @@ export function DriveVideosView({
     saveScannedFolderVideos(scannedVideos);
   }, [scannedVideos]);
 
-  // Verify granted Drive scopes on the current token
   useEffect(() => {
     let cancelled = false;
     if (!accessToken) {
@@ -190,7 +189,6 @@ export function DriveVideosView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken]);
 
-  // Cleanup any in-flight scan on unmount
   useEffect(() => {
     return () => {
       scanAbortRef.current?.abort();

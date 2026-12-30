@@ -225,23 +225,18 @@ test('cleaning a guide keeps its edit time', () => {
 test('filterGuides searches accurately by model, faction, paint colour, brand, and color family', () => {
   const all = [sampleGuideA, sampleGuideB];
 
-  // Search by model
   assert.equal(filterGuides(all, { modelQuery: 'Intercessor' }).length, 1);
   assert.equal(filterGuides(all, { modelQuery: 'Plague' })[0].id, sampleGuideB.id);
 
-  // Filter by faction
   assert.equal(filterGuides(all, { faction: 'Death Guard' }).length, 1);
   assert.equal(filterGuides(all, { faction: 'Ultramarines' })[0].id, sampleGuideA.id);
 
-  // Search by paint color name
   assert.equal(filterGuides(all, { paintQuery: 'Macragge' }).length, 1);
   assert.equal(filterGuides(all, { paintQuery: 'Nuln Oil' }).length, 2);
 
-  // Filter by paint brand
   assert.equal(filterGuides(all, { paintBrand: 'AK Interactive' }).length, 1);
   assert.equal(filterGuides(all, { paintBrand: 'Citadel' }).length, 2);
 
-  // Filter by color family
   assert.equal(filterGuides(all, { colorFamily: 'Metallic' }).length, 1);
   assert.equal(filterGuides(all, { colorFamily: 'Green' })[0].id, sampleGuideB.id);
 

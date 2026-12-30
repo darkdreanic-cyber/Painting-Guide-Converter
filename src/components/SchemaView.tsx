@@ -79,7 +79,6 @@ export function SchemaView({
 
   return (
     <div className="space-y-6">
-      {/* Library backups */}
       <section className="bg-surface border border-slate-200 rounded-lg p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div>
@@ -185,7 +184,6 @@ export function SchemaView({
         </dl>
       </section>
 
-      {/* Schema Format Selector */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

@@ -664,7 +664,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-page text-slate-900 flex">
-      {/* Desktop Sidebar */}
       <aside className="no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-64 shrink-0 bg-surface border-r border-slate-200">
         <div className="h-16 px-6 flex items-center border-b border-slate-200">
           <button
@@ -758,7 +757,6 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
       <Presence show={mobileNavOpen}>
         <div
           className="no-print fixed inset-0 z-40 lg:hidden flex"
@@ -850,7 +848,6 @@ export default function App() {
         </div>
       </Presence>
 
-      {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="no-print h-16 bg-surface border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -1036,29 +1033,29 @@ export default function App() {
       </Presence>
 
       <Presence show={libraryState.unclaimedCount > 0 && !pendingConfirm}>
-      <ConfirmDialog
-        title={`Add ${libraryState.unclaimedCount} ${
-          libraryState.unclaimedCount === 1 ? 'guide' : 'guides'
-        } from this browser?`}
-        description="This browser has guides that were saved without an account. If they are yours, add them. Otherwise they stay here for whoever they belong to, and you won't be asked again."
-        confirmLabel="Add to My Library"
-        isBusy={isConfirmBusy}
-        onConfirm={handleClaim}
-        onCancel={() => void library.declineClaim()}
-      />
+        <ConfirmDialog
+          title={`Add ${libraryState.unclaimedCount} ${
+            libraryState.unclaimedCount === 1 ? 'guide' : 'guides'
+          } from this browser?`}
+          description="This browser has guides that were saved without an account. If they are yours, add them. Otherwise they stay here for whoever they belong to, and you won't be asked again."
+          confirmLabel="Add to My Library"
+          isBusy={isConfirmBusy}
+          onConfirm={handleClaim}
+          onCancel={() => void library.declineClaim()}
+        />
       </Presence>
 
       <Presence show={pendingConfirm !== null}>
-      <ConfirmDialog
-        title={pendingConfirm?.title || ''}
-        description={pendingConfirm?.description || ''}
-        details={pendingConfirm?.details}
-        confirmLabel={pendingConfirm?.confirmLabel || 'Confirm'}
-        destructive={pendingConfirm?.destructive}
-        isBusy={isConfirmBusy}
-        onConfirm={handleRunPendingConfirm}
-        onCancel={() => setPendingConfirm(null)}
-      />
+        <ConfirmDialog
+          title={pendingConfirm?.title || ''}
+          description={pendingConfirm?.description || ''}
+          details={pendingConfirm?.details}
+          confirmLabel={pendingConfirm?.confirmLabel || 'Confirm'}
+          destructive={pendingConfirm?.destructive}
+          isBusy={isConfirmBusy}
+          onConfirm={handleRunPendingConfirm}
+          onCancel={() => setPendingConfirm(null)}
+        />
       </Presence>
     </div>
   );

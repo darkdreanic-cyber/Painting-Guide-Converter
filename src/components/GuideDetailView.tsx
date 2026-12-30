@@ -130,7 +130,6 @@ export function GuideDetailView({
 
   return (
     <div className="space-y-6">
-      {/* Top Action Bar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <button
           type="button"
@@ -219,7 +218,6 @@ export function GuideDetailView({
         </div>
       )}
 
-      {/* Header Overview */}
       <div className="bg-surface border border-slate-200 rounded-lg p-6">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <span>{guide.model.gameSystem}</span>
@@ -305,7 +303,6 @@ export function GuideDetailView({
         </dl>
       </div>
 
-      {/* Finished Model Gallery */}
       <section
         aria-label="Finished model images"
         className="bg-surface border border-slate-200 rounded-lg overflow-hidden"
@@ -455,9 +452,7 @@ export function GuideDetailView({
         )}
       </section>
 
-      {/* Two-Column Recipe Sheet */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Steps Column */}
         <div className="lg:col-span-8 space-y-6">
           <section className="bg-surface border border-slate-200 rounded-lg divide-y divide-slate-200">
             <div className="px-6 py-4 flex items-center justify-between">
@@ -593,7 +588,6 @@ export function GuideDetailView({
           )}
         </div>
 
-        {/* Paint Ledger & Tools Sidebar */}
         <aside className="lg:col-span-4 space-y-6">
           <section className="bg-surface border border-slate-200 rounded-lg overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
@@ -688,71 +682,70 @@ export function GuideDetailView({
         </aside>
       </div>
 
-      {/* Full-Screen Lightbox */}
       <Presence show={lightboxOpen && activeImage !== null}>
-      {activeImage && (
-        <div
-          className="fade-in-out no-print fixed inset-0 z-50 bg-slate-950/90 flex flex-col items-center justify-center p-4 sm:p-8"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Finished model photo inspector"
-        >
-          <div className="w-full max-w-5xl flex items-center justify-between text-white mb-4">
-            <div>
-              <p className="text-sm font-semibold">{activeImage.caption}</p>
-              <p className="text-xs text-white/80">
-                {guide.model.name} · {activeImage.angle || 'Showcase'}
-                {activeImage.timestamp ? ` · ${activeImage.timestamp}` : ''}
-              </p>
+        {activeImage && (
+          <div
+            className="fade-in-out no-print fixed inset-0 z-50 bg-slate-950/90 flex flex-col items-center justify-center p-4 sm:p-8"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Finished model photo inspector"
+          >
+            <div className="w-full max-w-5xl flex items-center justify-between text-white mb-4">
+              <div>
+                <p className="text-sm font-semibold">{activeImage.caption}</p>
+                <p className="text-xs text-white/80">
+                  {guide.model.name} · {activeImage.angle || 'Showcase'}
+                  {activeImage.timestamp ? ` · ${activeImage.timestamp}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(false)}
+                aria-label="Close photo inspector"
+                className="p-2 rounded-md text-white/80 hover:text-white hover:bg-white/10 press"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setLightboxOpen(false)}
-              aria-label="Close photo inspector"
-              className="p-2 rounded-md text-white/80 hover:text-white hover:bg-white/10 press"
-            >
-              <X className="w-5 h-5" />
-            </button>
+
+            <div className="relative w-full max-w-5xl flex-1 min-h-0 flex items-center justify-center">
+              {images.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveImageIndex(
+                      (idx) => (idx - 1 + images.length) % images.length
+                    )
+                  }
+                  aria-label="Previous finished model photo"
+                  className="absolute left-2 p-2.5 rounded-full bg-black/70 text-white hover:bg-black press"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
+              <img
+                src={activeImage.dataUrl}
+                alt={`${guide.model.name} — ${activeImage.caption}`}
+                referrerPolicy="no-referrer"
+                className="dialog-panel max-h-[78vh] max-w-full object-contain rounded-md"
+              />
+
+              {images.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveImageIndex((idx) => (idx + 1) % images.length)
+                  }
+                  aria-label="Next finished model photo"
+                  className="absolute right-2 p-2.5 rounded-full bg-black/70 text-white hover:bg-black press"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+            </div>
           </div>
-
-          <div className="relative w-full max-w-5xl flex-1 min-h-0 flex items-center justify-center">
-            {images.length > 1 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setActiveImageIndex(
-                    (idx) => (idx - 1 + images.length) % images.length
-                  )
-                }
-                aria-label="Previous finished model photo"
-                className="absolute left-2 p-2.5 rounded-full bg-black/70 text-white hover:bg-black press"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-            )}
-
-            <img
-              src={activeImage.dataUrl}
-              alt={`${guide.model.name} — ${activeImage.caption}`}
-              referrerPolicy="no-referrer"
-              className="dialog-panel max-h-[78vh] max-w-full object-contain rounded-md"
-            />
-
-            {images.length > 1 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setActiveImageIndex((idx) => (idx + 1) % images.length)
-                }
-                aria-label="Next finished model photo"
-                className="absolute right-2 p-2.5 rounded-full bg-black/70 text-white hover:bg-black press"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+        )}
       </Presence>
     </div>
   );
