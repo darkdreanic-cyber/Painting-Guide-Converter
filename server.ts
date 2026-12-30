@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { GoogleGenAI } from '@google/genai';
 import {
   buildContextPrompt,
@@ -327,7 +328,7 @@ async function startServer() {
       }
 
       const nodeStream = Readable.fromWeb(
-        driveRes.body as unknown as import('node:stream/web').ReadableStream
+        driveRes.body as unknown as NodeReadableStream
       );
       await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
 
