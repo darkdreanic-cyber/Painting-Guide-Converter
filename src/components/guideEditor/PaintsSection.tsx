@@ -10,7 +10,8 @@ import {
   generateId,
   normalizeHexColor,
 } from '../../utils/guideDb';
-import { PAINT_FINISHES, PAINT_BRANDS } from './constants';
+import { PAINT_BRANDS } from './constants';
+import { PAINT_FINISHES } from '../../types/paintingGuide';
 import type { EditorSectionProps } from './types';
 
 /** Editor section: the paint recipe table. */

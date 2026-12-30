@@ -1,14 +1,22 @@
-export type GuideDifficulty = 'Beginner' | 'Intermediate' | 'Advanced' | 'Display';
+export const GUIDE_DIFFICULTIES = [
+  'Beginner',
+  'Intermediate',
+  'Advanced',
+  'Display',
+] as const;
+export type GuideDifficulty = (typeof GUIDE_DIFFICULTIES)[number];
 
-export type PaintFinish =
-  | 'Matte'
-  | 'Satin'
-  | 'Gloss'
-  | 'Metallic'
-  | 'Wash / Shade'
-  | 'Contrast / Speedpaint'
-  | 'Technical'
-  | 'Primer';
+export const PAINT_FINISHES = [
+  'Matte',
+  'Satin',
+  'Gloss',
+  'Metallic',
+  'Wash / Shade',
+  'Contrast / Speedpaint',
+  'Technical',
+  'Primer',
+] as const;
+export type PaintFinish = (typeof PAINT_FINISHES)[number];
 
 export type ColorFamily =
   | 'Red'
@@ -23,7 +31,13 @@ export type ColorFamily =
   | 'Black & White'
   | 'Metallic';
 
-export type FinishedImageSource = 'video-frame' | 'uploaded' | 'drive' | 'url';
+export const FINISHED_IMAGE_SOURCES = [
+  'video-frame',
+  'uploaded',
+  'drive',
+  'url',
+] as const;
+export type FinishedImageSource = (typeof FINISHED_IMAGE_SOURCES)[number];
 
 export interface FinishedModelImage {
   id: string;
@@ -108,10 +122,19 @@ export interface PaintingGuide {
   updatedAt: string;
 }
 
+/** This device's memory of what it last exchanged with Firestore. Never exported. */
+export interface CloudSyncState {
+  /** Per guide: the local and remote versions that matched when last synced. */
+  records: Record<string, { localUpdatedAt: string; remoteUpdatedAt: string }>;
+  /** Deleted guides: 'pending' until the cloud copy is gone too. */
+  deletions: Record<string, 'pending' | 'done'>;
+}
+
 export interface PaintingGuideDatabase {
   schemaVersion: string;
   updatedAt: string;
   driveSyncFileId?: string;
+  cloudSync?: CloudSyncState;
   guides: Array<PaintingGuide>;
 }
 
@@ -223,7 +246,6 @@ export interface SavedRootFolder {
 
 export type ExtractionJobStatus =
   | 'queued'
-  | 'downloading'
   | 'analyzing'
   | 'completed'
   | 'error'

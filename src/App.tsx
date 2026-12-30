@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   BookOpen,
@@ -18,7 +18,6 @@ import type {
   FinishedModelImage,
   GuideFilterQuery,
   PaintingGuide,
-  PaintingGuideDatabase,
 } from './types/paintingGuide';
 import {
   buildFacetSummary,
@@ -53,6 +52,7 @@ import {
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { isActiveJob, isLikelyVideoFile } from './utils/extractionQueue';
+import { parseDatabaseJson } from './utils/parseDatabase';
 
 // Views other than the library load on demand, keeping the first page load small.
 const GuideDetailView = lazy(() =>
@@ -119,6 +119,17 @@ function isAutostartWorkspaceEnabled(): boolean {
   return new URLSearchParams(window.location.search).get('autostart') === '1';
 }
 
+function FullPageSpinner({ message }: { message: string }) {
+  return (
+    <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
+      <div className="text-center space-y-2">
+        <div className="w-8 h-8 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-sm text-slate-600">{message}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const autostart = useMemo(() => isAutostartWorkspaceEnabled(), []);
 
@@ -179,7 +190,11 @@ export default function App() {
     }, 4500);
   };
 
-  const library = useGuideLibrary(user?.uid, (message) => showToast('error', message));
+  const isSignedOut = needsAuth && !(isLocalApp && signInSkipped);
+  const library = useGuideLibrary(
+    isCheckingAuth || isSignedOut ? undefined : (user?.uid ?? null),
+    (message) => showToast('error', message)
+  );
   const db = library.db;
 
   useEffect(() => {
@@ -224,7 +239,7 @@ export default function App() {
     try {
       const remote = await loadDatabaseFromDrive(accessToken);
       if (remote) {
-        library.mergeIn(remote.db);
+        library.mergeIn(remote.db, { restoreDeleted: !quiet });
         if (!quiet) {
           showToast(
             'success',
@@ -257,6 +272,18 @@ export default function App() {
     }
   };
 
+  // Quietly check for a library file saved in Drive, once per Drive connection
+  const checkedDriveTokenRef = useRef<string | null>(null);
+  const checkDriveQuietly = useEffectEvent((accessToken: string) =>
+    syncFromDriveWithToken(accessToken, true)
+  );
+  const isLibraryReady = library.isReady;
+  useEffect(() => {
+    if (!token || !isLibraryReady || checkedDriveTokenRef.current === token) {return;}
+    checkedDriveTokenRef.current = token;
+    void checkDriveQuietly(token);
+  }, [token, isLibraryReady]);
+
   const handleLogin = async (forceConsent = false) => {
     setIsLoggingIn(true);
     setAuthNotice(null);
@@ -270,8 +297,6 @@ export default function App() {
       if (wasAlreadySignedIn) {
         showToast('success', 'Google Drive connected.');
       }
-      // Quietly check if an existing library file is already saved in Drive
-      void syncFromDriveWithToken(result.accessToken, true);
     } catch (error) {
       const details = getGoogleAuthErrorDetails(error);
       if (!details.isUserCancellation) {
@@ -288,6 +313,8 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    // Unfinished extractions belong to the account that is leaving.
+    queue.cancelAll();
     await logout();
     writeLocalFlag(SKIP_SIGN_IN_KEY, false);
     setSignInSkipped(false);
@@ -399,13 +426,12 @@ export default function App() {
       ],
       confirmLabel: 'Delete Guide',
       destructive: true,
-      onConfirm: async () => {
+      onConfirm: () => {
         if (selectedGuideId === guide.id) {
           setSelectedGuideId(null);
         }
-        if (await library.removeGuide(guide.id)) {
-          showToast('success', `Deleted "${guide.title}".`);
-        }
+        library.removeGuide(guide.id);
+        showToast('success', `Deleted "${guide.title}".`);
       },
     });
   };
@@ -554,17 +580,16 @@ export default function App() {
 
   const handleImportDatabaseJson = async (file: File) => {
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as PaintingGuideDatabase;
-      if (!parsed || !Array.isArray(parsed.guides)) {
-        throw new Error('JSON file does not contain a valid guides array.');
-      }
-      library.mergeIn(parsed, true);
+      const { db: imported, skipped } = parseDatabaseJson(await file.text());
+      library.mergeIn(imported, { restoreDeleted: true });
+      const count = imported.guides.length;
       showToast(
         'success',
-        `Imported ${parsed.guides.length} painting ${
-          parsed.guides.length === 1 ? 'guide' : 'guides'
-        }.`
+        `Imported ${count} painting ${count === 1 ? 'guide' : 'guides'}.${
+          skipped > 0
+            ? ` Skipped ${skipped} unreadable ${skipped === 1 ? 'entry' : 'entries'}.`
+            : ''
+        }`
       );
     } catch (error) {
       showToast(
@@ -588,17 +613,10 @@ export default function App() {
   };
 
   if (isCheckingAuth) {
-    return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
-        <div className="text-center space-y-2">
-          <div className="w-8 h-8 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm text-slate-600">Checking Google Drive session...</p>
-        </div>
-      </div>
-    );
+    return <FullPageSpinner message="Checking Google Drive session..." />;
   }
 
-  if (needsAuth && !(isLocalApp && signInSkipped)) {
+  if (isSignedOut) {
     return (
       <SignedOutLanding
         onSignIn={() => handleLogin(false)}
@@ -614,6 +632,10 @@ export default function App() {
         }
       />
     );
+  }
+
+  if (!library.isReady) {
+    return <FullPageSpinner message="Loading your guide library..." />;
   }
 
   const navItems: Array<{

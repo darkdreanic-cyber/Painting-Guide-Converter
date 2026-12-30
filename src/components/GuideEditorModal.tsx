@@ -12,7 +12,8 @@ import {
   generateId,
   validateGuide,
 } from '../utils/guideDb';
-import { DIFFICULTIES } from './guideEditor/constants';
+import { CommaListInput } from './CommaListInput';
+import { GUIDE_DIFFICULTIES } from '../types/paintingGuide';
 import { PaintsSection } from './guideEditor/PaintsSection';
 import { StepsSection } from './guideEditor/StepsSection';
 import { PhotosSection } from './guideEditor/PhotosSection';
@@ -22,13 +23,6 @@ interface GuideEditorModalProps {
   accessToken?: string | null;
   onSave: (guide: PaintingGuide) => void;
   onClose: () => void;
-}
-
-function splitList(value: string): Array<string> {
-  return value
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
 }
 
 function buildInitialState(initialGuide?: PaintingGuide | null): PaintingGuide {
@@ -123,39 +117,18 @@ export function GuideEditorModal({
   const [draft, setDraft] = useState<PaintingGuide>(() =>
     buildInitialState(initialGuide)
   );
-  const [brushesInput, setBrushesInput] = useState<string>(() =>
-    (initialGuide?.metadata.brushesAndTools || []).join(', ')
-  );
-  const [techniquesInput, setTechniquesInput] = useState<string>(() =>
-    (initialGuide?.metadata.techniques || []).join(', ')
-  );
-  const [tagsInput, setTagsInput] = useState<string>(() =>
-    (initialGuide?.tags || []).join(', ')
-  );
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  if (!open) {return null;}
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const candidate: PaintingGuide = {
-      ...draft,
-      metadata: {
-        ...draft.metadata,
-        brushesAndTools: splitList(brushesInput),
-        techniques: splitList(techniquesInput),
-      },
-      tags: splitList(tagsInput),
-    };
-
-    const validation = validateGuide(candidate);
+    const validation = validateGuide(draft);
     if (!validation.valid) {
       setErrors(validation.errors);
       return;
     }
 
     setErrors({});
-    onSave(candidate);
+    onSave(draft);
   };
 
   return (
@@ -457,7 +430,7 @@ export function GuideEditorModal({
                     }
                     className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white text-slate-900"
                   >
-                    {DIFFICULTIES.map((d) => (
+                    {GUIDE_DIFFICULTIES.map((d) => (
                       <option key={d} value={d}>
                         {d}
                       </option>
@@ -570,11 +543,15 @@ export function GuideEditorModal({
                 >
                   Brushes & Tools (comma-separated)
                 </label>
-                <input
+                <CommaListInput
                   id="guide-brushes-input"
-                  type="text"
-                  value={brushesInput}
-                  onChange={(e) => setBrushesInput(e.target.value)}
+                  value={draft.metadata.brushesAndTools}
+                  onChange={(brushesAndTools) =>
+                    setDraft((p) => ({
+                      ...p,
+                      metadata: { ...p.metadata, brushesAndTools },
+                    }))
+                  }
                   placeholder="Size 1 Sable, Small Drybrush, Airbrush 0.3mm"
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white"
                 />
@@ -586,11 +563,15 @@ export function GuideEditorModal({
                 >
                   Techniques (comma-separated)
                 </label>
-                <input
+                <CommaListInput
                   id="guide-techniques-input"
-                  type="text"
-                  value={techniquesInput}
-                  onChange={(e) => setTechniquesInput(e.target.value)}
+                  value={draft.metadata.techniques}
+                  onChange={(techniques) =>
+                    setDraft((p) => ({
+                      ...p,
+                      metadata: { ...p.metadata, techniques },
+                    }))
+                  }
                   placeholder="Zenithal Priming, Recess Shading, Edge Highlighting"
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white"
                 />
@@ -623,11 +604,10 @@ export function GuideEditorModal({
                 >
                   Tags (comma-separated)
                 </label>
-                <input
+                <CommaListInput
                   id="guide-tags-input"
-                  type="text"
-                  value={tagsInput}
-                  onChange={(e) => setTagsInput(e.target.value)}
+                  value={draft.tags}
+                  onChange={(tags) => setDraft((p) => ({ ...p, tags }))}
                   placeholder="power-armor, tabletop-ready, grimdark"
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white"
                 />

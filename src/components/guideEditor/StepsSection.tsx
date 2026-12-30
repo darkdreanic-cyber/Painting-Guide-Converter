@@ -2,6 +2,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { CommaListInput } from '../CommaListInput';
 import type {
   GuideStep,
 } from '../../types/paintingGuide';
@@ -169,18 +170,10 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                 >
                   Paints Used (comma-separated)
                 </label>
-                <input
+                <CommaListInput
                   id={`step-paints-${idx}`}
-                  type="text"
-                  value={step.paintsUsed.join(', ')}
-                  onChange={(e) =>
-                    updateStep(idx, {
-                      paintsUsed: e.target.value
-                        .split(',')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    })
-                  }
+                  value={step.paintsUsed}
+                  onChange={(paintsUsed) => updateStep(idx, { paintsUsed })}
                   placeholder="Macragge Blue, Nuln Oil"
                   className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white"
                 />

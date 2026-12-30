@@ -22,8 +22,11 @@ import {
   SYSTEM_INSTRUCTION,
 } from './src/services/guideExtraction.ts';
 import type { GeneratedGuideJson } from './src/services/guideExtraction.ts';
+import {
+  describeDriveVideoRefusal,
+  parseGoogleApiError,
+} from './src/services/googleApiError.ts';
 import type {
-  GoogleApiErrorBody,
   PaintingGuide,
 } from './src/types/paintingGuide.ts';
 
@@ -341,31 +344,11 @@ async function startServer() {
       }
 
       if (driveRes.status === 403) {
-        const rawErr = await driveRes.text().catch(() => '');
-        let reason = '';
-        let detailMsg = '';
-        try {
-          const parsed = JSON.parse(rawErr) as GoogleApiErrorBody | null;
-          reason =
-            parsed?.error?.errors?.[0]?.reason ||
-            parsed?.error?.details?.[0]?.reason ||
-            '';
-          detailMsg = parsed?.error?.message || '';
-        } catch {
-          // ignore JSON parse failure
-        }
-        const friendlyMsg =
-          reason === 'appNotAuthorizedToFile'
-            ? 'This video has not been unlocked via Google Picker yet. Click "Pick Painting Videos from Drive", open your folder, and select this video to authorize it.'
-            : reason === 'insufficientPermissions' ||
-                reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'
-              ? 'Google Drive file access was not checked on the Google sign-in screen. Sign in again and check the box to allow access to specific files you use with this app.'
-              : `Google Drive refused access to this video (${reason || '403'}). ${detailMsg || 'Click "Pick Painting Videos from Drive" to authorize this video.'}`;
-
+        const detail = await parseGoogleApiError(driveRes);
         report.fail(403, {
           code: 'DRIVE_PERMISSION_REQUIRED',
-          reason,
-          error: friendlyMsg,
+          reason: detail.reason,
+          error: describeDriveVideoRefusal(detail),
         });
         return;
       }

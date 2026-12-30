@@ -7,6 +7,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { GUIDE_DIFFICULTIES } from '../types/paintingGuide';
 import type {
   ColorFamily,
   FacetSummary,
@@ -44,13 +45,6 @@ const COLOR_FAMILIES: Array<ColorFamily> = [
   'Neutral / Grey',
   'Black & White',
   'Metallic',
-];
-
-const DIFFICULTIES: Array<GuideDifficulty> = [
-  'Beginner',
-  'Intermediate',
-  'Advanced',
-  'Display',
 ];
 
 export function GuideLibraryView({
@@ -281,7 +275,7 @@ export function GuideLibraryView({
               className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8]"
             >
               <option value="">All Levels</option>
-              {DIFFICULTIES.map((d) => (
+              {GUIDE_DIFFICULTIES.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>

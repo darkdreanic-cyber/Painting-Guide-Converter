@@ -8,8 +8,9 @@ export async function loadGuidesFromCloud(uid: string): Promise<Array<PaintingGu
   return (await firestore()).loadGuidesFromFirestore(uid);
 }
 
-export async function saveGuideToCloud(uid: string, guide: PaintingGuide): Promise<void> {
-  await (await firestore()).saveGuideToFirestore(uid, guide);
+/** Returns the updatedAt the server gave the saved guide. */
+export async function saveGuideToCloud(uid: string, guide: PaintingGuide): Promise<string> {
+  return (await firestore()).saveGuideToFirestore(uid, guide);
 }
 
 export async function deleteGuideFromCloud(uid: string, guideId: string): Promise<void> {

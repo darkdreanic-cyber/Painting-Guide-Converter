@@ -8,6 +8,7 @@ import {
   DATABASE_SCHEMA_VERSION,
   LOCAL_STORAGE_DB_KEY,
 } from '../utils/guideDb';
+import { parseDatabase } from '../utils/parseDatabase';
 
 const PICKED_VIDEOS_STORAGE_KEY = 'brushwork_codex_picked_videos_v1';
 const ROOT_FOLDER_STORAGE_KEY = 'brushwork_codex_root_folder_v1';
@@ -16,21 +17,11 @@ const IDB_NAME = 'brushwork_codex_store_v1';
 const IDB_STORE = 'kv';
 const IDB_DB_KEY = 'painting_guides_db';
 
-function normalizeDatabase(
-  parsed: Partial<PaintingGuideDatabase> | null | undefined
-): PaintingGuideDatabase {
-  if (!parsed || !Array.isArray(parsed.guides)) {
-    return createEmptyDatabase();
-  }
-  return {
-    schemaVersion: parsed.schemaVersion || DATABASE_SCHEMA_VERSION,
-    updatedAt: parsed.updatedAt || new Date().toISOString(),
-    driveSyncFileId: parsed.driveSyncFileId,
-    guides: parsed.guides.map((g) => ({
-      ...g,
-      finishedImages: Array.isArray(g.finishedImages) ? g.finishedImages : [],
-    })),
-  };
+/** Each account has its own library; `null` is the shared slot used without an account. */
+type LibraryOwner = string | null;
+
+function ownedKey(base: string, owner: LibraryOwner): string {
+  return owner ? `${base}:${owner}` : base;
 }
 
 function openIdb(): Promise<IDBDatabase | null> {
@@ -55,17 +46,17 @@ function openIdb(): Promise<IDBDatabase | null> {
   });
 }
 
-export async function loadIndexedDbDatabase(): Promise<PaintingGuideDatabase | null> {
+async function readIndexedDb(
+  owner: LibraryOwner
+): Promise<PaintingGuideDatabase | null> {
   const idb = await openIdb();
   if (!idb) {return null;}
   return new Promise((resolve) => {
     try {
       const tx = idb.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(IDB_DB_KEY);
-      req.onsuccess = () => {
-        const result = req.result as PaintingGuideDatabase | undefined;
-        resolve(result && Array.isArray(result.guides) ? normalizeDatabase(result) : null);
-      };
+      const req = tx.objectStore(IDB_STORE).get(ownedKey(IDB_DB_KEY, owner));
+      req.onsuccess = () =>
+        resolve(parseDatabase(req.result)?.db ?? null);
       req.onerror = () => resolve(null);
       tx.oncomplete = () => idb.close();
       tx.onerror = () => idb.close();
@@ -76,46 +67,125 @@ export async function loadIndexedDbDatabase(): Promise<PaintingGuideDatabase | n
   });
 }
 
-export async function saveIndexedDbDatabase(
-  db: PaintingGuideDatabase
+/** Stores the library, or removes it when `db` is null. */
+async function writeIndexedDb(
+  db: PaintingGuideDatabase | null,
+  owner: LibraryOwner
 ): Promise<void> {
   const idb = await openIdb();
   if (!idb) {return;}
   return new Promise((resolve) => {
-    try {
-      const tx = idb.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(db, IDB_DB_KEY);
-      tx.oncomplete = () => {
-        idb.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        idb.close();
-        resolve();
-      };
-    } catch {
+    const finish = () => {
       idb.close();
       resolve();
+    };
+    try {
+      const tx = idb.transaction(IDB_STORE, 'readwrite');
+      const key = ownedKey(IDB_DB_KEY, owner);
+      if (db) {tx.objectStore(IDB_STORE).put(db, key);}
+      else {tx.objectStore(IDB_STORE).delete(key);}
+      tx.oncomplete = finish;
+      tx.onerror = finish;
+      tx.onabort = finish;
+    } catch {
+      finish();
     }
   });
 }
 
-export function loadLocalDatabase(): PaintingGuideDatabase {
+function readLocalStorage(owner: LibraryOwner): PaintingGuideDatabase | null {
   try {
-    const raw = window.localStorage.getItem(LOCAL_STORAGE_DB_KEY);
-    if (!raw) {return createEmptyDatabase();}
-    return normalizeDatabase(JSON.parse(raw) as PaintingGuideDatabase);
+    const raw = window.localStorage.getItem(
+      ownedKey(LOCAL_STORAGE_DB_KEY, owner)
+    );
+    return raw ? (parseDatabase(JSON.parse(raw))?.db ?? null) : null;
   } catch {
-    return createEmptyDatabase();
+    return null;
   }
 }
 
-export function saveLocalDatabase(db: PaintingGuideDatabase): void {
+/**
+ * Picks the most recently saved of the two on-device copies. localStorage may have
+ * dropped large photos to fit its quota, so those are filled in from IndexedDB.
+ */
+export function pickStoredDatabase(
+  localCopy: PaintingGuideDatabase | null,
+  idbCopy: PaintingGuideDatabase | null
+): PaintingGuideDatabase | null {
+  if (!localCopy || !idbCopy) {return localCopy ?? idbCopy;}
+  if (Date.parse(idbCopy.updatedAt) >= Date.parse(localCopy.updatedAt)) {
+    return idbCopy;
+  }
+  const idbGuides = new Map(idbCopy.guides.map((g) => [g.id, g]));
+  return {
+    ...localCopy,
+    guides: localCopy.guides.map((guide) => {
+      const full = idbGuides.get(guide.id);
+      return full?.updatedAt === guide.updatedAt &&
+        full.finishedImages.length > guide.finishedImages.length
+        ? { ...guide, finishedImages: full.finishedImages }
+        : guide;
+    }),
+  };
+}
+
+async function readStoredDatabase(
+  owner: LibraryOwner
+): Promise<PaintingGuideDatabase | null> {
+  return pickStoredDatabase(readLocalStorage(owner), await readIndexedDb(owner));
+}
+
+function countImages(db: PaintingGuideDatabase): number {
+  return db.guides.reduce((sum, g) => sum + g.finishedImages.length, 0);
+}
+
+/**
+ * Loads one account's library. Guides in the shared slot (saved without an account, or
+ * before libraries were kept per account) move to the first account that signs in.
+ */
+export async function loadUserDatabase(
+  owner: LibraryOwner
+): Promise<PaintingGuideDatabase> {
+  const own = (await readStoredDatabase(owner)) ?? createEmptyDatabase();
+  if (!owner) {return own;}
+  const shared = await readStoredDatabase(null);
+  if (!shared || shared.guides.length === 0) {return own;}
+
+  const merged = mergeDatabases(own, shared);
+  await saveLocalDatabase(merged, owner);
+  // Only clear the shared slot once the moved copy is known to be complete.
+  const saved = await readStoredDatabase(owner);
+  if (
+    saved &&
+    saved.guides.length === merged.guides.length &&
+    countImages(saved) === countImages(merged)
+  ) {
+    window.localStorage.removeItem(LOCAL_STORAGE_DB_KEY);
+    await writeIndexedDb(null, null);
+  }
+  return merged;
+}
+
+/** Applies a change to an account's saved library while it is not the one on screen. */
+export async function updateStoredDatabase(
+  owner: LibraryOwner,
+  update: (db: PaintingGuideDatabase) => PaintingGuideDatabase
+): Promise<void> {
+  const stored = (await readStoredDatabase(owner)) ?? createEmptyDatabase();
+  await saveLocalDatabase(update(stored), owner);
+}
+
+export async function saveLocalDatabase(
+  database: PaintingGuideDatabase,
+  owner: LibraryOwner
+): Promise<void> {
+  const db = { ...database, updatedAt: new Date().toISOString() };
+  const key = ownedKey(LOCAL_STORAGE_DB_KEY, owner);
   // Always persist full database (including finished model photos) to IndexedDB
-  void saveIndexedDbDatabase(db);
+  const idbWrite = writeIndexedDb(db, owner);
 
   try {
-    window.localStorage.setItem(LOCAL_STORAGE_DB_KEY, JSON.stringify(db));
+    window.localStorage.setItem(key, JSON.stringify(db));
   } catch {
     // Fallback when base64 finishedImages exceed ~5MB localStorage quota:
     // keep all guide metadata, paints, and steps in localStorage while IndexedDB + Firestore hold full images
@@ -124,19 +194,17 @@ export function saveLocalDatabase(db: PaintingGuideDatabase): void {
         ...db,
         guides: db.guides.map((g) => ({
           ...g,
-          finishedImages: (g.finishedImages || []).filter(
+          finishedImages: g.finishedImages.filter(
             (img) => img.dataUrl.length < 30_000
           ),
         })),
       };
-      window.localStorage.setItem(
-        LOCAL_STORAGE_DB_KEY,
-        JSON.stringify(compactDb)
-      );
+      window.localStorage.setItem(key, JSON.stringify(compactDb));
     } catch (error) {
       console.error('Could not persist painting guide database locally:', error);
     }
   }
+  await idbWrite;
 }
 
 function loadVideoList(key: string): Array<DriveFileItem> {
@@ -265,6 +333,7 @@ export function mergeDatabases(
     schemaVersion: DATABASE_SCHEMA_VERSION,
     updatedAt: new Date().toISOString(),
     driveSyncFileId: remoteDb.driveSyncFileId || localDb.driveSyncFileId,
+    cloudSync: localDb.cloudSync,
     guides: Array.from(mergedMap.values()).sort(
       (a, b) =>
         new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()

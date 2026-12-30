@@ -1,6 +1,5 @@
 import type {
   DriveFileItem,
-  GoogleApiErrorBody,
   PaintingGuide,
   PaintingGuideDatabase,
 } from '../types/paintingGuide';
@@ -8,6 +7,8 @@ import {
   DRIVE_DATABASE_FILENAME,
   exportGuideToMarkdown,
 } from '../utils/guideDb';
+import { parseDatabaseJson } from '../utils/parseDatabase';
+import { describeDriveVideoRefusal, parseGoogleApiError } from './googleApiError';
 import { hasAnalysisServer } from './analysisMode';
 
 interface DriveFileListResponse {
@@ -103,23 +104,6 @@ export async function fetchGrantedDriveScopes(
   } catch (error) {
     if (error instanceof DriveAuthError) {throw error;}
     return UNVERIFIED_SCOPES;
-  }
-}
-
-async function parseGoogleApiError(
-  res: Response
-): Promise<{ reason?: string; message?: string }> {
-  try {
-    const text = await res.text();
-    const parsed = JSON.parse(text) as GoogleApiErrorBody | null;
-    const reason =
-      parsed?.error?.errors?.[0]?.reason ||
-      parsed?.error?.details?.[0]?.reason ||
-      parsed?.error?.status;
-    const message = parsed?.error?.message;
-    return { reason, message };
-  } catch {
-    return {};
   }
 }
 
@@ -332,18 +316,8 @@ export async function loadDatabaseFromDrive(
     throw new Error(`Could not load saved guide library from Google Drive (${res.status}).`);
   }
 
-  const parsed = (await res.json()) as PaintingGuideDatabase;
-  if (!parsed || !Array.isArray(parsed.guides)) {
-    return null;
-  }
-
-  return {
-    db: {
-      ...parsed,
-      driveSyncFileId: file.id,
-    },
-    fileId: file.id,
-  };
+  const { db } = parseDatabaseJson(await res.text());
+  return { db: { ...db, driveSyncFileId: file.id }, fileId: file.id };
 }
 
 export async function saveDatabaseToDrive(
@@ -620,16 +594,8 @@ async function analyzeDriveVideoInBrowser(
     throw new DriveAuthError();
   }
   if (res.status === 403) {
-    const { reason = '', message } = await parseGoogleApiError(res);
-    throw new DrivePermissionError(
-      reason === 'appNotAuthorizedToFile'
-        ? 'This video has not been unlocked via Google Picker yet. Click "Pick Painting Videos from Drive", open your folder, and select this video to authorize it.'
-        : reason === 'insufficientPermissions' ||
-            reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'
-          ? 'Google Drive file access was not checked on the Google sign-in screen. Sign in again and check the box to allow access to specific files you use with this app.'
-          : `Google Drive refused access to this video (${reason || '403'}). ${message || 'Click "Pick Painting Videos from Drive" to authorize this video.'}`,
-      reason
-    );
+    const detail = await parseGoogleApiError(res);
+    throw new DrivePermissionError(describeDriveVideoRefusal(detail), detail.reason);
   }
   if (!res.ok) {
     throw new Error(`Could not download video from Google Drive (${res.status}).`);

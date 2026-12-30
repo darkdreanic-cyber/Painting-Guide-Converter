@@ -8,11 +8,7 @@ export interface VideoIdentity {
 }
 
 export function isActiveJob(job: ExtractionJob): boolean {
-  return (
-    job.status === 'queued' ||
-    job.status === 'downloading' ||
-    job.status === 'analyzing'
-  );
+  return job.status === 'queued' || job.status === 'analyzing';
 }
 
 /**

@@ -1,8 +1,3 @@
-import type {
-  GuideDifficulty,
-  PaintFinish,
-} from '../../types/paintingGuide';
-
 export const IMAGE_ANGLES = [
   'Front',
   'Back',
@@ -10,24 +5,6 @@ export const IMAGE_ANGLES = [
   'Close-up',
   'Squad / Group',
   'Showcase',
-];
-
-export const DIFFICULTIES: Array<GuideDifficulty> = [
-  'Beginner',
-  'Intermediate',
-  'Advanced',
-  'Display',
-];
-
-export const PAINT_FINISHES: Array<PaintFinish> = [
-  'Matte',
-  'Satin',
-  'Gloss',
-  'Metallic',
-  'Wash / Shade',
-  'Contrast / Speedpaint',
-  'Technical',
-  'Primer',
 ];
 
 export const PAINT_BRANDS = [
