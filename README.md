@@ -7,6 +7,23 @@ method, and stills of the finished model. Guides are stored in Firestore under
 your Google account, cached locally, and can be exported to Drive as Markdown
 or JSON.
 
+## Features
+
+- **Batch extraction queue.** Add single videos, several at once, or a whole
+  local folder (subfolders included). Videos run one at a time with overall
+  progress and a time estimate. Cancel or retry any job; rate limits retry on
+  their own; an expired Drive session pauses the queue and resumes after you
+  reconnect.
+- **No duplicates.** Videos that already have a guide are skipped unless you
+  tick *Re-analyze videos that already have guides*.
+- **Review step.** Extracted guides are flagged *Needs review* until you check
+  them, since paint names and swatches are where a model is most likely to err.
+- **Shopping list.** In the Paint Index, tick the paints you own, choose the
+  guides you plan to paint, and copy a list of what is missing. Owned paints
+  are remembered in this browser only.
+- **Model fallback.** If the configured Gemini model does not exist for your
+  key, the app switches to `gemini-flash-latest`.
+
 ## How it runs
 
 The app works in two modes and picks one automatically:
@@ -51,8 +68,11 @@ One-time setup:
    (`winget install Gyan.FFmpeg`, `brew install ffmpeg`, or `apt install ffmpeg`).
 2. `bun install`
 3. Create a `.env` file in this folder containing `GEMINI_API_KEY=your-key`.
-4. For the Drive picker, add `http://localhost:3000` to the OAuth client's
-   *Authorized JavaScript origins* (same place as step 3 of the Pages setup).
+4. Only if you want Google Drive: add `localhost` to Firebase's authorized
+   domains and `http://localhost:3000` to the OAuth client's *Authorized
+   JavaScript origins* (same places as steps 2-3 of the Pages setup).
+   Otherwise choose *Continue without signing in* and work with videos on
+   this computer; guides then stay in this browser.
 
 Then start it with:
 
@@ -76,3 +96,15 @@ bun run dev            # Express + Vite on http://localhost:3000
 
 Other scripts: `bun run lint` (typecheck), `bun test`, `bun run build`
 (static site in `dist/`), `bun run preview` (serve `dist/` in static mode).
+
+## Code map
+
+| Path | What lives there |
+| --- | --- |
+| `server.ts`, `server/` | Express server: Drive download, ffmpeg compression and frame capture, Gemini call |
+| `src/services/guideExtraction.ts` | Prompt, schema and guide building shared by server and browser |
+| `src/services/browserAnalysis.ts` | In-browser Gemini path for static hosting |
+| `src/hooks/useExtractionQueue.ts` | The job queue (cancel, retry, pause/resume) |
+| `src/hooks/useGuideLibrary.ts` | Library state, local persistence, cloud sync |
+| `src/components/` | Views; `guideEditor/` holds the editor's sections |
+| `src/utils/` | Pure helpers, with tests alongside |
