@@ -179,7 +179,7 @@ function buildMutableGuideFields(guide: PaintingGuide) {
     clean.metadata.estimatedTimeMinutes >= 0
   ) {
     metadata.estimatedTimeMinutes = Math.min(
-      10000,
+      10_000,
       Math.floor(clean.metadata.estimatedTimeMinutes)
     );
   }
@@ -411,7 +411,7 @@ export async function saveGuideToFirestore(
 
     for (let idx = 0; idx < incomingImages.length; idx += 1) {
       const img = incomingImages[idx];
-      if (!img.dataUrl || img.dataUrl.length > 450000) {continue;}
+      if (!img.dataUrl || img.dataUrl.length > 450_000) {continue;}
       const safeImgId = toSafeDocId(img.id, `img_${idx + 1}`);
       desiredIds.add(safeImgId);
       const imgRef = doc(db, imagesPath, safeImgId);

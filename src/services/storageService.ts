@@ -125,7 +125,7 @@ export function saveLocalDatabase(db: PaintingGuideDatabase): void {
         guides: db.guides.map((g) => ({
           ...g,
           finishedImages: (g.finishedImages || []).filter(
-            (img) => img.dataUrl.length < 30000
+            (img) => img.dataUrl.length < 30_000
           ),
         })),
       };
