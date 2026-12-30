@@ -44,6 +44,7 @@ import { captureStepFrames, extractFinishedModelFrames } from './server/videoFra
 import { extractGuideFromFramesWithGemini, NoTranscriptError } from './server/geminiFrames.ts';
 import { extractGuideWithLocalModel, locateModelsLocally } from './server/localExtraction.ts';
 import { scanPdfPagesLocally } from './server/localPdf.ts';
+import { shareGuide } from './server/share.ts';
 import { ASK_SCHEMA, ASK_SYSTEM } from './src/services/askLibrary.ts';
 import { askGeminiJson } from './src/services/smallAsk.ts';
 import { SHELF_MESSAGE, SHELF_SCHEMA, SHELF_SYSTEM } from './src/services/shelfPhoto.ts';
@@ -848,6 +849,26 @@ async function startServer() {
         if (abort.signal.aborted || isAbortError(error)) {return;}
         res.status(500).json(failureBody(error, 'The question could not be answered.'));
       }
+    })
+  );
+
+  // Opens a guide on a tablet on the same Wi-Fi: the guide is handed to a second, small
+  // server the network can reach. Only this computer can ask for that.
+  app.post(
+    '/api/share-guide',
+    express.json({ limit: '80mb' }),
+    asyncHandler(async (req, res) => {
+      const guide = (req.body as { guide?: unknown } | null)?.guide;
+      if (!IS_LOCAL_APP || !guide || typeof guide !== 'object') {
+        res.status(400).json({ error: 'A guide can only be shared from the app running on this computer.' });
+        return;
+      }
+      const shared = await shareGuide(guide, path.resolve(process.cwd(), 'dist'), PORT + 1);
+      if (shared.urls.length === 0) {
+        res.status(500).json({ error: 'This computer is not on a network a tablet could reach it over.' });
+        return;
+      }
+      res.json(shared);
     })
   );
 

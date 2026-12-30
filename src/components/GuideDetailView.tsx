@@ -4,6 +4,8 @@ import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
 import { answerKeyOf } from '../utils/guideScore';
 import { guideAsScheme } from '../utils/schemeExport';
+import { getServerInfo } from '../services/analysisMode';
+import { ShareToTablet } from './ShareToTablet';
 import { PaintSwapLine } from './PaintSwapLine';
 import { StepMixChip } from './StepMixChip';
 import { PaintMismatchBox } from './PaintMismatchBox';
@@ -36,6 +38,7 @@ import {
   FolderPlus,
   Maximize2,
   Palette,
+  TabletSmartphone,
   Pencil,
   Printer,
   Trash2,
@@ -167,6 +170,12 @@ export function GuideDetailView({
   reviewLeft,
 }: GuideDetailViewProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  // Sharing to a tablet over Wi-Fi is the local app's to do: only it runs on this computer.
+  const [isSharing, setIsSharing] = useState(false);
+  const [isLocalApp, setIsLocalApp] = useState(false);
+  useEffect(() => {
+    void getServerInfo().then((info) => setIsLocalApp(info.local));
+  }, []);
   // The guide rewritten in another range, or in the painter's own paints.
   const { owned } = useOwnedPaints();
   const [showIn, setShowIn] = useShowIn();
@@ -393,6 +402,7 @@ export function GuideDetailView({
               },
               { label: 'Download as Markdown', icon: Download, onSelect: handleDownloadMarkdown },
               { label: 'Save as a dashboard scheme', icon: Palette, onSelect: handleSaveScheme },
+              ...(isLocalApp ? [{ label: 'Open on a tablet', icon: TabletSmartphone, onSelect: () => setIsSharing(true) }] : []),
               ...(isFromVideo ? [{ label: 'Save as answer key', icon: ClipboardCheck, onSelect: handleSaveAnswerKey }] : []),
               ...(canExportToDrive
                 ? [{ label: 'Save to Drive', icon: UploadCloud, onSelect: () => onExportToDrive(guide) }]
@@ -1173,6 +1183,10 @@ export function GuideDetailView({
             onClose={() => setFramePick(null)}
           />
         )}
+      </Presence>
+
+      <Presence show={isSharing} resetOnReopen>
+        <ShareToTablet guide={guide} onClose={() => setIsSharing(false)} />
       </Presence>
 
       <Presence show={collectionsOpen} resetOnReopen>

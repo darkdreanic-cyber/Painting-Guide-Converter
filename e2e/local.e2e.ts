@@ -315,3 +315,44 @@ test('owned paints are read off a photo of the shelf, and confirmed before they 
   expect(ollama.asked).toContain('shelf photo');
   expect(gemini.asked).toHaveLength(0);
 });
+
+test('a guide is opened on a tablet over the network: a code on the computer, the guide and its workbench on the tablet', async ({ page, browser }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  stops.push(gemini.close);
+  gemini.respond = agreeableGemini();
+  const app = await startLocalApp(ports);
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+
+  await page.getByRole('button', { name: /^More actions for/ }).click();
+  await page.getByRole('button', { name: 'Open on a tablet' }).click();
+  const share = page.getByRole('dialog');
+  await expect(share.getByRole('img', { name: /^QR code for http:\/\/\d+\.\d+\.\d+\.\d+:\d+\/#\/shared\// })).toBeVisible();
+  const address = (await share.locator('p.font-mono').innerText()).trim();
+  expect(address).toMatch(/^http:\/\/\d+\.\d+\.\d+\.\d+:\d+\/#\/shared\/[\w-]{24}$/);
+
+  // The tablet: another browser altogether, with nothing stored and nobody signed in.
+  const tablet = await browser.newPage({ viewport: { width: 820, height: 1180 } });
+  await tablet.goto(address);
+  await expect(tablet.getByRole('heading', { name: 'Primaris Captain in blue and gold' })).toBeVisible();
+  await expect(tablet.getByRole('list', { name: 'Paints' })).toContainText('Macragge Blue');
+  await tablet.getByRole('button', { name: 'Start painting' }).click();
+  const bench = tablet.getByRole('dialog');
+  await expect(bench).toContainText('Step 1 of 2');
+  await expect(bench.getByRole('img', { name: 'The model after step 1' })).toBeVisible();
+
+  // What the network can reach is the guide and the pages, not the app: no key, no making of guides.
+  const origin = new URL(address).origin;
+  expect((await tablet.request.get(`${origin}/api/health`)).status()).toBe(404);
+  expect((await tablet.request.post(`${origin}/api/analyze-uploaded-video`, { data: 'x' })).status()).toBe(404);
+  // A name that was never shared opens nothing.
+  await tablet.goto(`${origin}/#/shared/${'x'.repeat(24)}`);
+  await tablet.reload();
+  await expect(tablet.getByRole('alert')).toContainText('no longer shared');
+  await tablet.close();
+});

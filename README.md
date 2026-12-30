@@ -99,6 +99,12 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **The tutorial itself, step by step.** *Watch this step* plays the original
   video from where the step starts to where the next begins, on repeat, opened
   from the folder the app remembers.
+- **Open on a tablet.** In the local app, a guide's *More* menu has *Open on a
+  tablet*: it shows a QR code, and a tablet or phone on the same Wi-Fi that
+  scans it gets that guide and its workbench. Only the guide and the app's
+  pages are reachable from the network, not the app itself or your key.
+- **Projects.** Take a squad through a guide model by model, log the time, and
+  put your own photos beside the tutorial's. Kept in the browser only.
 - **Workbench view.** "Start painting" opens a guide one step at a time: its
   photo, large text, the paints as swatches, and a link to the Drive video at
   that step. Swipe, the arrow keys or the buttons move on; the screen stays
