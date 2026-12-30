@@ -9,8 +9,10 @@ import {
   analyzeDriveVideoOnServer,
   analyzeLocalVideoOnServer,
   DriveAuthError,
+  downloadDriveFile,
 } from '../services/driveApi';
 import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
+import { analyzePdf } from '../services/pdfAnalysis';
 import { isRetryableErrorMessage } from '../services/guideExtraction';
 import { generateId } from '../utils/guideDb';
 import {
@@ -19,14 +21,21 @@ import {
   isActiveJob,
   isAlreadyQueued,
   isLikelyVideoFile,
+  isPdfFile,
   MAX_AUTO_RETRIES,
   plannedStages,
   retryDelayMs,
 } from '../utils/extractionQueue';
 
-type JobSource =
-  | { kind: 'drive'; video: DriveFileItem; instructorHint: string }
-  | { kind: 'local'; file: File; instructorHint: string };
+type JobSource = (
+  | { kind: 'drive'; video: DriveFileItem }
+  | { kind: 'local'; file: File }
+  | { kind: 'pdf'; file: File }
+) & {
+  instructorHint: string;
+  /** Opt-in: let an image model paint over glare in this job's photos. */
+  repairGlare: boolean;
+};
 
 /** Why the queue has stopped picking up new jobs, if it has. */
 export type QueuePauseReason = 'drive-auth' | 'gemini-key' | null;
@@ -115,11 +124,8 @@ export function useExtractionQueue(options: QueueOptions) {
     if (!next) {return;}
     const source = sourcesRef.current.get(next.id);
     if (!source) {
-      patchJob(next.id, {
-        status: 'error',
-        error: 'The source video is no longer available. Add it again.',
-        message: 'The source video is no longer available. Add it again.',
-      });
+      const gone = `The ${next.kind === 'pdf' ? 'PDF' : 'video'} is no longer available. Add it again.`;
+      patchJob(next.id, { status: 'error', error: gone, message: gone });
       pumpRef.current();
       return;
     }
@@ -134,6 +140,7 @@ export function useExtractionQueue(options: QueueOptions) {
       const stages = plannedStages({
         fromDrive: source.kind === 'drive',
         onServer: await hasAnalysisServer(),
+        kind: next.kind,
       });
       if (abort.signal.aborted) {
         patchJob(next.id, { status: 'cancelled', finishedAt: Date.now(), message: 'Cancelled.' });
@@ -159,42 +166,85 @@ export function useExtractionQueue(options: QueueOptions) {
           };
           let warning: string | undefined;
           const onWarning = (message: string) => {
-            warning = message;
+            warning = warning ? `${warning} ${message}` : message;
           };
-          let guide: PaintingGuide;
-          if (source.kind === 'drive') {
+          const callbacks = { onProgress, onWarning, signal: abort.signal };
+          const from = {
+            folderPath: next.folderPath,
+            instructorHint: source.instructorHint || undefined,
+          };
+          let guides: Array<PaintingGuide>;
+          if (source.kind === 'drive' && next.kind === 'pdf') {
             const token = opts().getDriveToken();
             if (!token) {throw new DriveAuthError();}
-            guide = await analyzeDriveVideoOnServer({
-              accessToken: token,
-              video: source.video,
-              folderPath: next.folderPath,
-              instructorHint: source.instructorHint || undefined,
-              onProgress,
-              onWarning,
-              signal: abort.signal,
-            });
+            onProgress('Downloading PDF from Google Drive...', 'fetch');
+            const blob = await downloadDriveFile(token, source.video.id, 'PDF', abort.signal);
+            const found = await analyzePdf(
+              { ...from, file: new File([blob], source.video.name, { type: 'application/pdf' }) },
+              callbacks
+            );
+            if (found.length === 0) {
+              throw new Error('No painting guides were found in this PDF.');
+            }
+            // Tie the guides to the Drive file, so the list knows this PDF has been done.
+            guides = found.map((guide) => ({
+              ...guide,
+              sourceVideo: {
+                ...guide.sourceVideo,
+                driveFileId: source.video.id,
+                webViewLink: source.video.webViewLink,
+              },
+            }));
+          } else if (source.kind === 'drive') {
+            const token = opts().getDriveToken();
+            if (!token) {throw new DriveAuthError();}
+            guides = [
+              await analyzeDriveVideoOnServer({
+                ...from,
+                ...callbacks,
+                accessToken: token,
+                video: source.video,
+              }),
+            ];
+          } else if (source.kind === 'pdf') {
+            guides = await analyzePdf({ ...from, file: source.file }, callbacks);
+            if (guides.length === 0) {
+              throw new Error('No painting guides were found in this PDF.');
+            }
           } else {
-            guide = await analyzeLocalVideoOnServer({
-              file: source.file,
-              folderPath: next.folderPath,
-              instructorHint: source.instructorHint || undefined,
-              onProgress,
-              onWarning,
-              signal: abort.signal,
-            });
+            guides = [await analyzeLocalVideoOnServer({ ...from, ...callbacks, file: source.file })];
           }
-          opts().onGuide(guide);
-          tallyRef.current.succeeded += 1;
-          tallyRef.current.lastGuide = guide;
+          // Crop each photo to the model and even out its exposure. Never fatal: a photo
+          // that cannot be improved is kept as it was captured.
+          const { polishGuidePhotos } = await import('../services/photoPolish');
+          const polished: Array<PaintingGuide> = [];
+          for (const captured of guides) {
+            const result = await polishGuidePhotos(
+              captured,
+              { repairGlare: source.repairGlare },
+              callbacks
+            );
+            if (result.problem) {onWarning(result.problem);}
+            polished.push(result.guide);
+          }
+          guides = polished;
+          if (abort.signal.aborted) {throw new DOMException('Cancelled.', 'AbortError');}
+          for (const guide of guides) {opts().onGuide(guide);}
+          const [guide] = guides;
+          tallyRef.current.succeeded += guides.length;
+          tallyRef.current.lastGuide = guides.at(-1);
           patchJob(next.id, {
             status: 'completed',
             guideId: guide.id,
+            guideCount: guides.length,
             warning,
             finishedAt: Date.now(),
-            message: `Found ${guide.paints.length} paints, ${guide.steps.length} steps and ${guide.finishedImages.length} ${
-              guide.finishedImages.length === 1 ? 'photo' : 'photos'
-            } for ${guide.model.name} (${guide.faction.name}).`,
+            message:
+              guides.length > 1
+                ? `Found ${guides.length} guides: ${guides.map((g) => g.title).join(', ')}.`
+                : `Found ${guide.paints.length} paints, ${guide.steps.length} steps and ${guide.finishedImages.length} ${
+                    guide.finishedImages.length === 1 ? 'photo' : 'photos'
+                  } for ${guide.model.name} (${guide.faction.name}).`,
           });
           return;
         } catch (error) {
@@ -227,7 +277,10 @@ export function useExtractionQueue(options: QueueOptions) {
             opts().onGeminiKeyMissing();
             return;
           }
-          const msg = error instanceof Error ? error.message : 'Could not make a guide from this video.';
+          const msg =
+            error instanceof Error
+              ? error.message
+              : `Could not make a guide from this ${next.kind === 'pdf' ? 'PDF' : 'video'}.`;
           if (isRetryableErrorMessage(msg) && attempt <= MAX_AUTO_RETRIES) {
             const waitMs = retryDelayMs(attempt);
             patchJob(next.id, {
@@ -320,17 +373,19 @@ export function useExtractionQueue(options: QueueOptions) {
       videos: Array<DriveFileItem>,
       fallbackFolderPath: string,
       instructorHint: string,
-      includeExisting = false
+      includeExisting = false,
+      repairGlare = false
     ) =>
       enqueue(
         videos.map((video) => ({
           job: {
+            kind: isPdfFile({ type: video.mimeType, name: video.name }) ? ('pdf' as const) : undefined,
             fileId: video.id,
             fileName: video.name,
             folderPath: video.folderPath || fallbackFolderPath,
             sizeBytes: video.size ? Number(video.size) : undefined,
           },
-          source: { kind: 'drive', video, instructorHint },
+          source: { kind: 'drive' as const, video, instructorHint, repairGlare },
         })),
         includeExisting
       ),
@@ -338,7 +393,7 @@ export function useExtractionQueue(options: QueueOptions) {
   );
 
   const enqueueLocalFiles = useCallback(
-    (files: Array<File>, instructorHint: string, includeExisting = false) => {
+    (files: Array<File>, instructorHint: string, includeExisting = false, repairGlare = false) => {
       const videos = files.filter(isLikelyVideoFile).sort((x, y) =>
         (x.webkitRelativePath || x.name).localeCompare(
           y.webkitRelativePath || y.name,
@@ -356,11 +411,36 @@ export function useExtractionQueue(options: QueueOptions) {
               : undefined,
             sizeBytes: file.size,
           },
-          source: { kind: 'local', file, instructorHint },
+          source: { kind: 'local', file, instructorHint, repairGlare },
         })),
         includeExisting
       );
     },
+    [enqueue]
+  );
+
+  const enqueuePdfFiles = useCallback(
+    (files: Array<File>, instructorHint: string, includeExisting = false, repairGlare = false) =>
+      enqueue(
+        files.flatMap((file) =>
+          isPdfFile(file)
+            ? [
+                {
+                  job: {
+                    kind: 'pdf' as const,
+                    fileName: file.name,
+                    folderPath: file.webkitRelativePath
+                      ? file.webkitRelativePath.split('/').slice(0, -1).join(' / ') || undefined
+                      : undefined,
+                    sizeBytes: file.size,
+                  },
+                  source: { kind: 'pdf' as const, file, instructorHint, repairGlare },
+                },
+              ]
+            : []
+        ),
+        includeExisting
+      ),
     [enqueue]
   );
 
@@ -447,6 +527,7 @@ export function useExtractionQueue(options: QueueOptions) {
     pauseReason,
     enqueueDriveVideos,
     enqueueLocalFiles,
+    enqueuePdfFiles,
     cancelJob,
     cancelAll,
     retryJob,

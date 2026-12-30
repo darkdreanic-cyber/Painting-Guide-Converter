@@ -11,6 +11,7 @@ import type { JsonValue } from '../library/cleanGuide';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import { describeDriveVideoRefusal, parseGoogleApiError } from './googleApiError';
 import { hasAnalysisServer } from './analysisMode';
+import type { PdfGuideDraft } from './pdfExtraction';
 
 interface DriveFileListResponse {
   files?: Array<DriveFileItem>;
@@ -30,6 +31,8 @@ interface AnalysisResponse {
   progress?: string;
   /** The stage a progress line belongs to. */
   stage?: ExtractionStage;
+  /** Reply of /api/analyze-uploaded-pdf: the guides found, before photos are added. */
+  pdfGuides?: Array<PdfGuideDraft>;
 }
 
 async function readAnalysisResponse(res: Response): Promise<AnalysisResponse> {
@@ -186,7 +189,7 @@ export async function listVideosRecursivelyInFolder(
 
       const parentExpr = `'${current.id.replaceAll('\'', String.raw`\'`)}' in parents`;
       const typeExpr =
-        "(mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'video/')";
+        "(mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'video/' or mimeType = 'application/pdf')";
       const q = `${parentExpr} and ${typeExpr} and trashed = false`;
 
       const params = new URLSearchParams({
@@ -239,7 +242,7 @@ export async function listVideosRecursivelyInFolder(
             });
           }
         } else if (
-          file.mimeType.startsWith('video/') &&
+          (file.mimeType.startsWith('video/') || file.mimeType === 'application/pdf') &&
           !seenVideoIds.has(file.id)
         ) {
           seenVideoIds.add(file.id);
@@ -420,7 +423,7 @@ export interface AnalyzeOptions extends AnalysisCallbacks {
  * Reads the server's newline-delimited JSON reply: zero or more
  * {progress} lines followed by one {guide} or {error, status} line.
  */
-async function readAnalysisStream(
+export async function readAnalysisStream(
   res: Response,
   onProgress?: AnalysisCallbacks['onProgress']
 ): Promise<{ status: number; data: AnalysisResponse }> {
@@ -557,21 +560,16 @@ export async function analyzeLocalVideoOnServer(
   );
 }
 
-/** Static-hosting path: download the Drive video in the browser, then analyze it client-side. */
-async function analyzeDriveVideoInBrowser(
-  params: AnalyzeOptions & {
-    accessToken: string;
-    video: DriveFileItem;
-    folderPath?: string;
-  }
-): Promise<PaintingGuide> {
-  params.onProgress?.('Downloading video from Google Drive...', 'fetch');
+/** Downloads a Drive file into the browser. `what` names it in error messages, e.g. "video". */
+export async function downloadDriveFile(
+  accessToken: string,
+  fileId: string,
+  what: string,
+  signal?: AbortSignal
+): Promise<Blob> {
   const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(params.video.id)}?alt=media&supportsAllDrives=true`,
-    {
-      headers: { Authorization: `Bearer ${params.accessToken}` },
-      signal: params.signal,
-    }
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, signal }
   );
   if (res.status === 401) {
     throw new DriveAuthError();
@@ -581,12 +579,25 @@ async function analyzeDriveVideoInBrowser(
     throw new DrivePermissionError(describeDriveVideoRefusal(detail), detail.reason);
   }
   if (!res.ok) {
-    throw new Error(`Could not download video from Google Drive (${res.status}).`);
+    throw new Error(`Could not download ${what} from Google Drive (${res.status}).`);
   }
   const blob = await res.blob();
   if (blob.size === 0) {
-    throw new Error('The selected Google Drive video file is empty.');
+    throw new Error(`The selected Google Drive ${what} file is empty.`);
   }
+  return blob;
+}
+
+/** Static-hosting path: download the Drive video in the browser, then analyze it client-side. */
+async function analyzeDriveVideoInBrowser(
+  params: AnalyzeOptions & {
+    accessToken: string;
+    video: DriveFileItem;
+    folderPath?: string;
+  }
+): Promise<PaintingGuide> {
+  params.onProgress?.('Downloading video from Google Drive...', 'fetch');
+  const blob = await downloadDriveFile(params.accessToken, params.video.id, 'video', params.signal);
   const { analyzeVideoInBrowser } = await import('./browserAnalysis');
   return analyzeVideoInBrowser(
     blob,

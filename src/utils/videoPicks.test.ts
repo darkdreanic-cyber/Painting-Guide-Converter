@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { DriveFileItem, ExtractionJob, PaintingGuide } from '../types/paintingGuide';
-import { jobsForDisplay } from './extractionQueue';
+import { enterStage, jobsForDisplay, plannedStages } from './extractionQueue';
 import {
+  addPdfFiles,
   addVideoFiles,
   countWithGuides,
   folderWithinRoot,
@@ -84,4 +85,32 @@ test('the queue lists running and failed videos first, otherwise in order', () =
     jobsForDisplay([job('a', 'completed'), job('b', 'error'), job('c', 'analyzing'), job('d', 'queued'), job('e', 'queued')]).map((j) => j.id),
     ['c', 'b', 'd', 'e', 'a']
   );
+});
+
+const file = (name: string, type: string, size = 1) =>
+  ({ name, type, size, webkitRelativePath: '' }) as File;
+
+test('PDFs and videos chosen together are sorted apart', () => {
+  const chosen = [
+    file('Ork schemes.pdf', 'application/pdf'),
+    file('SCAN.PDF', ''),
+    file('armor.mp4', 'video/mp4'),
+    file('notes.txt', 'text/plain'),
+  ];
+  assert.deepEqual(addPdfFiles([], chosen).map((f) => f.name), ['Ork schemes.pdf', 'SCAN.PDF']);
+  assert.deepEqual(addVideoFiles([], chosen).map((f) => f.name), ['armor.mp4']);
+  assert.equal(addPdfFiles(addPdfFiles([], chosen), chosen).length, 2, 'choosing the same PDF again adds nothing');
+});
+
+test('PDF jobs plan their own stages', () => {
+  assert.deepEqual(plannedStages({ fromDrive: false, onServer: true, kind: 'pdf' }), [
+    'fetch', 'upload', 'process', 'extract', 'photos',
+  ]);
+  assert.deepEqual(plannedStages({ fromDrive: false, onServer: false, kind: 'pdf' }), [
+    'upload', 'process', 'extract', 'photos',
+  ]);
+  // A small PDF goes inline: the upload stages drop out when scanning starts.
+  const planned = { stages: plannedStages({ fromDrive: false, onServer: true, kind: 'pdf' }), stage: 'fetch' as const };
+  assert.deepEqual(enterStage(planned, 'extract').stages, ['fetch', 'extract', 'photos']);
+  assert.ok(plannedStages({ fromDrive: false, onServer: true }).includes('compress'), 'videos are unchanged');
 });

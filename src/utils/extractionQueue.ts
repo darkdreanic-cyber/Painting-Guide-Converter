@@ -64,7 +64,21 @@ export function isAlreadyQueued(jobs: Array<ExtractionJob>, video: VideoIdentity
  * The stages a video should go through. Only the server compresses, and a local file
  * analysed in the browser needs no fetching.
  */
-export function plannedStages(source: { fromDrive: boolean; onServer: boolean }): Array<ExtractionStage> {
+export function plannedStages(source: {
+  fromDrive: boolean;
+  onServer: boolean;
+  kind?: ExtractionJob['kind'];
+}): Array<ExtractionStage> {
+  if (source.kind === 'pdf') {
+    // Small PDFs skip the upload; enterStage drops those stages when it happens.
+    return [
+      ...(source.onServer || source.fromDrive ? (['fetch'] as const) : []),
+      'upload',
+      'process',
+      'extract',
+      'photos',
+    ];
+  }
   return [
     ...(source.fromDrive || source.onServer ? (['fetch'] as const) : []),
     ...(source.onServer ? (['compress'] as const) : []),
@@ -161,6 +175,10 @@ export function formatEta(ms: number): string {
 }
 
 const VIDEO_EXTENSIONS = /\.(mp4|m4v|mov|webm|mkv|avi|wmv|flv|mpe?g|3gp)$/i;
+
+export function isPdfFile(file: { type: string; name: string }): boolean {
+  return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+}
 
 /** Folder picks include every file; some video types (e.g. .mkv) report no MIME type. */
 export function isLikelyVideoFile(file: { type: string; name: string }): boolean {

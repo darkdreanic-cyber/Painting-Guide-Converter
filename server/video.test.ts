@@ -5,7 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { compressVideoForUpload } from './videoCompression.ts';
-import { extractFinishedModelFrames, getVideoDurationSeconds } from './videoFrames.ts';
+import {
+  bestMomentNear,
+  extractFinishedModelFrames,
+  getVideoDurationSeconds,
+  isInterlaced,
+} from './videoFrames.ts';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork-test-'));
@@ -104,4 +109,40 @@ test('frame capture explains itself when ffmpeg is missing or the file is unread
     assert.equal(unreadable.images.length, 0);
     assert.match(unreadable.problem ?? '', /No finished-model photos/);
   }
+});
+
+test('interlaced footage is recognised and progressive footage is left alone', { skip: !hasFfmpeg }, async () => {
+  const interlaced = path.join(dir, 'interlaced.mp4');
+  // Weave pairs of fast-moving frames into combed ones, stored without an interlaced flag.
+  execFileSync('ffmpeg', [
+    '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'testsrc2=duration=4:size=640x480:rate=50',
+    '-vf', 'tinterlace=mode=interleave_top', '-r', '25',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '12', interlaced,
+  ]);
+  assert.equal(await isInterlaced(interlaced, 1), true);
+  assert.equal(await isInterlaced(clip, 1), false);
+  assert.equal(await isInterlaced(path.join(dir, 'missing.mp4'), 1), false);
+  assert.equal(await isInterlaced(clip, 1, 'ffmpeg-does-not-exist'), false);
+
+  const result = await extractFinishedModelFrames(interlaced, [{ timestamp: '0:02', angle: 'Front', caption: 'x' }]);
+  assert.equal(result.images.length, 1, 'still captured, through the deinterlacer');
+});
+
+test('the cleanest frame near the named moment is chosen', { skip: !hasFfmpeg }, async () => {
+  // Sharp test pattern, except for a blown-out white flash from 2.0s to 3.0s.
+  const flash = path.join(dir, 'flash.mp4');
+  execFileSync('ffmpeg', [
+    '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'testsrc2=duration=6:size=640x360:rate=30',
+    '-vf', "drawbox=enable='between(t,2,3)':x=0:y=0:w=iw:h=ih:color=white:t=fill",
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '15', flash,
+  ]);
+  const options = { deinterlace: false, duration: 6 };
+  const moved = await bestMomentNear(flash, 2.5, options);
+  assert.ok(moved < 2 || moved > 3, `expected to leave the flash, got ${moved}`);
+  const stayed = await bestMomentNear(flash, 4.5, options);
+  assert.ok(Math.abs(stayed - 4.5) < 0.2, `nothing wrong at 4.5s, got ${stayed}`);
+  assert.equal(await bestMomentNear(flash, 5.9, options) <= 5.5, true, 'never past the end');
+  assert.equal(await bestMomentNear(flash, 2.5, { ...options, ffmpegPath: 'ffmpeg-does-not-exist' }), 2.5);
 });

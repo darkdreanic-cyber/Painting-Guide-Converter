@@ -41,7 +41,7 @@ export function LocalVideosCard({
       </h2>
       <p className="mt-1 text-sm text-slate-600 max-sm:hidden">
         {isDropTarget
-          ? 'Drop to add these videos.'
+          ? 'Drop to add these files.'
           : 'Choose videos, or drop them anywhere on this page. Folders work too.'}
       </p>
 

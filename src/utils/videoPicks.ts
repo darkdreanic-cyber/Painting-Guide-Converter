@@ -1,6 +1,6 @@
 // Pure helpers behind the Add Videos page: which videos to show, and what the current picks would do.
 import type { DriveFileItem, PaintingGuide } from '../types/paintingGuide';
-import { findExistingGuide, isLikelyVideoFile } from './extractionQueue';
+import { findExistingGuide, isLikelyVideoFile, isPdfFile } from './extractionQueue';
 
 export type VideoTab = 'todo' | 'done' | 'all';
 
@@ -42,7 +42,7 @@ export function videosInTab(
   return tab === 'all' ? videos : videos.filter((v) => hasGuide(v) === (tab === 'done'));
 }
 
-/** How many of the picked videos already have a guide. */
+/** How many of the picked videos and files already have a guide. `files` may mix videos and PDFs. */
 export function countWithGuides(
   videos: Array<DriveFileItem>,
   files: Array<File>,
@@ -58,15 +58,28 @@ export function fileKey(file: File): string {
   return `${file.webkitRelativePath}|${file.name}|${file.size}`;
 }
 
-/** Adds newly chosen files to those already picked: videos only, each once. */
-export function addVideoFiles(picked: Array<File>, chosen: Array<File>): Array<File> {
+function addFilesOfKind(
+  picked: Array<File>,
+  chosen: Array<File>,
+  isWanted: (file: File) => boolean
+): Array<File> {
   const seen = new Set(picked.map(fileKey));
   return [
     ...picked,
     ...chosen.filter((f) => {
-      if (!isLikelyVideoFile(f) || seen.has(fileKey(f))) {return false;}
+      if (!isWanted(f) || seen.has(fileKey(f))) {return false;}
       seen.add(fileKey(f));
       return true;
     }),
   ];
+}
+
+/** Adds newly chosen files to those already picked: videos only, each once. */
+export function addVideoFiles(picked: Array<File>, chosen: Array<File>): Array<File> {
+  return addFilesOfKind(picked, chosen, isLikelyVideoFile);
+}
+
+/** Adds newly chosen files to those already picked: PDFs only, each once. */
+export function addPdfFiles(picked: Array<File>, chosen: Array<File>): Array<File> {
+  return addFilesOfKind(picked, chosen, isPdfFile);
 }

@@ -9,6 +9,7 @@ import {
 } from '../src/services/guideExtraction.ts';
 import type { CapturedStills } from '../src/services/geminiExtraction.ts';
 import type { FinishedModelImage } from '../src/types/paintingGuide.ts';
+import { bestFrameIndex, frameScore } from '../src/utils/photoQuality.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -48,10 +49,83 @@ export async function getVideoDurationSeconds(
   return null;
 }
 
+/** Stills are captured larger than they are stored, so cropping to the model keeps detail. */
+const CAPTURE_WIDTH = 1600;
+const SAMPLE_WIDTH = 160;
+const SAMPLE_HEIGHT = 90;
+/** Frames per second sampled around each moment when looking for the best one. */
+const SAMPLE_RATE = 3;
+/** Removes the comb-like lines of interlaced video. */
+const DEINTERLACE = 'yadif=0:-1:0';
+
+/**
+ * Whether the video is interlaced, judged from the frames themselves: plenty of
+ * interlaced footage is stored without the flag that says so.
+ */
+export async function isInterlaced(
+  videoPath: string,
+  atSeconds: number,
+  ffmpegPath = 'ffmpeg'
+): Promise<boolean> {
+  try {
+    const { stderr } = await execFileAsync(
+      ffmpegPath,
+      ['-hide_banner', '-ss', atSeconds.toFixed(2), '-i', videoPath, '-frames:v', '40', '-vf', 'idet', '-an', '-f', 'null', '-'],
+      { timeout: 60_000, maxBuffer: 8 * 1024 * 1024 }
+    );
+    // ffmpeg prints this summary more than once; only the last holds the totals.
+    const m = Array.from(
+      stderr.matchAll(/Multi frame detection:\s*TFF:\s*(\d+)\s*BFF:\s*(\d+)\s*Progressive:\s*(\d+)/g)
+    ).at(-1);
+    return m ? Number(m[1]) + Number(m[2]) > Number(m[3]) : false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Looks a second either side of the moment Gemini named and returns the time of the
+ * sharpest frame with the least glare. Glare moves as the model turns, so a
+ * neighbouring frame is often clean. Falls back to the named moment.
+ */
+export async function bestMomentNear(
+  videoPath: string,
+  seconds: number,
+  options: { deinterlace: boolean; duration: number | null; ffmpegPath?: string }
+): Promise<number> {
+  const start = Math.max(0, seconds - 1);
+  try {
+    const { stdout } = await execFileAsync(
+      options.ffmpegPath || 'ffmpeg',
+      [
+        '-hide_banner', '-loglevel', 'error',
+        '-ss', start.toFixed(2),
+        '-t', '2',
+        '-i', videoPath,
+        '-vf', `${options.deinterlace ? `${DEINTERLACE},` : ''}fps=${SAMPLE_RATE},scale=${SAMPLE_WIDTH}:${SAMPLE_HEIGHT},format=gray`,
+        '-an', '-f', 'rawvideo', '-',
+      ],
+      { timeout: 60_000, encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 }
+    );
+    const frameBytes = SAMPLE_WIDTH * SAMPLE_HEIGHT;
+    const count = Math.floor(stdout.length / frameBytes);
+    if (count < 2) {return seconds;}
+    const scores = Array.from({ length: count }, (_, i) =>
+      frameScore(stdout.subarray(i * frameBytes, (i + 1) * frameBytes), SAMPLE_WIDTH, SAMPLE_HEIGHT)
+    );
+    const best = bestFrameIndex(scores, Math.round((seconds - start) * SAMPLE_RATE));
+    const moment = start + best / SAMPLE_RATE;
+    return options.duration === null ? moment : Math.min(moment, Math.max(0, options.duration - 0.5));
+  } catch {
+    return seconds;
+  }
+}
+
 async function captureFrameAtSecond(
   videoPath: string,
   seconds: number,
-  ffmpegPath: string
+  ffmpegPath: string,
+  deinterlace: boolean
 ): Promise<{ dataUrl: string | null; missingFfmpeg?: boolean; detail?: string }> {
   const outPath = path.join(
     os.tmpdir(),
@@ -62,11 +136,11 @@ async function captureFrameAtSecond(
       ffmpegPath,
       [
         '-y',
-        '-ss', String(Math.max(0, Math.floor(seconds))),
+        '-ss', Math.max(0, seconds).toFixed(2),
         '-i', videoPath,
         '-frames:v', '1',
-        '-vf', "scale='min(960,iw)':-2",
-        '-q:v', '5',
+        '-vf', `${deinterlace ? `${DEINTERLACE},` : ''}scale='min(${CAPTURE_WIDTH},iw)':-2`,
+        '-q:v', '3',
         outPath,
       ],
       { timeout: 60_000 }
@@ -89,7 +163,8 @@ async function captureFrameAtSecond(
 }
 
 /**
- * Grabs stills of the finished model at the timestamps Gemini reported. If none
+ * Grabs stills of the finished model near the timestamps Gemini reported, choosing the
+ * cleanest frame around each and deinterlacing when the video needs it. If none
  * of those work (bad timestamps, past the end of the video), falls back to a
  * frame near the end, where tutorials usually show the result.
  */
@@ -104,8 +179,16 @@ export async function extractFinishedModelFrames(
   const images: Array<FinishedModelImage> = [];
   let lastDetail = '';
 
+  const deinterlace =
+    candidates.length > 0 && (await isInterlaced(videoPath, candidates[0].seconds, ffmpegPath));
+
   const tryCapture = async (index: number): Promise<'ok' | 'failed' | 'no-ffmpeg'> => {
-    const shot = await captureFrameAtSecond(videoPath, candidates[index].seconds, ffmpegPath);
+    const moment = await bestMomentNear(videoPath, candidates[index].seconds, {
+      deinterlace,
+      duration,
+      ffmpegPath,
+    });
+    const shot = await captureFrameAtSecond(videoPath, moment, ffmpegPath, deinterlace);
     if (shot.missingFfmpeg) {return 'no-ffmpeg';}
     if (!shot.dataUrl) {
       lastDetail = shot.detail || '';

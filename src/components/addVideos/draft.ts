@@ -5,9 +5,13 @@ import type { VideoTab } from '../../utils/videoPicks';
 export interface VideoDraft {
   selectedIds: Set<string>;
   files: Array<File>;
+  /** PDFs to scan for guides. */
+  pdfs: Array<File>;
   instructor: string;
   /** Also make guides for picked videos that already have one. */
   includeExisting: boolean;
+  /** Opt-in: let AI paint over glare in the photos. Kept between batches. */
+  repairGlare: boolean;
   tab: VideoTab;
   search: string;
 }
@@ -15,8 +19,10 @@ export interface VideoDraft {
 export const EMPTY_DRAFT: VideoDraft = {
   selectedIds: new Set(),
   files: [],
+  pdfs: [],
   instructor: '',
   includeExisting: false,
+  repairGlare: false,
   tab: 'todo',
   search: '',
 };
@@ -24,6 +30,8 @@ export const EMPTY_DRAFT: VideoDraft = {
 export interface GuideRequest {
   videos: Array<DriveFileItem>;
   files: Array<File>;
+  pdfs: Array<File>;
   instructorHint: string;
   includeExisting: boolean;
+  repairGlare: boolean;
 }

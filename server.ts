@@ -28,6 +28,9 @@ import type {
   PaintingGuide,
 } from './src/types/paintingGuide.ts';
 
+import { PDF_MIME_TYPE, scanPdfForGuides } from './src/services/pdfExtraction.ts';
+import { locateModels, repairGlare } from './src/services/photoGemini.ts';
+import type { PhotoInput } from './src/services/photoGemini.ts';
 import { compressVideoForUpload } from './server/videoCompression.ts';
 import { extractFinishedModelFrames } from './server/videoFrames.ts';
 
@@ -82,6 +85,12 @@ function createReporter(req: express.Request, res: express.Response) {
     done: (guide: PaintingGuide) => {
       if (res.writableEnded || abort.signal.aborted) {return;}
       const body = warnings.length > 0 ? { guide, warning: warnings.join(' ') } : { guide };
+      if (streaming) {res.end(`${JSON.stringify(body)}\n`);}
+      else {res.json(body);}
+    },
+    /** Ends the reply with a body other than a single guide. */
+    send: (body: object) => {
+      if (res.writableEnded || abort.signal.aborted) {return;}
       if (streaming) {res.end(`${JSON.stringify(body)}\n`);}
       else {res.json(body);}
     },
@@ -152,6 +161,14 @@ interface DriveVideoRequest {
   webViewLink?: unknown;
   durationLabel?: unknown;
   instructorHint?: unknown;
+}
+
+/** An image sent by the browser for photo clean-up, or null if it is not one. */
+function asPhotoInput(value: unknown): PhotoInput | null {
+  const photo = value as Partial<PhotoInput> | null;
+  return typeof photo?.data === 'string' && typeof photo.mimeType === 'string' && /^image\//.test(photo.mimeType)
+    ? { mimeType: photo.mimeType, data: photo.data }
+    : null;
 }
 
 /** Express 4 ignores returned promises, so forward rejections to its error handler. */
@@ -331,6 +348,106 @@ async function startServer() {
             ? error.message
             : 'Failed to analyze uploaded video.';
         report.fail(500, { error: message });
+      } finally {
+        await fs.promises.unlink(tmpFilePath).catch(() => {});
+      }
+    })
+  );
+
+  // Photo clean-up for the local app: the browser does the image work and asks here
+  // for the two things that need the Gemini key.
+  const photoJson = express.json({ limit: '40mb' });
+  const whereToFixKey = 'Check GEMINI_API_KEY in your .env file and restart the app.';
+
+  app.post('/api/locate-models', photoJson, asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as { photos?: unknown; subject?: unknown };
+    const photos = Array.isArray(body.photos) ? body.photos.map(asPhotoInput) : [];
+    if (photos.length === 0 || photos.length > 8 || photos.includes(null)) {
+      res.status(400).json({ error: 'Send between one and eight photos.' });
+      return;
+    }
+    try {
+      const boxes = await locateModels({
+        ai: createGeminiClient(),
+        model: activeModel,
+        whereToFixKey,
+        photos: photos as Array<PhotoInput>,
+        subject: typeof body.subject === 'string' ? body.subject.slice(0, 300) : 'a painted miniature',
+      });
+      res.json({ boxes });
+    } catch (error) {
+      console.error('Locating models failed:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Could not locate the model.' });
+    }
+  }));
+
+  app.post('/api/repair-glare', photoJson, asyncHandler(async (req, res) => {
+    const photo = asPhotoInput((req.body as { photo?: unknown } | null)?.photo);
+    if (!photo) {
+      res.status(400).json({ error: 'Send one photo.' });
+      return;
+    }
+    try {
+      res.json({ photo: await repairGlare({ ai: createGeminiClient(), whereToFixKey, photo }) });
+    } catch (error) {
+      console.error('Glare repair failed:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Could not repair glare.' });
+    }
+  }));
+
+  app.post(
+    '/api/analyze-uploaded-pdf',
+    asyncHandler(async (req, res) => {
+      const header = (name: string, max: number) => {
+        const value = req.headers[name];
+        return value ? decodeURIComponent(String(value)).slice(0, max) : undefined;
+      };
+      const fileName = header('x-file-name', 200) ?? 'uploaded.pdf';
+      const tmpFilePath = path.join(
+        os.tmpdir(),
+        `brushwork_pdf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.pdf`
+      );
+
+      const report = createReporter(req, res);
+      try {
+        await pipeline(req, fs.createWriteStream(tmpFilePath));
+        const { size } = await fs.promises.stat(tmpFilePath);
+        if (size === 0) {
+          report.fail(400, { error: 'No PDF data received.' });
+          return;
+        }
+        const pdfGuides = await scanPdfForGuides({
+          ai: createGeminiClient(),
+          model: activeModel,
+          onModelReplaced: (model) => {
+            console.warn(
+              `Gemini model "${activeModel}" is not available; using "${model}" from now on.`
+            );
+            activeModel = model;
+          },
+          whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+          source: {
+            fileName,
+            folderPath: header('x-folder-path', 300),
+            instructorHint: header('x-instructor-hint', 120),
+            mimeType: PDF_MIME_TYPE,
+            fileSize: size,
+          },
+          pdf:
+            size <= INLINE_VIDEO_LIMIT_BYTES
+              ? { data: (await fs.promises.readFile(tmpFilePath)).toString('base64') }
+              : { file: tmpFilePath, sizeBytes: size },
+          signal: report.signal,
+          onProgress: report.progress,
+        });
+        // The browser still holds the PDF, so it adds the page photos itself.
+        report.send({ pdfGuides });
+      } catch (error) {
+        if (report.signal.aborted || isAbortError(error)) {return;}
+        console.error('PDF scan failed:', error);
+        report.fail(500, {
+          error: error instanceof Error ? error.message : 'Could not scan this PDF.',
+        });
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }

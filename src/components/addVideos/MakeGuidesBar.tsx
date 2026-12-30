@@ -2,14 +2,18 @@ import { checkbox, primaryButton, quietButton, textInput } from './styles';
 
 interface MakeGuidesBarProps {
   selectedCount: number;
+  /** How many of the selected are PDFs, which can each hold several guides. */
+  pdfCount: number;
   /** Selected videos that the current tab or search is hiding. */
   hiddenCount: number;
   withGuideCount: number;
   includeExisting: boolean;
+  repairGlare: boolean;
   instructor: string;
   /** Drive videos are selected but Drive is not connected. */
   needsDrive: boolean;
   onIncludeExistingChange: (include: boolean) => void;
+  onRepairGlareChange: (repair: boolean) => void;
   onInstructorChange: (instructor: string) => void;
   onClear: () => void;
   onConnectDrive: () => void;
@@ -18,22 +22,26 @@ interface MakeGuidesBarProps {
 
 export function MakeGuidesBar({
   selectedCount,
+  pdfCount,
   hiddenCount,
   withGuideCount,
   includeExisting,
+  repairGlare,
   instructor,
   needsDrive,
   onIncludeExistingChange,
+  onRepairGlareChange,
   onInstructorChange,
   onClear,
   onConnectDrive,
   onMakeGuides,
 }: MakeGuidesBarProps) {
   const makeCount = includeExisting ? selectedCount : selectedCount - withGuideCount;
+  const noun = pdfCount === 0 ? 'video' : pdfCount === selectedCount ? 'PDF' : 'file';
 
   return (
     <section
-      aria-label="Selected videos"
+      aria-label={pdfCount > 0 ? 'Selected videos and PDFs' : 'Selected videos'}
       className="dock sticky bottom-3 z-10 rounded-xl border border-slate-200 bg-raised p-3 shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
     >
       {withGuideCount > 0 && (
@@ -47,8 +55,8 @@ export function MakeGuidesBar({
           <span>
             {withGuideCount === selectedCount
               ? withGuideCount === 1
-                ? 'This video already has a guide.'
-                : 'These videos already have guides.'
+                ? `This ${noun} already has a guide.`
+                : `These ${noun}s already have guides.`
               : `${withGuideCount} of these already ${withGuideCount === 1 ? 'has a guide' : 'have guides'}.`}{' '}
             {withGuideCount === 1
               ? 'Make a new guide for it too, and keep the old one.'
@@ -56,6 +64,21 @@ export function MakeGuidesBar({
           </span>
         </label>
       )}
+      <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={repairGlare}
+          onChange={(e) => onRepairGlareChange(e.target.checked)}
+          className={`${checkbox} mt-px`}
+        />
+        <span>
+          Repair glare with AI.{' '}
+          <span className="text-slate-600">
+            An image model paints over bright reflections, so colours there are its guess. Photos it
+            changes are marked AI-edited.
+          </span>
+        </span>
+      </label>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:items-end">
         <p aria-live="polite" className="flex min-h-11 items-center text-sm text-slate-900 tabular-nums">
           {selectedCount} selected
@@ -67,7 +90,7 @@ export function MakeGuidesBar({
         <div className="flex min-w-0 flex-1 flex-col gap-3 max-sm:basis-full sm:flex-row sm:items-end sm:justify-end">
           <div className="sm:w-64">
             <label htmlFor="instructor-hint-input" className="mb-1 block text-[13px] text-slate-600 max-sm:sr-only">
-              Instructor for {selectedCount === 1 ? 'this video' : 'all of these'} (optional)
+              Instructor for {selectedCount === 1 ? `this ${noun}` : 'all of these'} (optional)
             </label>
             <input
               id="instructor-hint-input"
@@ -84,7 +107,8 @@ export function MakeGuidesBar({
             </button>
           ) : (
             <button type="button" onClick={onMakeGuides} disabled={makeCount === 0} className={primaryButton}>
-              {makeCount === 1 ? 'Make 1 guide' : `Make ${makeCount} guides`}
+              {/* A PDF can hold any number of guides, so there is no count to promise. */}
+              {pdfCount > 0 ? 'Make guides' : makeCount === 1 ? 'Make 1 guide' : `Make ${makeCount} guides`}
             </button>
           )}
         </div>
