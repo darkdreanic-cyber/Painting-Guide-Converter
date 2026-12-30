@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { lookOf } from '../paints/look';
+import { PaintSwatch } from './PaintSwatch';
+import { PaintStandIns } from './PaintStandIns';
 import { Check, ClipboardList, Copy, Palette, Search } from 'lucide-react';
 import type {
   ColorFamily,
@@ -367,11 +370,7 @@ export function PaintIndexView({
                       data-paint
                       className="stand flex items-start gap-3 rounded-md bg-surface p-3"
                     >
-                      <span
-                        className="dab size-14 border-[3px]"
-                        style={{ backgroundColor: entry.hexColor }}
-                        aria-hidden="true"
-                      />
+                      <PaintSwatch paint={entry} size="lg" />
                       <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-semibold leading-snug text-slate-900">{entry.name}</p>
                         <p className="text-[13px] text-slate-600">
@@ -380,7 +379,8 @@ export function PaintIndexView({
                           <span aria-hidden="true"> · </span>
                           {entry.finish}
                         </p>
-                        <p className="text-xs text-slate-500 tabular-nums">{entry.hexColor}</p>
+                        <p className="text-xs text-slate-500 tabular-nums">{lookOf(entry).hex}</p>
+                        <PaintStandIns paint={entry} />
                         <div className="mt-1 flex flex-wrap items-center gap-x-3">
                           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-slate-800">
                             <input

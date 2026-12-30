@@ -99,16 +99,28 @@ const ORDINARY: Array<PaintType> = [
 ];
 const rank = (paint: Paint) => (paint.retired ? 100 : 0) + ORDINARY.indexOf(paint.type);
 
-/** What a guide may say of a paint that settles which pot is meant, and the kind of pot that is. */
-const SAID: Array<[RegExp, PaintType]> = [
-  [/\bair\b|airbrush/, 'Air'], [/\bspray\b/, 'Spray'], [/\bdry\b/, 'Dry'], [/\bcontrast\b/, 'Contrast'], [/\bshade\b|\bwash\b/, 'Shade'],
-  [/\bbase\b/, 'Base'], [/\blayer\b/, 'Layer'], [/\btechnical\b/, 'Technical'],
-];
+/** Other words a guide uses for a kind of pot. */
+const ALSO_SAID: Array<[RegExp, PaintType]> = [[/airbrush/, 'Air'], [/\bwash\b/, 'Shade'], [/speedpaint|xpress|one.coat/, 'Contrast']];
 
-/** The best of several paints of one name: the kind the guide spoke of, else the ordinary pot. */
-function pick(paints: Array<Paint>, said: string): Paint | undefined {
-  const kinds = new Set(SAID.flatMap(([words, type]) => (words.test(said) ? [type] : [])));
-  return [...paints].sort((a, b) => Number(kinds.has(b.type)) - Number(kinds.has(a.type)) || rank(a) - rank(b))[0];
+/** The kinds of pot a guide's words speak of: "Macragge Blue (Air)", or a line called "Spray". */
+function kindsSaid(said: string): Set<PaintType> {
+  return new Set([
+    ...ORDINARY.filter((type) => new RegExp(String.raw`\b${type.toLowerCase()}\b`).test(said)),
+    ...ALSO_SAID.flatMap(([words, type]) => (words.test(said) ? [type] : [])),
+  ]);
+}
+
+const exactly = (text: string) => text.trim().toLowerCase().replaceAll(/\s+/g, ' ');
+
+/**
+ * The best of several paints of one name: the one written exactly so ("German Grey
+ * (Quick Gen)"), else the kind the guide spoke of, else the ordinary pot.
+ */
+function pick(paints: Array<Paint>, said: string, name: string): Paint | undefined {
+  const kinds = kindsSaid(said);
+  const wanted = exactly(name);
+  const score = (paint: Paint) => (exactly(paint.name) === wanted ? -1000 : 0) + (kinds.has(paint.type) ? -500 : 0) + rank(paint);
+  return [...paints].sort((a, b) => score(a) - score(b))[0];
 }
 
 /** The ranges a maker's name stands for. A line named with it ("Vallejo Game Color") narrows it down. */
@@ -175,11 +187,11 @@ export function catalogPaint(name: string, brand?: string, line?: string): Paint
     [];
   let paint: Paint | undefined;
   if (pool) {
-    paint = pick(sameName.filter((candidate) => pool.includes(candidate)), said) ?? nearestPaint(name, pool);
+    paint = pick(sameName.filter((candidate) => pool.includes(candidate)), said, name) ?? nearestPaint(name, pool);
   } else {
     const citadel = sameName.filter((candidate) => candidate.range === 'citadel');
     const makers = new Set(sameName.map((candidate) => candidate.brand));
-    paint = pick(citadel, said) ?? (makers.size === 1 ? pick(sameName, said) : undefined) ?? (sameName.length === 0 ? nearestPaint(name, CITADEL) : undefined);
+    paint = pick(citadel, said, name) ?? (makers.size === 1 ? pick(sameName, said, name) : undefined) ?? (sameName.length === 0 ? nearestPaint(name, CITADEL) : undefined);
   }
   found.set(memo, paint ?? null);
   return paint;
@@ -208,7 +220,7 @@ function nearestPaint(name: string, pool: Array<Paint>): Paint | undefined {
   for (const key of new Set([compactKey(name), paintKey(name).replaceAll(' ', '')])) {
     if (key.length < 6) {continue;}
     const exact = byCompact.get(key);
-    if (exact) {return pick(exact, name.toLowerCase());}
+    if (exact) {return pick(exact, name.toLowerCase(), name);}
     const limit = key.length <= 6 ? 1 : key.length <= 14 ? 2 : 3;
     let best: string | undefined;
     let bestDistance = limit + 1;
@@ -223,7 +235,7 @@ function nearestPaint(name: string, pool: Array<Paint>): Paint | undefined {
         tied = true;
       }
     }
-    if (best !== undefined && !tied) {return pick(byCompact.get(best) ?? [], name.toLowerCase());}
+    if (best !== undefined && !tied) {return pick(byCompact.get(best) ?? [], name.toLowerCase(), name);}
   }
   return undefined;
 }

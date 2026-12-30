@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { PaintSwatch } from '../PaintSwatch';
 import { Play } from 'lucide-react';
 import type { PaintColor, PaintingGuide } from '../../types/paintingGuide';
 import { describeProgress, nextStepNumber } from '../../utils/libraryView';
@@ -127,7 +128,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
             <ul aria-label="Paints for this step" className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
               {paints.slice(0, 4).map((paint) => (
                 <li key={paint.name} className="flex min-w-0 items-center gap-3">
-                  <span className="dab size-12 border-[3px] sm:size-14" style={{ backgroundColor: paint.hexColor }} />
+                  <PaintSwatch paint={paint} size="lg" />
                   <span className="min-w-0">
                     <span className="block text-[15px] font-semibold text-slate-900">{paint.name}</span>
                     <span className="block text-[13px] text-slate-600">

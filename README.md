@@ -22,6 +22,13 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **Pick a better frame yourself.** *Pick from Video* on a guide's photos, and
   *Change photo* on any step, open the video so you can scrub to the right
   moment and keep that frame. Videos are not kept, so you choose the file again.
+- **Paints as painted swatches.** The app knows some three thousand paints from
+  eighteen ranges (Citadel, Vallejo, AK, The Army Painter, Pro Acryl, Scale75
+  and more). A paint a guide names is filed under its maker and line, and drawn
+  as a plate of raised tiles in its measured colour: darker in the grooves, a
+  metallic with its shine, a wash pooling. *Similar paints* under a paint lists
+  the closest paints of other makers that do the same job. Sources are credited
+  in [NOTICE.md](NOTICE.md).
 - **Start again.** *Delete All Guides* on the Backups page clears the whole
   library after asking. A backup file is downloaded first, and *Restore from
   File* brings the guides back.

@@ -1,0 +1,54 @@
+# Credits and sources
+
+## Paints
+
+The paint lists in `src/paints/data/` are those of the Kill Team dashboard's painting pages
+(https://github.com/darkdreanic-cyber/ktdash-kt21, `kt-app/src/data/paints/`), brought over with their colours, the
+light and dark tones of washes and one-coat paints, and the numbers their swatches are drawn from. They were put
+together from:
+
+- **miniature-paints** by Rick Fleuren (https://github.com/Arcturus5404/miniature-paints), under the MIT licence below: names and colours of the
+  Pro Acryl and Scale75 paints, and of Citadel's metallic, gem and retired paints.
+- **The makers' own shops**: which paints are sold and what they are called, and the colours of the other Citadel and Tone Pro paints
+  (Games Workshop) and of the Pro Acryl 1-Step and AMP paints and Nova Orange (Monument Hobbies), read from the pictures of the paints in December 2026.
+- **Stahly's swatches** (Tale of Painters, https://taleofpainters.com/paint-swatches/, sold at https://www.patreon.com/stahlytaleofpainters/shop):
+  most colours were measured from his photographs of painted swatches; this app holds only the measured
+  numbers, none of his pictures. Two Thin Coats, P3, Ionic, the TTCombat washes, Speedpaint, Xpress Color, Quick Gen and Deep Shade come from him alone.
+  His dark tones are lightened a little and all are slightly less strong, as measured paint asks for; Citadel's pots, dry and Contrast paints and
+  part of Quick Gen are halfway between his colour and the older one. Shades and one-coat paints also have the light and the dark tone of his swatch.
+  For each paint on his charts the app also holds how it lies on his plate of raised tiles: how dark the grooves are beside the raised faces, how coarse
+  the grain is, for shades and one-coat paints how far they cover the faces, and for metallics how they shine. Numbers only here too.
+- **Corrections, December 2026**: all ranges were compared with the makers' current charts and pictures, other databases and painted samples.
+  Citadel followed Games Workshop's 2026 chart, except where measured paint is closer to the old colour. In the other ranges a colour was
+  replaced where the maker and another source agreed against it; a few single paints were set by hand from the maker's pictures. Used for this:
+  - **Paint Commons** (https://github.com/paintcommons/catalog, CC0): its readings of Games Workshop's 2026 chart, for most Citadel paints still sold;
+    others are averaged into some Pro Acryl and Vallejo Air colours.
+  - **Paintdex** (https://github.com/s10-steve/paintdex, copyright (c) 2026 Paintdex contributors, MIT licence as below): the same chart, for Contrast paints.
+  - **Hobby Desk**: paint data from hobby-desk-data by Alex Parlett (https://github.com/alexparlett/hobby-desk-data), licensed under CC BY 4.0
+    (https://creativecommons.org/licenses/by/4.0/). Adapted: averaged into some AK, Army Painter and Scale75 colours; two Green Stuff World colours are unchanged.
+  - **Oldhammer forum** (https://forum.oldhammer.org): paints measured with a spectrophotometer. They tested the other sources and give six old Citadel paints their colour.
+  - **Tale of Painters** by Stahly (https://taleofpainters.com/paint-swatches/): the free swatches and review photos, to test the others before his full swatches came in.
+- **The painters' guides**: the inks, oils, pigments and effects of other makers. Their colours are estimates.
+
+A colour on a screen only comes near a paint. Paint names are trademarks of their makers, who have nothing to do with this app.
+
+## Reading scanned pages
+
+Text is read off scanned PDF pages with **Tesseract.js** (https://github.com/naptha/tesseract.js, Apache License 2.0) and its
+English language data (`@tesseract.js-data/eng`).
+
+## MIT licence of miniature-paints
+
+Copyright (c) 2022 Rick Fleuren
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { lookOf } from '../../paints/look';
 import type { PaintColor } from '../../types/paintingGuide';
 
 interface PotRowProps {
@@ -32,7 +33,7 @@ export function PotRow({ paints, label }: PotRowProps) {
                 className={`dab size-7 transition-[scale] duration-200 ease-out ${
                   paint.id === shownId ? 'scale-125' : ''
                 }`}
-                style={{ backgroundColor: paint.hexColor }}
+                style={{ background: lookOf(paint).fill }}
               />
             </button>
           </li>
