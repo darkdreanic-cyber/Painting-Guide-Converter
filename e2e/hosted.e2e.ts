@@ -283,6 +283,27 @@ test('a better frame is picked from the video by hand, for a step and for the fi
   await expect(page.getByText('5 reference photos')).toBeVisible();
 });
 
+/** How many of the guides written to this browser's storage carry a tag. */
+function storedGuidesTagged(page: Page, tag: string): Promise<number> {
+  return page.evaluate(
+    (wanted) =>
+      new Promise<number>((resolve) => {
+        const open = indexedDB.open('brushwork_codex_library_v1');
+        open.onerror = () => resolve(-1);
+        open.onsuccess = () => {
+          const all = open.result.transaction('records').objectStore('records').getAll();
+          all.onerror = () => resolve(-1);
+          all.onsuccess = () => {
+            const stored = all.result as Array<{ record?: { guide?: { tags?: Array<string> } } }>;
+            open.result.close();
+            resolve(stored.filter((each) => each.record?.guide?.tags?.includes(wanted)).length);
+          };
+        };
+      }),
+    tag
+  );
+}
+
 /** How many images (photos and sheets) the guide written to this browser's storage holds. */
 function storedImageCount(page: Page): Promise<number> {
   return page.evaluate(
@@ -919,7 +940,8 @@ test('a paint written wrongly in several guides is put right in all of them at o
   await zest.getByRole('button', { name: 'Keep as written' }).click();
   await expect(page.getByText('“Sunburst Zest” is kept as written in 2 guides.')).toBeVisible();
 
-  // Both guides are right now, and stay so.
+  // Both guides are right now, and stay so once the browser has written them down.
+  await expect.poll(() => storedGuidesTagged(page, 'kept-paint:sunburst zest')).toBe(2);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Guide 1' })).toBeVisible();
   await expect(page.getByRole('group', { name: /does not match the paint library/ })).toHaveCount(0);
