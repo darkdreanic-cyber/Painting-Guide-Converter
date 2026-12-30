@@ -14,6 +14,7 @@ import {
 import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
 import { analyzePdf } from '../services/pdfAnalysis';
 import { isRetryableErrorMessage } from '../services/guideExtraction';
+import { GeminiRateLimitError } from '../services/geminiRetry';
 import { generateId } from '../utils/guideDb';
 import {
   enterStage,
@@ -38,7 +39,17 @@ type JobSource = (
 };
 
 /** Why the queue has stopped picking up new jobs, if it has. */
-export type QueuePauseReason = 'drive-auth' | 'gemini-key' | null;
+export type QueuePauseReason =
+  | 'drive-auth'
+  | 'gemini-key'
+  /** Gemini is still refusing after waiting. The queue tries again by itself, at `resumeAt`. */
+  | 'rate-limit'
+  /** The key's daily allowance is used up. Waiting a few minutes will not help. */
+  | 'daily-limit'
+  | null;
+
+/** Minutes to hold the queue after Gemini keeps refusing: longer each time in a row. */
+const RATE_LIMIT_HOLD_MINUTES = [2, 5, 15];
 
 export interface EnqueueResult {
   added: number;
@@ -81,6 +92,10 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 export function useExtractionQueue(options: QueueOptions) {
   const [jobs, setJobs] = useState<Array<ExtractionJob>>([]);
   const [pauseReason, setPauseReason] = useState<QueuePauseReason>(null);
+  /** When a rate-limit hold ends, epoch ms. */
+  const [resumeAt, setResumeAt] = useState<number | null>(null);
+  const resumeTimerRef = useRef<number | undefined>(undefined);
+  const rateLimitStrikesRef = useRef(0);
 
   // Refs are the source of truth for the worker loop; state mirrors them for rendering.
   const jobsRef = useRef<Array<ExtractionJob>>([]);
@@ -98,6 +113,7 @@ export function useExtractionQueue(options: QueueOptions) {
   }, [options]);
   // pump() re-enters itself after each job; going through a ref keeps that legal for hooks.
   const pumpRef = useRef<() => void>(() => {});
+  const resumeRef = useRef<() => void>(() => {});
 
   const commit = useCallback((next: Array<ExtractionJob>) => {
     jobsRef.current = next;
@@ -230,6 +246,7 @@ export function useExtractionQueue(options: QueueOptions) {
           guides = polished;
           if (abort.signal.aborted) {throw new DOMException('Cancelled.', 'AbortError');}
           for (const guide of guides) {opts().onGuide(guide);}
+          rateLimitStrikesRef.current = 0;
           const [guide] = guides;
           tallyRef.current.succeeded += guides.length;
           tallyRef.current.lastGuide = guides.at(-1);
@@ -265,6 +282,32 @@ export function useExtractionQueue(options: QueueOptions) {
             });
             pause('drive-auth');
             opts().onDriveAuthExpired();
+            return;
+          }
+          if (error instanceof GeminiRateLimitError) {
+            // Each request has already waited as long as Gemini asked. Trying the next
+            // video now would only be refused too, so hold the whole queue instead of
+            // failing this one or starting it over straight away.
+            patchJob(next.id, {
+              status: 'queued',
+              attempts: attempt - 1,
+              stages,
+              stage: undefined,
+              message: error.info.daily
+                ? 'Waiting for Gemini’s daily limit to reset.'
+                : 'Waiting for Gemini’s rate limit to clear.',
+            });
+            if (error.info.daily) {
+              pause('daily-limit');
+            } else {
+              const strikes = rateLimitStrikesRef.current;
+              rateLimitStrikesRef.current = strikes + 1;
+              const holdMs =
+                RATE_LIMIT_HOLD_MINUTES[Math.min(strikes, RATE_LIMIT_HOLD_MINUTES.length - 1)] * 60_000;
+              pause('rate-limit');
+              setResumeAt(Date.now() + holdMs);
+              resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), holdMs);
+            }
             return;
           }
           if (error instanceof GeminiKeyMissingError) {
@@ -360,8 +403,13 @@ export function useExtractionQueue(options: QueueOptions) {
         });
       }
       if (created.length > 0) {
+        const wasIdle = !jobsRef.current.some(isActiveJob);
         commit([...jobsRef.current, ...created]);
-        pump();
+        // Adding work to an empty queue that was holding for a rate limit is the user
+        // saying "try again now".
+        const holding = pausedRef.current === 'rate-limit' || pausedRef.current === 'daily-limit';
+        if (wasIdle && holding) {resumeRef.current();}
+        else {pump();}
       }
       return { added: created.length, skipped };
     },
@@ -514,17 +562,29 @@ export function useExtractionQueue(options: QueueOptions) {
   /** Call once the thing the queue was waiting for (Drive access, Gemini key) is back. */
   const resume = useCallback(() => {
     if (!pausedRef.current) {return;}
+    window.clearTimeout(resumeTimerRef.current);
+    setResumeAt(null);
     pausedRef.current = null;
     setPauseReason(null);
     pump();
   }, [pump]);
+  useEffect(() => {
+    resumeRef.current = resume;
+  }, [resume]);
 
   // Stop any in-flight request if the app unmounts.
-  useEffect(() => () => currentRef.current?.abort.abort(), []);
+  useEffect(
+    () => () => {
+      currentRef.current?.abort.abort();
+      window.clearTimeout(resumeTimerRef.current);
+    },
+    []
+  );
 
   return {
     jobs,
     pauseReason,
+    resumeAt,
     enqueueDriveVideos,
     enqueueLocalFiles,
     enqueuePdfFiles,

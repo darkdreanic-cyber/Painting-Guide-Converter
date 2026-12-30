@@ -8,7 +8,7 @@ import {
   hasAnalysisServer,
   saveGeminiSettings,
 } from './analysisMode';
-import { readAnalysisStream } from './driveApi';
+import { readAnalysisStream, throwIfRateLimited } from './driveApi';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import { PDF_MIME_TYPE, scanPdfForGuides } from './pdfExtraction';
 import type { PdfGuideDraft } from './pdfExtraction';
@@ -37,6 +37,7 @@ async function scanOnServer(
     body: file,
   });
   const { status, data } = await readAnalysisStream(res, onProgress);
+  throwIfRateLimited(data);
   if (!data.pdfGuides) {
     throw new Error(data.error || `Could not scan this PDF (${status}).`);
   }

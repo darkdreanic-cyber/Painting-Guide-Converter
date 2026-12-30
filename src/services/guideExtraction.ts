@@ -16,6 +16,8 @@ import type {
   PaintingGuide,
 } from '../types/paintingGuide.ts';
 
+import { GeminiRateLimitError } from './geminiRetry.ts';
+
 export const DEFAULT_GEMINI_MODEL = 'gemini-helium';
 
 export const GUIDE_EXTRACTION_SCHEMA = {
@@ -375,6 +377,27 @@ export function candidateToImage(
   };
 }
 
+/** Ids of stand-in frames start with this. They follow the photo they could replace. */
+export const ALTERNATE_PREFIX = 'alt';
+/**
+ * Seconds either side of a named moment to grab stand-in frames from, nearest first.
+ * Far enough apart to get clear of a title card or a transition between shots.
+ */
+export const ALTERNATE_OFFSETS = [-3, 3, -6];
+
+/**
+ * A stand-in for the photo before it, taken a few seconds away. Photo clean-up swaps one
+ * in when the named moment turns out to be covered by a logo or title, then removes the
+ * rest, so none are ever saved.
+ */
+export function alternateImage(c: ShowcaseCandidate, dataUrl: string): FinishedModelImage {
+  return { ...candidateToImage(c, 0, dataUrl), id: generateId(ALTERNATE_PREFIX) };
+}
+
+export function isAlternateImage(image: FinishedModelImage): boolean {
+  return image.id.startsWith(`${ALTERNATE_PREFIX}_`);
+}
+
 /** Turns Gemini's raw JSON answer into a sanitized PaintingGuide. */
 export function buildGuideFromModelJson(
   rawJson: string,
@@ -497,6 +520,8 @@ export function describeGeminiError(
   whereToFixKey: string
 ): Error {
   if (isAbortError(err)) {return err as Error;}
+  // Already in plain words, and the queue needs to recognise it.
+  if (err instanceof GeminiRateLimitError) {return err;}
   const status = errorStatus(err);
   const text = errorText(err);
   if (/API key not valid|API_KEY_INVALID|API key expired/i.test(text) || status === 401) {

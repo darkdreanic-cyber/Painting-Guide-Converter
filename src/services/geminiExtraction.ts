@@ -15,6 +15,7 @@ import {
   SYSTEM_INSTRUCTION,
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
+import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
 
 const PROCESSING_TIMEOUT_MS = 300_000;
 
@@ -25,7 +26,7 @@ interface GeminiFile {
   state?: string;
 }
 
-type VideoInput = { type: 'video'; mime_type: string } & (
+type VideoInput = { type: 'video'; mime_type: string; resolution?: 'low' } & (
   | { data: string }
   | { uri: string }
 );
@@ -55,7 +56,7 @@ export interface GeminiClient {
   interactions: {
     create: (
       request: ExtractionRequest,
-      options: { signal?: AbortSignal }
+      options: { signal?: AbortSignal; retry_codes?: Array<string> }
     ) => PromiseLike<{ output_text?: string }>;
   };
 }
@@ -160,21 +161,45 @@ export async function extractGuideWithGemini({
   };
 
   const askGemini = async (videoInput: VideoInput) => {
-    const ask = () =>
-      ai.interactions.create(
-        {
-          model: usedModel,
-          system_instruction: SYSTEM_INSTRUCTION,
-          input: [videoInput, { type: 'text', text: buildContextPrompt(source) }],
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: GUIDE_EXTRACTION_SCHEMA,
+    let lowDetail = false;
+    const send = async () => {
+      try {
+        return await ai.interactions.create(
+          {
+            model: usedModel,
+            system_instruction: SYSTEM_INSTRUCTION,
+            input: [
+              lowDetail ? { ...videoInput, resolution: 'low' } : videoInput,
+              { type: 'text', text: buildContextPrompt(source) },
+            ],
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: GUIDE_EXTRACTION_SCHEMA,
+            },
+            store: false,
           },
-          store: false,
-        },
-        { signal }
-      );
+          { signal, retry_codes: SDK_RETRY_CODES }
+        );
+      } catch (error) {
+        // Too much video for the per-minute allowance: the next try sends it at low
+        // detail, which costs about a third as much.
+        if (!lowDetail && parseRateLimit(error)?.tokens) {
+          lowDetail = true;
+          onWarning?.(
+            'Watched at low detail to fit this API key’s rate limit. Small text, such as paint pot labels, may have been missed.'
+          );
+        }
+        throw error;
+      }
+    };
+    // A rate limit is waited out here, and only this request is sent again: the upload
+    // and everything before it stay done.
+    const ask = () =>
+      withRateLimitRetry(send, {
+        signal,
+        onWait: (waitMs, attempt) => onProgress?.(waitMessage(waitMs, attempt)),
+      });
     try {
       return await ask();
     } catch (error) {

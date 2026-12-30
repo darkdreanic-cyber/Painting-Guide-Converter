@@ -1,6 +1,10 @@
 // The Gemini side of photo clean-up, shared between the Express server and the browser.
 // Must stay free of Node-only and DOM-only APIs.
 import { describeGeminiError, GEMINI_FALLBACK_MODEL, isModelNotFoundError } from './guideExtraction.ts';
+import { SDK_RETRY_CODES, withRateLimitRetry } from './geminiRetry.ts';
+
+/** Photo clean-up is optional, so it waits out a rate limit once and then lets the guide through. */
+const PHOTO_RETRY = { maxWaits: 1 };
 
 /** Image-editing models, tried in order. Used only for the opt-in glare repair. */
 export const GLARE_REPAIR_MODELS = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
@@ -26,6 +30,11 @@ const LOCATE_SCHEMA = {
             type: 'boolean',
             description: 'Whether the finished painted miniature is visible in this image.',
           },
+          usable: {
+            type: 'boolean',
+            description:
+              'False if a logo, title card, caption, transition wipe or other graphic covers or cuts across the miniature, if it is badly blurred, or if a hand, brush or tool hides most of it.',
+          },
           box_2d: {
             type: 'array',
             items: { type: 'integer' },
@@ -33,7 +42,7 @@ const LOCATE_SCHEMA = {
               'Bounding box of the whole miniature including its base, as [ymin, xmin, ymax, xmax] normalised to 0-1000.',
           },
         },
-        required: ['found', 'box_2d'],
+        required: ['found', 'usable', 'box_2d'],
       },
     },
   },
@@ -60,7 +69,7 @@ export interface PhotoGeminiClient {
   interactions: {
     create: (
       request: LocateRequest | RepairRequest,
-      options: { signal?: AbortSignal }
+      options: { signal?: AbortSignal; retry_codes?: Array<string> }
     ) => PromiseLike<{
       output_text?: string;
       output_image?: { data?: string; mime_type?: string };
@@ -79,12 +88,17 @@ const LOCATE_INSTRUCTION = `You locate painted tabletop miniatures in pictures.
 For each image, find the finished, painted miniature the caption describes and give one box around the whole of it, base included.
 If several miniatures are shown, box the group the caption describes; if the caption does not help, box the most prominent one.
 If the image is a page of a document, box only the miniature in the photo, not the photo's frame, text or swatches.
-Set found to false, with a box of [0, 0, 1000, 1000], when no painted miniature is visible.`;
+Set found to false, with a box of [0, 0, 1000, 1000], when no painted miniature is visible.
+Set usable to false when the picture would make a poor reference photo: a logo, title card, caption, transition wipe or other graphic covers or cuts across the miniature, the miniature is badly blurred, or a hand, brush or tool hides most of it. A clean, unobstructed view is usable.`;
 
-/**
- * Asks where the miniature is in each photo. The result has one entry per photo: a
- * [ymin, xmin, ymax, xmax] box on a 0-1000 scale, or null when none was found.
- */
+export interface LocatedModel {
+  /** [ymin, xmin, ymax, xmax] on a 0-1000 scale, or null when no miniature was found. */
+  box: Array<number> | null;
+  /** False when the miniature is missing, or is covered by a graphic, blurred or hidden. */
+  usable: boolean;
+}
+
+/** Asks where the miniature is in each photo, and whether the photo is a clear view of it. */
 export async function locateModels(
   options: PhotoGeminiOptions & {
     model: string;
@@ -92,11 +106,11 @@ export async function locateModels(
     /** What the photos should show, e.g. the model and faction of the guide. */
     subject: string;
   }
-): Promise<Array<Array<number> | null>> {
+): Promise<Array<LocatedModel>> {
   const { ai, signal, photos, subject, whereToFixKey } = options;
   if (photos.length === 0) {return [];}
   const ask = (model: string) =>
-    ai.interactions.create(
+    withRateLimitRetry(() => ai.interactions.create(
       {
         model,
         system_instruction: LOCATE_INSTRUCTION,
@@ -112,8 +126,8 @@ export async function locateModels(
         response_format: { type: 'text', mime_type: 'application/json', schema: LOCATE_SCHEMA },
         store: false,
       },
-      { signal }
-    );
+      { signal, retry_codes: SDK_RETRY_CODES }
+    ), { ...PHOTO_RETRY, signal });
 
   let model = options.model;
   try {
@@ -126,13 +140,18 @@ export async function locateModels(
       answer = await ask(model);
     }
     const parsed = JSON.parse(answer.output_text?.trim() || '{}') as {
-      boxes?: Array<{ found?: unknown; box_2d?: unknown } | null>;
+      boxes?: Array<{ found?: unknown; usable?: unknown; box_2d?: unknown } | null>;
     } | null;
     const boxes = Array.isArray(parsed?.boxes) ? parsed.boxes : [];
     return photos.map((_, i) => {
       const entry = boxes[i];
       const box = entry?.box_2d;
-      return entry?.found === true && Array.isArray(box) && box.length === 4 ? box.map(Number) : null;
+      const found = entry?.found === true;
+      return {
+        box: found && Array.isArray(box) && box.length === 4 ? box.map(Number) : null,
+        // An answer that leaves `usable` out is taken as a clear view.
+        usable: found && entry.usable !== false,
+      };
     });
   } catch (error) {
     throw describeGeminiError(error, model, whereToFixKey);
@@ -157,17 +176,21 @@ export async function repairGlare(
     for (const model of GLARE_REPAIR_MODELS) {
       lastModel = model;
       try {
-        const answer = await ai.interactions.create(
-          {
-            model,
-            input: [
-              { type: 'image', mime_type: photo.mimeType, data: photo.data },
-              { type: 'text', text: REPAIR_PROMPT },
-            ],
-            response_modalities: ['image'],
-            store: false,
-          },
-          { signal }
+        const answer = await withRateLimitRetry(
+          () =>
+            ai.interactions.create(
+              {
+                model,
+                input: [
+                  { type: 'image', mime_type: photo.mimeType, data: photo.data },
+                  { type: 'text', text: REPAIR_PROMPT },
+                ],
+                response_modalities: ['image'],
+                store: false,
+              },
+              { signal, retry_codes: SDK_RETRY_CODES }
+            ),
+          { ...PHOTO_RETRY, signal }
         );
         const image = answer.output_image;
         return image?.data ? { mimeType: image.mime_type || 'image/png', data: image.data } : null;

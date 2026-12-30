@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { isAlternateImage } from '../src/services/guideExtraction.ts';
+import type { FinishedModelImage } from '../src/types/paintingGuide.ts';
 import { compressVideoForUpload } from './videoCompression.ts';
 import {
   bestMomentNear,
@@ -11,6 +13,8 @@ import {
   getVideoDurationSeconds,
   isInterlaced,
 } from './videoFrames.ts';
+
+const primaries = (images: Array<FinishedModelImage>) => images.filter((img) => !isAlternateImage(img));
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork-test-'));
@@ -70,15 +74,24 @@ test('finished-model frames are captured at the reported timestamps', { skip: !h
     { timestamp: '0:05-0:07', angle: 'Back', caption: 'Back view' },
   ]);
   assert.equal(result.problem, undefined);
-  assert.equal(result.images.length, 2);
-  assert.match(result.images[0].dataUrl, /^data:image\/jpeg;base64,/);
-  assert.equal(result.images[1].angle, 'Back');
+  const photos = primaries(result.images);
+  assert.equal(photos.length, 2);
+  assert.match(photos[0].dataUrl, /^data:image\/jpeg;base64,/);
+  assert.equal(photos[1].angle, 'Back');
+
+  // Each photo is followed by stand-ins from a few seconds either side (0:02 in an
+  // 8-second clip has room for one after and none before 0:00 at -3s; 0:05 has more).
+  assert.equal(isAlternateImage(result.images[0]), false);
+  assert.equal(isAlternateImage(result.images[1]), true, 'stand-ins follow their photo');
+  const standIns = result.images.filter(isAlternateImage);
+  assert.ok(standIns.length >= 2 && standIns.length <= 6, `stand-ins: ${standIns.length}`);
+  assert.notEqual(result.images[1].dataUrl, result.images[0].dataUrl, 'taken at a different moment');
 });
 
 test('frame capture falls back to a closing shot when timestamps are unusable', { skip: !hasFfmpeg }, async () => {
   for (const showcase of [[], [{ timestamp: 'near the end', angle: 'Front', caption: 'x' }], undefined]) {
     const result = await extractFinishedModelFrames(clip, showcase);
-    assert.equal(result.images.length, 1, JSON.stringify(showcase));
+    assert.equal(primaries(result.images).length, 1, JSON.stringify(showcase));
     assert.equal(result.problem, undefined);
   }
 });
@@ -88,7 +101,7 @@ test('frame capture works without ffprobe', { skip: !hasFfmpeg }, async () => {
     Math.abs((await getVideoDurationSeconds(clip, 'ffmpeg', 'ffprobe-does-not-exist'))! - 8) < 1
   );
   const result = await extractFinishedModelFrames(clip, [], { ffprobePath: 'ffprobe-does-not-exist' });
-  assert.equal(result.images.length, 1);
+  assert.equal(primaries(result.images).length, 1);
 });
 
 test('frame capture explains itself when ffmpeg is missing or the file is unreadable', async () => {
@@ -126,7 +139,7 @@ test('interlaced footage is recognised and progressive footage is left alone', {
   assert.equal(await isInterlaced(clip, 1, 'ffmpeg-does-not-exist'), false);
 
   const result = await extractFinishedModelFrames(interlaced, [{ timestamp: '0:02', angle: 'Front', caption: 'x' }]);
-  assert.equal(result.images.length, 1, 'still captured, through the deinterlacer');
+  assert.equal(primaries(result.images).length, 1, 'still captured, through the deinterlacer');
 });
 
 test('the cleanest frame near the named moment is chosen', { skip: !hasFfmpeg }, async () => {

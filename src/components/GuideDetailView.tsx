@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import {
   ArrowLeft,
@@ -131,9 +132,10 @@ export function GuideDetailView({
 
   // The photo can be dragged or flicked away, up or down; the backdrop clears as it goes.
   const lightboxRef = useRef<HTMLDivElement | null>(null);
-  const photoRef = useDragToDismiss({
+  const dismissRef = useDragToDismiss({
     axis: 'y',
     towards: 0,
+    touchAction: 'none',
     onDismiss: () => setLightboxOpen(false),
     onProgress: (progress) => {
       const backdrop = lightboxRef.current;
@@ -145,6 +147,31 @@ export function GuideDetailView({
       }
     },
   });
+  // Sideways, the photo is swiped to the next or the one before: out one side, the
+  // neighbour in from the other. With a single photo it resists and comes back.
+  const swipeRef = useDragToDismiss({
+    axis: 'x',
+    towards: 0,
+    touchAction: 'none',
+    reenter: true,
+    canLeave: () => images.length > 1,
+    onDismiss: (direction) =>
+      // Flushed, so the new photo is in place before it slides in.
+      flushSync(() =>
+        setActiveImageIndex((idx) => (idx - direction + images.length) % images.length)
+      ),
+  });
+  const photoRef = useCallback(
+    (el: HTMLImageElement | null) => {
+      const stopDismiss = dismissRef(el);
+      const stopSwipe = swipeRef(el);
+      return () => {
+        stopDismiss?.();
+        stopSwipe?.();
+      };
+    },
+    [dismissRef, swipeRef]
+  );
 
   return (
     <div className="space-y-6">

@@ -31,6 +31,8 @@ import type {
 import { PDF_MIME_TYPE, scanPdfForGuides } from './src/services/pdfExtraction.ts';
 import { locateModels, repairGlare } from './src/services/photoGemini.ts';
 import type { PhotoInput } from './src/services/photoGemini.ts';
+import { GeminiRateLimitError } from './src/services/geminiRetry.ts';
+import type { RateLimitInfo } from './src/services/geminiRetry.ts';
 import { compressVideoForUpload } from './server/videoCompression.ts';
 import { extractFinishedModelFrames } from './server/videoFrames.ts';
 
@@ -94,7 +96,7 @@ function createReporter(req: express.Request, res: express.Response) {
       if (streaming) {res.end(`${JSON.stringify(body)}\n`);}
       else {res.json(body);}
     },
-    fail: (status: number, body: { error: string; code?: string; reason?: string }) => {
+    fail: (status: number, body: FailureBody) => {
       if (res.writableEnded || abort.signal.aborted) {return;}
       if (streaming) {res.end(`${JSON.stringify({ ...body, status })}\n`);}
       else {res.status(status).json(body);}
@@ -161,6 +163,22 @@ interface DriveVideoRequest {
   webViewLink?: unknown;
   durationLabel?: unknown;
   instructorHint?: unknown;
+}
+
+interface FailureBody {
+  error: string;
+  code?: string;
+  reason?: string;
+  /** Sent with code RATE_LIMIT, so the browser can pause its queue instead of retrying blind. */
+  rateLimit?: RateLimitInfo;
+}
+
+/** What to tell the browser about a failure, keeping a rate limit recognisable as one. */
+function failureBody(error: unknown, fallback: string): FailureBody {
+  const message = error instanceof Error ? error.message : fallback;
+  return error instanceof GeminiRateLimitError
+    ? { error: message, code: 'RATE_LIMIT', rateLimit: error.info }
+    : { error: message };
 }
 
 /** An image sent by the browser for photo clean-up, or null if it is not one. */
@@ -291,11 +309,7 @@ async function startServer() {
     } catch (error) {
       if (report.signal.aborted || isAbortError(error)) {return;}
       console.error('Drive video analysis failed:', error);
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Failed to analyze painting video.';
-      report.fail(500, { error: message });
+      report.fail(500, failureBody(error, 'Failed to analyze painting video.'));
     } finally {
       await fs.promises.unlink(tmpFilePath).catch(() => {});
     }
@@ -343,11 +357,7 @@ async function startServer() {
       } catch (error) {
         if (report.signal.aborted || isAbortError(error)) {return;}
         console.error('Uploaded video analysis failed:', error);
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'Failed to analyze uploaded video.';
-        report.fail(500, { error: message });
+        report.fail(500, failureBody(error, 'Failed to analyze uploaded video.'));
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }
@@ -362,22 +372,22 @@ async function startServer() {
   app.post('/api/locate-models', photoJson, asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as { photos?: unknown; subject?: unknown };
     const photos = Array.isArray(body.photos) ? body.photos.map(asPhotoInput) : [];
-    if (photos.length === 0 || photos.length > 8 || photos.includes(null)) {
-      res.status(400).json({ error: 'Send between one and eight photos.' });
+    if (photos.length === 0 || photos.length > 16 || photos.includes(null)) {
+      res.status(400).json({ error: 'Send between one and sixteen photos.' });
       return;
     }
     try {
-      const boxes = await locateModels({
+      const located = await locateModels({
         ai: createGeminiClient(),
         model: activeModel,
         whereToFixKey,
         photos: photos as Array<PhotoInput>,
         subject: typeof body.subject === 'string' ? body.subject.slice(0, 300) : 'a painted miniature',
       });
-      res.json({ boxes });
+      res.json({ located });
     } catch (error) {
       console.error('Locating models failed:', error);
-      res.status(500).json({ error: error instanceof Error ? error.message : 'Could not locate the model.' });
+      res.status(500).json(failureBody(error, 'Could not locate the model.'));
     }
   }));
 
@@ -391,7 +401,7 @@ async function startServer() {
       res.json({ photo: await repairGlare({ ai: createGeminiClient(), whereToFixKey, photo }) });
     } catch (error) {
       console.error('Glare repair failed:', error);
-      res.status(500).json({ error: error instanceof Error ? error.message : 'Could not repair glare.' });
+      res.status(500).json(failureBody(error, 'Could not repair glare.'));
     }
   }));
 
@@ -445,9 +455,7 @@ async function startServer() {
       } catch (error) {
         if (report.signal.aborted || isAbortError(error)) {return;}
         console.error('PDF scan failed:', error);
-        report.fail(500, {
-          error: error instanceof Error ? error.message : 'Could not scan this PDF.',
-        });
+        report.fail(500, failureBody(error, 'Could not scan this PDF.'));
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }
