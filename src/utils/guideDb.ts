@@ -269,7 +269,13 @@ export function filterGuides(
 
   const matched = guides.filter((guide) => {
     if (query.needsReview && !needsReview(guide)) {return false;}
-    if (query.inProgress && !guide.progress) {return false;}
+    // Being painted means started and with steps left.
+    if (
+      query.inProgress &&
+      !(guide.progress && guide.progress.stepNumber < guide.steps.length)
+    ) {
+      return false;
+    }
 
     if (modelToken) {
       const modelHaystack = [

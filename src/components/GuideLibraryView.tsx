@@ -23,6 +23,7 @@ import {
   groupGuides,
   guidesInProgress,
   listCollections,
+  nextStepNumber,
 } from '../utils/libraryView';
 import type { GroupBy } from '../utils/libraryView';
 import { Presence } from './Presence';
@@ -152,6 +153,7 @@ export function GuideLibraryView({
   }, []);
 
   const inProgress = useMemo(() => guidesInProgress(allGuides), [allGuides]);
+  const unfinishedCount = inProgress.filter((g) => nextStepNumber(g) !== null).length;
   const recent = useMemo(() => {
     const byId = new Map(allGuides.map((g) => [g.id, g]));
     return recentGuideIds.flatMap((id) => byId.get(id) ?? []);
@@ -305,8 +307,8 @@ export function GuideLibraryView({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex items-center gap-2.5 min-w-0 max-w-full">
-            <span id="group-by-label" className="text-xs font-medium text-slate-600 shrink-0 max-sm:sr-only">
+          <div className="flex max-sm:flex-col sm:items-center gap-x-2.5 gap-y-1 min-w-0 max-w-full">
+            <span id="group-by-label" className="text-xs font-medium text-slate-600 shrink-0">
               Group by
             </span>
             <div
@@ -369,7 +371,7 @@ export function GuideLibraryView({
             {plural(facets.paintNames.length, 'paint colour', 'paint colours')}
           </p>
 
-          {(inProgress.length > 1 || filters.inProgress) && (
+          {(unfinishedCount > 1 || filters.inProgress) && (
             <button
               type="button"
               aria-pressed={Boolean(filters.inProgress)}
@@ -380,7 +382,7 @@ export function GuideLibraryView({
                   : 'bg-surface border-blue-200 text-link hover:bg-blue-50'
               }`}
             >
-              {inProgress.length} in progress
+              {unfinishedCount} in progress
             </button>
           )}
           {reviewCount > 0 && (

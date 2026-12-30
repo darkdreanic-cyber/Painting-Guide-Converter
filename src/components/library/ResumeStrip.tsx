@@ -90,10 +90,10 @@ export function ResumeStrip({ inProgress, recent, onOpen }: ResumeStripProps) {
   return (
     <section
       aria-labelledby="resume-heading"
-      className="bg-surface border border-slate-200 rounded-lg grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_18rem]"
+      className="bg-surface border border-slate-200 rounded-lg grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_18rem]"
     >
       <div className="flex gap-3.5 sm:gap-5 p-3.5 sm:p-4">
-        <div className="w-24 sm:w-36 xl:w-52 aspect-4/3 self-start shrink-0 overflow-hidden rounded-md bg-slate-100 border border-slate-200">
+        <div className="w-24 sm:w-36 lg:w-28 xl:w-52 aspect-4/3 self-start shrink-0 overflow-hidden rounded-md bg-slate-100 border border-slate-200">
           <GuideThumb guide={lead} />
         </div>
         <div className="min-w-0 flex-1 flex flex-col">
@@ -117,12 +117,12 @@ export function ResumeStrip({ inProgress, recent, onOpen }: ResumeStripProps) {
               </span>
             )}
           </p>
-          <div className="mt-auto pt-2.5 xl:pt-4 flex max-sm:flex-col sm:items-end gap-3 sm:gap-4">
+          <div className="mt-auto pt-2.5 xl:pt-4 flex max-sm:flex-col sm:items-end gap-3 sm:gap-4 lg:max-xl:gap-3">
             <div className="min-w-0 flex-1 sm:pb-1.5">
               <p className="mb-2 text-sm text-slate-800 truncate">
                 <span className="font-semibold tabular-nums">{describeProgress(lead)}</span>
                 {nextStep && next !== 1 && (
-                  <span className="text-slate-600">
+                  <span className="text-slate-600 lg:max-xl:hidden">
                     <span aria-hidden="true"> · </span>
                     {nextStep.title}
                   </span>
@@ -130,7 +130,7 @@ export function ResumeStrip({ inProgress, recent, onOpen }: ResumeStripProps) {
               </p>
               <ProgressBar guide={lead} />
             </div>
-            <button type="button" onClick={() => onOpen(lead)} className={`${primaryButton} shrink-0 max-sm:px-3`}>
+            <button type="button" onClick={() => onOpen(lead)} className={`${primaryButton} shrink-0 max-sm:px-3 lg:max-xl:px-3.5`}>
               <Play className="size-4" aria-hidden="true" />
               {next === null ? 'Open guide' : next === 1 ? 'Start painting' : `Continue at step ${next}`}
             </button>
@@ -139,11 +139,11 @@ export function ResumeStrip({ inProgress, recent, onOpen }: ResumeStripProps) {
       </div>
 
       {others.length > 0 && (
-        <div className="border-t xl:border-t-0 xl:border-l border-slate-200 p-2">
+        <div className="border-t lg:border-t-0 lg:border-l border-slate-200 p-2">
           <h3 className="px-2 pt-1 pb-0.5 text-xs font-medium font-sans text-slate-500">
             Also on the bench
           </h3>
-          <ul className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-0.5">
+          <ul className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-0.5">
             {others.slice(0, MAX_OTHERS).map((guide) => (
               <li key={guide.id} className="min-w-0">
                 <SmallGuide guide={guide} detail={describeProgress(guide)} onOpen={onOpen} />
