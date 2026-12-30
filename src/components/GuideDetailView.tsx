@@ -892,7 +892,7 @@ export function GuideDetailView({
                             onClick={() => onFilterByPaint(paintName)}
                             className="inline-flex items-center gap-2 min-h-11 text-sm text-slate-900 hover:text-link transition-colors"
                           >
-                            <span className="dab size-7" style={{ background: lookOf(matched).fill }} aria-hidden="true" />
+                            <PaintSwatch paint={matched ?? { name: paintName }} size="sm" />
                             <span className="font-medium">{paintName}</span>
                           </button>
                         );

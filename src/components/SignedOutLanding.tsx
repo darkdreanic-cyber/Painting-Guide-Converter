@@ -1,4 +1,5 @@
 import { AlertCircle } from 'lucide-react';
+import { PaintSwatch } from './PaintSwatch';
 
 interface SignedOutLandingProps {
   onSignIn: () => void;
@@ -9,19 +10,19 @@ interface SignedOutLandingProps {
 }
 
 /** A handful of well-known paints, laid out where a model would stand. Decoration only. */
-const DABS: Array<{ hex: string; size: string }> = [
-  { hex: '#0d407f', size: 'size-16' },
-  { hex: '#c39e5a', size: 'size-12' },
-  { hex: '#9a1115', size: 'size-20' },
-  { hex: '#dbd1b2', size: 'size-14' },
-  { hex: '#3f7a3a', size: 'size-12' },
-  { hex: '#4272b8', size: 'size-14' },
-  { hex: '#231f20', size: 'size-16' },
-  { hex: '#f36d2d', size: 'size-12' },
-  { hex: '#888d8f', size: 'size-14' },
-  { hex: '#471f5f', size: 'size-12' },
-  { hex: '#3fb9a8', size: 'size-16' },
-  { hex: '#fdb825', size: 'size-12' },
+const DABS: Array<{ hex: string; size: 'md' | 'lg' | 'xl' }> = [
+  { hex: '#0d407f', size: 'lg' },
+  { hex: '#c39e5a', size: 'md' },
+  { hex: '#9a1115', size: 'xl' },
+  { hex: '#dbd1b2', size: 'lg' },
+  { hex: '#3f7a3a', size: 'md' },
+  { hex: '#4272b8', size: 'lg' },
+  { hex: '#231f20', size: 'lg' },
+  { hex: '#f36d2d', size: 'md' },
+  { hex: '#888d8f', size: 'lg' },
+  { hex: '#471f5f', size: 'md' },
+  { hex: '#3fb9a8', size: 'lg' },
+  { hex: '#fdb825', size: 'md' },
 ];
 
 export function SignedOutLanding({
@@ -133,11 +134,7 @@ export function SignedOutLanding({
               aria-hidden="true"
             >
               {DABS.map((dab) => (
-                <span
-                  key={dab.hex}
-                  className={`dab ${dab.size} border-[3px]`}
-                  style={{ backgroundColor: dab.hex }}
-                />
+                <PaintSwatch key={dab.hex} hex={dab.hex} size={dab.size} />
               ))}
             </div>
             <div className="on-plinth stand rounded-xs bg-surface px-4 pt-4 pb-5">

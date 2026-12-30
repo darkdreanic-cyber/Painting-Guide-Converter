@@ -483,15 +483,6 @@
   letter-spacing: 0.12em;
 }
 
-/* A paint as a dab on a pot lid: round, with a white rim so dark and light paints both show. */
-@utility dab {
-  display: block;
-  flex-shrink: 0;
-  border-radius: 9999px;
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
-}
-
 /* The engraved plate on the front of a plinth: one flat brass. */
 .nameplate {
   background: var(--color-brass);
@@ -683,10 +674,21 @@ input[type='search']::-webkit-search-cancel-button {
   border-radius: 3px;
 }
 
-.swatch-sm {
-  width: 18px;
-  height: 18px;
+.swatch-xs {
+  width: 16px;
+  height: 16px;
   border-radius: 2px;
+}
+
+.swatch-sm {
+  width: 22px;
+  height: 22px;
+  border-radius: 2px;
+}
+
+/* On the black of a plinth or a guide card a dark paint has no edge of its own. */
+.swatch-on-dark {
+  outline: 1px solid rgb(255 255 255 / 0.5);
 }
 
 .swatch-lg {
@@ -705,15 +707,36 @@ input[type='search']::-webkit-search-cancel-button {
   --p: 12px;
   --o: -1px;
   --i: 1px;
+  /* The width of a groove. */
+  --w: 2px;
   position: relative;
   overflow: hidden;
   background-color: var(--f);
   background-image:
-    linear-gradient(90deg, var(--g) 2px, transparent 2px), linear-gradient(var(--g) 2px, transparent 2px);
+    linear-gradient(90deg, var(--g) var(--w), transparent var(--w)), linear-gradient(var(--g) var(--w), transparent var(--w));
   background-position: var(--o) var(--o);
   background-size: var(--p) var(--p);
   /* The rim once more: zoomed, the border gets thinner than its room and a tenth tile would show beside it. */
   box-shadow: inset 0 0 0 1px var(--g);
+}
+
+/* Small plates: the same nine tiles with grooves a pixel wide, edge to edge inside the border. */
+.plate.swatch-xs {
+  --t: 4px;
+  --p: 5px;
+  --o: -1px;
+  --i: 0px;
+  --w: 1px;
+  box-shadow: none;
+}
+
+.plate.swatch-sm {
+  --t: 6px;
+  --p: 7px;
+  --o: -1px;
+  --i: 0px;
+  --w: 1px;
+  box-shadow: none;
 }
 
 .plate.swatch-lg {
@@ -733,7 +756,7 @@ input[type='search']::-webkit-search-cancel-button {
 /* A metallic: each tile fades from its upper left corner to the paint's own colour, with a light line on its upper and left edge. */
 .plate-metal {
   background-image:
-    linear-gradient(90deg, var(--g) 2px, transparent 2px), linear-gradient(var(--g) 2px, transparent 2px),
+    linear-gradient(90deg, var(--g) var(--w), transparent var(--w)), linear-gradient(var(--g) var(--w), transparent var(--w)),
     linear-gradient(90deg, var(--e) 1px, transparent 1px), linear-gradient(var(--e) 1px, transparent 1px),
     linear-gradient(135deg, var(--s), var(--f) calc(var(--t) * 0.82));
   background-position:
@@ -747,7 +770,7 @@ input[type='search']::-webkit-search-cancel-button {
 /* A shade or one-coat paint pulls away from the middle of a tile; an ink from its rim. */
 .plate-wash {
   background-image:
-    linear-gradient(90deg, var(--g) 2px, transparent 2px), linear-gradient(var(--g) 2px, transparent 2px),
+    linear-gradient(90deg, var(--g) var(--w), transparent var(--w)), linear-gradient(var(--g) var(--w), transparent var(--w)),
     radial-gradient(circle calc(var(--t) / 2) at calc(var(--t) / 2) calc(var(--t) / 2), var(--a), var(--f) var(--m), var(--c) 100%);
   background-position:
     var(--o) var(--o),

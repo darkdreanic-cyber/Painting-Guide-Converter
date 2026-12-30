@@ -35,19 +35,22 @@ const Y = (L: number) => (L > 8 ? ((L + 16) / 116) ** 3 : (L * 27) / 24_389);
 const lift = (h: string, by: number) => { const [L] = lab(h); return L <= 0 ? h : light(h, Y(clamp(L + by, 0, 100)) / Y(L)); };
 
 /** The groove: of a shade or one-coat paint its dark tone, else the share of the face's light that it keeps; at least LEAST darker than the face. Black has nothing darker. */
-function grooveOf(p: Paint, keeps: number): string {
+/** What a plate is worked out from: a paint, or just a colour. */
+type Painted = Pick<Paint, 'id' | 'brand' | 'type' | 'hex' | 'tones' | 'metallic'>;
+
+function grooveOf(p: Painted, keeps: number): string {
   const g = p.tones ? p.tones[1] : light(p.hex, keeps);
   return lab(p.hex)[0] - lab(g)[0] < LEAST ? lift(p.hex, -LEAST) : g;
 }
 
 const middle = (list: Array<number>) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
-const keys = (p: Paint) => [`${p.brand}|${p.type}|${!!p.metallic}`, `${p.type}|${!!p.metallic}`, `${!!p.metallic}`];
+const keys = (p: Painted) => [`${p.brand}|${p.type}|${!!p.metallic}`, `${p.type}|${!!p.metallic}`, `${!!p.metallic}`];
 let middles: Map<string, Surface> | undefined;
 /**
  * For a paint that is not on the charts: the middle groove and grain of its brand and type, else of its type, else of all; metallics apart
  * (decision M62). Made once, from three paints or more.
  */
-function middleOf(p: Paint): Surface {
+function middleOf(p: Painted): Surface {
   // A varnish, a medium, a white: that middle comes from rusts and blood. The measured paints this light keep this much, smooth (decision M65)
   if (!p.metallic && lab(p.hex)[0] > 90) {return { groove: 0.86, grain: 0 };}
   if (!middles) {
@@ -77,7 +80,19 @@ export function plateOf(p: Paint): Plate {
   return plate;
 }
 
-function make(p: Paint): Plate {
+/**
+ * The same plate for a colour that is no paint the catalogue knows: a guide's own paint, or
+ * two paints mixed. It is drawn as an ordinary matt paint of that colour, so every swatch
+ * in the app is the one kind of thing.
+ */
+export function plateOfColour(hex: string): Plate {
+  const id = `colour:${hex.toLowerCase()}`;
+  let plate = plates.get(id);
+  if (!plate) {plates.set(id, plate = make({ id, brand: '', type: 'Base', hex }));}
+  return plate;
+}
+
+function make(p: Painted): Plate {
   const s: Surface = surfaceOf(p.id) ?? middleOf(p);
   const face = p.hex;
   const groove = grooveOf(p, s.groove);
