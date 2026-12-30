@@ -12,7 +12,6 @@ export default defineConfig({
     'quality/no-unsafe-dictionary-type': 'off',
     'react/refs': 'off',
     'react/set-state-in-effect': 'off',
-    'typescript/no-misused-promises': 'off',
     'typescript/no-unsafe-argument': 'off',
     'typescript/no-unsafe-assignment': 'off',
     'typescript/no-unsafe-call': 'off',
@@ -20,6 +19,16 @@ export default defineConfig({
     'typescript/no-unsafe-type-assertion': 'off',
   },
   overrides: [
+    {
+      files: ['**/*.tsx'],
+      rules: {
+        // Async event handlers are fine in JSX; they must catch their own rejections.
+        'typescript/no-misused-promises': [
+          'error',
+          { checksVoidReturn: { attributes: false } },
+        ],
+      },
+    },
     {
       files: ['**/*.test.ts'],
       rules: {

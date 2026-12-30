@@ -337,7 +337,15 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    await logout();
+    try {
+      await logout();
+    } catch (error) {
+      showToast(
+        'error',
+        error instanceof Error ? error.message : 'Could not sign out.'
+      );
+      return;
+    }
     setUser(null);
     setToken(null);
     setNeedsAuth(true);

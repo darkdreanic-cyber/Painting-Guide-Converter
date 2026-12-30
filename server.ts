@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -170,8 +171,8 @@ async function analyzeVideoFileWithGemini(params: {
           );
         }
         await new Promise((r) => {
-        setTimeout(r, 2500);
-      });
+          setTimeout(r, 2500);
+        });
         if (!currentFile.name) {break;}
         currentFile = await ai.files.get({ name: currentFile.name });
       }
@@ -234,6 +235,15 @@ async function analyzeVideoFileWithGemini(params: {
   }
 }
 
+/** Express 4 ignores returned promises, so forward rejections to its error handler. */
+function asyncHandler(
+  handler: (req: Request, res: Response) => Promise<void>
+): RequestHandler {
+  return (req, res, next) => {
+    handler(req, res).catch(next);
+  };
+}
+
 async function startServer() {
   const app = express();
 
@@ -241,7 +251,7 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post('/api/analyze-drive-video', express.json({ limit: '2mb' }), async (req, res) => {
+  app.post('/api/analyze-drive-video', express.json({ limit: '2mb' }), asyncHandler(async (req, res) => {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       res.status(401).json({
@@ -368,12 +378,12 @@ async function startServer() {
     } finally {
       await fs.promises.unlink(tmpFilePath).catch(() => {});
     }
-  });
+  }));
 
   app.post(
     '/api/analyze-uploaded-video',
     express.raw({ type: 'video/*', limit: '200mb' }),
-    async (req, res) => {
+    asyncHandler(async (req, res) => {
       if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
         res.status(400).json({ error: 'No video data received.' });
         return;
@@ -411,7 +421,7 @@ async function startServer() {
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }
-    }
+    })
   );
 
   const httpServer = http.createServer(app);
