@@ -155,50 +155,38 @@ export function MakeGuidesBar({
           {localModel.hearsSpeech ? '' : ', from pictures only'}: slower, and worth a closer check.
         </p>
       )}
-      <p aria-live="polite" className="mb-3 text-sm leading-relaxed text-slate-700">
+      <p aria-live="polite" className="mb-2 text-sm leading-relaxed text-slate-700 tabular-nums">
+        <span className="font-medium text-slate-900">{selectedCount} selected</span>
+        {totalBytes > 0 && (
+          <>
+            <span aria-hidden="true"> · </span>
+            {formatBytes(totalBytes)}
+          </>
+        )}
+        {hiddenCount > 0 && <>, {hiddenCount} not shown</>}.{' '}
         {makeCount === 0 ? (
           <>Nothing will be made: every one of these already has a guide.</>
-        ) : nowCount === 0 ? (
-          <>Nothing can be made until Google Drive is connected.</>
-        ) : (
+        ) : nowCount === 0 ? null : (
           <>
-            <span className="text-slate-900">
-              {pdfCount === 0
-                ? `${count(nowCount, 'guide')} will be made${driveBlockedCount > 0 ? ' now' : ''}`
-                : `Guides will be made from ${count(nowCount, pdfCount === selectedCount ? 'PDF' : 'file')}`}
-            </span>
-            {folderCount > 1 && driveBlockedCount === 0 ? `, from ${folderCount} folders` : ''}.{' '}
-            {nowCount === 1 ? 'It joins' : 'They join'} the
-            queue at the top of this page and are made one after another; you can leave the page open and
-            come back.
+            {pdfCount === 0
+              ? `${count(nowCount, 'guide')} will be made${driveBlockedCount > 0 ? ' now' : ''}`
+              : `Guides will be made from ${count(nowCount, pdfCount === selectedCount ? 'PDF' : 'file')}`}
+            {folderCount > 1 && driveBlockedCount === 0 ? `, from ${folderCount} folders` : ''}, and{' '}
+            {nowCount === 1 ? 'joins' : 'join'} the queue at the top of this page.
             {pdfCount > 0 && ' A PDF becomes one guide for each scheme inside it.'}
             {skipCount > 0 &&
               ` ${skipCount} already ${skipCount === 1 ? 'has a guide and is' : 'have guides and are'} left out.`}
           </>
         )}
-      </p>
-      {driveBlockedCount > 0 && (
-        <p role="status" className="mb-3 text-sm leading-relaxed text-amber-900">
-          {driveBlockedCount === selectedCount
-            ? `${driveBlockedCount === 1 ? 'This is' : 'These are'} in Google Drive, which is not connected.`
-            : `${driveBlockedCount} of these ${driveBlockedCount === 1 ? 'is' : 'are'} in Google Drive, which is not connected. The rest can be made now; the Drive ${driveBlockedCount === 1 ? 'one stays' : 'ones stay'} selected.`}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:items-end">
-        <p className="flex min-h-11 items-center text-sm text-slate-900 tabular-nums">
-          <span>
-            {selectedCount} selected
-            <span className="text-slate-600">
-              {totalBytes > 0 && (
-                <>
-                  <span aria-hidden="true"> · </span>
-                  {formatBytes(totalBytes)}
-                </>
-              )}
-              {hiddenCount > 0 && <>, {hiddenCount} not shown</>}
-            </span>
+        {driveBlockedCount > 0 && (
+          <span role="status" className="text-amber-900">
+            {driveBlockedCount === selectedCount
+              ? `${driveBlockedCount === 1 ? 'It is' : 'They are'} in Google Drive, which is not connected.`
+              : ` ${driveBlockedCount} of these ${driveBlockedCount === 1 ? 'is' : 'are'} in Google Drive, which is not connected, and ${driveBlockedCount === 1 ? 'stays' : 'stay'} selected.`}
           </span>
-        </p>
+        )}
+      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:items-end">
         <button type="button" onClick={onClear} className={`${quietButton} max-sm:ml-auto`}>
           Clear
         </button>

@@ -46,7 +46,7 @@ export function DriveCard({
   let status: string;
   if (!isConnected) {
     status = rootFolder
-      ? `Not connected. Your list from “${rootFolder.name}” is saved, but Drive must be connected to make guides from it.`
+      ? `Not connected. The saved list from “${rootFolder.name}” is shown.`
       : 'Connect Drive, then choose the folder where you keep your painting videos and PDF guides.';
   } else if (isChecking) {
     status = 'Checking Google Drive…';
@@ -66,10 +66,10 @@ export function DriveCard({
   return (
     <section
       aria-labelledby="drive-videos-heading"
-      className="flex flex-col gap-x-5 gap-y-3 px-5 py-4 sm:flex-row sm:items-center"
+      className="flex flex-col gap-x-5 gap-y-2 px-5 py-3 sm:flex-row sm:items-center"
     >
       <div className="min-w-0 flex-1">
-        <h2 id="drive-videos-heading" className="text-lg font-medium text-slate-900">
+        <h2 id="drive-videos-heading" className="text-base font-medium text-slate-900">
           Google Drive
         </h2>
         <p aria-live="polite" className="mt-0.5 text-sm text-slate-600 break-words">

@@ -197,6 +197,10 @@ export function FolderList({
   onRemovePicked,
 }: FolderListProps) {
   const [, setTurns] = useState(0);
+  const [shutInSearch, setShutInSearch] = useState<{ query: string; keys: Array<string> }>({
+    query: '',
+    keys: [],
+  });
   const searching = search.trim().length > 0;
 
   const { overall, tabCounts, groups, folderRows } = useMemo(() => {
@@ -214,8 +218,18 @@ export function FolderList({
   // A handful of folders can all stand open; a long list is easier to take in folded.
   const openByDefault = searching || groups.length <= 2;
   // A search opens everything it matches; otherwise what was set by hand stays as it was left.
-  const isOpen = (key: string) => (searching ? true : (setByHand.get(key) ?? openByDefault));
+  // Folders shut during this search; a different search opens everything it matches again.
+  const shutNow = shutInSearch.query === search ? shutInSearch.keys : [];
+  const isOpen = (key: string) =>
+    searching ? !shutNow.includes(key) : (setByHand.get(key) ?? openByDefault);
   const turn = (key: string) => {
+    if (searching) {
+      setShutInSearch({
+        query: search,
+        keys: shutNow.includes(key) ? shutNow.filter((k) => k !== key) : [...shutNow, key],
+      });
+      return;
+    }
     setByHand.set(key, !isOpen(key));
     setTurns((n) => n + 1);
   };

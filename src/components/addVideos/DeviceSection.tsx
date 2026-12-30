@@ -87,11 +87,63 @@ export function DeviceSection({
   return (
     <section
       aria-labelledby="local-videos-heading"
-      className={`px-5 py-4 transition-colors ${isDropTarget ? 'bg-blue-50' : ''}`}
+      className={`px-5 py-3 transition-colors ${isDropTarget ? 'bg-blue-50' : ''}`}
     >
-      <h2 id="local-videos-heading" className="text-lg font-medium text-slate-900">
-        This device
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 id="local-videos-heading" className="text-base font-medium text-slate-900">
+          This device
+        </h2>
+        <div className="flex shrink-0 flex-wrap items-center gap-1 max-sm:-ml-3">
+        <input
+          ref={filesInputRef}
+          type="file"
+          accept="video/*,.mkv,.avi,.mov,application/pdf,.pdf"
+          multiple
+          onChange={(e) => {
+            const chosen = Array.from(e.target.files ?? []);
+            e.target.value = '';
+            if (chosen.length > 0) {onAddFiles(chosen);}
+          }}
+          className="hidden"
+          aria-label="Videos on this device"
+        />
+        <input
+          ref={(el) => {
+            folderInputRef.current = el;
+            // Not in React's typings; makes the picker choose a whole folder (incl. subfolders).
+            el?.setAttribute('webkitdirectory', '');
+          }}
+          type="file"
+          multiple
+          onChange={(e) => {
+            const chosen = Array.from(e.target.files ?? []);
+            e.target.value = '';
+            if (chosen.length === 0) {return;}
+            const folder = device.addFromFiles(chosen);
+            if (folder) {onFolderAdded(folder);}
+            else {onNotice('No videos or PDFs found in that folder.');}
+          }}
+          className="hidden"
+          aria-label="Folder of videos on this device"
+        />
+        {/* Phone browsers can't pick folders. */}
+        <button
+          type="button"
+          onClick={() => void chooseFolder()}
+          disabled={choosing}
+          className={`${isFirstStep ? primaryButton : secondaryButton} max-sm:hidden`}
+        >
+          {device.folders.length === 0 ? 'Choose a folder' : 'Add another folder'}
+        </button>
+        <button
+          type="button"
+          onClick={() => void addFiles()}
+          className={quietButton}
+        >
+          Add single files
+        </button>
+        </div>
+      </div>
 
       {device.folders.length === 0 ? (
         <p className="mt-1 text-sm text-slate-600">
@@ -102,7 +154,8 @@ export function DeviceSection({
               <span className="max-sm:hidden">
                 {canKeepFolders()
                   ? 'Choose the folder you keep your painting videos in. It is remembered, with every folder inside it, so you can see what is done and what is left.'
-                  : 'Choose the folder you keep your painting videos in. This browser cannot remember folders, so you choose it again each visit.'}
+                  : 'Choose the folder you keep your painting videos in. This browser cannot remember folders, so you choose it again each visit.'}{' '}
+                Videos and PDFs can also be dropped anywhere on this page.
               </span>
               <span className="sm:hidden">
                 Add videos or PDFs from this device. On a computer, a whole folder can be chosen
@@ -202,59 +255,6 @@ export function DeviceSection({
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input
-          ref={filesInputRef}
-          type="file"
-          accept="video/*,.mkv,.avi,.mov,application/pdf,.pdf"
-          multiple
-          onChange={(e) => {
-            const chosen = Array.from(e.target.files ?? []);
-            e.target.value = '';
-            if (chosen.length > 0) {onAddFiles(chosen);}
-          }}
-          className="hidden"
-          aria-label="Videos on this device"
-        />
-        <input
-          ref={(el) => {
-            folderInputRef.current = el;
-            // Not in React's typings; makes the picker choose a whole folder (incl. subfolders).
-            el?.setAttribute('webkitdirectory', '');
-          }}
-          type="file"
-          multiple
-          onChange={(e) => {
-            const chosen = Array.from(e.target.files ?? []);
-            e.target.value = '';
-            if (chosen.length === 0) {return;}
-            const folder = device.addFromFiles(chosen);
-            if (folder) {onFolderAdded(folder);}
-            else {onNotice('No videos or PDFs found in that folder.');}
-          }}
-          className="hidden"
-          aria-label="Folder of videos on this device"
-        />
-        {/* Phone browsers can't pick folders. */}
-        <button
-          type="button"
-          onClick={() => void chooseFolder()}
-          disabled={choosing}
-          className={`${isFirstStep ? primaryButton : secondaryButton} max-sm:hidden`}
-        >
-          {device.folders.length === 0 ? 'Choose a folder' : 'Add another folder'}
-        </button>
-        <button
-          type="button"
-          onClick={() => void addFiles()}
-          className={`${quietButton} max-sm:border max-sm:border-slate-300 max-sm:px-4`}
-        >
-          Add single files
-        </button>
-        <p className="text-[13px] text-slate-500 max-lg:hidden">
-          or drop videos and PDFs anywhere on this page
-        </p>
-      </div>
     </section>
   );
 }
