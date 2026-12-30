@@ -14,7 +14,26 @@ import {
 } from './stepPhotos';
 import type { FinishedModelImage } from '../types/paintingGuide';
 
-test('each step is photographed just before the next begins, when its result is on the model', () => {
+test('a step is photographed at the moment picked out for it, when that falls within the step', () => {
+  const steps = [
+    { timestamp: '0:10', photoTimestamp: '0:42' },
+    // Just after the next step is said to begin: the result is often still on screen.
+    { timestamp: '1:00', photoTimestamp: '2:05' },
+    // Before its own step, far past it, or not a time at all: not believed.
+    { timestamp: '2:00', photoTimestamp: '1:30' },
+    { timestamp: '3:00', photoTimestamp: '4:40' },
+    { timestamp: '4:00', photoTimestamp: 'near the end' },
+  ];
+  assert.deepEqual(stepPhotoMoments(steps, 300), [
+    { timestamp: '0:10', seconds: 42 },
+    { timestamp: '1:00', seconds: 125 },
+    { timestamp: '2:00', seconds: 159 },
+    { timestamp: '3:00', seconds: 219 },
+    { timestamp: '4:00', seconds: 278.4 },
+  ]);
+});
+
+test('with no moment picked out, a step is photographed part-way through: past the mixing, before the next paint', () => {
   const steps = [
     { timestamp: '0:10' },
     { timestamp: '1:00' },
@@ -25,17 +44,18 @@ test('each step is photographed just before the next begins, when its result is 
     { timestamp: '9:99:99' },
   ];
   assert.deepEqual(stepPhotoMoments(steps, 300), [
-    { timestamp: '0:10', seconds: 58 },
+    // 65% of the way from 0:10 to 1:00: not the last seconds, when the palette is back on screen.
+    { timestamp: '0:10', seconds: 42.5 },
     // The next step starts a second later: never before this one has begun.
     { timestamp: '1:00', seconds: 61 },
-    { timestamp: '1:01', seconds: 238 },
-    // The last step: a little after it starts.
-    { timestamp: '4:00', seconds: 252 },
+    { timestamp: '1:01', seconds: 177.4 },
+    // The last step runs to the end of the video.
+    { timestamp: '4:00', seconds: 278.4 },
   ]);
   // Never past the end of the video.
-  assert.deepEqual(stepPhotoMoments([{ timestamp: '0:50' }], 55), [{ timestamp: '0:50', seconds: 54 }]);
+  assert.deepEqual(stepPhotoMoments([{ timestamp: '0:50', photoTimestamp: '0:54' }], 55), [{ timestamp: '0:50', seconds: 54 }]);
   // A length that is not known is no reason to go without.
-  assert.deepEqual(stepPhotoMoments([{ timestamp: '0:50' }], null), [{ timestamp: '0:50', seconds: 62 }]);
+  assert.deepEqual(stepPhotoMoments([{ timestamp: '0:50' }], null), [{ timestamp: '0:50', seconds: 69.5 }]);
   // Two steps sharing a timestamp share a photo.
   assert.equal(stepPhotoMoments([{ timestamp: '0:10' }, { timestamp: '0:10' }], 300).length, 1);
   assert.deepEqual(stepPhotoMoments('not a list', 300), []);
