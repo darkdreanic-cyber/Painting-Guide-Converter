@@ -1,7 +1,6 @@
 import type {
   DriveFileItem,
   PaintingGuide,
-  PaintingGuideDatabase,
 } from '../types/paintingGuide';
 import {
   DRIVE_DATABASE_FILENAME,
@@ -427,29 +426,31 @@ export async function downloadDriveImageAsBlob(
   return res.blob();
 }
 
-export async function findDriveDatabaseFile(
+async function findLibraryBackup(
   accessToken: string
 ): Promise<DriveFileItem | null> {
   const params = new URLSearchParams({
     q: `name = '${DRIVE_DATABASE_FILENAME}' and trashed = false`,
     fields: 'files(id,name,modifiedTime,size,webViewLink)',
-    pageSize: '5',
+    orderBy: 'modifiedTime desc',
+    pageSize: '1',
   });
 
   const res = await driveFetch(
     `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
     accessToken
   );
-  if (!res.ok) return null;
+  if (!res.ok) {
+    throw new Error(`Could not look for a library backup in Google Drive (${res.status}).`);
+  }
   const data = await res.json();
   const files: DriveFileItem[] = Array.isArray(data.files) ? data.files : [];
   return files[0] || null;
 }
 
-export async function loadDatabaseFromDrive(
-  accessToken: string
-): Promise<{ db: PaintingGuideDatabase; fileId: string } | null> {
-  const file = await findDriveDatabaseFile(accessToken);
+/** The contents of the library backup in Drive, or null if there isn't one. */
+export async function loadLibraryBackupFromDrive(accessToken: string): Promise<unknown> {
+  const file = await findLibraryBackup(accessToken);
   if (!file) return null;
 
   const res = await driveFetch(
@@ -457,38 +458,17 @@ export async function loadDatabaseFromDrive(
     accessToken
   );
   if (!res.ok) {
-    throw new Error(`Could not load saved guide library from Google Drive (${res.status}).`);
+    throw new Error(`Could not load the library backup from Google Drive (${res.status}).`);
   }
-
-  const parsed = (await res.json()) as PaintingGuideDatabase;
-  if (!parsed || !Array.isArray(parsed.guides)) {
-    return null;
-  }
-
-  return {
-    db: {
-      ...parsed,
-      driveSyncFileId: file.id,
-    },
-    fileId: file.id,
-  };
+  return res.json();
 }
 
-export async function saveDatabaseToDrive(
+/** Writes a library backup, replacing the one already in Drive. */
+export async function saveLibraryBackupToDrive(
   accessToken: string,
-  db: PaintingGuideDatabase,
-  existingFileId?: string
-): Promise<{ fileId: string; modifiedTime: string }> {
-  const targetId = existingFileId || (await findDriveDatabaseFile(accessToken))?.id;
-  const payload = JSON.stringify(
-    {
-      schemaVersion: db.schemaVersion,
-      updatedAt: new Date().toISOString(),
-      guides: db.guides,
-    },
-    null,
-    2
-  );
+  backup: string
+): Promise<void> {
+  const targetId = (await findLibraryBackup(accessToken))?.id;
 
   const boundary = `brushwork_boundary_${Date.now()}`;
   const metadata = targetId
@@ -503,7 +483,7 @@ export async function saveDatabaseToDrive(
     `--${boundary}`,
     'Content-Type: application/json; charset=UTF-8',
     '',
-    payload,
+    backup,
     `--${boundary}--`,
   ].join('\r\n');
 
@@ -521,14 +501,8 @@ export async function saveDatabaseToDrive(
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new Error(`Failed to save library to Google Drive (${res.status}): ${errText.slice(0, 140)}`);
+    throw new Error(`Could not save the library backup to Google Drive (${res.status}): ${errText.slice(0, 140)}`);
   }
-
-  const saved = await res.json();
-  return {
-    fileId: saved.id,
-    modifiedTime: saved.modifiedTime || new Date().toISOString(),
-  };
 }
 
 export async function exportGuideMarkdownToDrive(

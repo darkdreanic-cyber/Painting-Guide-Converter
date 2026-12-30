@@ -1,6 +1,6 @@
 /// <reference types="bun" />
-// Runs against firestore.rules in the Firestore emulator; skipped without one:
-//   npx firebase-tools emulators:exec --only firestore "bun test"
+// Runs against firestore.rules in the Firestore emulator; skipped without one.
+// The README has the command.
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { afterAll, expect, test } from 'bun:test';

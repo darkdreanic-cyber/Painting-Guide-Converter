@@ -7,13 +7,11 @@ import type {
   PaintCatalogEntry,
   PaintColor,
   PaintingGuide,
-  PaintingGuideDatabase,
   SchemaEntitySpec,
 } from '../types/paintingGuide';
 
 export const DATABASE_SCHEMA_VERSION = '1.0.0';
 export const DRIVE_DATABASE_FILENAME = 'brushwork-codex-guides.json';
-export const LOCAL_STORAGE_DB_KEY = 'brushwork_codex_guides_db_v1';
 
 export function normalizeHexColor(input: string | undefined): string {
   if (!input) return '#64748B';
@@ -77,14 +75,6 @@ export function classifyColorFamily(hexInput: string, finish?: string): ColorFam
   if (hue < 200) return 'Cyan';
   if (hue < 260) return 'Blue';
   return 'Purple';
-}
-
-export function createEmptyDatabase(): PaintingGuideDatabase {
-  return {
-    schemaVersion: DATABASE_SCHEMA_VERSION,
-    updatedAt: new Date().toISOString(),
-    guides: [],
-  };
 }
 
 export function generateId(prefix: string): string {
@@ -222,41 +212,6 @@ export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
     tags: Array.from(new Set((raw.tags || []).map((t) => t.trim()).filter(Boolean))),
     createdAt: raw.createdAt || now,
     updatedAt: raw.updatedAt || now,
-  };
-}
-
-export function upsertGuideInDb(
-  db: PaintingGuideDatabase,
-  guide: PaintingGuide
-): PaintingGuideDatabase {
-  // Cleaning keeps the edit time; only an actual edit moves it forward.
-  const clean = { ...sanitizeGuide(guide), updatedAt: new Date().toISOString() };
-  const existingIdx = db.guides.findIndex((g) => g.id === clean.id);
-  const nextGuides = [...db.guides];
-
-  if (existingIdx >= 0) {
-    clean.createdAt = db.guides[existingIdx].createdAt;
-    nextGuides[existingIdx] = clean;
-  } else {
-    nextGuides.unshift(clean);
-  }
-
-  return {
-    ...db,
-    schemaVersion: DATABASE_SCHEMA_VERSION,
-    updatedAt: new Date().toISOString(),
-    guides: nextGuides,
-  };
-}
-
-export function deleteGuideFromDb(
-  db: PaintingGuideDatabase,
-  guideId: string
-): PaintingGuideDatabase {
-  return {
-    ...db,
-    updatedAt: new Date().toISOString(),
-    guides: db.guides.filter((g) => g.id !== guideId),
   };
 }
 

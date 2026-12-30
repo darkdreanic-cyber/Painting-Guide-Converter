@@ -108,13 +108,6 @@ export interface PaintingGuide {
   updatedAt: string;
 }
 
-export interface PaintingGuideDatabase {
-  schemaVersion: string;
-  updatedAt: string;
-  driveSyncFileId?: string;
-  guides: PaintingGuide[];
-}
-
 export type GuideSortOption =
   | 'updatedDesc'
   | 'modelAsc'

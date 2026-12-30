@@ -19,16 +19,13 @@ import type {
   FinishedModelImage,
   GuideFilterQuery,
   PaintingGuide,
-  PaintingGuideDatabase,
 } from './types/paintingGuide';
 import {
   buildFacetSummary,
-  deleteGuideFromDb,
+  DRIVE_DATABASE_FILENAME,
   extractPaintCatalog,
   filterGuides,
   generateId,
-  sanitizeGuide,
-  upsertGuideInDb,
 } from './utils/guideDb';
 import {
   clearAccessToken,
@@ -42,21 +39,11 @@ import {
   analyzeLocalVideoOnServer,
   DriveAuthError,
   exportGuideMarkdownToDrive,
-  loadDatabaseFromDrive,
-  saveDatabaseToDrive,
+  loadLibraryBackupFromDrive,
+  saveLibraryBackupToDrive,
 } from './services/driveApi';
-import {
-  loadIndexedDbDatabase,
-  loadLocalDatabase,
-  mergeDatabases,
-  saveLocalDatabase,
-} from './services/storageService';
-import {
-  deleteGuideFromFirestore,
-  formatFirestoreUserMessage,
-  loadGuidesFromFirestore,
-  saveGuideToFirestore,
-} from './services/firestoreGuides';
+import type { RestoreResult } from './library/guideLibrary';
+import { useGuideLibrary } from './library/useGuideLibrary';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
 import { GuideDetailView } from './components/GuideDetailView';
@@ -64,6 +51,7 @@ import { DriveVideosView } from './components/DriveVideosView';
 import { PaintIndexView } from './components/PaintIndexView';
 import { SchemaView } from './components/SchemaView';
 import { GuideEditorModal } from './components/GuideEditorModal';
+import { SyncStatus } from './components/SyncStatus';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { GeminiKeyDialog } from './components/GeminiKeyDialog';
 import {
@@ -110,10 +98,10 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [db, setDb] = useState<PaintingGuideDatabase>(() =>
-    loadLocalDatabase()
+  const [libraryState, library] = useGuideLibrary(
+    isCheckingAuth || (needsAuth && !user) ? undefined : (user?.uid ?? null)
   );
-  const [isIdbHydrated, setIsIdbHydrated] = useState(false);
+  const { guides } = libraryState;
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
   });
@@ -123,7 +111,7 @@ export default function App() {
   const [editingGuide, setEditingGuide] = useState<PaintingGuide | null>(null);
   const [jobs, setJobs] = useState<ExtractionJob[]>([]);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
-  const [isSyncingDrive, setIsSyncingDrive] = useState(false);
+  const [isUsingDriveBackup, setIsUsingDriveBackup] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
     null
   );
@@ -160,28 +148,6 @@ export default function App() {
   };
 
   useEffect(() => {
-    let cancelled = false;
-    loadIndexedDbDatabase()
-      .then((idbDb) => {
-        if (cancelled) return;
-        if (idbDb && idbDb.guides.length > 0) {
-          setDb((prev) => mergeDatabases(prev, idbDb));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsIdbHydrated(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isIdbHydrated) return;
-    saveLocalDatabase(db);
-  }, [db, isIdbHydrated]);
-
-  useEffect(() => {
     if (autostart) {
       setIsCheckingAuth(false);
       setNeedsAuth(false);
@@ -205,53 +171,6 @@ export default function App() {
     return unsubscribe;
   }, [autostart]);
 
-  useEffect(() => {
-    const uid = user?.uid;
-    if (!uid || !isIdbHydrated) return;
-    let cancelled = false;
-
-    const syncCloudGuides = async () => {
-      try {
-        const [remoteGuides, idbDb] = await Promise.all([
-          loadGuidesFromFirestore(uid),
-          loadIndexedDbDatabase(),
-        ]);
-        if (cancelled) return;
-        const localBaseline = idbDb
-          ? mergeDatabases(loadLocalDatabase(), idbDb)
-          : loadLocalDatabase();
-        const remoteIds = new Set(remoteGuides.map((g) => g.id));
-        const localOnlyGuides = localBaseline.guides.filter(
-          (g) => !remoteIds.has(g.id)
-        );
-
-        if (remoteGuides.length > 0) {
-          setDb((prev) =>
-            mergeDatabases(prev, {
-              schemaVersion: prev.schemaVersion,
-              updatedAt: new Date().toISOString(),
-              guides: remoteGuides,
-            })
-          );
-        }
-
-        for (const localGuide of localOnlyGuides) {
-          if (cancelled) break;
-          await saveGuideToFirestore(uid, localGuide);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          showToast('error', formatFirestoreUserMessage(err));
-        }
-      }
-    };
-
-    void syncCloudGuides();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.uid, isIdbHydrated]);
-
   const handleAuthExpired = () => {
     clearAccessToken();
     setToken(null);
@@ -268,41 +187,35 @@ export default function App() {
     }
   };
 
-  const syncFromDriveWithToken = async (accessToken: string, quiet = false) => {
-    setIsSyncingDrive(true);
+  const describeRestore = ({ added, updated, kept, skipped }: RestoreResult) =>
+    `Backup restored: ${added} added, ${updated} updated, ${kept} kept${
+      skipped > 0 ? `, ${skipped} unreadable` : ''
+    }.`;
+
+  const handleRestoreFromDrive = async () => {
+    if (!token) return;
+    setIsUsingDriveBackup(true);
     try {
-      const remote = await loadDatabaseFromDrive(accessToken);
-      if (remote) {
-        setDb((prev) => mergeDatabases(prev, remote.db));
-        if (!quiet) {
-          showToast(
-            'success',
-            `Loaded ${remote.db.guides.length} painting ${
-              remote.db.guides.length === 1 ? 'guide' : 'guides'
-            } from Google Drive.`
-          );
-        }
-      } else if (!quiet) {
-        showToast(
-          'success',
-          'No saved library file found in Google Drive yet. Save your library to create one.'
-        );
-      }
+      const backup = await loadLibraryBackupFromDrive(token);
+      showToast(
+        'success',
+        backup
+          ? describeRestore(library.restore(backup))
+          : 'No library backup found in Google Drive yet.'
+      );
     } catch (err) {
       if (err instanceof DriveAuthError) {
         handleAuthExpired();
         return;
       }
-      if (!quiet) {
-        showToast(
-          'error',
-          err instanceof Error
-            ? err.message
-            : 'Could not load library from Google Drive.'
-        );
-      }
+      showToast(
+        'error',
+        err instanceof Error
+          ? err.message
+          : 'Could not restore the library backup from Google Drive.'
+      );
     } finally {
-      setIsSyncingDrive(false);
+      setIsUsingDriveBackup(false);
     }
   };
 
@@ -319,8 +232,6 @@ export default function App() {
       if (wasAlreadySignedIn) {
         showToast('success', 'Google Drive connected.');
       }
-      // Quietly check if an existing library file is already saved in Drive
-      syncFromDriveWithToken(result.accessToken, true);
     } catch (err) {
       const details = getGoogleAuthErrorDetails(err);
       if (!details.isUserCancellation) {
@@ -344,18 +255,18 @@ export default function App() {
     setSelectedGuideId(null);
   };
 
-  const facets = useMemo(() => buildFacetSummary(db.guides), [db.guides]);
+  const facets = useMemo(() => buildFacetSummary(guides), [guides]);
   const filteredGuides = useMemo(
-    () => filterGuides(db.guides, filters),
-    [db.guides, filters]
+    () => filterGuides(guides, filters),
+    [guides, filters]
   );
   const paintCatalog = useMemo(
-    () => extractPaintCatalog(db.guides),
-    [db.guides]
+    () => extractPaintCatalog(guides),
+    [guides]
   );
   const selectedGuide = useMemo(
-    () => db.guides.find((g) => g.id === selectedGuideId) || null,
-    [db.guides, selectedGuideId]
+    () => guides.find((g) => g.id === selectedGuideId) || null,
+    [guides, selectedGuideId]
   );
   const hasActiveExtractionJobs = useMemo(
     () =>
@@ -371,35 +282,23 @@ export default function App() {
     keepScreenAwake && hasActiveExtractionJobs
   );
 
-  const persistGuideToCloud = (guide: PaintingGuide) => {
-    const uid = user?.uid;
-    if (!uid) return;
-    void saveGuideToFirestore(uid, guide).catch((err) => {
-      showToast('error', formatFirestoreUserMessage(err));
-    });
-  };
-
   const handleSaveGuide = (guide: PaintingGuide) => {
-    const cleanGuide = sanitizeGuide(guide);
-    setDb((prev) => upsertGuideInDb(prev, cleanGuide));
-    persistGuideToCloud(cleanGuide);
+    const saved = library.save(guide);
     setEditorOpen(false);
     setEditingGuide(null);
-    setSelectedGuideId(cleanGuide.id);
+    setSelectedGuideId(saved.id);
     setActiveTab('library');
-    showToast('success', `Saved "${cleanGuide.title}" to your guide database.`);
+    showToast('success', `Saved "${saved.title}" to your guide library.`);
   };
 
   const handleAddFinishedImages = (
     guide: PaintingGuide,
     newImages: FinishedModelImage[]
   ) => {
-    const updated = sanitizeGuide({
+    const updated = library.save({
       ...guide,
-      finishedImages: [...(guide.finishedImages || []), ...newImages],
+      finishedImages: [...guide.finishedImages, ...newImages],
     });
-    setDb((prev) => upsertGuideInDb(prev, updated));
-    persistGuideToCloud(updated);
     showToast(
       'success',
       `Added ${newImages.length} finished model ${
@@ -412,7 +311,7 @@ export default function App() {
     setPendingConfirm({
       title: `Delete "${guide.title}"?`,
       description:
-        'This removes the painting guide, its paint recipe records, and its steps from your painting guide database. Your original video in Google Drive will not be modified.',
+        'This removes the painting guide, its paint recipe records, and its steps from your guide library on all your devices. Your original video in Google Drive will not be modified.',
       details: [
         `Model: ${guide.model.name}`,
         `Faction: ${guide.faction.name}`,
@@ -420,18 +319,10 @@ export default function App() {
       ],
       confirmLabel: 'Delete Guide',
       destructive: true,
-      onConfirm: async () => {
-        setDb((prev) => deleteGuideFromDb(prev, guide.id));
+      onConfirm: () => {
+        library.remove(guide.id);
         if (selectedGuideId === guide.id) {
           setSelectedGuideId(null);
-        }
-        if (user?.uid) {
-          try {
-            await deleteGuideFromFirestore(user.uid, guide.id);
-          } catch (err) {
-            showToast('error', formatFirestoreUserMessage(err));
-            return;
-          }
         }
         showToast('success', `Deleted "${guide.title}".`);
       },
@@ -445,29 +336,21 @@ export default function App() {
     }
 
     setPendingConfirm({
-      title: db.driveSyncFileId
-        ? 'Update painting guides library in Google Drive?'
-        : 'Save painting guides library to Google Drive?',
-      description: db.driveSyncFileId
-        ? 'This will overwrite your existing brushwork-codex-guides.json file in Google Drive with your current guide database.'
-        : 'This will create brushwork-codex-guides.json in your Google Drive containing your saved guides.',
+      title: 'Save a library backup to Google Drive?',
+      description:
+        'This saves a copy of your guide library as brushwork-codex-guides.json in your Google Drive, replacing the previous backup if there is one.',
       details: [
         `File: brushwork-codex-guides.json`,
-        `Guides included: ${db.guides.length}`,
+        `Guides included: ${guides.length}`,
       ],
-      confirmLabel: db.driveSyncFileId ? 'Overwrite in Drive' : 'Save to Drive',
+      confirmLabel: 'Save Backup',
       onConfirm: async () => {
-        setIsSyncingDrive(true);
+        setIsUsingDriveBackup(true);
         try {
-          const result = await saveDatabaseToDrive(
-            token,
-            db,
-            db.driveSyncFileId
-          );
-          setDb((prev) => ({ ...prev, driveSyncFileId: result.fileId }));
+          await saveLibraryBackupToDrive(token, library.makeBackup());
           showToast(
             'success',
-            'Saved painting guide library to Google Drive.'
+            'Saved a library backup to Google Drive.'
           );
         } catch (err) {
           if (err instanceof DriveAuthError) {
@@ -478,10 +361,10 @@ export default function App() {
             'error',
             err instanceof Error
               ? err.message
-              : 'Failed to save library to Google Drive.'
+              : 'Could not save the library backup to Google Drive.'
           );
         } finally {
-          setIsSyncingDrive(false);
+          setIsUsingDriveBackup(false);
         }
       },
     });
@@ -568,7 +451,7 @@ export default function App() {
       );
 
       try {
-        const extractedGuide = await analyzeDriveVideoOnServer({
+        const extracted = await analyzeDriveVideoOnServer({
           accessToken: token,
           video,
           folderPath: video.folderPath || folderPath,
@@ -576,8 +459,7 @@ export default function App() {
           onProgress: (message) => setJobMessage(jobId, message),
         });
 
-        setDb((prev) => upsertGuideInDb(prev, extractedGuide));
-        persistGuideToCloud(extractedGuide);
+        const extractedGuide = library.save(extracted);
 
         setJobs((prev) =>
           prev.map((j) =>
@@ -634,13 +516,12 @@ export default function App() {
     ]);
 
     try {
-      const extractedGuide = await analyzeLocalVideoOnServer({
+      const extracted = await analyzeLocalVideoOnServer({
         file,
         instructorHint: instructorHint || undefined,
         onProgress: (message) => setJobMessage(jobId, message),
       });
-      setDb((prev) => upsertGuideInDb(prev, extractedGuide));
-      persistGuideToCloud(extractedGuide);
+      const extractedGuide = library.save(extracted);
       setJobs((prev) =>
         prev.map((j) =>
           j.id === jobId
@@ -668,32 +549,40 @@ export default function App() {
     }
   };
 
-  const handleImportDatabaseJson = async (file: File) => {
+  const handleRestoreFromFile = async (file: File) => {
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as PaintingGuideDatabase;
-      if (!parsed || !Array.isArray(parsed.guides)) {
-        throw new Error('JSON file does not contain a valid guides array.');
-      }
-      setDb((prev) => mergeDatabases(prev, parsed));
-      if (user?.uid) {
-        for (const importedGuide of parsed.guides) {
-          persistGuideToCloud(importedGuide);
-        }
-      }
-      showToast(
-        'success',
-        `Imported ${parsed.guides.length} painting ${
-          parsed.guides.length === 1 ? 'guide' : 'guides'
-        }.`
-      );
+      showToast('success', describeRestore(library.restore(JSON.parse(await file.text()))));
     } catch (err) {
       showToast(
         'error',
-        err instanceof Error
-          ? err.message
-          : 'Could not parse the selected JSON backup.'
+        err instanceof SyntaxError
+          ? 'This file is not a guide library backup.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not restore the selected backup.'
       );
+    }
+  };
+
+  const handleDownloadBackup = () => {
+    const url = URL.createObjectURL(
+      new Blob([library.makeBackup()], { type: 'application/json' })
+    );
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = DRIVE_DATABASE_FILENAME;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleClaim = async () => {
+    setIsConfirmBusy(true);
+    try {
+      await library.claim();
+    } catch {
+      showToast('error', 'Could not add the guides from this browser. They are still stored here.');
+    } finally {
+      setIsConfirmBusy(false);
     }
   };
 
@@ -739,7 +628,7 @@ export default function App() {
       id: 'library',
       label: 'Guide Library',
       icon: BookOpen,
-      count: db.guides.length,
+      count: guides.length,
     },
     { id: 'drive', label: 'Drive Videos', icon: Film },
     {
@@ -959,6 +848,8 @@ export default function App() {
             </span>
           </div>
 
+          <div className="flex items-center gap-4 shrink-0">
+          <SyncStatus library={libraryState} onRetry={() => void library.sync()} />
           <button
             type="button"
             onClick={() => {
@@ -970,6 +861,7 @@ export default function App() {
             <Plus className="w-4 h-4" />
             New Guide
           </button>
+          </div>
         </header>
 
         {toast && (
@@ -1025,7 +917,7 @@ export default function App() {
           ) : activeTab === 'library' ? (
             <GuideLibraryView
               guides={filteredGuides}
-              totalGuideCount={db.guides.length}
+              totalGuideCount={guides.length}
               facets={facets}
               filters={filters}
               onFiltersChange={setFilters}
@@ -1045,7 +937,7 @@ export default function App() {
           ) : activeTab === 'drive' ? (
             <DriveVideosView
               accessToken={token}
-              existingGuides={db.guides}
+              existingGuides={guides}
               jobs={jobs}
               onAnalyzeDriveVideos={handleAnalyzeDriveVideos}
               onAnalyzeLocalVideo={handleAnalyzeLocalVideo}
@@ -1073,14 +965,13 @@ export default function App() {
             />
           ) : (
             <SchemaView
-              db={db}
-              canSyncDrive={Boolean(token)}
-              isSyncingDrive={isSyncingDrive}
-              onSyncFromDrive={() => {
-                if (token) syncFromDriveWithToken(token, false);
-              }}
-              onRequestSaveToDrive={requestSaveLibraryToDrive}
-              onImportDatabaseJson={handleImportDatabaseJson}
+              guides={guides}
+              canUseDrive={Boolean(token)}
+              isUsingDrive={isUsingDriveBackup}
+              onRestoreFromDrive={handleRestoreFromDrive}
+              onSaveToDrive={requestSaveLibraryToDrive}
+              onDownloadBackup={handleDownloadBackup}
+              onRestoreFromFile={handleRestoreFromFile}
             />
           )}
         </main>
@@ -1103,6 +994,19 @@ export default function App() {
         open={geminiKeyDialogOpen}
         onClose={() => setGeminiKeyDialogOpen(false)}
         onSaved={() => showToast('success', 'Gemini settings saved in this browser.')}
+      />
+
+      <ConfirmDialog
+        open={libraryState.unclaimedCount > 0 && !pendingConfirm}
+        title={`Add ${libraryState.unclaimedCount} ${
+          libraryState.unclaimedCount === 1 ? 'guide' : 'guides'
+        } from this browser?`}
+        description="This browser has guides from before each account had its own library. If they are yours, add them. Otherwise they stay here for whoever they belong to, and you won't be asked again."
+        confirmLabel="Add to My Library"
+        cancelLabel="Not Mine"
+        isBusy={isConfirmBusy}
+        onConfirm={handleClaim}
+        onCancel={() => void library.declineClaim()}
       />
 
       <ConfirmDialog
