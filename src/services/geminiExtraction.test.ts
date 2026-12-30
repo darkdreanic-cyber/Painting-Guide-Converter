@@ -65,10 +65,14 @@ function run(ai: GeminiClient, overrides: Partial<GeminiExtractionOptions> = {})
 test('uploads a video, waits for processing, reports progress, and cleans up', async () => {
   const gemini = fakeGemini({ states: ['PROCESSING', 'PROCESSING', 'ACTIVE'] });
   const progress: Array<string> = [];
+  const stages: Array<string | undefined> = [];
   const warnings: Array<string> = [];
   const showcases: Array<unknown> = [];
   const guide = await run(gemini.ai, {
-    onProgress: (message) => progress.push(message),
+    onProgress: (message, stage) => {
+      progress.push(message);
+      stages.push(stage);
+    },
     onWarning: (message) => warnings.push(message),
     captureStills: async (showcase) => {
       showcases.push(showcase);
@@ -78,7 +82,7 @@ test('uploads a video, waits for processing, reports progress, and cleans up', a
   assert.equal(guide.title, 'Blue Marine');
   assert.deepEqual(gemini.calls, ['upload', 'get', 'get', 'ask m', 'delete']);
   assert.equal(progress[0], 'Uploading 3.0 MB to Gemini...');
-  assert.equal(progress.length, 4);
+  assert.deepEqual(stages, ['upload', 'process', 'extract', 'photos']);
   assert.deepEqual(warnings, ['No photos.']);
   assert.deepEqual(showcases, [[{ timestamp: '1:00' }]]);
 });

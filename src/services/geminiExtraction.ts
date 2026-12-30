@@ -2,6 +2,7 @@
 // the in-browser analyzer (browserAnalysis.ts). Must stay free of Node-only and DOM-only APIs.
 import type {
   FinishedModelImage,
+  ExtractionStage,
   PaintingGuide,
 } from '../types/paintingGuide.ts';
 import {
@@ -75,7 +76,7 @@ export type GeminiVideo = { mimeType: string } & (
 );
 
 export interface AnalysisCallbacks {
-  onProgress?: (message: string) => void;
+  onProgress?: (message: string, stage?: ExtractionStage) => void;
   /** Something non-fatal the user should know about (e.g. photos skipped). */
   onWarning?: (message: string) => void;
   signal?: AbortSignal;
@@ -126,7 +127,7 @@ export async function extractGuideWithGemini({
   let usedModel = model;
 
   const uploadVideo = async (file: string | Blob, sizeBytes: number) => {
-    onProgress?.(`Uploading ${(sizeBytes / 1024 / 1024).toFixed(1)} MB to Gemini...`);
+    onProgress?.(`Uploading ${(sizeBytes / 1024 / 1024).toFixed(1)} MB to Gemini...`, 'upload');
     let current = await ai.files.upload({
       file,
       config: {
@@ -137,7 +138,7 @@ export async function extractGuideWithGemini({
     });
     uploadedName = current.name;
 
-    onProgress?.('Gemini is processing the video...');
+    onProgress?.('Gemini is processing the video...', 'process');
     const started = Date.now();
     while (current.state === 'PROCESSING' && current.name) {
       if (Date.now() - started > PROCESSING_TIMEOUT_MS) {
@@ -195,13 +196,13 @@ export async function extractGuideWithGemini({
         : { type: 'video', ...(await uploadVideo(video.file, video.sizeBytes)) };
 
     throwIfCancelled(signal);
-    onProgress?.('Extracting steps, paints, model, and faction...');
+    onProgress?.('Extracting steps, paints, model, and faction...', 'extract');
     const answer = await askGemini(videoInput);
     const rawJson = answer.output_text?.trim();
     if (!rawJson) {throw new Error('Gemini returned an empty response for this video.');}
 
     throwIfCancelled(signal);
-    onProgress?.('Capturing finished model photos...');
+    onProgress?.('Capturing finished model photos...', 'photos');
     const { finishedModelShowcase } = JSON.parse(rawJson) as GeneratedGuideJson;
     const stills = await captureStills(finishedModelShowcase);
     if (stills.problem) {onWarning?.(stills.problem);}

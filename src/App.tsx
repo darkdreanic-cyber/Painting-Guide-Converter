@@ -54,7 +54,7 @@ import {
 } from './services/analysisMode';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
-import { isActiveJob } from './utils/extractionQueue';
+import { isActiveJob, queueFraction } from './utils/extractionQueue';
 import { EMPTY_DRAFT } from './components/addVideos/draft';
 import type { GuideRequest, VideoDraft } from './components/addVideos/draft';
 
@@ -121,6 +121,25 @@ function writeLocalFlag(key: string, on: boolean): void {
 
 function isAutostartWorkspaceEnabled(): boolean {
   return new URLSearchParams(window.location.search).get('autostart') === '1';
+}
+
+/** Sits along the bottom of a menu item. The item's count says the same in words. */
+function NavProgress({ value, paused }: { value: number | undefined; paused: boolean }) {
+  return (
+    <Presence show={value !== undefined}>
+      <span
+        aria-hidden="true"
+        className="fade-in-out absolute inset-x-3 bottom-1 h-0.5 overflow-hidden rounded-full bg-slate-200"
+      >
+        <span
+          className={`block h-full rounded-full transition-transform duration-300 ease-out ${
+            paused ? 'bg-amber-600' : 'bg-link'
+          }`}
+          style={{ transform: `translateX(${Math.round((value ?? 0) * 100) - 100}%)` }}
+        />
+      </span>
+    </Presence>
+  );
 }
 
 function FullPageSpinner({ message }: { message: string }) {
@@ -612,6 +631,8 @@ export default function App() {
     label: string;
     icon: typeof BookOpen;
     count?: number;
+    /** 0..1, shown as a thin line while there is work under way. */
+    progress?: number;
   }> = [
     {
       id: 'library',
@@ -625,6 +646,7 @@ export default function App() {
       icon: Film,
       // Videos still in the queue, so progress shows from every page.
       count: jobs.filter(isActiveJob).length || undefined,
+      progress: jobs.some(isActiveJob) ? queueFraction(jobs) : undefined,
     },
     {
       id: 'paints',
@@ -670,7 +692,7 @@ export default function App() {
                   if (item.id !== 'library') {setSelectedGuideId(null);}
                 }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
                   isActive
                     ? 'bg-link/10 text-link'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 active:bg-slate-200/60'
@@ -685,6 +707,7 @@ export default function App() {
                     {item.count}
                   </span>
                 )}
+                <NavProgress value={item.progress} paused={queue.pauseReason !== null} />
               </button>
             );
           })}
@@ -774,7 +797,7 @@ export default function App() {
                       if (item.id !== 'library') {setSelectedGuideId(null);}
                       setMobileNavOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
+                    className={`relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
                       isActive
                         ? 'bg-link/10 text-link'
                         : 'text-slate-600 hover:bg-slate-100 active:bg-slate-200/60'
@@ -789,6 +812,7 @@ export default function App() {
                         {item.count}
                       </span>
                     )}
+                    <NavProgress value={item.progress} paused={queue.pauseReason !== null} />
                   </button>
                 );
               })}

@@ -1,5 +1,5 @@
 // Pure helpers behind the extraction queue (see hooks/useExtractionQueue.ts).
-import type { ExtractionJob, PaintingGuide } from '../types/paintingGuide';
+import type { ExtractionJob, ExtractionStage, PaintingGuide } from '../types/paintingGuide';
 
 export interface VideoIdentity {
   driveFileId?: string;
@@ -60,6 +60,46 @@ export function isAlreadyQueued(jobs: Array<ExtractionJob>, video: VideoIdentity
   );
 }
 
+/**
+ * The stages a video should go through. Only the server compresses, and a local file
+ * analysed in the browser needs no fetching.
+ */
+export function plannedStages(source: { fromDrive: boolean; onServer: boolean }): Array<ExtractionStage> {
+  return [
+    ...(source.fromDrive || source.onServer ? (['fetch'] as const) : []),
+    ...(source.onServer ? (['compress'] as const) : []),
+    'upload',
+    'process',
+    'extract',
+    'photos',
+  ];
+}
+
+/** Moves a job on to `stage`, dropping planned stages it turned out not to need. */
+export function enterStage(
+  job: Pick<ExtractionJob, 'stage' | 'stages'>,
+  stage: ExtractionStage | undefined
+): Pick<ExtractionJob, 'stage' | 'stages'> {
+  const stages = job.stages ?? [];
+  const from = job.stage ? stages.indexOf(job.stage) : -1;
+  const to = stage ? stages.indexOf(stage) : -1;
+  if (to <= from) {return { stage: job.stage, stages: job.stages };}
+  return { stage, stages: stages.filter((_, i) => i <= from || i >= to) };
+}
+
+/** 0..1 share of a job's stages that are behind it. */
+function jobFraction(job: ExtractionJob): number {
+  if (!isActiveJob(job)) {return 1;}
+  if (job.status !== 'analyzing' || !job.stage || !job.stages) {return 0;}
+  return Math.max(0, job.stages.indexOf(job.stage)) / job.stages.length;
+}
+
+/** 0..1 progress through the whole queue, counting stages done in the video under way. */
+export function queueFraction(jobs: Array<ExtractionJob>): number {
+  if (jobs.length === 0) {return 0;}
+  return jobs.reduce((sum, job) => sum + jobFraction(job), 0) / jobs.length;
+}
+
 export const MAX_AUTO_RETRIES = 3;
 
 /** Wait before automatic retry number `attempt` (1-based): 15s, 45s, 90s. */
@@ -74,7 +114,7 @@ export interface QueueSummary {
   cancelled: number;
   /** Queued + running. */
   remaining: number;
-  /** 0..1 share of jobs that are finished one way or another. */
+  /** 0..1, see queueFraction. */
   fraction: number;
   /** Estimated ms until the queue drains, or null before the first job completes. */
   etaMs: number | null;
@@ -107,7 +147,7 @@ export function summarizeQueue(jobs: Array<ExtractionJob>, now: number): QueueSu
     failed,
     cancelled,
     remaining: active.length,
-    fraction: total === 0 ? 0 : (total - active.length) / total,
+    fraction: queueFraction(jobs),
     etaMs,
   };
 }

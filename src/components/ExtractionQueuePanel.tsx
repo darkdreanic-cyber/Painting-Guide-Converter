@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Ban,
@@ -11,6 +11,9 @@ import type { ExtractionJob } from '../types/paintingGuide';
 import type { ExtractionQueue } from '../hooks/useExtractionQueue';
 import { formatEta, isActiveJob, jobsForDisplay, summarizeQueue } from '../utils/extractionQueue';
 import { videoTitle } from '../utils/videoPicks';
+import { useSlideOnReorder } from '../hooks/useSlideOnReorder';
+import { Presence } from './Presence';
+import { StageBar } from './StageBar';
 import { checkbox, iconButton, linkButton, primaryButton, quietButton, secondaryButton } from './addVideos/styles';
 
 interface ExtractionQueuePanelProps {
@@ -29,7 +32,7 @@ function formatElapsed(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function JobIcon({ job }: { job: ExtractionJob }) {
+function SettledIcon({ job }: { job: ExtractionJob }) {
   switch (job.status) {
     case 'completed':
       return <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-label="Completed" />;
@@ -37,11 +40,28 @@ function JobIcon({ job }: { job: ExtractionJob }) {
       return <AlertCircle className="w-4 h-4 text-red-600 shrink-0" aria-label="Failed" />;
     case 'cancelled':
       return <Ban className="w-4 h-4 text-slate-400 shrink-0" aria-label="Cancelled" />;
-    case 'queued':
-      return <Clock className="w-4 h-4 text-slate-400 shrink-0" aria-label="Queued" />;
     default:
-      return <Loader2 className="w-4 h-4 text-link animate-spin shrink-0" aria-label="Working" />;
+      return <Clock className="w-4 h-4 text-slate-400 shrink-0" aria-label="Queued" />;
   }
+}
+
+/** The spinner fades out as the result fades in on top of it. */
+function JobIcon({ job }: { job: ExtractionJob }) {
+  const working = job.status === 'analyzing';
+  return (
+    <span className="grid size-4 shrink-0">
+      <Presence show={working}>
+        <span className="fade-in-out col-start-1 row-start-1">
+          <Loader2 className="w-4 h-4 text-link animate-spin" aria-label="Working" />
+        </span>
+      </Presence>
+      {!working && (
+        <span key={job.status} className="icon-in col-start-1 row-start-1">
+          <SettledIcon job={job} />
+        </span>
+      )}
+    </span>
+  );
 }
 
 export function ExtractionQueuePanel({
@@ -66,6 +86,10 @@ export function ExtractionQueuePanel({
   }, [hasActive]);
 
   const summary = useMemo(() => summarizeQueue(jobs, now), [jobs, now]);
+
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const shownJobs = jobsForDisplay(jobs);
+  useSlideOnReorder(listRef, shownJobs.map((job) => job.id).join(' '));
 
   if (jobs.length === 0) {return null;}
 
@@ -170,12 +194,12 @@ export function ExtractionQueuePanel({
         </div>
       )}
 
-      <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
-        {jobsForDisplay(jobs).map((job) => {
+      <ul ref={listRef} className="relative max-h-80 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
+        {shownJobs.map((job) => {
           const { guideId } = job;
           const title = videoTitle(job.fileName);
           return (
-            <li key={job.id} className="flex items-center gap-3 py-2 pl-5 pr-2">
+            <li key={job.id} data-row={job.id} className="bg-surface flex items-center gap-3 py-2 pl-5 pr-2">
               <JobIcon job={job} />
               <div className="min-w-0 flex-1 py-1">
                 <p className="truncate text-[15px] text-slate-900">{title}</p>
@@ -189,6 +213,7 @@ export function ExtractionQueuePanel({
                     <span className="ml-1.5 tabular-nums">{formatElapsed(now - job.startedAt)}</span>
                   )}
                 </p>
+                {job.status === 'analyzing' && <StageBar job={job} title={title} />}
                 {job.warning && <p className="text-[13px] text-amber-800">{job.warning}</p>}
               </div>
               {job.status === 'completed' && guideId && (

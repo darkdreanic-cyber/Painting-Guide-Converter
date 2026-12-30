@@ -24,6 +24,7 @@ import {
   parseGoogleApiError,
 } from './src/services/googleApiError.ts';
 import type {
+  ExtractionStage,
   PaintingGuide,
 } from './src/types/paintingGuide.ts';
 
@@ -70,9 +71,9 @@ function createReporter(req: express.Request, res: express.Response) {
   }
   return {
     signal: abort.signal,
-    progress: (message: string) => {
+    progress: (message: string, stage?: ExtractionStage) => {
       if (streaming && !res.writableEnded) {
-        res.write(`${JSON.stringify({ progress: message })}\n`);
+        res.write(`${JSON.stringify({ progress: message, stage })}\n`);
       }
     },
     warn: (message: string) => {
@@ -99,7 +100,7 @@ async function analyzeVideoFileWithGemini(
   const ai = createGeminiClient();
 
   // Gemini gets the compressed copy; finished-model frames still come from the original.
-  onProgress?.('Compressing video...');
+  onProgress?.('Compressing video...', 'compress');
   const compressed = await compressVideoForUpload(filePath, source.fileSize, { signal });
   const mimeType = videoMimeType(source.mimeType);
   const upload = compressed
@@ -208,7 +209,7 @@ async function startServer() {
 
     const report = createReporter(req, res);
     try {
-      report.progress('Downloading video from Google Drive...');
+      report.progress('Downloading video from Google Drive...', 'fetch');
       const driveUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
       const driveRes = await fetch(driveUrl, {
         headers: { Authorization: authHeader },

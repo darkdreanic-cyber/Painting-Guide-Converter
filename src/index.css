@@ -139,6 +139,29 @@
     transform 200ms var(--ease-out);
 }
 
+.icon-in {
+  transition:
+    opacity 200ms var(--ease-out),
+    scale 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+/* The stage under way: alive, but calm enough to sit beside. */
+.stage-pulse {
+  opacity: 0.6;
+  animation: stage-pulse 2s ease-in-out infinite;
+}
+
+@keyframes stage-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
 [data-closing] :is(.fade-in-out, .dialog-panel, .sheet-left, .sheet-right, .toast) {
   transition-duration: 200ms;
 }
