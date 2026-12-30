@@ -22,7 +22,6 @@ import type {
 } from '../types/paintingGuide';
 import {
   DriveAuthError,
-  DrivePermissionError,
   fetchGrantedDriveScopes,
   listVideosRecursivelyInFolder,
 } from '../services/driveApi';
@@ -38,6 +37,7 @@ import {
 } from '../services/storageService';
 import { formatBytes, formatDurationMs } from '../utils/guideDb';
 import { ExtractionQueuePanel } from './ExtractionQueuePanel';
+import { isActiveJob } from '../utils/extractionQueue';
 import type { ExtractionQueue } from '../hooks/useExtractionQueue';
 
 interface DriveVideosViewProps {
@@ -162,7 +162,7 @@ export function DriveVideosView({
     saveScannedFolderVideos(scannedVideos);
   }, [scannedVideos]);
 
-  // Step 1: Verify granted Drive scopes on the current token
+  // Verify granted Drive scopes on the current token
   useEffect(() => {
     let cancelled = false;
     if (!accessToken) {
@@ -203,12 +203,8 @@ export function DriveVideosView({
     };
   }, []);
 
-  const runRecursiveScan = async (
-    folder: SavedRootFolder,
-    tokenOverride?: string
-  ) => {
-    const activeToken = tokenOverride || accessToken;
-    if (!activeToken) {
+  const runRecursiveScan = async (folder: SavedRootFolder) => {
+    if (!accessToken) {
       onReconnectDrive(false);
       return;
     }
@@ -228,7 +224,7 @@ export function DriveVideosView({
 
     try {
       const result = await listVideosRecursivelyInFolder(
-        activeToken,
+        accessToken,
         folder.id,
         folder.name,
         {
@@ -248,15 +244,11 @@ export function DriveVideosView({
       setFoldersScannedCount(result.foldersScanned);
       setScanTruncated(result.truncated);
       setSelectedIds(new Set());
-      lastScannedKeyRef.current = `${activeToken}::${folder.id}`;
+      lastScannedKeyRef.current = `${accessToken}::${folder.id}`;
     } catch (error_) {
       if (controller.signal.aborted) {return;}
       if (error_ instanceof DriveAuthError) {
         onAuthExpired();
-        return;
-      }
-      if (error_ instanceof DrivePermissionError) {
-        setError(error_.message);
         return;
       }
       setError(
@@ -287,7 +279,7 @@ export function DriveVideosView({
     if (lastScannedKeyRef.current === scanKey) {
       return;
     }
-    void runRecursiveScan(rootFolder, accessToken);
+    void runRecursiveScan(rootFolder);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken, checkingScopes, grantedScopes, missingReadonlyScope, rootFolder?.id]);
 
@@ -308,7 +300,7 @@ export function DriveVideosView({
       if (folder) {
         setRootFolder(folder);
         saveRootPaintingFolder(folder);
-        await runRecursiveScan(folder, accessToken);
+        await runRecursiveScan(folder);
       }
     } catch (error_) {
       setError(
@@ -379,11 +371,12 @@ export function DriveVideosView({
     });
   };
 
+  const allFilteredSelected =
+    filteredVideos.length > 0 &&
+    filteredVideos.every((v) => selectedIds.has(v.id));
+
   const toggleSelectAll = () => {
-    if (
-      filteredVideos.length > 0 &&
-      filteredVideos.every((v) => selectedIds.has(v.id))
-    ) {
+    if (allFilteredSelected) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(filteredVideos.map((v) => v.id)));
@@ -417,9 +410,10 @@ export function DriveVideosView({
     e.target.value = '';
   };
 
-  const allFilteredSelected =
-    filteredVideos.length > 0 &&
-    filteredVideos.every((v) => selectedIds.has(v.id));
+  const isDriveApiDisabled =
+    error !== null &&
+    (error.includes('drive.googleapis.com') ||
+      error.includes('accessNotConfigured'));
 
   return (
     <div className="space-y-6">
@@ -697,16 +691,14 @@ export function DriveVideosView({
             <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
             <div className="flex-1 space-y-2">
               <p className="font-semibold">
-                {error.includes('drive.googleapis.com') ||
-                error.includes('accessNotConfigured')
+                {isDriveApiDisabled
                   ? 'Google Drive API needs to be enabled in your Google Cloud project'
                   : 'Unable to scan Google Drive folder'}
               </p>
               <p className="text-xs text-red-700 leading-relaxed break-words">
                 {error}
               </p>
-              {(error.includes('drive.googleapis.com') ||
-                error.includes('accessNotConfigured')) && (
+              {isDriveApiDisabled && (
                 <div className="p-3 rounded-md bg-white border border-red-200 text-xs text-slate-700 space-y-2">
                   <p className="font-semibold text-slate-900">
                     One-time setup (takes ~1 minute):
@@ -885,11 +877,7 @@ export function DriveVideosView({
                   {filteredVideos.map((video) => {
                     const existingGuide = extractedByDriveId.get(video.id);
                     const isRunning = jobs.some(
-                      (j) =>
-                        j.fileId === video.id &&
-                        (j.status === 'queued' ||
-                          j.status === 'downloading' ||
-                          j.status === 'analyzing')
+                      (j) => j.fileId === video.id && isActiveJob(j)
                     );
 
                     return (

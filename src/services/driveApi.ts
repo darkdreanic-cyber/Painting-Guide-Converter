@@ -63,6 +63,14 @@ export interface GrantedDriveScopes {
   verified: boolean;
 }
 
+const UNVERIFIED_SCOPES: GrantedDriveScopes = {
+  hasDriveFile: true,
+  hasDriveMetadata: false,
+  hasDriveReadonly: false,
+  rawScopes: [],
+  verified: false,
+};
+
 export async function fetchGrantedDriveScopes(
   accessToken: string
 ): Promise<GrantedDriveScopes> {
@@ -74,13 +82,7 @@ export async function fetchGrantedDriveScopes(
       throw new DriveAuthError();
     }
     if (!res.ok) {
-      return {
-        hasDriveFile: true,
-        hasDriveMetadata: false,
-        hasDriveReadonly: false,
-        rawScopes: [],
-        verified: false,
-      };
+      return UNVERIFIED_SCOPES;
     }
     const data = (await res.json()) as { scope?: string };
     const scopeStr = typeof data.scope === 'string' ? data.scope : '';
@@ -100,13 +102,7 @@ export async function fetchGrantedDriveScopes(
     };
   } catch (error) {
     if (error instanceof DriveAuthError) {throw error;}
-    return {
-      hasDriveFile: true,
-      hasDriveMetadata: false,
-      hasDriveReadonly: false,
-      rawScopes: [],
-      verified: false,
-    };
+    return UNVERIFIED_SCOPES;
   }
 }
 
@@ -142,123 +138,6 @@ async function driveFetch(
     throw new DriveAuthError();
   }
   return res;
-}
-
-export async function listAuthorizedDriveVideos(
-  accessToken: string,
-  searchQuery: string = ''
-): Promise<Array<DriveFileItem>> {
-  const fields =
-    'files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,isAppAuthorized,videoMediaMetadata)';
-  const escapedQuery = searchQuery.trim().replaceAll('\'', String.raw`\'`);
-  const parts = ["mimeType contains 'video/'", 'trashed = false'];
-  if (escapedQuery) {
-    parts.push(`name contains '${escapedQuery}'`);
-  }
-
-  const params = new URLSearchParams({
-    q: parts.join(' and '),
-    fields,
-    pageSize: '100',
-    orderBy: 'modifiedTime desc',
-  });
-
-  const res = await driveFetch(
-    `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
-    accessToken
-  );
-
-  if (res.status === 403) {
-    const detail = await parseGoogleApiError(res);
-    throw new DrivePermissionError(
-      detail.message
-        ? `Google Drive declined access (${detail.reason || '403'}): ${detail.message}`
-        : 'Google Drive file access was not checked during sign-in. Sign in again and check the Drive file access box so Google Picker can share your selected videos.',
-      detail.reason
-    );
-  }
-
-  if (!res.ok) {
-    const detail = await parseGoogleApiError(res);
-    throw new Error(
-      detail.message || `Google Drive request failed (${res.status}).`
-    );
-  }
-
-  const data = (await res.json()) as DriveFileListResponse;
-  const files: Array<DriveFileItem> = Array.isArray(data.files) ? data.files : [];
-  return files.filter((f) => f.mimeType.startsWith('video/'));
-}
-
-export async function listDriveFolderContents(
-  accessToken: string,
-  folderId: string = 'root',
-  searchQuery: string = '',
-  searchAllVideos: boolean = false
-): Promise<{ folders: Array<DriveFileItem>; videos: Array<DriveFileItem> }> {
-  const fields =
-    'files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,isAppAuthorized,videoMediaMetadata)';
-
-  const escapedQuery = searchQuery.trim().replaceAll('\'', String.raw`\'`);
-
-  let q: string;
-  if (searchAllVideos) {
-    const parts = ["mimeType contains 'video/'", 'trashed = false'];
-    if (escapedQuery) {
-      parts.push(`name contains '${escapedQuery}'`);
-    }
-    q = parts.join(' and ');
-  } else {
-    const parentExpr = `'${folderId.replaceAll('\'', String.raw`\'`)}' in parents`;
-    const typeExpr =
-      "(mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'video/')";
-    const parts = [parentExpr, typeExpr, 'trashed = false'];
-    if (escapedQuery) {
-      parts.push(`name contains '${escapedQuery}'`);
-    }
-    q = parts.join(' and ');
-  }
-
-  const params = new URLSearchParams({
-    q,
-    fields,
-    pageSize: '100',
-    orderBy: 'folder,modifiedTime desc',
-    includeItemsFromAllDrives: 'true',
-    supportsAllDrives: 'true',
-  });
-
-  const res = await driveFetch(
-    `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
-    accessToken
-  );
-
-  if (res.status === 403) {
-    const detail = await parseGoogleApiError(res);
-    throw new DrivePermissionError(
-      detail.message
-        ? `Google Drive declined folder listing (${detail.reason || '403'}): ${detail.message}`
-        : 'Folder browsing was not granted during sign-in. Click "Pick Painting Videos from Drive" to select videos from your folder directly.',
-      detail.reason
-    );
-  }
-
-  if (!res.ok) {
-    const detail = await parseGoogleApiError(res);
-    throw new Error(
-      detail.message || `Google Drive request failed (${res.status}).`
-    );
-  }
-
-  const data = (await res.json()) as DriveFileListResponse;
-  const files: Array<DriveFileItem> = Array.isArray(data.files) ? data.files : [];
-
-  const folders = files.filter(
-    (f) => f.mimeType === 'application/vnd.google-apps.folder'
-  );
-  const videos = files.filter((f) => f.mimeType.startsWith('video/'));
-
-  return { folders, videos };
 }
 
 export interface RecursiveFolderScanProgress {
@@ -404,39 +283,6 @@ export async function listVideosRecursivelyInFolder(
   });
 
   return { videos: allVideos, foldersScanned, truncated };
-}
-
-export async function listDriveImageFiles(
-  accessToken: string,
-  searchQuery: string = ''
-): Promise<Array<DriveFileItem>> {
-  const escapedQuery = searchQuery.trim().replaceAll('\'', String.raw`\'`);
-  const parts = ["mimeType contains 'image/'", 'trashed = false'];
-  if (escapedQuery) {
-    parts.push(`name contains '${escapedQuery}'`);
-  }
-
-  const params = new URLSearchParams({
-    q: parts.join(' and '),
-    fields: 'files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink)',
-    pageSize: '40',
-    orderBy: 'modifiedTime desc',
-    includeItemsFromAllDrives: 'true',
-    supportsAllDrives: 'true',
-  });
-
-  const res = await driveFetch(
-    `https://www.googleapis.com/drive/v3/files?${params.toString()}`,
-    accessToken
-  );
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Could not list Google Drive images (${res.status}): ${text.slice(0, 120)}`);
-  }
-
-  const data = (await res.json()) as DriveFileListResponse;
-  return Array.isArray(data.files) ? data.files : [];
 }
 
 export async function downloadDriveImageAsBlob(

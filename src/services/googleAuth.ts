@@ -119,8 +119,6 @@ export const googleSignIn = async (options?: {
   }
 };
 
-export const getAccessToken = (): string | null => cachedAccessToken;
-
 export const clearAccessToken = () => {
   cachedAccessToken = null;
 };

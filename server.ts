@@ -117,11 +117,7 @@ async function analyzeVideoFileWithGemini(params: {
   };
   const ai = createGeminiClient();
   const safeMime =
-    params.mimeType && params.mimeType.startsWith('video/')
-      ? params.mimeType
-      : 'video/mp4';
-
-  const contextLines = buildContextPrompt(params);
+    params.mimeType.startsWith('video/') ? params.mimeType : 'video/mp4';
 
   let uploadedGeminiFileName: string | null = null;
   // Gemini gets the compressed copy; finished-model frames still come from the original.
@@ -200,7 +196,7 @@ async function analyzeVideoFileWithGemini(params: {
         {
           model,
           system_instruction: SYSTEM_INSTRUCTION,
-          input: [videoBlock, { type: 'text', text: contextLines }],
+          input: [videoBlock, { type: 'text', text: buildContextPrompt(params) }],
           response_format: {
             type: 'text',
             mime_type: 'application/json',
@@ -293,7 +289,7 @@ async function startServer() {
 
   app.post('/api/analyze-drive-video', express.json({ limit: '2mb' }), asyncHandler(async (req, res) => {
     const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!authHeader?.startsWith('Bearer ')) {
       res.status(401).json({
         error: 'Missing Google Drive authorization token. Please sign in again.',
       });

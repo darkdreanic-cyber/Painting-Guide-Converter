@@ -18,11 +18,17 @@ import { StepsSection } from './guideEditor/StepsSection';
 import { PhotosSection } from './guideEditor/PhotosSection';
 
 interface GuideEditorModalProps {
-  open: boolean;
   initialGuide?: PaintingGuide | null;
   accessToken?: string | null;
   onSave: (guide: PaintingGuide) => void;
   onClose: () => void;
+}
+
+function splitList(value: string): Array<string> {
+  return value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 function buildInitialState(initialGuide?: PaintingGuide | null): PaintingGuide {
@@ -109,7 +115,6 @@ function buildInitialState(initialGuide?: PaintingGuide | null): PaintingGuide {
 }
 
 export function GuideEditorModal({
-  open,
   initialGuide,
   accessToken,
   onSave,
@@ -137,19 +142,10 @@ export function GuideEditorModal({
       ...draft,
       metadata: {
         ...draft.metadata,
-        brushesAndTools: brushesInput
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        techniques: techniquesInput
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
+        brushesAndTools: splitList(brushesInput),
+        techniques: splitList(techniquesInput),
       },
-      tags: tagsInput
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      tags: splitList(tagsInput),
     };
 
     const validation = validateGuide(candidate);
@@ -218,7 +214,6 @@ export function GuideEditorModal({
             </div>
           )}
 
-          {/* Section 1: Core Guide & Model/Faction */}
           <section className="space-y-4">
             <h3 className="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-200">
               01. Overview, Model & Faction
@@ -563,7 +558,6 @@ export function GuideEditorModal({
             accessToken={accessToken}
           />
 
-          {/* Section 5: Tools, Techniques & Notes */}
           <section className="space-y-4">
             <h3 className="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-200">
               05. Brushes, Techniques & Basing Notes

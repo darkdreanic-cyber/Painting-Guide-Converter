@@ -116,11 +116,7 @@ function writeLocalFlag(key: string, on: boolean): void {
 }
 
 function isAutostartWorkspaceEnabled(): boolean {
-  try {
-    return new URLSearchParams(window.location.search).get('autostart') === '1';
-  } catch {
-    return false;
-  }
+  return new URLSearchParams(window.location.search).get('autostart') === '1';
 }
 
 export default function App() {
@@ -802,18 +798,18 @@ export default function App() {
             </nav>
             <div className="px-3 pb-2">
               {needsOwnGeminiKey && (
-            <button
-              type="button"
-              onClick={() => {
-                setGeminiKeyDialogOpen(true);
-                setMobileNavOpen(false);
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
-            >
-              <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              Gemini API key
-            </button>
-          )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGeminiKeyDialogOpen(true);
+                    setMobileNavOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+                >
+                  <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Gemini API key
+                </button>
+              )}
             </div>
             {user && (
               <div className="p-4 border-t border-slate-200 flex items-center justify-between">
@@ -988,7 +984,6 @@ export default function App() {
       <Suspense fallback={null}>
       {editorOpen && (
         <GuideEditorModal
-          open={editorOpen}
           initialGuide={editingGuide}
           accessToken={token}
           onSave={handleSaveGuide}

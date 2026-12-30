@@ -1,4 +1,4 @@
-export async function compressImageFileToDataUrl(
+export function compressImageFileToDataUrl(
   file: File,
   maxDimension = 960,
   quality = 0.82
@@ -23,17 +23,15 @@ export async function compressImageFileToDataUrl(
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          URL.revokeObjectURL(objectUrl);
           reject(new Error('Could not initialize image canvas.'));
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        URL.revokeObjectURL(objectUrl);
-        resolve(dataUrl);
+        resolve(canvas.toDataURL('image/jpeg', quality));
       } catch (error) {
-        URL.revokeObjectURL(objectUrl);
         reject(error);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
       }
     };
     img.onerror = () => {
@@ -44,7 +42,7 @@ export async function compressImageFileToDataUrl(
   });
 }
 
-export async function compressBlobToDataUrl(
+export function compressBlobToDataUrl(
   blob: Blob,
   maxDimension = 960,
   quality = 0.82
