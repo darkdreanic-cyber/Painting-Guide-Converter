@@ -19,6 +19,9 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     browserName: 'chromium',
+    // The full browser in its headless mode, not the cut-down headless shell: the tests
+    // lean on file handles kept in IndexedDB, which the shell does not fully support.
+    channel: 'chromium',
     viewport: { width: 1300, height: 1000 },
     trace: 'off',
     screenshot: 'only-on-failure',
