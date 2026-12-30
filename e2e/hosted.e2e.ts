@@ -289,3 +289,43 @@ function storedImageCount(page: Page): Promise<number> {
       })
   );
 }
+
+test('a watched folder has guides made from new videos as they arrive, from whichever page is open', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, ports.site);
+  await chooseFolderWith(page, `http://127.0.0.1:${ports.site}/fixtures`, 'Painting a Captain.webm');
+  const folders = page.getByRole('region', { name: 'This device' });
+  await folders.getByRole('checkbox', { name: 'Make guides from new files in Tutorials' }).check();
+  await expect(folders).toContainText('1 video · new files are made into guides while this page is open');
+
+  // A second video is put in the folder. What was there already is not touched.
+  await page.evaluate(async (url) => {
+    const root = await navigator.storage.getDirectory();
+    const folder = await root.getDirectoryHandle('Tutorials');
+    const writer = await (await folder.getFileHandle('Painting a Lieutenant.webm', { create: true })).createWritable();
+    await writer.write(await (await fetch(url)).blob());
+    await writer.close();
+  }, `http://127.0.0.1:${ports.site}/fixtures/${encodeURIComponent('Painting a Captain.webm')}`);
+  // The folder is looked through every half minute, and whenever the page comes back into view.
+  const look = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await look();
+  // First it is noticed, and left a moment in case it is still being copied in.
+  await expect(folders).toContainText('2 videos');
+  expect(gemini.asked.filter((ask) => ask.kind === 'guide')).toHaveLength(0);
+
+  // Still the same size at the next look: its guide is made, though another page is open.
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await look();
+  await expect(page.getByText('1 new file in “Tutorials”. Making its guide.')).toBeVisible();
+  await expect(page.getByText('Primaris Captain in blue and gold').first()).toBeVisible({ timeout: 90_000 });
+  // Only the newcomer was made into a guide.
+  expect(gemini.asked.filter((ask) => ask.kind === 'guide' && ask.model !== 'upload')).toHaveLength(1);
+
+  // The choice is remembered.
+  await page.reload();
+  await page.getByRole('button', { name: /Add Videos/ }).first().click();
+  await expect(page.getByRole('checkbox', { name: 'Make guides from new files in Tutorials' })).toBeChecked();
+});

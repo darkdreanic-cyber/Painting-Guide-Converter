@@ -4,7 +4,7 @@ import type { DeviceFolders } from '../../hooks/useDeviceFolders';
 import type { DeviceFolder } from '../../services/deviceFolders';
 import { isPdfFile } from '../../utils/extractionQueue';
 import { canKeepFolders, pickFiles } from '../../utils/fileOrigins';
-import { primaryButton, quietButton, secondaryButton } from './styles';
+import { checkbox, primaryButton, quietButton, secondaryButton } from './styles';
 
 const VIDEO_AND_PDF_FILES = {
   description: 'Videos and PDF guides',
@@ -185,9 +185,11 @@ export function DeviceSection({
                         Looking for new files…
                       </>
                     ) : trouble === 'needs-permission' ? (
-                      `${contents(folder)} when last checked. Allow access to look for new files.`
+                      `${contents(folder)} when last checked. Allow access to ${folder.watch ? 'carry on watching it' : 'look for new files'}.`
                     ) : trouble === 'missing' ? (
                       'Not found. It may have been moved or renamed, or its drive is unplugged.'
+                    ) : folder.watch ? (
+                      `${contents(folder)} · new files are made into guides while this page is open`
                     ) : folder.handle ? (
                       `${contents(folder)} · ${checkedAgo(folder.checkedAt)}`
                     ) : (
@@ -196,6 +198,21 @@ export function DeviceSection({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1 max-sm:-ml-3 max-sm:basis-full max-sm:pl-8">
+                  {folder.handle && removing !== folder.id && (
+                    <label
+                      title="While this page is open, new videos and PDFs put in this folder are made into guides without being asked for."
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={folder.watch === true}
+                        onChange={(e) => device.setWatch(folder.id, e.target.checked)}
+                        aria-label={`Make guides from new files in ${folder.name}`}
+                        className={checkbox}
+                      />
+                      Watch
+                    </label>
+                  )}
                   {folder.handle && removing !== folder.id && (
                     <button
                       type="button"
