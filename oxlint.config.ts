@@ -9,7 +9,6 @@ export default defineConfig({
     // Temporarily disabled while migrating; evaluated one rule per commit.
     'quality/no-chained-type-assertions': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
-    'react/refs': 'off',
     'react/set-state-in-effect': 'off',
     'typescript/no-unsafe-argument': 'off',
     'typescript/no-unsafe-assignment': 'off',

@@ -15,7 +15,10 @@ export interface ScreenWakeLockState {
 export function useScreenWakeLock(shouldHold: boolean): ScreenWakeLockState {
   const sentinelRef = useRef<WakeLockSentinel | null>(null);
   const shouldHoldRef = useRef(shouldHold);
-  shouldHoldRef.current = shouldHold;
+  // Declared before the effects below so they always read the current value.
+  useEffect(() => {
+    shouldHoldRef.current = shouldHold;
+  }, [shouldHold]);
 
   const supported =
     typeof navigator !== 'undefined' &&
