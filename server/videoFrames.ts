@@ -15,6 +15,7 @@ import type { CapturedStills } from '../src/services/geminiExtraction.ts';
 import type { ShowcaseCandidate } from '../src/services/guideExtraction.ts';
 import type { FinishedModelImage } from '../src/types/paintingGuide.ts';
 import { bestFrameIndex, frameScore } from '../src/utils/photoQuality.ts';
+import { STEP_FRAME_WIDTH, stepFrameImage, stepPhotoMoments } from '../src/utils/stepPhotos.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -265,4 +266,69 @@ export async function extractFinishedModelFrames(
         ? 'No finished-model photos: this video format could not be read by ffmpeg.'
         : 'No finished-model photos: ffmpeg could not capture a frame from this video. Details are in the app terminal.',
   };
+}
+
+export interface VideoFrame {
+  seconds: number;
+  /** Base64 JPEG. */
+  data: string;
+}
+
+const FRAMES_AT_ONCE = 6;
+
+/** Grabs small stills spread evenly through the video. Moments that cannot be read are left out. */
+export async function sampleFrames(
+  videoPath: string,
+  times: Array<number>,
+  options: { ffmpegPath?: string; signal?: AbortSignal; width?: number } = {}
+): Promise<Array<VideoFrame>> {
+  const { ffmpegPath = 'ffmpeg', signal, width = 640 } = options;
+  const frames: Array<VideoFrame | null> = Array.from({ length: times.length }, () => null);
+  let next = 0;
+  const worker = async () => {
+    while (next < times.length) {
+      const index = next;
+      next += 1;
+      try {
+        const { stdout } = await execFileAsync(
+          ffmpegPath,
+          [
+            '-loglevel', 'error',
+            '-ss', times[index].toFixed(2),
+            '-i', videoPath,
+            '-frames:v', '1',
+            '-vf', `scale='min(${width},iw)':-2`,
+            '-q:v', '5',
+            '-f', 'image2pipe', '-c:v', 'mjpeg', '-',
+          ],
+          { encoding: 'buffer', timeout: 60_000, maxBuffer: 16 * 1024 * 1024, signal }
+        );
+        if (stdout.length > 0) {frames[index] = { seconds: times[index], data: stdout.toString('base64') };}
+      } catch (error) {
+        if (signal?.aborted) {throw error;}
+        // A moment past the end, or a damaged stretch: the other frames still count.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: FRAMES_AT_ONCE }, worker));
+  return frames.filter((frame): frame is VideoFrame => frame !== null);
+}
+
+/**
+ * A small frame for each step, taken when its result is on the model. Quick: one
+ * ffmpeg run per frame, several at once, with no hunting for the sharpest moment.
+ */
+export async function captureStepFrames(
+  videoPath: string,
+  steps: unknown,
+  options: { ffmpegPath?: string; signal?: AbortSignal } = {}
+): Promise<Array<FinishedModelImage>> {
+  const duration = await getVideoDurationSeconds(videoPath, options.ffmpegPath);
+  const moments = stepPhotoMoments(steps, duration);
+  if (moments.length === 0) {return [];}
+  const frames = await sampleFrames(videoPath, moments.map((m) => m.seconds), { ...options, width: STEP_FRAME_WIDTH });
+  return frames.flatMap((frame) => {
+    const moment = moments.find((m) => m.seconds === frame.seconds);
+    return moment ? [stepFrameImage(moment.timestamp, `data:image/jpeg;base64,${frame.data}`)] : [];
+  });
 }

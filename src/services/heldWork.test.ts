@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GeminiBusyError, GeminiRateLimitError } from './geminiRetry';
 import { HeldWork, isResumableFailure } from './heldWork';
+import type { HeldStorage } from './heldWork';
 
 test('work is kept only for failures that are likely to pass', () => {
   assert.ok(isResumableFailure(new GeminiBusyError()));
@@ -49,4 +50,62 @@ test('held work is handed back once, and cleaned up when it is replaced, old, or
   held.clear();
   assert.equal(discarded.at(-1), 'file-d');
   assert.ok(!held.has('d'));
+});
+
+/** A storage that keeps what it is given, as a file or localStorage would. */
+function memoryStorage<T>(): HeldStorage<T> & { saved: string } {
+  const storage = {
+    saved: '[]',
+    load: () => JSON.parse(storage.saved) as Array<[string, { value: T; until: number }]>,
+    save: (entries: Array<[string, { value: T; until: number }]>) => {
+      storage.saved = JSON.stringify(entries);
+    },
+  };
+  return storage;
+}
+
+test('work in hand outlives a restart, minus whatever grew old meanwhile', () => {
+  let time = 0;
+  const storage = memoryStorage<string>();
+  const before = new HeldWork<string>(1000, 4, () => {}, () => time);
+  before.attach(storage);
+  before.put('a', 'file-a');
+  time = 600;
+  before.put('b', 'file-b');
+  assert.equal(before.get('a'), 'file-a', 'looking leaves it in place');
+  before.take('a');
+  time = 900;
+  before.put('a', 'file-a');
+
+  // The app is closed and opened again: a new store reads the same storage.
+  time = 1200;
+  const discarded: Array<string> = [];
+  const after = new HeldWork<string>(1000, 4, (value) => discarded.push(value), () => time);
+  after.attach(storage);
+  assert.equal(after.get('a'), 'file-a');
+  assert.equal(after.get('b'), 'file-b');
+
+  // b was put at 600 and lasts until 1600.
+  time = 1650;
+  assert.ok(!after.has('b'));
+  assert.deepEqual(discarded, ['file-b'], 'and what it stood for is cleaned up');
+  assert.equal(storage.load().length, 1, 'the storage follows');
+
+  after.take('a');
+  assert.equal(storage.saved, '[]');
+});
+
+test('storage that cannot be read or written does not stop the work being held', () => {
+  const broken: HeldStorage<string> = {
+    load: () => {
+      throw new Error('corrupt');
+    },
+    save: () => {
+      throw new Error('disk full');
+    },
+  };
+  const held = new HeldWork<string>(1000, 4);
+  held.attach(broken);
+  held.put('a', 'file-a');
+  assert.equal(held.get('a'), 'file-a');
 });

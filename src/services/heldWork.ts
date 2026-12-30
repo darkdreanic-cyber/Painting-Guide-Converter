@@ -11,13 +11,22 @@ export function isResumableFailure(error: unknown): boolean {
   return error instanceof Error && isRetryableErrorMessage(error.message);
 }
 
+/** Where a store's entries are written, so they outlive the page or the app being closed. */
+export interface HeldStorage<T> {
+  load: () => Array<[string, { value: T; until: number }]>;
+  save: (entries: Array<[string, { value: T; until: number }]>) => void;
+}
+
 /**
- * A small, short-lived store. Entries are dropped when taken, when they grow old, or
- * when there are too many, and `discard` is told so that whatever they stand for (a
- * file on disk, an upload) can be cleaned up.
+ * A small, short-lived store of work in hand. Something is put in as soon as it exists
+ * (a downloaded file, an upload), taken out when the job it belongs to is finished with
+ * it, and otherwise left for the next attempt, including one after a restart when a
+ * storage is attached. Entries are also dropped when they grow old or there are too
+ * many, and `discard` is told so that whatever they stand for can be cleaned up.
  */
 export class HeldWork<T> {
   private readonly entries = new Map<string, { value: T; until: number }>();
+  private storage: HeldStorage<T> | undefined;
 
   constructor(
     private readonly ttlMs: number,
@@ -26,19 +35,37 @@ export class HeldWork<T> {
     private readonly now: () => number = Date.now
   ) {}
 
-  /** Removes and returns what is held for `key`, if it is still fresh. */
-  take(key: string | undefined): T | undefined {
+  /** Keeps entries in `storage` from now on, starting with whatever it already holds. */
+  attach(storage: HeldStorage<T>): void {
+    this.storage = undefined;
+    try {
+      for (const [key, entry] of storage.load()) {
+        if (!this.entries.has(key)) {this.entries.set(key, entry);}
+      }
+    } catch {
+      // Unreadable: start empty. What it pointed at expires by itself.
+    }
+    this.storage = storage;
+    this.dropStale();
+    this.persist();
+  }
+
+  /** What is held for `key`, left in place. */
+  get(key: string | undefined): T | undefined {
     if (!key) {return undefined;}
     this.dropStale();
-    const entry = this.entries.get(key);
-    this.entries.delete(key);
-    return entry?.value;
+    return this.entries.get(key)?.value;
+  }
+
+  /** Removes and returns what is held for `key`. Cleaning it up is then the caller's job. */
+  take(key: string | undefined): T | undefined {
+    const value = this.get(key);
+    if (key && this.entries.delete(key)) {this.persist();}
+    return value;
   }
 
   has(key: string | undefined): boolean {
-    if (!key) {return false;}
-    this.dropStale();
-    return this.entries.has(key);
+    return this.get(key) !== undefined;
   }
 
   put(key: string, value: T): void {
@@ -53,20 +80,33 @@ export class HeldWork<T> {
       this.entries.delete(oldest);
       this.discard(entry.value);
     }
+    this.persist();
   }
 
   /** Drops everything, cleaning up after each entry. */
   clear(): void {
     for (const entry of this.entries.values()) {this.discard(entry.value);}
     this.entries.clear();
+    this.persist();
   }
 
   private dropStale(): void {
+    let dropped = false;
     for (const [key, entry] of this.entries) {
       if (entry.until <= this.now()) {
         this.entries.delete(key);
         this.discard(entry.value);
+        dropped = true;
       }
+    }
+    if (dropped) {this.persist();}
+  }
+
+  private persist(): void {
+    try {
+      this.storage?.save(Array.from(this.entries));
+    } catch {
+      // Storage full or unavailable: the work is still held for this session.
     }
   }
 }

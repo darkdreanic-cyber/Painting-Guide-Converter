@@ -52,6 +52,32 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   the opening and a few from the closing stretch are captured and judged, and
   used when the picked moments give fewer than two good photos. Frames a
   short answer left unjudged are asked about again rather than dropped.
+- **The queue survives a restart.** Videos still waiting when the app is
+  closed are offered again next time ("Carry on where you left off?"). Drive
+  videos always can be; files from this device can when they were chosen with
+  the Choose buttons in Chrome or Edge, which may ask permission for the
+  folder again. Dropped files, and files in other browsers, need choosing
+  again. In the local app the work in hand on each video (download, compressed
+  copy, upload to Gemini) is recorded on disk as it is done, so it survives a
+  restart too.
+- **Stand-in guides are made again.** A guide made by a backup Gemini model
+  or by the model on this computer is tagged `backup-model` or `local-model`.
+  Until someone has checked it, adding its video again makes the guide again,
+  and replaces it only if a better model made the new one. The library has a
+  chip to find these and a button to queue them.
+- **A photo for every step.** A small frame is captured for each step, just
+  before the next one starts, and shown beside it. They are stored as one or
+  two sheets (grids of up to nine frames), so they cost a guide only one or
+  two of the ten images it may keep in the cloud. Up to 18 steps get one.
+- **Workbench view.** "Start painting" opens a guide one step at a time: its
+  photo, large text, the paints as swatches, and a link to the Drive video at
+  that step. Swipe, the arrow keys or the buttons move on; the screen stays
+  on; your place is remembered.
+- **Find a Step.** Search the steps of every guide by what is being painted, a
+  paint or a technique, and open any result at that step.
+- **Quicker checking.** Gemini says how it knows each paint's name; ones it
+  only heard or judged by eye are flagged. An unchecked guide lists what to
+  look at, and marking it reviewed moves straight to the next.
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
   detail and half as many frames, with the least reasoning: faster and lighter
   on rate limits, but small text such as paint pot labels can be missed.
@@ -172,6 +198,17 @@ npx firebase-tools emulators:exec --config firebase.emulator.json --project demo
 | `src/hooks/useGuideLibrary.ts` | Library state, local persistence, cloud sync |
 | `src/components/` | Views; `guideEditor/` holds the editor's sections, `addVideos/` the Add Videos page's |
 | `src/utils/` | Pure helpers, with tests alongside |
+
+## Tests
+
+```
+bun test             # unit tests
+bun run test:e2e     # the built app in a real browser (needs ffmpeg)
+```
+
+The browser tests replace Gemini and Ollama with stand-ins, so they need no key
+and make no real requests. The first time, install the browser they drive:
+`npx playwright install chromium`.
 
 ## Backup model on your own computer
 

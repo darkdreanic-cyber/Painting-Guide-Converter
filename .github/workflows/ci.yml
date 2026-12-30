@@ -26,3 +26,27 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run build
+
+  # The built app in a real browser, with Gemini and Ollama replaced by stand-ins.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      # The tests make their own videos, and the local app reads them, with ffmpeg. It
+      # comes with about 80 packages, and the mirror is sometimes slow: retry, and allow time.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 ffmpeg
+        timeout-minutes: 20
+      # The tests drive the Google Chrome that comes with the runner (see playwright.config.ts).
+      - run: bun run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: test-results
+          retention-days: 7

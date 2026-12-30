@@ -16,7 +16,12 @@ import { analyzePdf } from '../services/pdfAnalysis';
 import { isRetryableErrorMessage } from '../services/guideExtraction';
 import { GeminiRateLimitError, RATE_LIMIT_NOTICE } from '../services/geminiRetry';
 import { generateId } from '../utils/guideDb';
+import { originOf, reopen } from '../utils/fileOrigins';
+import { finishedPhotos } from '../utils/stepPhotos';
+import { forgetJobs, holdSession, loadOrigin, loadSavedJobs, saveJobs } from '../utils/savedQueue';
+import type { SavedJob } from '../utils/savedQueue';
 import { buildLibraryContext } from '../utils/guideConsistency';
+import { isBetterMaker, isRedoCandidate, madeBy, makerLabel } from '../utils/guideMaker';
 import {
   enterStage,
   findExistingGuide,
@@ -28,6 +33,9 @@ import {
   plannedStages,
   retryDelayMs,
 } from '../utils/extractionQueue';
+
+/** This tab's name among the tabs that have queued work. */
+const SESSION = generateId('session');
 
 type JobSource = (
   | { kind: 'drive'; video: DriveFileItem }
@@ -59,6 +67,20 @@ export interface EnqueueOptions {
   includeExisting?: boolean;
   repairGlare?: boolean;
   quickScan?: boolean;
+  /**
+   * Make a video again when its guide came from a stand-in model and nobody has checked
+   * it; the old guide is replaced if the new one comes from a better model. On by default.
+   */
+  redoBackups?: boolean;
+}
+
+/** What happened when work left over from an earlier session was picked up again. */
+export interface CarryOnResult {
+  restored: number;
+  /** Files that have moved or gone, or that this browser kept no way back to. */
+  missing: number;
+  /** Files the browser wants permission for first; asking again continues with them. */
+  needPermission: number;
 }
 
 export interface EnqueueResult {
@@ -72,6 +94,8 @@ interface QueueOptions {
   getDriveToken: () => string | null;
   /** A guide was extracted; store it. */
   onGuide: (guide: PaintingGuide) => void;
+  /** A better guide has been stored in place of this one; remove it. */
+  onReplaceGuide: (guideId: string) => void;
   onDriveAuthExpired: () => void;
   onGeminiKeyMissing: () => void;
   /** The queue ran dry. Counts cover everything finished since it last ran dry. */
@@ -104,6 +128,10 @@ export function useExtractionQueue(options: QueueOptions) {
   const [pauseReason, setPauseReason] = useState<QueuePauseReason>(null);
   /** When a rate-limit hold ends, epoch ms. */
   const [resumeAt, setResumeAt] = useState<number | null>(null);
+  /** Jobs still waiting when the app was last closed, until they are carried on or discarded. */
+  const [leftOver, setLeftOver] = useState<Array<SavedJob>>([]);
+  /** Ids of this session's jobs that are in the kept copy of the queue. */
+  const savedIdsRef = useRef(new Set<string>());
   const resumeTimerRef = useRef<number | undefined>(undefined);
   const rateLimitStrikesRef = useRef(0);
 
@@ -125,6 +153,17 @@ export function useExtractionQueue(options: QueueOptions) {
       if (onServer) {parallelRef.current = 2;}
     });
   }, []);
+  useEffect(() => {
+    holdSession(SESSION);
+    void loadSavedJobs().then((saved) => setLeftOver(saved.filter((job) => !savedIdsRef.current.has(job.id))));
+  }, []);
+  // A job that is finished, failed or cancelled is no longer waiting: forget it.
+  useEffect(() => {
+    const active = new Set(jobs.filter(isActiveJob).map((j) => j.id));
+    const settled = Array.from(savedIdsRef.current).filter((id) => !active.has(id));
+    for (const id of settled) {savedIdsRef.current.delete(id);}
+    void forgetJobs(settled);
+  }, [jobs]);
   const tallyRef = useRef<{ succeeded: number; failed: number; lastGuide?: PaintingGuide; lastError?: string }>({
     succeeded: 0,
     failed: 0,
@@ -271,7 +310,25 @@ export function useExtractionQueue(options: QueueOptions) {
           }
           guides = polished;
           if (abort.signal.aborted) {throw new DOMException('Cancelled.', 'AbortError');}
+          // Making a stand-in's guide again: the new one counts only if a better model made it.
+          const replaced = next.replacesGuideId
+            ? opts().guides.find((g) => g.id === next.replacesGuideId)
+            : undefined;
+          if (replaced && !isBetterMaker(madeBy(guides[0]), madeBy(replaced))) {
+            rateLimitStrikesRef.current = 0;
+            tallyRef.current.succeeded += 1;
+            tallyRef.current.lastGuide = replaced;
+            patchJob(next.id, {
+              status: 'completed',
+              guideId: replaced.id,
+              guideCount: 1,
+              finishedAt: Date.now(),
+              message: `Still only ${makerLabel(madeBy(guides[0]))} available, so the guide you have was kept. Try again when the main model is back.`,
+            });
+            return;
+          }
           for (const guide of guides) {opts().onGuide(guide);}
+          if (replaced) {opts().onReplaceGuide(replaced.id);}
           rateLimitStrikesRef.current = 0;
           const [guide] = guides;
           tallyRef.current.succeeded += guides.length;
@@ -285,8 +342,8 @@ export function useExtractionQueue(options: QueueOptions) {
             message:
               guides.length > 1
                 ? `Found ${guides.length} guides: ${guides.map((g) => g.title).join(', ')}.`
-                : `Found ${guide.paints.length} paints, ${guide.steps.length} steps and ${guide.finishedImages.length} ${
-                    guide.finishedImages.length === 1 ? 'photo' : 'photos'
+                : `Found ${guide.paints.length} paints, ${guide.steps.length} steps and ${finishedPhotos(guide).length} ${
+                    finishedPhotos(guide).length === 1 ? 'photo' : 'photos'
                   } for ${guide.model.name} (${guide.faction.name}).`,
           });
           return;
@@ -405,9 +462,12 @@ export function useExtractionQueue(options: QueueOptions) {
   const enqueue = useCallback(
     (
       entries: Array<{ job: Omit<ExtractionJob, 'id' | 'status' | 'message'>; source: JobSource }>,
-      includeExisting: boolean
+      includeExisting: boolean,
+      redoBackups = true
     ): EnqueueResult => {
       const created: Array<ExtractionJob> = [];
+      /** The same jobs, as they are kept in case the app is closed before they are done. */
+      const kept: Array<SavedJob> = [];
       let skipped = 0;
       for (const entry of entries) {
         const identity = {
@@ -416,22 +476,49 @@ export function useExtractionQueue(options: QueueOptions) {
           sizeBytes: entry.job.sizeBytes,
         };
         const queued = isAlreadyQueued([...jobsRef.current, ...created], identity);
-        const exists =
-          !includeExisting && findExistingGuide(optionsRef.current.guides, identity);
-        if (queued || exists) {
+        const existing = findExistingGuide(optionsRef.current.guides, identity);
+        // A stand-in's unchecked guide is no reason to skip: this is the chance to replace it.
+        const redo =
+          redoBackups && entry.job.kind !== 'pdf' && existing !== undefined && isRedoCandidate(existing);
+        if (queued || (existing && !includeExisting && !redo)) {
           skipped += 1;
           continue;
         }
         const id = generateId('job');
         sourcesRef.current.set(id, entry.source);
+        const { source } = entry;
+        kept.push({
+          id,
+          savedAt: Date.now() + kept.length,
+          session: SESSION,
+          job: {
+            kind: entry.job.kind,
+            fileId: entry.job.fileId,
+            fileName: entry.job.fileName,
+            folderPath: entry.job.folderPath,
+            sizeBytes: entry.job.sizeBytes,
+          },
+          source:
+            source.kind === 'drive'
+              ? { kind: 'drive', video: source.video }
+              : { kind: source.kind, origin: originOf(source.file) },
+          instructorHint: source.instructorHint,
+          repairGlare: source.repairGlare,
+          quickScan: source.quickScan,
+          includeExisting,
+        });
         created.push({
           ...entry.job,
+          // "Make a new one and keep the old" is a different request from "make it again".
+          replacesGuideId: redo && !includeExisting ? existing.id : undefined,
           id,
           status: 'queued',
           message: 'Waiting',
         });
       }
       if (created.length > 0) {
+        for (const job of kept) {savedIdsRef.current.add(job.id);}
+        void saveJobs(kept);
         const wasIdle = !jobsRef.current.some(isActiveJob);
         commit([...jobsRef.current, ...created]);
         // Adding work to an empty queue that was holding for a rate limit is the user
@@ -450,7 +537,7 @@ export function useExtractionQueue(options: QueueOptions) {
       videos: Array<DriveFileItem>,
       fallbackFolderPath: string,
       instructorHint: string,
-      { includeExisting = false, repairGlare = false, quickScan = false }: EnqueueOptions = {}
+      { includeExisting = false, repairGlare = false, quickScan = false, redoBackups = true }: EnqueueOptions = {}
     ) =>
       enqueue(
         videos.map((video) => ({
@@ -463,7 +550,8 @@ export function useExtractionQueue(options: QueueOptions) {
           },
           source: { kind: 'drive' as const, video, instructorHint, repairGlare, quickScan },
         })),
-        includeExisting
+        includeExisting,
+        redoBackups
       ),
     [enqueue]
   );
@@ -472,7 +560,7 @@ export function useExtractionQueue(options: QueueOptions) {
     (
       files: Array<File>,
       instructorHint: string,
-      { includeExisting = false, repairGlare = false, quickScan = false }: EnqueueOptions = {}
+      { includeExisting = false, repairGlare = false, quickScan = false, redoBackups = true }: EnqueueOptions = {}
     ) => {
       const videos = files.filter(isLikelyVideoFile).sort((x, y) =>
         (x.webkitRelativePath || x.name).localeCompare(
@@ -493,7 +581,8 @@ export function useExtractionQueue(options: QueueOptions) {
           },
           source: { kind: 'local', file, instructorHint, repairGlare, quickScan },
         })),
-        includeExisting
+        includeExisting,
+        redoBackups
       );
     },
     [enqueue]
@@ -527,6 +616,58 @@ export function useExtractionQueue(options: QueueOptions) {
       ),
     [enqueue]
   );
+
+  /** Puts the jobs left over from an earlier session back in the queue. Call it from a click. */
+  const carryOn = useCallback(async (): Promise<CarryOnResult> => {
+    const outcome: CarryOnResult = { restored: 0, missing: 0, needPermission: 0 };
+    const stillWaiting: Array<SavedJob> = [];
+    const done: Array<string> = [];
+    const entries: Array<{ entry: Parameters<typeof enqueue>[0][number]; includeExisting: boolean }> = [];
+    // One at a time: the browser may ask for permission, and a folder is asked about once.
+    for (const saved of leftOver) {
+      const options = {
+        instructorHint: saved.instructorHint,
+        repairGlare: saved.repairGlare,
+        quickScan: saved.quickScan,
+      };
+      if (saved.source.kind === 'drive') {
+        entries.push({
+          entry: { job: saved.job, source: { kind: 'drive', video: saved.source.video, ...options } },
+          includeExisting: saved.includeExisting,
+        });
+        done.push(saved.id);
+        continue;
+      }
+      // Only now, at the person's asking, is the reference to the file itself read back.
+      const origin = saved.source.hasOrigin ? await loadOrigin(saved.id) : undefined;
+      const file = origin ? await reopen(origin, true) : 'missing';
+      if (file === 'needs-permission') {
+        outcome.needPermission += 1;
+        stillWaiting.push(saved);
+      } else if (file === 'missing') {
+        outcome.missing += 1;
+        done.push(saved.id);
+      } else {
+        entries.push({
+          entry: { job: saved.job, source: { kind: saved.source.kind, file, ...options } },
+          includeExisting: saved.includeExisting,
+        });
+        done.push(saved.id);
+      }
+    }
+    for (const includeExisting of [false, true]) {
+      const group = entries.flatMap((e) => (e.includeExisting === includeExisting ? [e.entry] : []));
+      if (group.length > 0) {outcome.restored += enqueue(group, includeExisting).added;}
+    }
+    void forgetJobs(done);
+    setLeftOver(stillWaiting);
+    return outcome;
+  }, [enqueue, leftOver]);
+
+  const discardLeftOver = useCallback(() => {
+    void forgetJobs(leftOver.map((job) => job.id));
+    setLeftOver([]);
+  }, [leftOver]);
 
   const cancelJob = useCallback(
     (jobId: string) => {
@@ -631,6 +772,9 @@ export function useExtractionQueue(options: QueueOptions) {
     retryFailed,
     clearFinished,
     resume,
+    leftOver,
+    carryOn,
+    discardLeftOver,
   };
 }
 

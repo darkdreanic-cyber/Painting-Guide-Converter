@@ -4,6 +4,7 @@ import { extractGuideWithGemini, hasHeldUpload, resetHeldUploads, videoMimeType 
 import type { GeminiClient, GeminiExtractionOptions } from './geminiExtraction';
 import { GEMINI_FALLBACK_MODEL } from './guideExtraction';
 import { GEMINI_LITE_MODEL, resetModelState } from './geminiModels';
+import { BACKUP_MODEL_TAG } from '../utils/guideMaker';
 
 const ANSWER = JSON.stringify({
   title: 'Blue Marine',
@@ -85,6 +86,7 @@ test('uploads a video, waits for processing, reports progress, and cleans up', a
   });
   assert.equal(guide.title, 'Blue Marine');
   assert.deepEqual(gemini.calls, ['upload', 'get', 'get', 'ask m', 'delete']);
+  assert.deepEqual(guide.tags, [], 'the main model leaves no mark');
   assert.equal(progress[0], 'Uploading 3.0 MB to Gemini...');
   assert.deepEqual(stages, ['upload', 'process', 'extract', 'photos']);
   assert.deepEqual(warnings, ['No photos.']);
@@ -195,6 +197,7 @@ test('when the main model’s daily allowance is used up, a lighter model makes 
   assert.deepEqual(gemini.calls, ['upload', 'ask m', `ask ${GEMINI_FALLBACK_MODEL}`, 'delete'], 'one upload, no waiting on a daily limit');
   assert.match(warnings.join(' '), new RegExp(`Made with ${GEMINI_FALLBACK_MODEL}, because today's allowance for m is used up`));
   assert.deepEqual(replaced, [], 'the configured model is kept for tomorrow');
+  assert.ok(guide.tags.includes(BACKUP_MODEL_TAG), 'marked, so it can be made again by the main model');
 
   // The next video goes straight to the model that still has allowance.
   gemini.calls.length = 0;

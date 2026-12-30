@@ -16,12 +16,16 @@ import type {
   PaintingGuide,
 } from '../types/paintingGuide';
 import { needsReview } from '../utils/guideDb';
+import { finishedPhotos } from '../utils/stepPhotos';
 
 interface GuideLibraryViewProps {
   guides: Array<PaintingGuide>;
   totalGuideCount: number;
   /** Guides extracted by Gemini that have not been checked yet. */
   reviewCount: number;
+  /** Unchecked guides a stand-in model made, which can be made again. */
+  backupCount: number;
+  onRedoBackupGuides: () => void;
   facets: FacetSummary;
   filters: GuideFilterQuery;
   onFiltersChange: (next: GuideFilterQuery) => void;
@@ -51,6 +55,8 @@ export function GuideLibraryView({
   guides,
   totalGuideCount,
   reviewCount,
+  backupCount,
+  onRedoBackupGuides,
   facets,
   filters,
   onFiltersChange,
@@ -71,7 +77,8 @@ export function GuideLibraryView({
       filters.paintBrand ||
       filters.colorFamily ||
       filters.difficulty ||
-      filters.needsReview
+      filters.needsReview ||
+      filters.backupModel
   );
 
   const updateFilter = <K extends keyof GuideFilterQuery>(
@@ -325,6 +332,29 @@ export function GuideLibraryView({
               {reviewCount} to review
             </button>
           )}
+          {(backupCount > 0 || filters.backupModel) && (
+            <button
+              type="button"
+              aria-pressed={Boolean(filters.backupModel)}
+              onClick={() => updateFilter('backupModel', !filters.backupModel)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium border press ${
+                filters.backupModel
+                  ? 'bg-slate-200 border-slate-400 text-slate-950'
+                  : 'bg-surface border-slate-300 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {backupCount} by a backup model
+            </button>
+          )}
+          {filters.backupModel && backupCount > 0 && (
+            <button
+              type="button"
+              onClick={onRedoBackupGuides}
+              className="inline-flex items-center gap-1.5 font-medium text-link hover:text-link-strong transition-colors"
+            >
+              Make {backupCount === 1 ? 'it' : 'them'} again with the main model
+            </button>
+          )}
           {hasActiveFilters && (
             <button
               type="button"
@@ -394,7 +424,8 @@ export function GuideLibraryView({
           className="bg-surface border border-slate-200 rounded-lg divide-y divide-slate-200"
         >
           {guides.map((guide) => {
-            const primaryImage = guide.finishedImages?.[0];
+            const photos = finishedPhotos(guide);
+            const primaryImage = photos[0];
             return (
               <article
                 key={guide.id}
@@ -516,13 +547,12 @@ export function GuideLibraryView({
                             {guide.steps.length}{' '}
                             {guide.steps.length === 1 ? 'step' : 'steps'}
                           </span>
-                          {guide.finishedImages &&
-                            guide.finishedImages.length > 0 && (
+                          {photos.length > 0 && (
                               <>
                                 <span aria-hidden="true">·</span>
                                 <span>
-                                  {guide.finishedImages.length}{' '}
-                                  {guide.finishedImages.length === 1
+                                  {photos.length}{' '}
+                                  {photos.length === 1
                                     ? 'photo'
                                     : 'photos'}
                                 </span>
