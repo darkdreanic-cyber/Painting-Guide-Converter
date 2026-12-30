@@ -1,26 +1,46 @@
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  ChevronDown,
   Film,
-  Pencil,
+  LayoutGrid,
+  List,
   Plus,
   RotateCcw,
   Search,
-  Trash2,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
-import { GUIDE_DIFFICULTIES } from '../types/paintingGuide';
 import type {
-  ColorFamily,
   FacetSummary,
-  GuideDifficulty,
   GuideFilterQuery,
+  GuideSortOption,
   PaintingGuide,
 } from '../types/paintingGuide';
-import { needsReview } from '../utils/guideDb';
-import { finishedPhotos } from '../utils/stepPhotos';
+import {
+  GROUP_LABELS,
+  GROUP_OPTIONS,
+  groupGuides,
+  guidesInProgress,
+  listCollections,
+  nextStepNumber,
+} from '../utils/libraryView';
+import type { GroupBy } from '../utils/libraryView';
+import { Presence } from './Presence';
+import { CollectionsDialog } from './library/CollectionsDialog';
+import { FilterSheet } from './library/FilterSheet';
+import { GuideCard, GuideRow } from './library/GuideCard';
+import { GuideMenu } from './library/GuideMenu';
+import { ResumeStrip } from './library/ResumeStrip';
+import { field, primaryButton, secondaryButton } from './library/styles';
 
 interface GuideLibraryViewProps {
+  /** The guides that match the filters, in order. */
   guides: Array<PaintingGuide>;
-  totalGuideCount: number;
+  /** The whole library, whatever the filters say. */
+  allGuides: Array<PaintingGuide>;
+  /** Ids of guides last opened on this device, newest first. */
+  recentGuideIds: Array<string>;
   /** Guides extracted by Gemini that have not been checked yet. */
   reviewCount: number;
   /** Unchecked guides a stand-in model made, which can be made again. */
@@ -31,29 +51,78 @@ interface GuideLibraryViewProps {
   onFiltersChange: (next: GuideFilterQuery) => void;
   onResetFilters: () => void;
   onOpenGuide: (guide: PaintingGuide) => void;
+  /** Opens a guide being painted at the step reached. */
+  onResumeGuide: (guide: PaintingGuide) => void;
   onEditGuide: (guide: PaintingGuide) => void;
   onDeleteGuide: (guide: PaintingGuide) => void;
+  onSetCollections: (guide: PaintingGuide, names: Array<string>) => void;
   onCreateGuide: () => void;
   onGoToDriveVideos: () => void;
 }
 
-const COLOR_FAMILIES: Array<ColorFamily> = [
-  'Red',
-  'Orange',
-  'Yellow',
-  'Green',
-  'Cyan',
-  'Blue',
-  'Purple',
-  'Brown',
-  'Neutral / Grey',
-  'Black & White',
-  'Metallic',
-];
+type ViewMode = 'gallery' | 'list';
+
+interface LibraryPrefs {
+  view: ViewMode;
+  groupBy: GroupBy;
+  /** Groups folded shut, as "grouping:key". */
+  collapsed: Array<string>;
+}
+
+const PREFS_KEY = 'brushwork.libraryPrefs';
+const DEFAULT_PREFS: LibraryPrefs = { view: 'gallery', groupBy: 'none', collapsed: [] };
+
+function readPrefs(): LibraryPrefs {
+  try {
+    const stored = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') as Partial<LibraryPrefs>;
+    return {
+      view: stored.view === 'list' ? 'list' : 'gallery',
+      groupBy: GROUP_OPTIONS.find((option) => option === stored.groupBy) ?? 'none',
+      collapsed: Array.isArray(stored.collapsed)
+        ? stored.collapsed.filter((key) => typeof key === 'string')
+        : [],
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+/** Where the library was scrolled to when it was last left, so coming back lands in the same place. */
+let leftAtScroll = 0;
+
+const SORT_LABELS: Record<GuideSortOption, string> = {
+  updatedDesc: 'Recently updated',
+  titleAsc: 'Title (A–Z)',
+  modelAsc: 'Model (A–Z)',
+  factionAsc: 'Faction (A–Z)',
+  stepsDesc: 'Most steps',
+};
+
+/** The filters kept in the sheet, with the words used for their chips. */
+const SHEET_FILTERS = [
+  ['modelQuery', 'Model'],
+  ['paintQuery', 'Paint'],
+  ['faction', 'Faction'],
+  ['gameSystem', 'Game system'],
+  ['instructor', 'Instructor'],
+  ['paintBrand', 'Brand'],
+  ['colorFamily', 'Colour'],
+  ['difficulty', 'Difficulty'],
+] as const;
+
+const segment = (selected: boolean) =>
+  `inline-flex items-center justify-center gap-1.5 min-h-11 px-2 sm:px-3 text-sm rounded whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
+    selected
+      ? 'bg-raised text-slate-900 font-semibold shadow-sm'
+      : 'font-medium text-slate-600 hover:text-slate-900'
+  }`;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function GuideLibraryView({
   guides,
-  totalGuideCount,
+  allGuides,
+  recentGuideIds,
   reviewCount,
   backupCount,
   onRedoBackupGuides,
@@ -62,268 +131,276 @@ export function GuideLibraryView({
   onFiltersChange,
   onResetFilters,
   onOpenGuide,
+  onResumeGuide,
   onEditGuide,
   onDeleteGuide,
+  onSetCollections,
   onCreateGuide,
   onGoToDriveVideos,
 }: GuideLibraryViewProps) {
+  const [prefs, setPrefs] = useState(readPrefs);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [collecting, setCollecting] = useState<PaintingGuide | null>(null);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      // Private browsing: the arrangement simply lasts for this visit.
+    }
+  }, [prefs]);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, leftAtScroll);
+    const remember = () => {
+      leftAtScroll = window.scrollY;
+    };
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => window.removeEventListener('scroll', remember);
+  }, []);
+
+  const inProgress = useMemo(() => guidesInProgress(allGuides), [allGuides]);
+  const unfinishedCount = inProgress.filter((g) => nextStepNumber(g) !== null).length;
+  const recent = useMemo(() => {
+    const byId = new Map(allGuides.map((g) => [g.id, g]));
+    return recentGuideIds.flatMap((id) => byId.get(id) ?? []);
+  }, [allGuides, recentGuideIds]);
+  const collections = useMemo(() => listCollections(allGuides), [allGuides]);
+  const groups = useMemo(() => groupGuides(guides, prefs.groupBy), [guides, prefs.groupBy]);
+
+  const activeSheetFilters = SHEET_FILTERS.filter(([key]) => filters[key]);
   const hasActiveFilters = Boolean(
     filters.searchText ||
-      filters.modelQuery ||
-      filters.faction ||
-      filters.gameSystem ||
-      filters.instructor ||
-      filters.paintQuery ||
-      filters.paintBrand ||
-      filters.colorFamily ||
-      filters.difficulty ||
       filters.needsReview ||
-      filters.backupModel
+      filters.inProgress ||
+      filters.backupModel ||
+      activeSheetFilters.length > 0
   );
 
-  const updateFilter = <K extends keyof GuideFilterQuery>(
-    key: K,
-    value: GuideFilterQuery[K]
-  ) => {
+  const updateFilter = <K extends keyof GuideFilterQuery>(key: K, value: GuideFilterQuery[K]) =>
     onFiltersChange({ ...filters, [key]: value });
-  };
 
-  return (
-    <div className="space-y-6">
-      <div className="bg-slate-200 border border-slate-200 rounded-lg overflow-hidden grid grid-cols-2 lg:grid-cols-4 gap-px">
-        <div className="bg-surface px-5 py-4">
-          <p className="text-xs text-slate-500">Saved Guides</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-            {totalGuideCount}
-          </p>
+  const toggleGroup = (key: string) =>
+    setPrefs((was) => ({
+      ...was,
+      collapsed: was.collapsed.includes(key)
+        ? was.collapsed.filter((k) => k !== key)
+        : [...was.collapsed, key],
+    }));
+
+  const menuFor = (guide: PaintingGuide) => (
+    <GuideMenu
+      guide={guide}
+      onEdit={onEditGuide}
+      onDelete={onDeleteGuide}
+      onCollections={(g) => {
+        setCollecting(g);
+        setCollectionsOpen(true);
+      }}
+    />
+  );
+
+  const layoutToggle = (
+    <div
+      role="group"
+      aria-label="Layout"
+      className="flex items-center p-0.5 gap-0.5 bg-page border border-slate-200 rounded-md shrink-0"
+    >
+      <button
+        type="button"
+        aria-pressed={prefs.view === 'gallery'}
+        aria-label="Photo gallery"
+        title="Photo gallery"
+        onClick={() => setPrefs((was) => ({ ...was, view: 'gallery' }))}
+        className={segment(prefs.view === 'gallery')}
+      >
+        <LayoutGrid className="size-4" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-pressed={prefs.view === 'list'}
+        aria-label="Compact list"
+        title="Compact list"
+        onClick={() => setPrefs((was) => ({ ...was, view: 'list' }))}
+        className={segment(prefs.view === 'list')}
+      >
+        <List className="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+
+  const renderGuides = (list: Array<PaintingGuide>) =>
+    prefs.view === 'gallery' ? (
+      <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3 sm:gap-4">
+        {list.map((guide) => (
+          <GuideCard key={guide.id} guide={guide} onOpen={onOpenGuide} menu={menuFor(guide)} />
+        ))}
+      </div>
+    ) : (
+      <div className="bg-surface border border-slate-200 rounded-lg divide-y divide-slate-100">
+        {list.map((guide) => (
+          <GuideRow key={guide.id} guide={guide} onOpen={onOpenGuide} menu={menuFor(guide)} />
+        ))}
+      </div>
+    );
+
+  if (allGuides.length === 0) {
+    return (
+      <div className="bg-surface border border-slate-200 rounded-lg px-6 py-14 text-center">
+        <div className="w-11 h-11 rounded-lg bg-slate-100 text-slate-600 mx-auto flex items-center justify-center">
+          <BookOpen className="w-5 h-5" aria-hidden="true" />
         </div>
-        <div className="bg-surface px-5 py-4">
-          <p className="text-xs text-slate-500">Indexed Models</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-            {facets.models.length}
-          </p>
-        </div>
-        <div className="bg-surface px-5 py-4">
-          <p className="text-xs text-slate-500">Factions</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-            {facets.factions.length}
-          </p>
-        </div>
-        <div className="bg-surface px-5 py-4">
-          <p className="text-xs text-slate-500">Unique Paint Colours</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-            {facets.paintNames.length}
-          </p>
+        <h2 className="mt-4 text-lg font-bold text-slate-900">
+          No painting guides in your library yet
+        </h2>
+        <p className="mt-1.5 text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+          Scan your painting tutorial videos in Google Drive to automatically
+          extract instructor steps, models, factions, and paint colours—or log
+          a guide manually.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button type="button" onClick={onGoToDriveVideos} className={primaryButton}>
+            <Film className="size-4" aria-hidden="true" />
+            Add Videos
+          </button>
+          <button type="button" onClick={onCreateGuide} className={secondaryButton}>
+            <Plus className="size-4" aria-hidden="true" />
+            Create Guide Manually
+          </button>
         </div>
       </div>
+    );
+  }
 
-      <section
-        aria-label="Search and filter painting guides"
-        className="bg-surface border border-slate-200 rounded-lg p-5 space-y-4"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-5">
-            <label
-              htmlFor="search-all-input"
-              className="block text-xs font-medium text-slate-600 mb-1"
+  return (
+    <div className="space-y-5">
+      <ResumeStrip
+        inProgress={inProgress}
+        recent={recent}
+        onOpen={onOpenGuide}
+        onResume={onResumeGuide}
+      />
+
+      <section aria-label="Find a guide" className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              className="size-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              id="filter-search-input"
+              type="search"
+              aria-label="Search guides"
+              value={filters.searchText || ''}
+              onChange={(e) => updateFilter('searchText', e.target.value)}
+              placeholder="Search title, model, faction, paint, instructor"
+              className={`${field} pl-10`}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            aria-haspopup="dialog"
+            className={secondaryButton}
+          >
+            <SlidersHorizontal className="size-4" aria-hidden="true" />
+            Filters
+            {activeSheetFilters.length > 0 && (
+              <span className="min-w-5 px-1 py-0.5 rounded-full bg-link/15 text-link text-xs font-semibold tabular-nums">
+                {activeSheetFilters.length}
+              </span>
+            )}
+          </button>
+          <div className="max-sm:hidden">{layoutToggle}</div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex max-sm:flex-col sm:items-center gap-x-2.5 gap-y-1 min-w-0 max-w-full">
+            <span id="group-by-label" className="text-xs font-medium text-slate-600 shrink-0">
+              Group by
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby="group-by-label"
+              className="flex items-center p-0.5 gap-0.5 bg-page border border-slate-200 rounded-md overflow-x-auto"
             >
-              Search Guides, Instructors & Steps
-            </label>
-            <div className="relative">
-              <Search
-                className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                id="search-all-input"
-                type="search"
-                value={filters.searchText || ''}
-                onChange={(e) => updateFilter('searchText', e.target.value)}
-                placeholder="Search title, instructor, technique, or step..."
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
-              />
+              {GROUP_OPTIONS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={prefs.groupBy === option}
+                  onClick={() => setPrefs((was) => ({ ...was, groupBy: option }))}
+                  className={segment(prefs.groupBy === option)}
+                >
+                  {option === 'none' ? 'None' : GROUP_LABELS[option]}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="md:col-span-3">
-            <label
-              htmlFor="filter-model-input"
-              className="block text-xs font-medium text-slate-600 mb-1"
-            >
-              Model
-            </label>
-            <input
-              id="filter-model-input"
-              type="text"
-              list="indexed-models-list"
-              value={filters.modelQuery || ''}
-              onChange={(e) => updateFilter('modelQuery', e.target.value)}
-              placeholder="e.g. Intercessor, Dreadnought"
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
-            />
-            <datalist id="indexed-models-list">
-              {facets.models.map((m) => (
-                <option key={m.value} value={m.value} />
-              ))}
-            </datalist>
-          </div>
-
-          <div className="md:col-span-4">
-            <label
-              htmlFor="filter-paint-input"
-              className="block text-xs font-medium text-slate-600 mb-1"
-            >
-              Paint Colour Used
-            </label>
-            <input
-              id="filter-paint-input"
-              type="text"
-              list="indexed-paints-list"
-              value={filters.paintQuery || ''}
-              onChange={(e) => updateFilter('paintQuery', e.target.value)}
-              placeholder="e.g. Macragge Blue, Nuln Oil, Retributor"
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
-            />
-            <datalist id="indexed-paints-list">
-              {facets.paintNames.map((p) => (
-                <option key={p.value} value={p.value} />
-              ))}
-            </datalist>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
-          <div>
-            <label
-              htmlFor="filter-faction-select"
-              className="block text-xs font-medium text-slate-600 mb-1"
-            >
-              Faction
-            </label>
-            <select
-              id="filter-faction-select"
-              value={filters.faction || ''}
-              onChange={(e) => updateFilter('faction', e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
-            >
-              <option value="">All Factions</option>
-              {facets.factions.map((f) => (
-                <option key={f.value} value={f.value}>
-                  {f.value} ({f.count})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="filter-brand-select"
-              className="block text-xs font-medium text-slate-600 mb-1"
-            >
-              Paint Brand
-            </label>
-            <select
-              id="filter-brand-select"
-              value={filters.paintBrand || ''}
-              onChange={(e) => updateFilter('paintBrand', e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
-            >
-              <option value="">All Brands</option>
-              {facets.paintBrands.map((b) => (
-                <option key={b.value} value={b.value}>
-                  {b.value} ({b.count})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="filter-colorfamily-select"
-              className="block text-xs font-medium text-slate-600 mb-1"
-            >
-              Colour Family
-            </label>
-            <select
-              id="filter-colorfamily-select"
-              value={filters.colorFamily || ''}
-              onChange={(e) =>
-                updateFilter('colorFamily', e.target.value as ColorFamily | '')
-              }
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
-            >
-              <option value="">Any Colour Family</option>
-              {COLOR_FAMILIES.map((cf) => (
-                <option key={cf} value={cf}>
-                  {cf}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="filter-difficulty-select"
-              className="block text-xs font-medium text-slate-600 mb-1"
-            >
-              Difficulty
-            </label>
-            <select
-              id="filter-difficulty-select"
-              value={filters.difficulty || ''}
-              onChange={(e) =>
-                updateFilter('difficulty', e.target.value as GuideDifficulty | '')
-              }
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
-            >
-              <option value="">All Levels</option>
-              {GUIDE_DIFFICULTIES.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="filter-sort-select"
-              className="block text-xs font-medium text-slate-600 mb-1"
-            >
-              Sort By
+          <div className="flex items-center gap-2">
+            <label htmlFor="filter-sort-select" className="sr-only">
+              Sort guides
             </label>
             <select
               id="filter-sort-select"
               value={filters.sortBy || 'updatedDesc'}
-              onChange={(e) =>
-                updateFilter(
-                  'sortBy',
-                  e.target.value as GuideFilterQuery['sortBy']
-                )
-              }
-              className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
+              onChange={(e) => updateFilter('sortBy', e.target.value as GuideSortOption)}
+              className={`${field} w-auto`}
             >
-              <option value="updatedDesc">Recently Updated</option>
-              <option value="modelAsc">Model (A–Z)</option>
-              <option value="factionAsc">Faction (A–Z)</option>
-              <option value="titleAsc">Title (A–Z)</option>
-              <option value="stepsDesc">Most Steps</option>
+              {Object.entries(SORT_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
+            <div className="sm:hidden">{layoutToggle}</div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
-          <p className="tabular-nums">
-            Showing <strong className="text-slate-900">{guides.length}</strong>{' '}
-            of <strong className="text-slate-900">{totalGuideCount}</strong>{' '}
-            {totalGuideCount === 1 ? 'guide' : 'guides'}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 text-xs text-slate-500">
+          <p className="tabular-nums" aria-live="polite">
+            {hasActiveFilters ? (
+              <>
+                Showing <strong className="font-semibold text-slate-900">{guides.length}</strong> of{' '}
+                {plural(allGuides.length, 'guide', 'guides')}
+              </>
+            ) : (
+              <strong className="font-semibold text-slate-900">
+                {plural(allGuides.length, 'guide', 'guides')}
+              </strong>
+            )}
+            <span aria-hidden="true"> · </span>
+            {plural(facets.models.length, 'model', 'models')}
+            <span aria-hidden="true"> · </span>
+            {plural(facets.factions.length, 'faction', 'factions')}
+            <span aria-hidden="true"> · </span>
+            {plural(facets.paintNames.length, 'paint colour', 'paint colours')}
           </p>
-          {(reviewCount > 0 || filters.needsReview) && (
+
+          {(unfinishedCount > 1 || filters.inProgress) && (
+            <button
+              type="button"
+              aria-pressed={Boolean(filters.inProgress)}
+              onClick={() => updateFilter('inProgress', !filters.inProgress)}
+              className={`relative inline-flex items-center min-h-8 px-3 rounded-full font-medium border press after:absolute after:-inset-y-1.5 after:inset-x-0 ${
+                filters.inProgress
+                  ? 'bg-blue-100 border-blue-200 text-link-strong'
+                  : 'bg-surface border-blue-200 text-link hover:bg-blue-50'
+              }`}
+            >
+              {unfinishedCount} in progress
+            </button>
+          )}
+          {reviewCount > 0 && (
             <button
               type="button"
               aria-pressed={Boolean(filters.needsReview)}
               onClick={() => updateFilter('needsReview', !filters.needsReview)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium border press ${
+              className={`relative inline-flex items-center min-h-8 px-3 rounded-full font-medium border press after:absolute after:-inset-y-1.5 after:inset-x-0 ${
                 filters.needsReview
                   ? 'bg-amber-100 border-amber-300 text-amber-950'
                   : 'bg-surface border-amber-300 text-amber-900 hover:bg-amber-50'
@@ -337,7 +414,7 @@ export function GuideLibraryView({
               type="button"
               aria-pressed={Boolean(filters.backupModel)}
               onClick={() => updateFilter('backupModel', !filters.backupModel)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium border press ${
+              className={`relative inline-flex items-center min-h-8 px-3 rounded-full font-medium border press after:absolute after:-inset-y-1.5 after:inset-x-0 ${
                 filters.backupModel
                   ? 'bg-slate-200 border-slate-400 text-slate-950'
                   : 'bg-surface border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -350,258 +427,107 @@ export function GuideLibraryView({
             <button
               type="button"
               onClick={onRedoBackupGuides}
-              className="inline-flex items-center gap-1.5 font-medium text-link hover:text-link-strong transition-colors"
+              className="relative after:absolute after:-inset-y-1.5 after:-inset-x-1 inline-flex items-center min-h-8 px-1 font-medium text-link hover:text-link-strong transition-colors"
             >
               Make {backupCount === 1 ? 'it' : 'them'} again with the main model
             </button>
           )}
+          {activeSheetFilters.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => updateFilter(key, undefined)}
+              aria-label={`Remove filter ${label}: ${filters[key]}`}
+              className="relative after:absolute after:-inset-y-1.5 after:inset-x-0 inline-flex items-center gap-1.5 min-h-8 pl-3 pr-2 rounded-full font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 press max-w-full"
+            >
+              <span className="truncate">
+                <span className="text-slate-500">{label}:</span> {filters[key]}
+              </span>
+              <X className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+            </button>
+          ))}
           {hasActiveFilters && (
             <button
               type="button"
               onClick={onResetFilters}
-              className="inline-flex items-center gap-1.5 font-medium text-link hover:text-link-strong transition-colors"
+              className="relative after:absolute after:-inset-y-1.5 after:-inset-x-1 inline-flex items-center gap-1.5 min-h-8 px-1 font-medium text-link hover:text-link-strong transition-colors"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Clear filters
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              Reset filters
             </button>
           )}
         </div>
       </section>
 
-      {totalGuideCount === 0 ? (
-        <div className="bg-surface border border-slate-200 rounded-lg px-6 py-14 text-center">
-          <div className="w-11 h-11 rounded-lg bg-slate-100 text-slate-600 mx-auto flex items-center justify-center">
-            <BookOpen className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <h2 className="mt-4 text-lg font-bold text-slate-900">
-            No painting guides in your library yet
-          </h2>
-          <p className="mt-1.5 text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-            Scan your painting tutorial videos in Google Drive to automatically
-            extract instructor steps, models, factions, and paint colours—or log
-            a guide manually.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={onGoToDriveVideos}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
-            >
-              <Film className="w-4 h-4" />
-              Add Videos
-            </button>
-            <button
-              type="button"
-              onClick={onCreateGuide}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" />
-              Create Guide Manually
-            </button>
-          </div>
-        </div>
-      ) : guides.length === 0 ? (
+      {guides.length === 0 ? (
         <div className="bg-surface border border-slate-200 rounded-lg px-6 py-12 text-center">
-          <h2 className="text-base font-bold text-slate-900">
-            No guides match your current search
-          </h2>
+          <h2 className="text-base font-bold text-slate-900">No guides match your current search</h2>
           <p className="mt-1 text-sm text-slate-600">
-            Try clearing a model, faction, or paint colour filter to broaden the
-            results.
+            Try clearing a model, faction, or paint colour filter to broaden the results.
           </p>
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press"
-          >
-            <RotateCcw className="w-4 h-4" />
+          <button type="button" onClick={onResetFilters} className={`${primaryButton} mt-4`}>
+            <RotateCcw className="size-4" aria-hidden="true" />
             Reset Filters
           </button>
         </div>
+      ) : prefs.groupBy === 'none' ? (
+        <div data-testid="guide-library-list">{renderGuides(guides)}</div>
       ) : (
-        <div
-          data-testid="guide-library-list"
-          className="bg-surface border border-slate-200 rounded-lg divide-y divide-slate-200"
-        >
-          {guides.map((guide) => {
-            const photos = finishedPhotos(guide);
-            const primaryImage = photos[0];
+        <div data-testid="guide-library-list" className="space-y-2">
+          {groups.map((group) => {
+            const key = `${prefs.groupBy}:${group.key}`;
+            const folded = prefs.collapsed.includes(key);
             return (
-              <article
-                key={guide.id}
-                className="p-5 hover:bg-slate-50/70 transition-colors"
-              >
-                <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                  <div className="flex flex-col sm:flex-row items-start gap-4 min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => onOpenGuide(guide)}
-                      aria-label={`Open ${guide.title} finished model gallery`}
-                      className="w-full sm:w-36 h-40 sm:h-28 rounded-md overflow-hidden border border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center group"
-                    >
-                      {primaryImage ? (
-                        <img
-                          src={primaryImage.dataUrl}
-                          alt={`Finished ${guide.model.name} — ${primaryImage.caption}`}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200 ease-out"
-                        />
-                      ) : (
-                        <div className="text-center px-3">
-                          <div className="flex items-center justify-center gap-1 mb-1.5">
-                            {guide.paints.slice(0, 4).map((p) => (
-                              <span
-                                key={p.id}
-                                className="w-3 h-3 rounded-xs border border-slate-300"
-                                style={{ backgroundColor: p.hexColor }}
-                                aria-hidden="true"
-                              />
-                            ))}
-                          </div>
-                          <span className="text-[11px] font-medium text-slate-500">
-                            No model photo
-                          </span>
-                        </div>
-                      )}
-                    </button>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                        <span>{guide.model.gameSystem}</span>
-                        <span aria-hidden="true">·</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateFilter('faction', guide.faction.name)
-                          }
-                          className="font-medium text-slate-700 hover:text-link"
-                        >
-                          {guide.faction.name}
-                          {guide.faction.subfaction
-                            ? ` (${guide.faction.subfaction})`
-                            : ''}
-                        </button>
-                        <span aria-hidden="true">·</span>
-                        <span>Instructor: {guide.instructor}</span>
-                        {needsReview(guide) && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-medium">
-                            Needs review
-                          </span>
-                        )}
-                        <span aria-hidden="true">·</span>
-                        <span>{guide.metadata.difficulty}</span>
-                      </div>
-
-                      <h3 className="mt-1.5 text-lg font-bold text-slate-900">
-                        <button
-                          type="button"
-                          onClick={() => onOpenGuide(guide)}
-                          className="text-left hover:text-link transition-colors"
-                        >
-                          {guide.title}
-                        </button>
-                      </h3>
-
-                      <p className="mt-1 text-sm text-slate-600">
-                        <span className="font-medium text-slate-800">
-                          {guide.model.name}
-                        </span>{' '}
-                        ({guide.model.unitType}, {guide.model.scale})
-                        {guide.faction.colorSchemeSummary
-                          ? ` — ${guide.faction.colorSchemeSummary}`
-                          : ''}
-                      </p>
-
-                      <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <div
-                          className="flex items-center gap-1"
-                          aria-label={`Paint swatches for ${guide.title}`}
-                        >
-                          {guide.paints.slice(0, 10).map((paint) => (
-                            <button
-                              key={paint.id}
-                              type="button"
-                              onClick={() =>
-                                updateFilter('paintQuery', paint.name)
-                              }
-                              title={`${paint.name} (${paint.brand}) — ${paint.areaApplied}`}
-                              aria-label={`Filter by paint ${paint.name}`}
-                              className="relative w-4 h-4 rounded-xs border border-slate-300 hover:scale-110 transition-transform ease-out after:absolute after:-inset-x-[3px] after:-inset-y-2"
-                              style={{ backgroundColor: paint.hexColor }}
-                            />
-                          ))}
-                          {guide.paints.length > 10 && (
-                            <span className="text-xs font-mono text-slate-500 pl-1 tabular-nums">
-                              +{guide.paints.length - 10}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500 tabular-nums">
-                          <span>
-                            {guide.paints.length}{' '}
-                            {guide.paints.length === 1 ? 'paint' : 'paints'}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {guide.steps.length}{' '}
-                            {guide.steps.length === 1 ? 'step' : 'steps'}
-                          </span>
-                          {photos.length > 0 && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span>
-                                  {photos.length}{' '}
-                                  {photos.length === 1
-                                    ? 'photo'
-                                    : 'photos'}
-                                </span>
-                              </>
-                            )}
-                          {guide.metadata.estimatedTimeMinutes && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span>
-                                {guide.metadata.estimatedTimeMinutes} min
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onOpenGuide(guide)}
-                      className="px-3.5 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
-                    >
-                      Open Guide
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onEditGuide(guide)}
-                      aria-label={`Edit guide ${guide.title}`}
-                      className="p-2 text-slate-600 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteGuide(guide)}
-                      aria-label={`Delete guide ${guide.title}`}
-                      className="p-2 text-slate-500 bg-surface border border-slate-300 hover:text-red-600 hover:border-red-300 hover:bg-red-50 rounded-md press"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </article>
+              <section key={key} aria-label={group.label}>
+                <h2 className="sticky top-16 z-10 -mx-1 px-1 bg-page font-sans tracking-normal">
+                  <button
+                    type="button"
+                    aria-expanded={!folded}
+                    onClick={() => toggleGroup(key)}
+                    className="w-full flex items-center justify-between gap-3 min-h-11 px-2 rounded-md text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <ChevronDown
+                        className={`size-4 shrink-0 text-slate-500 transition-transform duration-200 ease-out ${
+                          folded ? '-rotate-90' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="text-sm font-semibold truncate">{group.label}</span>
+                    </span>
+                    <span className="text-xs font-mono text-slate-500 tabular-nums">
+                      {group.guides.length}
+                    </span>
+                  </button>
+                </h2>
+                {!folded && <div className="pt-1 pb-4">{renderGuides(group.guides)}</div>}
+              </section>
             );
           })}
         </div>
       )}
+
+      <Presence show={filtersOpen}>
+        <FilterSheet
+          filters={filters}
+          facets={facets}
+          resultCount={guides.length}
+          onChange={onFiltersChange}
+          onReset={onResetFilters}
+          onClose={() => setFiltersOpen(false)}
+        />
+      </Presence>
+
+      <Presence show={collectionsOpen} resetOnReopen>
+        {collecting && (
+          <CollectionsDialog
+            guide={collecting}
+            collections={collections}
+            onSave={onSetCollections}
+            onClose={() => setCollectionsOpen(false)}
+          />
+        )}
+      </Presence>
     </div>
   );
 }

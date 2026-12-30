@@ -61,6 +61,8 @@ export function cleanGuide(input: unknown): PaintingGuide | null {
   const model = obj(raw.model);
   const faction = obj(raw.faction);
   const meta = obj(raw.metadata);
+  const progress = isRaw(raw.progress) ? raw.progress : undefined;
+  const stepsDone = num(progress?.stepNumber);
   const createdAt = time(raw.createdAt);
   // An undated guide counts as very old, so it never replaces a dated one.
   const updatedAt = time(raw.updatedAt) || createdAt || new Date(0).toISOString();
@@ -130,6 +132,11 @@ export function cleanGuide(input: unknown): PaintingGuide | null {
       driveFileId: opt(img.driveFileId),
     })),
     tags: strs(raw.tags),
+    progress:
+      stepsDone === undefined
+        ? undefined
+        : { stepNumber: stepsDone, at: time(progress?.at) || updatedAt },
+    collections: strs(raw.collections),
     createdAt: createdAt || updatedAt,
     updatedAt,
   });

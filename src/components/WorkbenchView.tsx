@@ -39,6 +39,10 @@ interface WorkbenchViewProps {
   guide: PaintingGuide;
   /** The step to open on, counting from 0. Otherwise where they left off. */
   startAt?: number;
+  /** Told the step being shown, counting from 0, whenever it changes. */
+  onPlace?: (index: number) => void;
+  /** Told when "Finished" is pressed on the last step, before the view closes. */
+  onFinished?: () => void;
   onClose: () => void;
 }
 
@@ -46,7 +50,7 @@ interface WorkbenchViewProps {
  * The guide one step at a time, for following with a brush in hand: large text, the
  * step's photo and paints, the screen kept on, and a swipe or an arrow key to move on.
  */
-export function WorkbenchView({ guide, startAt, onClose }: WorkbenchViewProps) {
+export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: WorkbenchViewProps) {
   const [index, setIndex] = useState(() =>
     startAt !== undefined && startAt >= 0 && startAt < guide.steps.length ? startAt : savedPlace(guide)
   );
@@ -61,6 +65,10 @@ export function WorkbenchView({ guide, startAt, onClose }: WorkbenchViewProps) {
       // Private browsing: the place is simply not remembered.
     }
   }, [guide.id, index]);
+
+  useEffect(() => {
+    onPlace?.(index);
+  }, [index, onPlace]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -233,7 +241,14 @@ export function WorkbenchView({ guide, startAt, onClose }: WorkbenchViewProps) {
             <ArrowRight className="size-5" aria-hidden="true" />
           </button>
         ) : (
-          <button type="button" onClick={onClose} className={`${primaryButton} min-h-14 flex-[2] text-base`}>
+          <button
+            type="button"
+            onClick={() => {
+              onFinished?.();
+              onClose();
+            }}
+            className={`${primaryButton} min-h-14 flex-[2] text-base`}
+          >
             Finished
           </button>
         )}

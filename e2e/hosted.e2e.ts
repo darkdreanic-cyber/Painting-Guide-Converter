@@ -121,7 +121,7 @@ test('a guide made by a backup model is marked, and made again once the main mod
   // The new guide has taken the old one's place.
   await page.getByRole('button', { name: /Guide Library/ }).first().click();
   await expect(page.getByText('Primaris Captain, made by the main model').first()).toBeVisible();
-  await expect(page.getByText(/Showing 1 of 1 guide/)).toBeVisible();
+  await expect(page.getByText(/^1 guide\b/)).toBeVisible();
   await expect(page.getByRole('button', { name: /by a backup model/ })).toHaveCount(0);
 });
 

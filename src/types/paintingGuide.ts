@@ -106,6 +106,14 @@ export interface GuideStep {
   instructorTip?: string;
 }
 
+/** Where the owner has got to while painting from a guide. Present only while it is being painted. */
+export interface GuideProgress {
+  /** The last step finished; 0 when painting has started but no step is done. */
+  stepNumber: number;
+  /** ISO time of the last change, so the most recent guide leads. */
+  at: string;
+}
+
 export interface PaintingGuide {
   id: string;
   title: string;
@@ -118,6 +126,9 @@ export interface PaintingGuide {
   steps: Array<GuideStep>;
   finishedImages: Array<FinishedModelImage>;
   tags: Array<string>;
+  progress?: GuideProgress;
+  /** Names of the owner's own sets this guide belongs to, e.g. an army project. */
+  collections?: Array<string>;
   createdAt: string;
   updatedAt: string;
 }
@@ -141,6 +152,8 @@ export interface GuideFilterQuery {
   difficulty?: GuideDifficulty | '';
   /** Only guides extracted by Gemini that nobody has checked yet. */
   needsReview?: boolean;
+  /** Only guides being painted: started, with steps left. */
+  inProgress?: boolean;
   /** Only unchecked guides made by a stand-in model, which can be made again. */
   backupModel?: boolean;
   sortBy?: GuideSortOption;

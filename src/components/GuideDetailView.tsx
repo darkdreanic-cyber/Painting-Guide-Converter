@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { isAppTag, reviewPoints, unseenPaints } from '../utils/reviewNotes';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { StepPhoto } from './StepPhoto';
@@ -8,10 +8,12 @@ import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import {
   ArrowLeft,
   Camera,
+  Check,
   ChevronLeft,
   ChevronRight,
   Download,
   ExternalLink,
+  FolderPlus,
   Maximize2,
   Pencil,
   Printer,
@@ -30,7 +32,9 @@ import {
   needsReview,
   exportGuideToMarkdown, generateId } from '../utils/guideDb';
 import { compressImageFileToDataUrl } from '../utils/imageUtils';
+import { describeProgress, nextStepNumber } from '../utils/libraryView';
 import { Presence } from './Presence';
+import { CollectionsDialog } from './library/CollectionsDialog';
 
 interface GuideDetailViewProps {
   guide: PaintingGuide;
@@ -43,6 +47,11 @@ interface GuideDetailViewProps {
   onAddFinishedImages: (guide: PaintingGuide, newImages: Array<FinishedModelImage>) => void;
   onFilterByPaint: (paintName: string) => void;
   onFilterByFaction: (factionName: string) => void;
+  /** Every collection already in the library. */
+  collections: Array<string>;
+  onSetCollections: (guide: PaintingGuide, names: Array<string>) => void;
+  /** The last step finished, or null to stop tracking this guide. */
+  onSetProgress: (guide: PaintingGuide, stepNumber: number | null) => void;
   /** Open straight into the step-by-step view at this step (counting from 0). */
   openAtStep?: number;
   /** How many guides, this one included, nobody has checked yet. */
@@ -77,9 +86,47 @@ export function GuideDetailView({
   onAddFinishedImages,
   onFilterByPaint,
   onFilterByFaction,
+  collections,
+  onSetCollections,
+  onSetProgress,
   openAtStep,
   reviewLeft,
 }: GuideDetailViewProps) {
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const stepsDone = guide.progress?.stepNumber ?? 0;
+  const nextStep = guide.progress ? nextStepNumber(guide) : null;
+
+  // Opens at the step reached; a guide not being painted opens at the top.
+  const scrollToStep = useRef(nextStep !== null && nextStep > 1 ? nextStep : null);
+  useLayoutEffect(() => {
+    const target =
+      scrollToStep.current === null
+        ? null
+        : document.getElementById(`guide-step-${scrollToStep.current}`);
+    if (target) {target.scrollIntoView({ block: 'start' });}
+    else {window.scrollTo(0, 0);}
+  }, []);
+
+  // The workbench reports the step it is on. Flicking through steps settles before it is
+  // saved, so only the place someone stops at is recorded and synced.
+  const placeTimer = useRef<number | undefined>(undefined);
+  const latest = useRef({ guide, onSetProgress });
+  useEffect(() => {
+    latest.current = { guide, onSetProgress };
+  }, [guide, onSetProgress]);
+  const recordPlace = useCallback((stepsDone: number, now = false) => {
+    window.clearTimeout(placeTimer.current);
+    const save = () => {
+      const current = latest.current;
+      if (current.guide.progress?.stepNumber !== stepsDone) {
+        current.onSetProgress(current.guide, stepsDone);
+      }
+    };
+    if (now) {save();}
+    else {placeTimer.current = window.setTimeout(save, 1500);}
+  }, []);
+  useEffect(() => () => window.clearTimeout(placeTimer.current), []);
+
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   /** The step the workbench is open on; 'resume' for wherever they left off; null when shut. */
@@ -211,7 +258,16 @@ export function GuideDetailView({
       {workbenchAt !== null && (
         <WorkbenchView
           guide={guide}
-          startAt={workbenchAt === 'resume' ? undefined : workbenchAt}
+          startAt={
+            workbenchAt === 'resume'
+              ? guide.progress
+                ? Math.min(stepsDone, guide.steps.length - 1)
+                : undefined
+              : workbenchAt
+          }
+          // Looking a step up from Find a Step is not painting; Start painting is.
+          onPlace={workbenchAt === 'resume' || guide.progress ? recordPlace : undefined}
+          onFinished={() => recordPlace(guide.steps.length, true)}
           onClose={() => setWorkbenchAt(null)}
         />
       )}
@@ -233,9 +289,23 @@ export function GuideDetailView({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
             >
               <Brush className="w-3.5 h-3.5" />
-              Start painting
+              {guide.progress && nextStep !== null && nextStep > 1
+                ? `Continue at step ${nextStep}`
+                : 'Start painting'}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setCollectionsOpen(true)}
+            aria-haspopup="dialog"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap"
+          >
+            <FolderPlus className="w-3.5 h-3.5" />
+            Collections
+            {guide.collections && guide.collections.length > 0 && (
+              <span className="font-mono tabular-nums text-slate-500">{guide.collections.length}</span>
+            )}
+          </button>
           <button
             type="button"
             onClick={() => onEdit(guide)}
@@ -562,14 +632,62 @@ export function GuideDetailView({
               <h2 className="text-base font-bold text-slate-900">
                 Instructor Steps
               </h2>
-              <span className="text-xs font-mono text-slate-500 tabular-nums">
-                {guide.steps.length}{' '}
-                {guide.steps.length === 1 ? 'step' : 'steps'}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-slate-500 tabular-nums">
+                  {guide.progress ? (
+                    <span className="font-medium text-link">{describeProgress(guide)}</span>
+                  ) : (
+                    <span className="font-mono">
+                      {guide.steps.length} {guide.steps.length === 1 ? 'step' : 'steps'}
+                    </span>
+                  )}
+                </span>
+                {guide.progress && (
+                  <button
+                    type="button"
+                    onClick={() => onSetProgress(guide, null)}
+                    className="no-print inline-flex items-center justify-center min-h-11 px-4 text-sm font-medium rounded-md press whitespace-nowrap text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50"
+                  >
+                    Stop tracking
+                  </button>
+                )}
+              </div>
             </div>
 
             {guide.steps.map((step) => (
-              <article key={step.stepNumber} className="p-6">
+              <article
+                key={step.stepNumber}
+                id={`guide-step-${step.stepNumber}`}
+                className="p-6 scroll-mt-20 flex items-start gap-4"
+              >
+                {guide.progress && (
+                  <button
+                    type="button"
+                    aria-pressed={step.stepNumber <= stepsDone}
+                    aria-label={
+                      step.stepNumber <= stepsDone
+                        ? `Step ${step.stepNumber} done. Mark as not done`
+                        : `Mark step ${step.stepNumber} done`
+                    }
+                    onClick={() =>
+                      onSetProgress(
+                        guide,
+                        step.stepNumber === stepsDone ? stepsDone - 1 : step.stepNumber
+                      )
+                    }
+                    className={`no-print order-last shrink-0 -mt-1.5 -mr-1.5 inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 text-sm font-medium rounded-md border press whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
+                      step.stepNumber <= stepsDone
+                        ? 'text-link bg-blue-50 border-blue-200'
+                        : step.stepNumber === nextStep
+                          ? 'text-white bg-accent border-accent hover:bg-accent-strong hover:border-accent-strong'
+                          : 'text-slate-700 bg-surface border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Check className="size-4" aria-hidden="true" />
+                    {step.stepNumber <= stepsDone ? 'Done' : 'Mark done'}
+                  </button>
+                )}
+                <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="flex items-baseline gap-3">
                     <span className="text-xs font-mono font-semibold text-slate-400 tabular-nums">
@@ -655,6 +773,7 @@ export function GuideDetailView({
                       {step.instructorTip}
                     </div>
                   )}
+                </div>
                 </div>
               </article>
             ))}
@@ -855,6 +974,14 @@ export function GuideDetailView({
             </div>
           </div>
         )}
+      </Presence>
+      <Presence show={collectionsOpen} resetOnReopen>
+        <CollectionsDialog
+          guide={guide}
+          collections={collections}
+          onSave={onSetCollections}
+          onClose={() => setCollectionsOpen(false)}
+        />
       </Presence>
     </div>
   );
