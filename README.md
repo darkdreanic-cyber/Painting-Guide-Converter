@@ -26,8 +26,10 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   library after asking. A backup file is downloaded first, and *Restore from
   File* brings the guides back.
 - **PDF guides.** Add painting guides saved as PDFs from the Add Videos page.
-  Each PDF is scanned for every guide inside it (one PDF can hold several), and
-  the pages that show the finished model become that guide's photos.
+  Each PDF is scanned for every guide inside it (one PDF can hold several).
+  Its photos are the photographs placed on the pages that show the finished
+  model, cut out without the text around them; a page with no picture of its
+  own (a scan, say) is used whole.
   Choose single PDFs or a whole folder on this device; PDFs in your Google
   Drive painting folder are found by the same scan as your videos.
 - **Cleaner photos.** Each photo of the finished model is cropped to the
@@ -305,7 +307,11 @@ How it differs from Gemini:
 - Photos are taken clear of the cuts between shots, and the finished model is
   looked for inside the longest shots at the opening and close.
 - PDFs are read too: the browser draws each page and the local model reads
-  them a few at a time, up to 80 pages. AI glare repair needs Gemini.
+  them a few at a time, up to 80 pages. A scanned page, which has no text of
+  its own, first has its text read off it by Tesseract (OCR), which comes with
+  the app: nothing to install, and nothing leaves your computer. The model is
+  also shown a scanned page's two halves enlarged, so small print is legible.
+  AI glare repair needs Gemini.
 - Videos are read one at a time, and every guide made this way carries a note
   saying so.
 

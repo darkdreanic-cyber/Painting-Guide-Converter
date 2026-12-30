@@ -1,4 +1,7 @@
 // The hosted site: no server of its own, so the browser talks to Gemini directly.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { FIXTURES, SMALL_VIDEO } from './globalSetup';
@@ -11,6 +14,7 @@ import {
   GUIDE,
   jobRows,
   makeGuidesFrom,
+  makePdf,
   NOT_THE_MODEL,
   openHostedSite,
   portsFor,
@@ -370,3 +374,75 @@ test('every guide can be deleted at once, with a backup downloaded first that br
   await page.getByText('Primaris Captain in blue and gold').first().click();
   await expect(page.getByText('4 reference photos')).toBeVisible();
 });
+
+const isPicture = ([r, g, b]: Array<number>) => r > 150 && g < 90 && b > 90 && b < 170;
+const isPaper = ([r, g, b]: Array<number>) => r > 230 && g > 230 && b > 230;
+
+test('a PDF guide\'s photos are the pictures on its pages, not the pages themselves', async ({ page, browser }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos'
+      ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) })
+      : answer({ guides: [{ ...GUIDE, finishedModelPages: [{ page: 1, angle: 'Front', caption: 'The finished captain' }, { page: 2, angle: 'Back', caption: 'From behind' }] }] });
+
+  // Page 1 is print with a photograph placed on it; page 2 is print alone.
+  const swatch = await browser.newPage({ viewport: { width: 600, height: 400 } });
+  await swatch.setContent('<body style="margin:0;background:rgb(192,32,128)"></body>');
+  const photograph = await swatch.screenshot({ type: 'jpeg', quality: 90 });
+  await swatch.close();
+  const pdf = path.join(os.tmpdir(), `brushwork_e2e_${ports.site}_pictures.pdf`);
+  fs.writeFileSync(
+    pdf,
+    makePdf([
+      { text: 'Primaris Captain in blue and gold, a painting guide', image: { jpeg: photograph, pixels: [600, 400], at: [156, 300, 300, 200] } },
+      { text: 'Basecoat with Macragge Blue, then shade with Nuln Oil' },
+    ])
+  );
+
+  await openHostedSite(page, ports.site);
+  await makeGuidesFrom(page, pdf);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByText('2 reference photos')).toBeVisible();
+
+  // The first photo is the photograph cut out of page 1: its colour edge to edge, no paper round it.
+  const photos = await storedPhotoColours(page);
+  expect(photos).toHaveLength(2);
+  expect(photos.filter((photo) => photo.colours.every(isPicture))).toHaveLength(1);
+  // Page 2 has no picture of its own, so the page itself stands in, as before.
+  expect(photos.filter((photo) => photo.colours.some(isPaper))).toHaveLength(1);
+});
+
+/** For each photo of the guide in this browser's storage: the colours at its corners and its middle. */
+function storedPhotoColours(page: Page): Promise<Array<{ caption: string; colours: Array<Array<number>> }>> {
+  return page.evaluate(async () => {
+    const images = await new Promise<Array<{ caption: string; dataUrl: string }>>((resolve) => {
+      const open = indexedDB.open('brushwork_codex_library_v1');
+      open.onsuccess = () => {
+        const all = open.result.transaction('records').objectStore('records').getAll();
+        all.onsuccess = () => {
+          const [first] = all.result as Array<{ record?: { guide?: { finishedImages?: Array<{ caption: string; dataUrl: string }> } } }>;
+          open.result.close();
+          resolve(first?.record?.guide?.finishedImages ?? []);
+        };
+      };
+    });
+    return Promise.all(
+      images.map(async ({ caption, dataUrl }) => {
+        const img = new Image();
+        img.src = dataUrl;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0);
+        const at = (x: number, y: number) => Array.from(ctx?.getImageData(Math.round(x), Math.round(y), 1, 1).data ?? []).slice(0, 3);
+        const [w, h] = [canvas.width, canvas.height];
+        return { caption, colours: [at(4, 4), at(w - 5, 4), at(4, h - 5), at(w - 5, h - 5), at(w / 2, h / 2)] };
+      })
+    );
+  });
+}

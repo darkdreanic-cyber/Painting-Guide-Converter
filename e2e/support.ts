@@ -271,7 +271,7 @@ export async function fakeOllama(
       const pdfPages = body.messages?.[0].content.includes('pages of a PDF') ? (body.messages[1].images?.length ?? 0) : 0;
       // "Does this step's photo show the miniature?"
       const sorting = body.messages?.[0].content.startsWith('You sort frames') ?? false;
-      asked.push(judging ? 'photo' : sorting ? 'step photo' : pdfPages > 0 ? `pdf of ${pdfPages} pages` : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
+      asked.push(judging ? 'photo' : sorting ? 'step photo' : pdfPages > 0 ? `pdf in ${pdfPages} pictures` : `guide from ${body.messages?.filter((m) => m.images).length ?? 0} frames`);
       const reply = judging
         ? judge()
         : sorting
@@ -395,27 +395,57 @@ export async function chooseFolderWith(page: Page, fixturesUrl: string, fileName
   await page.getByRole('button', { name: /^Select the 1 left in Tutorials/ }).click();
 }
 
-/** A small PDF, one page for each text, each page's text set in Helvetica. */
-export function tinyPdf(pageTexts: Array<string>): Buffer {
-  const objects: Array<string> = [];
-  const pageIds = pageTexts.map((_, i) => 4 + i * 2);
-  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-  objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageTexts.length} >>`;
-  objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
-  pageTexts.forEach((text, i) => {
-    const drawing = `BT /F1 18 Tf 60 700 Td (${text.replaceAll(/[()\\]/g, '')}) Tj ET`;
-    objects[pageIds[i]] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageIds[i] + 1} 0 R >>`;
-    objects[pageIds[i] + 1] = `<< /Length ${drawing.length} >>\nstream\n${drawing}\nendstream`;
-  });
-  let pdf = '%PDF-1.4\n';
-  const offsets: Array<number> = [];
-  for (let id = 1; id < objects.length; id += 1) {
-    offsets[id] = pdf.length;
-    pdf += `${id} 0 obj\n${objects[id]}\nendobj\n`;
-  }
-  const xref = pdf.length;
-  pdf += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
-  for (let id = 1; id < objects.length; id += 1) {pdf += `${String(offsets[id]).padStart(10, '0')} 00000 n \n`;}
-  pdf += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(pdf, 'latin1');
+/** A page of a test PDF: a line of text, a picture, or both. */
+export interface TestPdfPage {
+  text?: string;
+  /** A JPEG, its size in pixels, and where on the page (612 by 792 points, y from the bottom) it is drawn. */
+  image?: { jpeg: Buffer; pixels: [number, number]; at: [x: number, y: number, width: number, height: number] };
 }
+
+/** Three objects a page: the page, what is drawn on it, and its picture (or a placeholder). */
+const pageId = (i: number) => 4 + i * 3;
+
+/** A small PDF, one page for each entry, text set in Helvetica. */
+export function makePdf(pages: Array<TestPdfPage>): Buffer {
+  const objects: Array<Buffer> = [];
+  const put = (id: number, head: string, stream?: Buffer) => {
+    objects[id] = stream
+      ? Buffer.concat([Buffer.from(`${head.replace('>>', `/Length ${stream.length} >>`)}\nstream\n`, 'latin1'), stream, Buffer.from('\nendstream', 'latin1')])
+      : Buffer.from(head, 'latin1');
+  };
+  put(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  put(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(' ')}] /Count ${pages.length} >>`);
+  put(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  pages.forEach(({ text, image }, i) => {
+    const id = pageId(i);
+    const drawing = [
+      image ? `q ${image.at[2]} 0 0 ${image.at[3]} ${image.at[0]} ${image.at[1]} cm /Im1 Do Q` : '',
+      text ? `BT /F1 18 Tf 60 740 Td (${text.replaceAll(/[()\\]/g, '')}) Tj ET` : '',
+    ].join('\n');
+    put(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >>${image ? ` /XObject << /Im1 ${id + 2} 0 R >>` : ''} >> /Contents ${id + 1} 0 R >>`);
+    put(id + 1, '<< >>', Buffer.from(drawing, 'latin1'));
+    if (image) {
+      put(id + 2, `<< /Type /XObject /Subtype /Image /Width ${image.pixels[0]} /Height ${image.pixels[1]} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode >>`, image.jpeg);
+    } else {
+      put(id + 2, '<< >>');
+    }
+  });
+  const parts: Array<Buffer> = [Buffer.from('%PDF-1.4\n', 'latin1')];
+  const offsets: Array<number> = [];
+  let length = parts[0].length;
+  for (let id = 1; id < objects.length; id += 1) {
+    offsets[id] = length;
+    const object = Buffer.concat([Buffer.from(`${id} 0 obj\n`, 'latin1'), objects[id], Buffer.from('\nendobj\n', 'latin1')]);
+    parts.push(object);
+    length += object.length;
+  }
+  const tail = [
+    `xref\n0 ${objects.length}\n0000000000 65535 f \n`,
+    ...offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`),
+    `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`,
+  ].join('');
+  return Buffer.concat([...parts, Buffer.from(tail, 'latin1')]);
+}
+
+/** A small PDF of text alone, one page for each text. */
+export const tinyPdf = (pageTexts: Array<string>): Buffer => makePdf(pageTexts.map((text) => ({ text })));
