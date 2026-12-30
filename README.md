@@ -26,7 +26,8 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   (armour, gold, leather, skin, cloth, bases), each recipe with its paints in
   order as swatches, its steps and the photo of its result. It can also be
   arranged by technique: what each is, and every step that uses it.
-- **Ask your guides.** A question in plain words on the *Find a Step* page is
+- **Ask your guides.** A question in plain words, under *Find a step* in the
+  Recipe Book, is
   answered from your guides alone, naming the steps it used. In the local app
   the model on your computer answers, at no cost to Gemini's allowance.
 - **More than one way.** When a tutorial shows a part painted two ways (light
@@ -46,6 +47,9 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **Photos in Google Drive.** A choice on the Backups page: full-size photos
   are copied to a folder in your Drive and only small previews are kept in
   the app's own cloud.
+- **Two guides side by side.** *Compare with another guide*, in a guide's menu,
+  sets it beside another of the same model: the paints both use, a different
+  paint each uses for the same job, and each guide's way of painting each part.
 - **Kill Team dashboard.** A guide can be saved as a colour scheme for the
   dashboard's painting pages, which keep the same paints.
 - **Paints as painted swatches.** The app knows some three thousand paints from
@@ -135,7 +139,7 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   photo, large text, the paints as swatches, and a link to the Drive video at
   that step. Swipe, the arrow keys or the buttons move on; the screen stays
   on; your place is remembered.
-- **Find a Step.** Search the steps of every guide by what is being painted, a
+- **Find a step.** In the Recipe Book: search the steps of every guide by what is being painted, a
   paint or a technique, and open any result at that step.
 - **Quicker checking.** Gemini says how it knows each paint's name; ones it
   only heard or judged by eye are flagged. An unchecked guide lists what to

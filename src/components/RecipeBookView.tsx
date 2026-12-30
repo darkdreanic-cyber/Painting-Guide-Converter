@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { PART_IDS, subjectLabel, withPartNamed } from '../utils/parts';
 import { ArrowRight, Search } from 'lucide-react';
 import type { PaintingGuide } from '../types/paintingGuide';
@@ -16,6 +17,11 @@ interface RecipeBookViewProps {
   onOpenStep: (guide: PaintingGuide, stepIndex: number) => void;
   /** Saves a guide after one of its recipes was filed somewhere else. */
   onSaveGuide: (guide: PaintingGuide) => void;
+  /** Whether the book is open at its search of single steps, which has an address of its own. */
+  finding: boolean;
+  onFindingChange: (finding: boolean) => void;
+  /** The search of single steps, and the question box above it. */
+  findStep: ReactNode;
 }
 
 /** How many recipes are shown before "Show more": a big library has thousands. */
@@ -93,11 +99,12 @@ function RecipeCard({ recipe, onOpen, onFile }: { recipe: Recipe; onOpen: () => 
  * Every guide's steps regrouped by what is being painted, so all the ways of painting
  * gold, or leather, or skin in the library can be read side by side.
  */
-export function RecipeBookView({ guides, onOpenStep, onSaveGuide }: RecipeBookViewProps) {
+export function RecipeBookView({ guides, onOpenStep, onSaveGuide, finding, onFindingChange, findStep }: RecipeBookViewProps) {
   const [subject, setSubject] = useState<SubjectId | null>(null);
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
-  const [mode, setMode] = useState<'subject' | 'technique'>('subject');
+  const [arranged, setArranged] = useState<'subject' | 'technique'>('subject');
+  const mode = finding ? 'find' : arranged;
 
   const book = useMemo(() => buildRecipeBook(guides), [guides]);
   const found = useMemo(() => searchRecipes(book, query), [book, query]);
@@ -115,12 +122,15 @@ export function RecipeBookView({ guides, onOpenStep, onSaveGuide }: RecipeBookVi
 
   const modes = (
     <div role="group" aria-label="How the book is arranged" className="inline-flex rounded-md border border-slate-300 p-0.5">
-      {([['subject', 'By what is painted'], ['technique', 'By technique']] as const).map(([id, label]) => (
+      {([['subject', 'By what is painted'], ['technique', 'By technique'], ['find', 'Find a step']] as const).map(([id, label]) => (
         <button
           key={id}
           type="button"
           aria-pressed={mode === id}
-          onClick={() => setMode(id)}
+          onClick={() => {
+            if (id !== 'find') {setArranged(id);}
+            onFindingChange(id === 'find');
+          }}
           className={`press min-h-10 rounded-[5px] px-3.5 text-sm ${mode === id ? 'bg-accent font-medium text-on-accent' : 'text-slate-800 hover:bg-slate-50'}`}
         >
           {label}
@@ -128,6 +138,16 @@ export function RecipeBookView({ guides, onOpenStep, onSaveGuide }: RecipeBookVi
       ))}
     </div>
   );
+
+  if (mode === 'find') {
+    return (
+      <div className="space-y-5">
+        <h1 className="sr-only">Recipe book</h1>
+        {modes}
+        {findStep}
+      </div>
+    );
+  }
 
   if (mode === 'technique') {
     return (

@@ -272,7 +272,8 @@ test('in the local app a question about the guides is answered by the model on t
   await finishedRow(page);
   const guidesAsked = gemini.asked.length;
 
-  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  await page.getByRole('button', { name: /Recipe Book/ }).first().click();
+  await page.getByRole('button', { name: 'Find a step' }).click();
   const ask = page.getByRole('region', { name: 'Ask your guides' });
   await ask.getByLabel('Your question').fill('How is the armour basecoated?');
   await ask.getByRole('button', { name: 'Ask' }).click();

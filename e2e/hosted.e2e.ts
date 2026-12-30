@@ -215,7 +215,13 @@ test('a guide is checked, followed step by step, and its steps found by search',
   await expect(page.getByRole('list', { name: 'What to check' })).toHaveCount(0);
 
   // A step found by search opens its guide at that step.
-  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  await page.getByRole('button', { name: /Recipe Book/ }).first().click();
+  await page.getByRole('button', { name: 'Find a step' }).click();
+  // The search is part of the recipe book, with an address of its own that an old link still reaches.
+  await expect(page).toHaveURL(/#\/steps$/);
+  const bar = page.getByRole('navigation', { name: 'Primary navigation' });
+  await expect(bar.getByRole('button', { name: /Recipe Book/ })).toHaveAttribute('aria-current', 'page');
+  await expect(bar.getByRole('button')).toHaveText([/Guide Library/, /Recipe Book/, /Projects/, /Paint Index/, /Add Videos/, /Backups/]);
   await page.getByRole('searchbox').fill('recesses');
   const hits = page.getByRole('list', { name: 'Matching steps' }).getByRole('listitem');
   await expect(hits).toHaveCount(2);
@@ -636,7 +642,8 @@ test('a question is answered from the guides, with the steps it came from, and t
   await makeGuidesFrom(page, SMALL_VIDEO);
   await finishedRow(page);
 
-  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  await page.getByRole('button', { name: /Recipe Book/ }).first().click();
+  await page.getByRole('button', { name: 'Find a step' }).click();
   const ask = page.getByRole('region', { name: 'Ask your guides' });
   await ask.getByLabel('Your question').fill('How are the recesses shaded?');
   await ask.getByRole('button', { name: 'Ask' }).click();
@@ -653,7 +660,8 @@ test('a question is answered from the guides, with the steps it came from, and t
   await page.keyboard.press('Escape');
 
   // Something no guide mentions is not sent to a model at all.
-  await page.getByRole('button', { name: /Find a Step/ }).first().click();
+  await page.getByRole('button', { name: /Recipe Book/ }).first().click();
+  await page.getByRole('button', { name: 'Find a step' }).click();
   await ask.getByLabel('Your question').fill('zenithal airbrushing?');
   await ask.getByRole('button', { name: 'Ask' }).click();
   await expect(ask).toContainText('None of your guides has a step that mentions any of that');
