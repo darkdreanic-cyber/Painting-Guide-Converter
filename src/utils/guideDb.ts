@@ -2,6 +2,7 @@ import { isRedoCandidate } from './guideMaker';
 import { colourFamily } from '../paints/colour.ts';
 import { lookOf } from '../paints/look.ts';
 import { sectionLabel } from './variations.ts';
+import { paintMismatches } from '../paints/mismatch.ts';
 import type {
   ColorFamily,
   FacetItem,
@@ -263,6 +264,7 @@ export function filterGuides(
       return false;
     }
     if (query.backupModel && !isRedoCandidate(guide)) {return false;}
+    if (query.paintMismatch && paintMismatches(guide).length === 0) {return false;}
 
     if (modelToken) {
       const modelHaystack = [

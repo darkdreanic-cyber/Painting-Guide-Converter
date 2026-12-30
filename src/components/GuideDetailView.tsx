@@ -4,6 +4,8 @@ import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
 import { answerKeyOf } from '../utils/guideScore';
 import { PaintSwapLine } from './PaintSwapLine';
+import { PaintMismatchBox } from './PaintMismatchBox';
+import { paintMismatches, withPaintFixed, withPaintKept } from '../paints/mismatch';
 import { RANGES, RANGE_NAMES } from '../paints/data/index';
 import { coverageOf } from '../paints/swap';
 import type { SwapTarget } from '../paints/swap';
@@ -72,6 +74,8 @@ interface GuideDetailViewProps {
   onAddFinishedImages: (guide: PaintingGuide, newImages: Array<FinishedModelImage>) => void;
   /** Replaces all the guide's images, after a frame was picked from the video by hand. */
   onSetImages: (guide: PaintingGuide, images: Array<FinishedModelImage>, message: string) => void;
+  /** Saves the guide after one of its paints was put right, or kept as written. */
+  onFixPaints: (guide: PaintingGuide, message: string) => void;
   /** Finds a guide's video among the folders the app remembers. */
   findVideo?: (guide: PaintingGuide) => Promise<File | null>;
   onFilterByPaint: (paintName: string) => void;
@@ -148,6 +152,7 @@ export function GuideDetailView({
   onExportToDrive,
   onAddFinishedImages,
   onSetImages,
+  onFixPaints,
   findVideo,
   onFilterByPaint,
   onFilterByFaction,
@@ -167,6 +172,8 @@ export function GuideDetailView({
     [showIn, owned]
   );
   const shelf = useMemo(() => coverageOf(guide.paints, owned), [guide.paints, owned]);
+  // Paints that do not agree with the paint library, by the paint's id.
+  const mismatchOf = useMemo(() => new Map(paintMismatches(guide).map((each) => [each.paint.id, each])), [guide]);
   // Where the guide shows a part painted more than one way (light skin, dark skin), and which way is on show.
   const forks = useMemo(() => optionGroups(guide.steps), [guide.steps]);
   const [choices, choose] = useChoices(guide.id);
@@ -1019,6 +1026,13 @@ export function GuideDetailView({
                         <p className="text-xs text-slate-500 mt-1">
                           Alt: {paint.alternatives.join(', ')}
                         </p>
+                      )}
+                      {mismatchOf.get(paint.id) && (
+                        <PaintMismatchBox
+                          mismatch={mismatchOf.get(paint.id)}
+                          onAccept={(to) => onFixPaints(withPaintFixed(guide, paint.id, to), `“${paint.name}” is now ${to.name}.`)}
+                          onKeep={() => onFixPaints(withPaintKept(guide, paint.name), `“${paint.name}” is kept as written.`)}
+                        />
                       )}
                       {swapTarget && <PaintSwapLine paint={paint} target={swapTarget} className="mt-1.5" />}
                       <PaintStandIns paint={paint} className="mt-0.5" />

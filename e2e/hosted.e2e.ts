@@ -656,3 +656,52 @@ test('a question is answered from the guides, with the steps it came from, and t
   await expect(page.getByRole('region', { name: 'Shade & wash' })).toContainText('runs into recesses and darkens them');
   await expect(page.getByRole('list', { name: 'Steps that use Shade & wash' }).getByRole('listitem')).toHaveCount(1);
 });
+
+test('a paint that does not match the paint library is flagged, and put right with "did you mean"', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  const paints = [
+    { name: 'Macragge Blue', brand: 'Citadel', finish: 'Matte', hexColor: '#888888', areaApplied: 'Armour', evidence: 'label' },
+    // A Citadel paint the model filed under another maker, and a paint that does not exist.
+    { name: 'Mournfang Brown', brand: 'Vallejo', finish: 'Matte', hexColor: '#888888', areaApplied: 'Leather', evidence: 'label' },
+    { name: 'Sunburst Zest', brand: 'Citadel', finish: 'Matte', hexColor: '#F2C12E', areaApplied: 'Lenses', evidence: 'label' },
+  ];
+  const steps = [
+    { section: 'Armour', title: 'Basecoat', instruction: 'Two thin coats.', paintsUsed: ['Macragge Blue'], timestamp: '0:05' },
+    { section: 'Leather', title: 'Belts', instruction: 'Pick out the belts.', paintsUsed: ['Mournfang Brown'], timestamp: '0:12' },
+  ];
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer({ ...GUIDE, paints, steps });
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  // The library says how many guides have such a paint, and narrows to them.
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  const chip = page.getByRole('button', { name: '1 with paints to check' });
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByRole('list', { name: 'What to check' })).toContainText('Mournfang Brown and Sunburst Zest: do not match the paint library');
+
+  // By name: the library has it from another maker.
+  const brown = page.getByRole('group', { name: 'Mournfang Brown does not match the paint library' });
+  await expect(brown).toContainText('Did you mean:');
+  await brown.getByRole('button', { name: 'Use Mournfang Brown (Citadel Colour) instead of Mournfang Brown' }).click();
+  await expect(page.getByText('“Mournfang Brown” is now Mournfang Brown.')).toBeVisible();
+  await expect(brown).toHaveCount(0);
+  const list = page.getByRole('heading', { name: 'Paint Colours' }).locator('xpath=ancestor::section[1]');
+  await expect(list.getByRole('listitem').filter({ hasText: 'Mournfang Brown' }).first()).toContainText('Citadel · Base');
+
+  // By colour: no such paint, so the maker's nearest colours are offered; it can also be kept.
+  const zest = page.getByRole('group', { name: 'Sunburst Zest does not match the paint library' });
+  await expect(zest).toContainText('Nearest in colour:');
+  await expect(zest.getByRole('button', { name: /^Use / })).toHaveCount(3);
+  await zest.getByRole('button', { name: 'Keep as written' }).click();
+  await expect(page.getByText('“Sunburst Zest” is kept as written.')).toBeVisible();
+  await expect(zest).toHaveCount(0);
+
+  // Nothing left to check: the library's count is gone, and stays gone.
+  await page.reload();
+  await expect(page.getByText('Primaris Captain in blue and gold').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /with paints to check/ })).toHaveCount(0);
+});

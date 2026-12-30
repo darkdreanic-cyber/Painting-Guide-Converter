@@ -156,6 +156,8 @@ export interface GuideFilterQuery {
   inProgress?: boolean;
   /** Only unchecked guides made by a stand-in model, which can be made again. */
   backupModel?: boolean;
+  /** Only guides with a paint that does not match the paint library. */
+  paintMismatch?: boolean;
   sortBy?: GuideSortOption;
 }
 

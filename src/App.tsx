@@ -70,6 +70,7 @@ import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDeviceFolders } from './hooks/useDeviceFolders';
 import { openDeviceFile } from './services/deviceFolders';
 import { findGuideVideo } from './services/guideVideo';
+import { paintMismatches } from './paints/mismatch';
 import type { DeviceFolder } from './services/deviceFolders';
 import type { DeviceEntry } from './utils/videoLibrary';
 import { useDragToDismiss } from './hooks/useDragToDismiss';
@@ -632,6 +633,7 @@ export default function App() {
     [guides]
   );
   const backupCount = useMemo(() => guides.filter(isRedoCandidate).length, [guides]);
+  const mismatchCount = useMemo(() => guides.filter((guide) => paintMismatches(guide).length > 0).length, [guides]);
 
   const requestDeleteGuide = (guide: PaintingGuide) => {
     setPendingConfirm({
@@ -1214,6 +1216,10 @@ export default function App() {
               onExportToDrive={requestExportGuideToDrive}
               onAddFinishedImages={handleAddFinishedImages}
               onSetImages={handleSetImages}
+              onFixPaints={(fixed, message) => {
+                library.save(fixed);
+                showToast('success', message);
+              }}
               findVideo={(guide) => findGuideVideo(guide, device.folders)}
               onFilterByPaint={(paintName) => {
                 setSelectedGuideId(null);
@@ -1234,6 +1240,7 @@ export default function App() {
               recentGuideIds={recentGuideIds}
               reviewCount={reviewCount}
               backupCount={backupCount}
+              mismatchCount={mismatchCount}
               onRedoBackupGuides={handleRedoBackupGuides}
               facets={facets}
               filters={filters}
