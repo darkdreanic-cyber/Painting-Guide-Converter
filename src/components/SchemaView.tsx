@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { finishedPhotos } from '../utils/stepPhotos';
 import {
   Check,
   CloudDownload,
@@ -73,7 +74,7 @@ export function SchemaView({
   const totalPaints = guides.reduce((sum, g) => sum + g.paints.length, 0);
   const totalSteps = guides.reduce((sum, g) => sum + g.steps.length, 0);
   const totalImages = guides.reduce(
-    (sum, g) => sum + (g.finishedImages?.length || 0),
+    (sum, g) => sum + finishedPhotos(g).length,
     0
   );
 

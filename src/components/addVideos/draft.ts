@@ -14,6 +14,8 @@ export interface VideoDraft {
   repairGlare: boolean;
   /** Opt-in: Gemini watches videos at low detail. Faster; small text can be missed. Kept between batches. */
   quickScan: boolean;
+  /** Make videos again when their guide came from a stand-in model and nobody has checked it. Kept between batches. */
+  redoBackups: boolean;
   tab: VideoTab;
   search: string;
 }
@@ -26,6 +28,7 @@ export const EMPTY_DRAFT: VideoDraft = {
   includeExisting: false,
   repairGlare: false,
   quickScan: false,
+  redoBackups: true,
   tab: 'todo',
   search: '',
 };
@@ -38,4 +41,5 @@ export interface GuideRequest {
   includeExisting: boolean;
   repairGlare: boolean;
   quickScan: boolean;
+  redoBackups: boolean;
 }

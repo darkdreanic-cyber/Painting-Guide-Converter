@@ -18,6 +18,7 @@ import type {
 
 import { GeminiRateLimitError } from './geminiRetry.ts';
 import { reconcilePaints } from '../utils/guideConsistency.ts';
+import { PAINT_EVIDENCE, unseenPaintTags } from '../utils/reviewNotes.ts';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-helium';
 
@@ -163,8 +164,14 @@ export const GUIDE_EXTRACTION_SCHEMA = {
             items: { type: 'string' },
             description: 'Alternative paints mentioned by the instructor.',
           },
+          evidence: {
+            type: 'string',
+            enum: [...PAINT_EVIDENCE],
+            description:
+              'How the name is known. "label": read off the pot or bottle. "on-screen": in a caption, list or other text on screen. "spoken": only said aloud. "seen": neither named nor written; judged from the colour.',
+          },
         },
-        required: ['name', 'brand', 'finish', 'hexColor', 'areaApplied'],
+        required: ['name', 'brand', 'finish', 'hexColor', 'areaApplied', 'evidence'],
       },
     },
     steps: {
@@ -272,6 +279,7 @@ PAINTS
 - List every paint actually applied to the model or its base, once each, with the exact name on the pot or caption.
 - Brand and range as shown (for example Citadel Base, Layer, Shade, Contrast, Technical, Dry; Vallejo Model Color, Game Color; Army Painter Speedpaint; Pro Acryl; AK; Scale75). If the brand is never shown or said, give the brand as "Unknown" rather than guessing.
 - areaApplied: every part of the model it goes on, most important first.
+- evidence: how you know the name. Be strict: "label" or "on-screen" only if you actually read it; a name you only heard is "spoken", however sure you are.
 - alternatives: only substitutes the instructor names.
 - Leave out paints that are only mentioned, compared, or shown on a shelf. Mediums, primers and varnishes go in the list only when they are part of the method.
 - Mixes: list each paint in the mix separately, and give the ratio in the step.
@@ -334,7 +342,7 @@ export interface GeneratedGuideJson {
   model?: Partial<ModelSpec>;
   faction?: Partial<FactionSpec>;
   metadata?: Partial<GuideMetadata>;
-  paints?: Array<Partial<PaintColor>>;
+  paints?: Array<Partial<PaintColor> & { evidence?: unknown }>;
   steps?: Array<Partial<GuideStep>>;
   finishedModelShowcase?: Array<Partial<Omit<ShowcaseCandidate, 'seconds'>>>;
   tags?: Array<string>;
@@ -558,7 +566,11 @@ export function buildGuideFromModelJson(
     paints: paints.map((paint, idx) => ({ ...paint, id: generateId(`paint_${idx + 1}`) })),
     steps,
     finishedImages,
-    tags: Array.isArray(parsed.tags) ? parsed.tags.map(String) : [],
+    tags: [
+      ...(Array.isArray(parsed.tags) ? parsed.tags.map(String) : []),
+      // Paints whose names were never seen written down, for whoever reviews the guide.
+      ...unseenPaintTags(Array.isArray(parsed.paints) ? parsed.paints : [], paints),
+    ],
     createdAt: now,
     updatedAt: now,
   });

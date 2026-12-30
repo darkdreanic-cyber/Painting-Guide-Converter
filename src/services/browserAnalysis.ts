@@ -12,7 +12,8 @@ import {
   candidateToImage,
   spareImage,
 } from './guideExtraction';
-import { extractGuideWithGemini, videoMimeType } from './geminiExtraction';
+import { STEP_FRAME_WIDTH, stepFrameImage, stepPhotoMoments } from '../utils/stepPhotos';
+import { extractGuideWithGemini, persistHeldUploads, videoMimeType } from './geminiExtraction';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import {
   GeminiKeyMissingError,
@@ -20,6 +21,14 @@ import {
   getStoredGeminiModel,
   saveGeminiSettings,
 } from './analysisMode';
+
+// The record of uploads in hand is kept in this browser, so a video cut short by a
+// reload or a closed tab is carried on from its upload instead of sent again.
+const HELD_UPLOADS_KEY = 'brushwork_codex_uploads_in_hand';
+persistHeldUploads({
+  load: () => JSON.parse(window.localStorage.getItem(HELD_UPLOADS_KEY) || '[]') as Array<[string, { value: string; until: number }]>,
+  save: (entries) => window.localStorage.setItem(HELD_UPLOADS_KEY, JSON.stringify(entries)),
+});
 
 function waitForEvent(
   target: HTMLVideoElement,
@@ -44,7 +53,8 @@ function waitForEvent(
 /** Grabs finished-model stills with a hidden <video> + canvas. Returns [] if the browser cannot decode the file. */
 async function captureShowcaseFrames(
   video: Blob,
-  showcaseList: unknown
+  showcaseList: unknown,
+  steps: unknown
 ): Promise<Array<FinishedModelImage>> {
   const url = URL.createObjectURL(video);
   const el = document.createElement('video');
@@ -95,6 +105,16 @@ async function captureShowcaseFrames(
         if (await seekTo(spare.seconds)) {images.push(spareImage(spare, grab()));}
       }
     }
+    // A small frame for each step, taken when its result is on the model.
+    const small = document.createElement('canvas');
+    small.width = Math.min(STEP_FRAME_WIDTH, el.videoWidth);
+    small.height = Math.round((small.width * el.videoHeight) / el.videoWidth);
+    const smallCtx = small.getContext('2d');
+    for (const moment of smallCtx ? stepPhotoMoments(steps, duration) : []) {
+      if (!(await seekTo(moment.seconds))) {continue;}
+      smallCtx?.drawImage(el, 0, 0, small.width, small.height);
+      images.push(stepFrameImage(moment.timestamp, small.toDataURL('image/jpeg', 0.8)));
+    }
     return images;
   } catch {
     return [];
@@ -127,8 +147,8 @@ export async function analyzeVideoInBrowser(
     video: { mimeType, file: video, sizeBytes: video.size },
     // So a retry after an overloaded Gemini or a rate limit does not upload the video again.
     resumeKey: source.driveFileId ? `drive:${source.driveFileId}` : `local:${source.fileName}:${video.size}`,
-    captureStills: async (showcaseList) => {
-      const images = await captureShowcaseFrames(video, showcaseList);
+    captureStills: async (showcaseList, steps) => {
+      const images = await captureShowcaseFrames(video, showcaseList, steps);
       return images.length > 0
         ? { images }
         : {

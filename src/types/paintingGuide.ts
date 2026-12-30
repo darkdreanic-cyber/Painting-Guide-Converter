@@ -154,6 +154,8 @@ export interface GuideFilterQuery {
   needsReview?: boolean;
   /** Only guides being painted: started, with steps left. */
   inProgress?: boolean;
+  /** Only unchecked guides made by a stand-in model, which can be made again. */
+  backupModel?: boolean;
   sortBy?: GuideSortOption;
 }
 
@@ -253,6 +255,11 @@ export type ExtractionStage = 'fetch' | 'compress' | 'upload' | 'process' | 'ext
 
 export interface ExtractionJob {
   id: string;
+  /**
+   * The guide this job is making again, because a stand-in model made it. Replaced only
+   * if the new guide comes from a better model.
+   */
+  replacesGuideId?: string;
   /** What the job reads. Videos when missing. */
   kind?: 'video' | 'pdf';
   /** Google Drive file id, when the source is a Drive video. */

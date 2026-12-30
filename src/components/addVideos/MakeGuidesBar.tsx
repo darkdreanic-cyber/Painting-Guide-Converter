@@ -8,6 +8,9 @@ interface MakeGuidesBarProps {
   /** Selected videos that the current tab or search is hiding. */
   hiddenCount: number;
   withGuideCount: number;
+  /** Of those, how many have an unchecked guide from a stand-in model, which can be made again. */
+  redoCount: number;
+  redoBackups: boolean;
   includeExisting: boolean;
   repairGlare: boolean;
   quickScan: boolean;
@@ -17,6 +20,7 @@ interface MakeGuidesBarProps {
   /** Drive videos are selected but Drive is not connected. */
   needsDrive: boolean;
   onIncludeExistingChange: (include: boolean) => void;
+  onRedoBackupsChange: (redo: boolean) => void;
   onRepairGlareChange: (repair: boolean) => void;
   onQuickScanChange: (quick: boolean) => void;
   onInstructorChange: (instructor: string) => void;
@@ -30,6 +34,8 @@ export function MakeGuidesBar({
   pdfCount,
   hiddenCount,
   withGuideCount,
+  redoCount,
+  redoBackups,
   includeExisting,
   repairGlare,
   quickScan,
@@ -37,6 +43,7 @@ export function MakeGuidesBar({
   instructor,
   needsDrive,
   onIncludeExistingChange,
+  onRedoBackupsChange,
   onRepairGlareChange,
   onQuickScanChange,
   onInstructorChange,
@@ -44,7 +51,9 @@ export function MakeGuidesBar({
   onConnectDrive,
   onMakeGuides,
 }: MakeGuidesBarProps) {
-  const makeCount = includeExisting ? selectedCount : selectedCount - withGuideCount;
+  const makeCount = includeExisting
+    ? selectedCount
+    : selectedCount - withGuideCount + (redoBackups ? redoCount : 0);
   const noun = pdfCount === 0 ? 'video' : pdfCount === selectedCount ? 'PDF' : 'file';
 
   return (
@@ -69,6 +78,24 @@ export function MakeGuidesBar({
             {withGuideCount === 1
               ? 'Make a new guide for it too, and keep the old one.'
               : 'Make new guides for them too, and keep the old ones.'}
+          </span>
+        </label>
+      )}
+      {redoCount > 0 && !includeExisting && (
+        <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={redoBackups}
+            onChange={(e) => onRedoBackupsChange(e.target.checked)}
+            className={`${checkbox} mt-px`}
+          />
+          <span>
+            Redo backup-model guides.{' '}
+            <span className="text-slate-600">
+              {redoCount === 1 ? '1 of these has a guide' : `${redoCount} of these have guides`} made
+              by a backup model that nobody has checked. {redoCount === 1 ? 'It is' : 'They are'} made
+              again, and the old guide is replaced only if a better model makes the new one.
+            </span>
           </span>
         </label>
       )}

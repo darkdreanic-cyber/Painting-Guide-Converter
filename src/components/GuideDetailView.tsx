@@ -1,4 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { isAppTag, reviewPoints, unseenPaints } from '../utils/reviewNotes';
+import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
+import { StepPhoto } from './StepPhoto';
+import { WorkbenchView } from './WorkbenchView';
 import { flushSync } from 'react-dom';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import {
@@ -17,14 +21,16 @@ import {
   Upload,
   UploadCloud,
   X,
+  Brush,
 } from 'lucide-react';
 import type {
   FinishedModelImage,
+  GuideStep,
   PaintingGuide,
 } from '../types/paintingGuide';
 import {
   needsReview,
-  REVIEW_TAG, exportGuideToMarkdown, generateId } from '../utils/guideDb';
+  exportGuideToMarkdown, generateId } from '../utils/guideDb';
 import { compressImageFileToDataUrl } from '../utils/imageUtils';
 import { describeProgress, nextStepNumber } from '../utils/libraryView';
 import { Presence } from './Presence';
@@ -46,6 +52,27 @@ interface GuideDetailViewProps {
   onSetCollections: (guide: PaintingGuide, names: Array<string>) => void;
   /** The last step finished, or null to stop tracking this guide. */
   onSetProgress: (guide: PaintingGuide, stepNumber: number | null) => void;
+  /** Open straight into the step-by-step view at this step (counting from 0). */
+  openAtStep?: number;
+  /** How many guides, this one included, nobody has checked yet. */
+  reviewLeft: number;
+}
+
+/** A step's instruction, with its photo beside it when the guide has one. */
+function StepBody({ guide, step }: { guide: PaintingGuide; step: GuideStep }) {
+  const photo = findStepPhoto(guide, step);
+  return (
+    <div className="mt-2.5 flex flex-col gap-3 pl-7 sm:flex-row sm:items-start">
+      <p className="min-w-0 flex-1 text-sm leading-relaxed text-slate-700">{step.instruction}</p>
+      {photo && (
+        <StepPhoto
+          photo={photo}
+          label={`The model after step ${step.stepNumber}: ${step.title}`}
+          className="w-full shrink-0 sm:w-56"
+        />
+      )}
+    </div>
+  );
 }
 
 export function GuideDetailView({
@@ -62,29 +89,53 @@ export function GuideDetailView({
   collections,
   onSetCollections,
   onSetProgress,
+  openAtStep,
+  reviewLeft,
 }: GuideDetailViewProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const stepsDone = guide.progress?.stepNumber ?? 0;
   const nextStep = guide.progress ? nextStepNumber(guide) : null;
 
   // Opens at the step reached; a guide not being painted opens at the top.
-  const openAtStep = useRef(nextStep !== null && nextStep > 1 ? nextStep : null);
+  const scrollToStep = useRef(nextStep !== null && nextStep > 1 ? nextStep : null);
   useLayoutEffect(() => {
     const target =
-      openAtStep.current === null
+      scrollToStep.current === null
         ? null
-        : document.getElementById(`guide-step-${openAtStep.current}`);
+        : document.getElementById(`guide-step-${scrollToStep.current}`);
     if (target) {target.scrollIntoView({ block: 'start' });}
     else {window.scrollTo(0, 0);}
   }, []);
 
+  // The workbench reports the step it is on. Flicking through steps settles before it is
+  // saved, so only the place someone stops at is recorded and synced.
+  const placeTimer = useRef<number | undefined>(undefined);
+  const latest = useRef({ guide, onSetProgress });
+  useEffect(() => {
+    latest.current = { guide, onSetProgress };
+  }, [guide, onSetProgress]);
+  const recordPlace = useCallback((stepsDone: number, now = false) => {
+    window.clearTimeout(placeTimer.current);
+    const save = () => {
+      const current = latest.current;
+      if (current.guide.progress?.stepNumber !== stepsDone) {
+        current.onSetProgress(current.guide, stepsDone);
+      }
+    };
+    if (now) {save();}
+    else {placeTimer.current = window.setTimeout(save, 1500);}
+  }, []);
+  useEffect(() => () => window.clearTimeout(placeTimer.current), []);
+
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  /** The step the workbench is open on; 'resume' for wherever they left off; null when shut. */
+  const [workbenchAt, setWorkbenchAt] = useState<number | 'resume' | null>(openAtStep ?? null);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
 
-  const images = guide.finishedImages || [];
+  const images = finishedPhotos(guide);
   const safeIndex = images.length > 0 ? Math.min(activeImageIndex, images.length - 1) : 0;
   const activeImage = images[safeIndex] || null;
 
@@ -155,7 +206,9 @@ export function GuideDetailView({
     }
   };
 
-  const visibleTags = guide.tags.filter((t) => t !== REVIEW_TAG);
+  const visibleTags = guide.tags.filter((t) => !isAppTag(t));
+  const toCheck = needsReview(guide) ? reviewPoints(guide) : [];
+  const unseen = new Set(needsReview(guide) ? unseenPaints(guide) : []);
 
   // The photo can be dragged or flicked away, up or down; the backdrop clears as it goes.
   const lightboxRef = useRef<HTMLDivElement | null>(null);
@@ -202,6 +255,22 @@ export function GuideDetailView({
 
   return (
     <div className="space-y-6">
+      {workbenchAt !== null && (
+        <WorkbenchView
+          guide={guide}
+          startAt={
+            workbenchAt === 'resume'
+              ? guide.progress
+                ? Math.min(stepsDone, guide.steps.length - 1)
+                : undefined
+              : workbenchAt
+          }
+          // Looking a step up from Find a Step is not painting; Start painting is.
+          onPlace={workbenchAt === 'resume' || guide.progress ? recordPlace : undefined}
+          onFinished={() => recordPlace(guide.steps.length, true)}
+          onClose={() => setWorkbenchAt(null)}
+        />
+      )}
       <div className="no-print flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <button
           type="button"
@@ -213,6 +282,18 @@ export function GuideDetailView({
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
+          {guide.steps.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setWorkbenchAt('resume')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+            >
+              <Brush className="w-3.5 h-3.5" />
+              {guide.progress && nextStep !== null && nextStep > 1
+                ? `Continue at step ${nextStep}`
+                : 'Start painting'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCollectionsOpen(true)}
@@ -277,11 +358,19 @@ export function GuideDetailView({
             <p className="text-sm font-semibold text-amber-950">
               Extracted by Gemini — not checked yet
             </p>
-            <p className="mt-0.5 text-xs text-amber-900 leading-relaxed max-w-2xl">
-              Paint names, brands and colour swatches are where mistakes are
-              most likely. Compare them against the video, fix anything wrong,
-              then mark the guide as reviewed.
-            </p>
+            {toCheck.length > 0 ? (
+              <ul aria-label="What to check" className="mt-1.5 max-w-2xl list-disc space-y-1 pl-4 text-xs leading-relaxed text-amber-900">
+                {toCheck.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-0.5 text-xs text-amber-900 leading-relaxed max-w-2xl">
+                Nothing stands out. Paint names, brands and colour swatches are still where
+                mistakes are most likely: glance over them against the step photos, then mark
+                the guide as reviewed.
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -296,7 +385,7 @@ export function GuideDetailView({
               onClick={() => onMarkReviewed(guide)}
               className="px-3 py-2 text-xs font-semibold text-white bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
             >
-              Looks right — mark reviewed
+              {reviewLeft > 1 ? `Looks right — next (${reviewLeft - 1} left)` : 'Looks right — mark reviewed'}
             </button>
           </div>
         </div>
@@ -553,17 +642,13 @@ export function GuideDetailView({
                     </span>
                   )}
                 </span>
-                {guide.steps.length > 0 && (
+                {guide.progress && (
                   <button
                     type="button"
-                    onClick={() => onSetProgress(guide, guide.progress ? null : 0)}
-                    className={`no-print inline-flex items-center justify-center min-h-11 px-4 text-sm rounded-md press whitespace-nowrap ${
-                      guide.progress
-                        ? 'font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50'
-                        : 'font-semibold text-white bg-accent hover:bg-accent-strong'
-                    }`}
+                    onClick={() => onSetProgress(guide, null)}
+                    className="no-print inline-flex items-center justify-center min-h-11 px-4 text-sm font-medium rounded-md press whitespace-nowrap text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50"
                   >
-                    {guide.progress ? 'Stop tracking' : 'Start painting'}
+                    Stop tracking
                   </button>
                 )}
               </div>
@@ -625,9 +710,7 @@ export function GuideDetailView({
                   </div>
                 </div>
 
-                <p className="mt-2.5 text-sm text-slate-700 leading-relaxed pl-7">
-                  {step.instruction}
-                </p>
+                <StepBody guide={guide} step={step} />
 
                 <div className="mt-3 pl-7 space-y-2">
                   {step.paintsUsed.length > 0 && (
@@ -759,6 +842,11 @@ export function GuideDetailView({
                           {paint.hexColor}
                         </span>
                       </div>
+                      {unseen.has(paint.name) && (
+                        <p className="mt-0.5 text-xs font-medium text-amber-800">
+                          Name only heard: check it
+                        </p>
+                      )}
                       <p className="text-xs text-slate-500 mt-0.5">
                         {paint.brand}
                         {paint.range ? ` · ${paint.range}` : ''} · {paint.finish}

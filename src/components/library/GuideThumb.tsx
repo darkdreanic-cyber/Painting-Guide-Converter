@@ -1,8 +1,9 @@
 import type { PaintingGuide } from '../../types/paintingGuide';
+import { finishedPhotos } from '../../utils/stepPhotos';
 
 /** The finished model, or the guide's paints when there is no photo yet. Fills its parent. */
 export function GuideThumb({ guide, swatches = 8 }: { guide: PaintingGuide; swatches?: number }) {
-  const photo = guide.finishedImages[0];
+  const photo = finishedPhotos(guide)[0];
   if (photo) {
     return (
       <img

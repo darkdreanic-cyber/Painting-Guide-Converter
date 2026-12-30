@@ -43,11 +43,16 @@ interface GuideLibraryViewProps {
   recentGuideIds: Array<string>;
   /** Guides extracted by Gemini that have not been checked yet. */
   reviewCount: number;
+  /** Unchecked guides a stand-in model made, which can be made again. */
+  backupCount: number;
+  onRedoBackupGuides: () => void;
   facets: FacetSummary;
   filters: GuideFilterQuery;
   onFiltersChange: (next: GuideFilterQuery) => void;
   onResetFilters: () => void;
   onOpenGuide: (guide: PaintingGuide) => void;
+  /** Opens a guide being painted at the step reached. */
+  onResumeGuide: (guide: PaintingGuide) => void;
   onEditGuide: (guide: PaintingGuide) => void;
   onDeleteGuide: (guide: PaintingGuide) => void;
   onSetCollections: (guide: PaintingGuide, names: Array<string>) => void;
@@ -119,11 +124,14 @@ export function GuideLibraryView({
   allGuides,
   recentGuideIds,
   reviewCount,
+  backupCount,
+  onRedoBackupGuides,
   facets,
   filters,
   onFiltersChange,
   onResetFilters,
   onOpenGuide,
+  onResumeGuide,
   onEditGuide,
   onDeleteGuide,
   onSetCollections,
@@ -166,6 +174,7 @@ export function GuideLibraryView({
     filters.searchText ||
       filters.needsReview ||
       filters.inProgress ||
+      filters.backupModel ||
       activeSheetFilters.length > 0
   );
 
@@ -270,6 +279,7 @@ export function GuideLibraryView({
         inProgress={inProgress}
         recent={recent}
         onOpen={onOpenGuide}
+        onResume={onResumeGuide}
       />
 
       <section aria-label="Find a guide" className="space-y-3">
@@ -397,6 +407,29 @@ export function GuideLibraryView({
               }`}
             >
               {reviewCount} to review
+            </button>
+          )}
+          {(backupCount > 0 || filters.backupModel) && (
+            <button
+              type="button"
+              aria-pressed={Boolean(filters.backupModel)}
+              onClick={() => updateFilter('backupModel', !filters.backupModel)}
+              className={`relative inline-flex items-center min-h-8 px-3 rounded-full font-medium border press after:absolute after:-inset-y-1.5 after:inset-x-0 ${
+                filters.backupModel
+                  ? 'bg-slate-200 border-slate-400 text-slate-950'
+                  : 'bg-surface border-slate-300 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {backupCount} by a backup model
+            </button>
+          )}
+          {filters.backupModel && backupCount > 0 && (
+            <button
+              type="button"
+              onClick={onRedoBackupGuides}
+              className="relative after:absolute after:-inset-y-1.5 after:-inset-x-1 inline-flex items-center min-h-8 px-1 font-medium text-link hover:text-link-strong transition-colors"
+            >
+              Make {backupCount === 1 ? 'it' : 'them'} again with the main model
             </button>
           )}
           {activeSheetFilters.map(([key, label]) => (

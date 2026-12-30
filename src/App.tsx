@@ -12,6 +12,7 @@ import {
   Plus,
   X,
   AlertCircle,
+  Search,
 } from 'lucide-react';
 import type {
   FinishedModelImage,
@@ -45,7 +46,12 @@ import { useGuideLibrary } from './library/useGuideLibrary';
 import { SyncStatus } from './components/SyncStatus';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
-import { listCollections, readRecentGuideIds, rememberRecentGuide } from './utils/libraryView';
+import {
+  listCollections,
+  nextStepNumber,
+  readRecentGuideIds,
+  rememberRecentGuide,
+} from './utils/libraryView';
 import { Presence } from './components/Presence';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { GeminiKeyDialog } from './components/GeminiKeyDialog';
@@ -54,6 +60,7 @@ import {
   getServerInfo,
 } from './services/analysisMode';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
+import { isRedoCandidate } from './utils/guideMaker';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDragToDismiss } from './hooks/useDragToDismiss';
 import { isActiveJob, queueFraction } from './utils/extractionQueue';
@@ -70,6 +77,9 @@ const DriveVideosView = lazy(() =>
 const PaintIndexView = lazy(() =>
   import('./components/PaintIndexView').then((m) => ({ default: m.PaintIndexView }))
 );
+const StepSearchView = lazy(() =>
+  import('./components/StepSearchView').then((m) => ({ default: m.StepSearchView }))
+);
 const SchemaView = lazy(() =>
   import('./components/SchemaView').then((m) => ({ default: m.SchemaView }))
 );
@@ -85,7 +95,7 @@ function ViewLoading() {
   );
 }
 
-type ActiveTab = 'library' | 'drive' | 'paints' | 'schema';
+type ActiveTab = 'library' | 'steps' | 'drive' | 'paints' | 'schema';
 
 interface ToastBanner {
   id: string;
@@ -172,6 +182,8 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
+  /** A step chosen in Find a Step: its guide opens step by step, there. */
+  const [openStep, setOpenStep] = useState<{ guideId: string; index: number } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
@@ -356,6 +368,8 @@ export default function App() {
       // Saved straight away so a long batch never loses work, but flagged until a person checks it.
       library.save(withReviewFlag(extracted, true));
     },
+    // A better model has made this video's guide again; the stand-in's version goes.
+    onReplaceGuide: (guideId) => library.remove(guideId),
     onDriveAuthExpired: () => handleAuthExpired(),
     onGeminiKeyMissing: () => setGeminiKeyDialogOpen(true),
     onDrained: ({ succeeded, failed, lastGuide, lastError }) => {
@@ -454,11 +468,31 @@ export default function App() {
 
   const openGuide = (guide: PaintingGuide) => {
     setRecentGuideIds(rememberRecentGuide(guide.id));
+    setOpenStep(null);
     setSelectedGuideId(guide.id);
   };
 
+  /** Opens a guide being painted straight into the step-by-step view, at the step reached. */
+  const resumeGuide = (guide: PaintingGuide) => {
+    const next = nextStepNumber(guide);
+    openGuide(guide);
+    if (next !== null) {setOpenStep({ guideId: guide.id, index: next - 1 });}
+  };
+
+  /** Marks a guide as checked and moves straight on to the next one that is not. */
   const handleMarkReviewed = (guide: PaintingGuide) => {
     library.save(withReviewFlag(guide, false));
+    const waiting = guides.filter((g) => g.id !== guide.id && needsReview(g));
+    // The one after this in the library's order, or back round to the first.
+    const after = guides.findIndex((g) => g.id === guide.id);
+    const next = waiting.find((g) => guides.indexOf(g) > after) ?? waiting[0];
+    if (next) {
+      setOpenStep(null);
+      setSelectedGuideId(next.id);
+      window.scrollTo({ top: 0 });
+    } else {
+      showToast('success', 'Every guide has been checked.');
+    }
   };
 
   const collections = useMemo(() => listCollections(guides), [guides]);
@@ -467,6 +501,7 @@ export default function App() {
     () => guides.filter(needsReview).length,
     [guides]
   );
+  const backupCount = useMemo(() => guides.filter(isRedoCandidate).length, [guides]);
 
   const requestDeleteGuide = (guide: PaintingGuide) => {
     setPendingConfirm({
@@ -576,6 +611,7 @@ export default function App() {
     includeExisting,
     repairGlare,
     quickScan,
+    redoBackups,
   }: GuideRequest): boolean => {
     if (videos.length > 0 && !token) {
       handleAuthExpired();
@@ -583,7 +619,7 @@ export default function App() {
     }
     if (!ensureGeminiReady()) {return false;}
     if (keepScreenAwake) {void wakeLock.requestNow();}
-    const options = { includeExisting, repairGlare, quickScan };
+    const options = { includeExisting, repairGlare, quickScan, redoBackups };
     const fromDrive = queue.enqueueDriveVideos(videos, 'Google Drive', instructorHint, options);
     const fromDevice = queue.enqueueLocalFiles(files, instructorHint, options);
     const fromPdfs = queue.enqueuePdfFiles(pdfs, instructorHint, options);
@@ -591,6 +627,41 @@ export default function App() {
       showToast('error', 'Nothing added. These already have guides or are already in the queue.');
     }
     return true;
+  };
+
+  /** Queues every unchecked guide a stand-in model made, to be made again by the main model. */
+  const handleRedoBackupGuides = () => {
+    const candidates = guides.filter(isRedoCandidate);
+    const fromDrive = candidates.filter((g) => g.sourceVideo.driveFileId);
+    const fromDevice = candidates.length - fromDrive.length;
+    if (fromDrive.length > 0) {
+      if (!token) {
+        handleAuthExpired();
+        return;
+      }
+      if (!ensureGeminiReady()) {return;}
+      if (keepScreenAwake) {void wakeLock.requestNow();}
+      queue.enqueueDriveVideos(
+        fromDrive.map((g) => ({
+          id: g.sourceVideo.driveFileId ?? '',
+          name: g.sourceVideo.fileName,
+          mimeType: g.sourceVideo.mimeType || 'video/mp4',
+          size: g.sourceVideo.sizeBytes === undefined ? undefined : String(g.sourceVideo.sizeBytes),
+          webViewLink: g.sourceVideo.webViewLink,
+          folderPath: g.sourceVideo.folderPath,
+        })),
+        'Google Drive',
+        ''
+      );
+    }
+    setActiveTab('drive');
+    const queued = fromDrive.length > 0 ? `Queued ${fromDrive.length} from Google Drive. ` : '';
+    showToast(
+      'success',
+      fromDevice > 0
+        ? `${queued}${fromDevice} ${fromDevice === 1 ? 'is' : 'are'} from this device: choose ${fromDevice === 1 ? 'the video' : 'their folder'} again here and ${fromDevice === 1 ? 'it is' : 'they are'} made again.`
+        : queued.trim()
+    );
   };
 
   const handleRestoreFromFile = async (file: File) => {
@@ -682,6 +753,7 @@ export default function App() {
       icon: BookOpen,
       count: guides.length,
     },
+    { id: 'steps', label: 'Find a Step', icon: Search },
     {
       id: 'drive',
       label: 'Add Videos',
@@ -936,10 +1008,15 @@ export default function App() {
           <Suspense fallback={<ViewLoading />}>
           {activeTab === 'library' && selectedGuide ? (
             <GuideDetailView
-              key={selectedGuide.id}
+              key={`${selectedGuide.id}:${openStep?.guideId === selectedGuide.id ? openStep.index : ''}`}
               guide={selectedGuide}
+              openAtStep={openStep?.guideId === selectedGuide.id ? openStep.index : undefined}
+              reviewLeft={reviewCount}
               canExportToDrive={Boolean(token)}
-              onBack={() => setSelectedGuideId(null)}
+              onBack={() => {
+                setSelectedGuideId(null);
+                setOpenStep(null);
+              }}
               onEdit={(g) => {
                 setEditingGuide(g);
                 setEditorOpen(true);
@@ -966,11 +1043,14 @@ export default function App() {
               allGuides={guides}
               recentGuideIds={recentGuideIds}
               reviewCount={reviewCount}
+              backupCount={backupCount}
+              onRedoBackupGuides={handleRedoBackupGuides}
               facets={facets}
               filters={filters}
               onFiltersChange={setFilters}
               onResetFilters={() => setFilters({ sortBy: 'updatedDesc' })}
               onOpenGuide={openGuide}
+              onResumeGuide={resumeGuide}
               onSetCollections={handleSetCollections}
               onEditGuide={(guide) => {
                 setEditingGuide(guide);
@@ -1004,6 +1084,15 @@ export default function App() {
               onToggleKeepScreenAwake={setKeepScreenAwake}
               wakeLockActive={wakeLock.active}
               wakeLockBlocked={wakeLock.blocked}
+            />
+          ) : activeTab === 'steps' ? (
+            <StepSearchView
+              guides={guides}
+              onOpenStep={(guide, index) => {
+                setOpenStep({ guideId: guide.id, index });
+                setSelectedGuideId(guide.id);
+                setActiveTab('library');
+              }}
             />
           ) : activeTab === 'paints' ? (
             <PaintIndexView

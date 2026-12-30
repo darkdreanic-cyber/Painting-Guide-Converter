@@ -10,6 +10,8 @@ interface ResumeStripProps {
   /** Guides last opened on this device, shown when nothing is being painted. */
   recent: Array<PaintingGuide>;
   onOpen: (guide: PaintingGuide) => void;
+  /** Opens the leading guide at the step reached. */
+  onResume: (guide: PaintingGuide) => void;
 }
 
 const MAX_OTHERS = 3;
@@ -63,7 +65,7 @@ function SmallGuide({
 }
 
 /** First thing on screen: the guide on the bench, one tap from the step reached. */
-export function ResumeStrip({ inProgress, recent, onOpen }: ResumeStripProps) {
+export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStripProps) {
   const [lead, ...others] = inProgress;
 
   if (!lead) {
@@ -130,7 +132,7 @@ export function ResumeStrip({ inProgress, recent, onOpen }: ResumeStripProps) {
               </p>
               <ProgressBar guide={lead} />
             </div>
-            <button type="button" onClick={() => onOpen(lead)} className={`${primaryButton} shrink-0 max-sm:px-3 lg:max-xl:px-3.5`}>
+            <button type="button" onClick={() => onResume(lead)} className={`${primaryButton} shrink-0 max-sm:px-3 lg:max-xl:px-3.5`}>
               <Play className="size-4" aria-hidden="true" />
               {next === null ? 'Open guide' : next === 1 ? 'Start painting' : `Continue at step ${next}`}
             </button>

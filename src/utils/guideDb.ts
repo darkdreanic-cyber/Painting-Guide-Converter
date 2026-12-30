@@ -1,3 +1,4 @@
+import { isRedoCandidate } from './guideMaker';
 import type {
   ColorFamily,
   FacetItem,
@@ -238,6 +239,8 @@ export function sanitizeGuide(raw: PaintingGuide): PaintingGuide {
  * ordinary tag so it syncs everywhere without a schema change.
  */
 export const REVIEW_TAG = 'needs-review';
+/** Tags that note what a reviewer should check (see reviewNotes.ts, which cannot be imported here: it depends on this file). */
+const REVIEW_NOTE_PREFIX = 'unseen-paint:';
 
 export function needsReview(guide: PaintingGuide): boolean {
   return guide.tags.includes(REVIEW_TAG);
@@ -245,7 +248,8 @@ export function needsReview(guide: PaintingGuide): boolean {
 
 export function withReviewFlag(guide: PaintingGuide, flagged: boolean): PaintingGuide {
   const tags = guide.tags.filter((t) => t !== REVIEW_TAG);
-  return { ...guide, tags: flagged ? [...tags, REVIEW_TAG] : tags };
+  // Once someone has checked the guide, the notes on what to check have done their job.
+  return { ...guide, tags: flagged ? [...tags, REVIEW_TAG] : tags.filter((t) => !t.startsWith(REVIEW_NOTE_PREFIX)) };
 }
 
 export function filterGuides(
@@ -276,6 +280,7 @@ export function filterGuides(
     ) {
       return false;
     }
+    if (query.backupModel && !isRedoCandidate(guide)) {return false;}
 
     if (modelToken) {
       const modelHaystack = [
@@ -558,9 +563,11 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
     lines.push('');
   }
 
-  if (guide.finishedImages && guide.finishedImages.length > 0) {
+  // Sheets of step photos are not photos of the finished model; their captions are layout notes.
+  const photos = (guide.finishedImages || []).filter((img) => !img.caption.startsWith('Step photos|'));
+  if (photos.length > 0) {
     lines.push('## Finished Model Photos', '');
-    for (const img of guide.finishedImages) {
+    for (const img of photos) {
       const meta = [img.angle, img.timestamp ? `@ ${img.timestamp}` : null]
         .filter(Boolean)
         .join(' ');

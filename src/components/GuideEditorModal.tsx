@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { finishedPhotos, isStepSheet } from '../utils/stepPhotos';
 import type { FormEvent } from 'react';
 import {
   AlertCircle,
@@ -42,7 +43,8 @@ function buildInitialState(initialGuide?: PaintingGuide | null): PaintingGuide {
         ...s,
         paintsUsed: [...s.paintsUsed],
       })),
-      finishedImages: (initialGuide.finishedImages || []).map((img) => ({
+      // Step-photo sheets are not edited here; they are put back when the guide is saved.
+      finishedImages: finishedPhotos(initialGuide).map((img) => ({
         ...img,
       })),
       tags: [...initialGuide.tags],
@@ -128,7 +130,8 @@ export function GuideEditorModal({
     }
 
     setErrors({});
-    onSave(draft);
+    const sheets = (initialGuide?.finishedImages || []).filter(isStepSheet);
+    onSave({ ...draft, finishedImages: [...draft.finishedImages, ...sheets] });
   };
 
   return (

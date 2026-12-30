@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { GUIDE_EXTRACTION_SCHEMA } from '../src/services/guideExtraction.ts';
+import { LOCAL_MODEL_TAG } from '../src/utils/guideMaker.ts';
 import {
   extractGuideWithLocalModel,
   forgivingBox,
@@ -381,6 +382,7 @@ test('a video is read locally from frames and a transcript, and the guide is bui
     assert.equal(guide.title, 'Intercessor in blue');
     // The same checks as a Gemini guide: the paint is corrected against the catalogue.
     assert.equal(guide.paints[0].name, 'Macragge Blue');
+    assert.ok(guide.tags.includes(LOCAL_MODEL_TAG), 'marked as made on this computer');
     assert.deepEqual(asked, [GUIDE.finishedModelShowcase], 'photos are captured at the moments it chose');
 
     const sent = ollama.chats[0];
