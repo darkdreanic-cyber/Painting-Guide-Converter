@@ -50,7 +50,7 @@ import { SHELF_MESSAGE, SHELF_SCHEMA, SHELF_SYSTEM } from './src/services/shelfP
 import type { PdfPage } from './server/localPdf.ts';
 import { askLocalModel, findLocalModel } from './server/localModel.ts';
 import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
-import { findTranscriber } from './server/transcript.ts';
+import { canHearCommands, findTranscriber, hearClip } from './server/transcript.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 /** Longest library summary accepted from the browser. */
@@ -464,6 +464,8 @@ async function startServer() {
       localModel: model
         ? { name: model.name, hearsSpeech: (await findTranscriber()) !== null }
         : null,
+      // Spoken commands at the workbench, heard by Whisper on this computer.
+      hearsCommands: await canHearCommands(),
     });
   }));
 
@@ -846,6 +848,24 @@ async function startServer() {
         if (abort.signal.aborted || isAbortError(error)) {return;}
         res.status(500).json(failureBody(error, 'The question could not be answered.'));
       }
+    })
+  );
+
+  // A few words spoken at the workbench, as a short WAV: what was said.
+  app.post(
+    '/api/hear-command',
+    express.raw({ type: ['audio/wav', 'audio/x-wav'], limit: '4mb' }),
+    asyncHandler(async (req, res) => {
+      if (!Buffer.isBuffer(req.body) || req.body.length < 100) {
+        res.status(400).json({ error: 'No sound was sent.' });
+        return;
+      }
+      const heard = await hearClip(req.body);
+      if (heard === null) {
+        res.status(501).json({ error: 'No speech-to-text program is installed on this computer.' });
+        return;
+      }
+      res.json({ heard });
     })
   );
 

@@ -314,7 +314,7 @@ export interface LocalApp {
 /** Starts the local app (bun run app, without the build) pointed at the stand-ins. */
 export async function startLocalApp(
   ports: ReturnType<typeof portsFor>,
-  options: { ollama?: boolean; keptWorkFile?: string } = {}
+  options: { ollama?: boolean; keptWorkFile?: string; env?: { [name: string]: string } } = {}
 ): Promise<LocalApp> {
   let output = '';
   const child: ChildProcess = spawn('npx', ['tsx', 'server.ts', '--local', '--no-open'], {
@@ -328,6 +328,7 @@ export async function startLocalApp(
       OLLAMA_MODEL: '',
       LOCAL_MODEL: options.ollama ? 'fallback' : 'off',
       BRUSHWORK_KEPT_FILE: options.keptWorkFile ?? path.join(os.tmpdir(), `brushwork_e2e_kept_${ports.app}_${Date.now()}.json`),
+      ...options.env,
     },
     detached: true,
   });

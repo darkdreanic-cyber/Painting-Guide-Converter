@@ -18,6 +18,7 @@ import { PaintsSheet } from './library/PaintsSheet';
 import { Presence } from './Presence';
 import { StepPhoto } from './StepPhoto';
 import { StepVideo } from './StepVideo';
+import { BenchTools } from './BenchTools';
 import { isFromVideo, rememberedVideo } from '../services/guideVideo';
 import { iconButton, primaryButton, secondaryButton } from './addVideos/styles';
 
@@ -232,6 +233,15 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
           ))}
         </nav>
       )}
+
+      <BenchTools
+        step={step}
+        place={{ number: place, of: path.length }}
+        onNext={() => setIndex((i) => along(i, 1))}
+        onBack={() => setIndex((i) => along(i, -1))}
+        onShowPaints={() => setPaintsOpen(true)}
+        onWatch={isFromVideo(guide) ? () => void watchStep() : undefined}
+      />
 
       <div className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-6xl items-start">

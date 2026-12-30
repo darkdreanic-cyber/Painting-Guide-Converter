@@ -91,6 +91,14 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   sheets of four, sharp enough to work from, so they cost a guide only a few
   of the thirty images it may keep in the cloud. Up to 60 steps get one, which
   is every step of the longest guide the cloud keeps.
+- **Hands-free at the workbench.** *Read aloud* speaks each step as you reach
+  it, and *Timer* counts a drying time down and chimes. In the local app, with
+  whisper.cpp installed, *Voice* listens for "next", "back", "repeat", "what
+  paints", "watch this step", "timer two minutes" and "stop". What you say is
+  worked out on your own computer and goes nowhere else.
+- **The tutorial itself, step by step.** *Watch this step* plays the original
+  video from where the step starts to where the next begins, on repeat, opened
+  from the folder the app remembers.
 - **Workbench view.** "Start painting" opens a guide one step at a time: its
   photo, large text, the paints as swatches, and a link to the Drive video at
   that step. Swipe, the arrow keys or the buttons move on; the screen stays
