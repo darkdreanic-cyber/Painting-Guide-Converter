@@ -3,6 +3,7 @@ import { Film, X } from 'lucide-react';
 import type { FinishedModelImage, GuideStep, PaintingGuide } from '../types/paintingGuide';
 import { clockLabel, finishedPhotoFromFrame, frameOf, stepPhotoPlace, withStepPhoto } from '../utils/framePick';
 import { parseTimestampToSeconds } from '../utils/guideDb';
+import { rememberedVideo, rememberVideo } from '../services/guideVideo';
 import { iconButton, primaryButton, secondaryButton } from './library/styles';
 
 interface FramePickerDialogProps {
@@ -11,11 +12,10 @@ interface FramePickerDialogProps {
   step: GuideStep | null;
   /** The guide's images with the picked frame in them, and what to tell the user. */
   onPick: (images: Array<FinishedModelImage>, message: string) => void;
+  /** Finds the guide's video among the folders the app remembers. Call it from a click. */
+  findVideo?: (guide: PaintingGuide) => Promise<File | null>;
   onClose: () => void;
 }
-
-/** The video chosen for each guide, so picking photos for several steps asks for it once. */
-const chosenVideos = new Map<string, File>();
 
 /** How far each button moves the video, in seconds. A frame is taken as a thirtieth. */
 const NUDGES: Array<{ label: string; name: string; by: number }> = [
@@ -32,8 +32,8 @@ const NUDGES: Array<{ label: string; name: string; by: number }> = [
  * photo of the finished model or as one step's photo. The app does not keep videos, so
  * the video is chosen from this device again.
  */
-export function FramePickerDialog({ guide, step, onPick, onClose }: FramePickerDialogProps) {
-  const [file, setFile] = useState<File | null>(() => chosenVideos.get(guide.id) ?? null);
+export function FramePickerDialog({ guide, step, onPick, findVideo, onClose }: FramePickerDialogProps) {
+  const [file, setFile] = useState<File | null>(() => rememberedVideo(guide.id));
   const [isReady, setIsReady] = useState(false);
   const [time, setTime] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
@@ -61,7 +61,7 @@ export function FramePickerDialog({ guide, step, onPick, onClose }: FramePickerD
 
   const choose = (chosen: File | undefined) => {
     if (!chosen) {return;}
-    chosenVideos.set(guide.id, chosen);
+    rememberVideo(guide.id, chosen);
     setIsReady(false);
     setProblem(null);
     setFile(chosen);
@@ -146,7 +146,17 @@ export function FramePickerDialog({ guide, step, onPick, onClose }: FramePickerD
                 ) : null}
                 .
               </p>
-              <button type="button" autoFocus onClick={() => inputRef.current?.click()} className={`${primaryButton} mt-5`}>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  // In a folder the app remembers it need not be chosen at all.
+                  void (findVideo?.(guide) ?? Promise.resolve(null))
+                    .catch(() => null)
+                    .then((found) => (found ? choose(found) : inputRef.current?.click()));
+                }}
+                className={`${primaryButton} mt-5`}
+              >
                 Choose the video
               </button>
             </div>

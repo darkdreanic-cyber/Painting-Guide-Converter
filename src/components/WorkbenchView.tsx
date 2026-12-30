@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PaintSwatch } from './PaintSwatch';
 import { createPortal, flushSync } from 'react-dom';
-import { ArrowLeft, ArrowRight, ExternalLink, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Film, X } from 'lucide-react';
 import type { GuideStep, PaintingGuide } from '../types/paintingGuide';
 import { parseTimestampToSeconds } from '../utils/guideDb';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
@@ -16,6 +16,8 @@ import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { PaintsSheet } from './library/PaintsSheet';
 import { Presence } from './Presence';
 import { StepPhoto } from './StepPhoto';
+import { StepVideo } from './StepVideo';
+import { isFromVideo, rememberedVideo } from '../services/guideVideo';
 import { iconButton, primaryButton, secondaryButton } from './addVideos/styles';
 
 const PLACE_KEY = 'brushwork_codex_workbench_place_';
@@ -52,6 +54,8 @@ interface WorkbenchViewProps {
   onPlace?: (index: number) => void;
   /** Told when "Finished" is pressed on the last step, before the view closes. */
   onFinished?: () => void;
+  /** Finds the guide's video among the folders the app remembers. Call it from a click. */
+  findVideo?: (guide: PaintingGuide) => Promise<File | null>;
   onClose: () => void;
 }
 
@@ -59,11 +63,21 @@ interface WorkbenchViewProps {
  * The guide one step at a time, for following with a brush in hand: large text, the
  * step's photo and paints, the screen kept on, and a swipe or an arrow key to move on.
  */
-export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: WorkbenchViewProps) {
+export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, onClose }: WorkbenchViewProps) {
   const [index, setIndex] = useState(() =>
     startAt !== undefined && startAt >= 0 && startAt < guide.steps.length ? startAt : savedPlace(guide)
   );
   const [paintsOpen, setPaintsOpen] = useState(false);
+  // The tutorial itself in place of the photo: null while it is not being watched.
+  const [watching, setWatching] = useState<{ file: File | null } | null>(null);
+  const watchStep = async () => {
+    if (watching) {
+      setWatching(null);
+      return;
+    }
+    const file = rememberedVideo(guide.id) ?? (await findVideo?.(guide).catch(() => null)) ?? null;
+    setWatching({ file });
+  };
   // The paints to reach for, when the guide is being shown in another range or in the painter's own.
   const { owned } = useOwnedPaints();
   const [showIn] = useShowIn();
@@ -221,12 +235,27 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
       <div className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-6xl items-start">
         <article ref={swipeRef} key={index} className="min-w-0 flex-1 px-5 py-6 lg:px-8">
-          {photo && (
-            <StepPhoto
-              photo={photo}
-              label={`The model after step ${step.stepNumber}`}
-              className="mx-auto mb-5 w-full max-w-xl"
-            />
+          {watching ? (
+            <StepVideo guide={guide} index={index} file={watching.file} onFile={(file) => setWatching({ file })} />
+          ) : (
+            photo && (
+              <StepPhoto
+                photo={photo}
+                label={`The model after step ${step.stepNumber}`}
+                className="mx-auto mb-5 w-full max-w-xl"
+              />
+            )
+          )}
+          {isFromVideo(guide) && (
+            <button
+              type="button"
+              aria-pressed={watching !== null}
+              onClick={() => void watchStep()}
+              className="press mb-3 inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-300 px-3.5 text-sm font-medium text-slate-900 hover:bg-slate-100"
+            >
+              <Film className="size-4" aria-hidden="true" />
+              {watching ? 'Back to the photo' : 'Watch this step'}
+            </button>
           )}
           {fork && (
             // A fork: the same part painted more than one way. One is followed; the others are skipped.

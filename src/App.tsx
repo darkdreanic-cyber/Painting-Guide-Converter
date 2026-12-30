@@ -69,6 +69,7 @@ import { isRedoCandidate } from './utils/guideMaker';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDeviceFolders } from './hooks/useDeviceFolders';
 import { openDeviceFile } from './services/deviceFolders';
+import { findGuideVideo } from './services/guideVideo';
 import type { DeviceFolder } from './services/deviceFolders';
 import type { DeviceEntry } from './utils/videoLibrary';
 import { useDragToDismiss } from './hooks/useDragToDismiss';
@@ -1213,6 +1214,7 @@ export default function App() {
               onExportToDrive={requestExportGuideToDrive}
               onAddFinishedImages={handleAddFinishedImages}
               onSetImages={handleSetImages}
+              findVideo={(guide) => findGuideVideo(guide, device.folders)}
               onFilterByPaint={(paintName) => {
                 setSelectedGuideId(null);
                 setFilters({ paintQuery: paintName, sortBy: 'updatedDesc' });

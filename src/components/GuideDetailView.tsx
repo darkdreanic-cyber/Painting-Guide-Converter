@@ -70,6 +70,8 @@ interface GuideDetailViewProps {
   onAddFinishedImages: (guide: PaintingGuide, newImages: Array<FinishedModelImage>) => void;
   /** Replaces all the guide's images, after a frame was picked from the video by hand. */
   onSetImages: (guide: PaintingGuide, images: Array<FinishedModelImage>, message: string) => void;
+  /** Finds a guide's video among the folders the app remembers. */
+  findVideo?: (guide: PaintingGuide) => Promise<File | null>;
   onFilterByPaint: (paintName: string) => void;
   onFilterByFaction: (factionName: string) => void;
   /** Every collection already in the library. */
@@ -134,6 +136,7 @@ export function GuideDetailView({
   onExportToDrive,
   onAddFinishedImages,
   onSetImages,
+  findVideo,
   onFilterByPaint,
   onFilterByFaction,
   collections,
@@ -326,6 +329,7 @@ export function GuideDetailView({
       {workbenchAt !== null && (
         <WorkbenchView
           guide={guide}
+          findVideo={findVideo}
           startAt={
             workbenchAt === 'resume'
               ? guide.progress
@@ -1134,6 +1138,7 @@ export function GuideDetailView({
           <FramePickerDialog
             guide={guide}
             step={framePick.step}
+            findVideo={findVideo}
             onPick={(picked, message) => {
               onSetImages(guide, picked, message);
               // A new finished photo is the last one: show it.

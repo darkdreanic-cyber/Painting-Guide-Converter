@@ -579,3 +579,36 @@ test('a guide is shown in the paints on your shelf, or in another maker\'s range
   await page.getByText('Primaris Captain in blue and gold').first().click();
   await expect(page.getByLabel('Show what to use from')).toHaveValue('army-painter');
 });
+
+test('the workbench plays the tutorial itself for the step on show, from a folder the app remembers', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, ports.site);
+  await chooseFolderWith(page, `http://127.0.0.1:${ports.site}/fixtures`, 'Painting a Captain.webm');
+  await page.getByRole('button', { name: /^Make/ }).click();
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await page.getByRole('button', { name: 'Start painting' }).click();
+  const bench = page.getByRole('dialog');
+
+  // The video is found in the remembered folder: nothing has to be chosen.
+  await bench.getByRole('button', { name: 'Watch this step' }).click();
+  const video = bench.getByLabel('The tutorial, at step 1');
+  const now = () => video.evaluate((el: HTMLVideoElement) => el.currentTime);
+  // Step 1 starts at 0:05 and step 2 at 0:12: it plays within that stretch, and round again.
+  await expect.poll(now).toBeGreaterThanOrEqual(5);
+  await video.evaluate((el: HTMLVideoElement) => {
+    el.currentTime = 11.8;
+  });
+  await expect.poll(now, { timeout: 15_000 }).toBeLessThan(11);
+  expect(await now()).toBeGreaterThanOrEqual(5);
+
+  // The next step: its own stretch, in the same player.
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => bench.getByLabel('The tutorial, at step 2').evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThanOrEqual(12);
+  await bench.getByRole('button', { name: 'Back to the photo' }).click();
+  await expect(bench.getByRole('img', { name: 'The model after step 2' })).toBeVisible();
+});
