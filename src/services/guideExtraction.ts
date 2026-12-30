@@ -6,6 +6,7 @@ import {
   parseTimestampToSeconds,
   sanitizeGuide,
 } from '../utils/guideDb.ts';
+import { PART_IDS, partsTag } from '../utils/parts.ts';
 import { joinSection } from '../utils/variations.ts';
 import type {
   FactionSpec,
@@ -193,6 +194,12 @@ export const GUIDE_EXTRACTION_SCHEMA = {
             description:
               'Only when the source shows alternative ways to paint this same part (light skin and dark skin; a red scheme and a blue one): the name of the alternative this step belongs to, e.g. "Light skin". Empty for a step every painter does.',
           },
+          part: {
+            type: 'string',
+            enum: [...PART_IDS],
+            description:
+              'What this step paints, by the thing painted and not the paint: gold trim on armour is "gold", a leather belt is "leather", the ground the model stands on is "base". "other" only when nothing on the list fits.',
+          },
           title: {
             type: 'string',
             description: 'Short clear title for this step.',
@@ -304,6 +311,7 @@ STEPS
 - thinningRatio, technique, brush or tool: fill in whenever stated or plainly shown.
 - instructorTip: advice, warnings and reasons the instructor gives, in their sense, not invented.
 - paintsUsed: paint names spelled exactly as in the paint list.
+- part: what the step paints, chosen from the list by the thing painted, not by the paint or the technique.
 - Alternatives: when the same part is shown painted more than one way (light skin, then dark skin; two colour schemes; a quick way and an advanced way), keep the ways apart. Give each its own steps under the same section, with the name of the way in variation, and never blend two ways into one sequence. Steps that every way shares have an empty variation. In the paint list, say in areaApplied which way a paint is for.
 - Leave out intros, sponsor reads, recaps and chat that carry no method.
 
@@ -357,7 +365,7 @@ export interface GeneratedGuideJson {
   faction?: Partial<FactionSpec>;
   metadata?: Partial<GuideMetadata>;
   paints?: Array<Partial<PaintColor> & { evidence?: unknown }>;
-  steps?: Array<Partial<GuideStep> & { photoTimestamp?: unknown; variation?: unknown }>;
+  steps?: Array<Partial<GuideStep> & { photoTimestamp?: unknown; variation?: unknown; part?: unknown }>;
   finishedModelShowcase?: Array<Partial<Omit<ShowcaseCandidate, 'seconds'>>>;
   tags?: Array<string>;
 }
@@ -585,6 +593,8 @@ export function buildGuideFromModelJson(
       ...(Array.isArray(parsed.tags) ? parsed.tags.map(String) : []),
       // Paints whose names were never seen written down, for whoever reviews the guide.
       ...unseenPaintTags(Array.isArray(parsed.paints) ? parsed.paints : [], paints, respelled),
+      // What the model said each part of the guide paints, for the recipe book.
+      ...[partsTag(Array.isArray(parsed.steps) ? parsed.steps.map((step) => ({ section: String(step.section || 'Painting'), part: step.part })) : [])].filter((tag) => tag !== null),
     ],
     createdAt: now,
     updatedAt: now,

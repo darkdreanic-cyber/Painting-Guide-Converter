@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { PART_IDS, subjectLabel, withPartNamed } from '../utils/parts';
 import { ArrowRight, Search } from 'lucide-react';
 import type { PaintingGuide } from '../types/paintingGuide';
 import { buildRecipeBook, searchRecipes, subjectCounts } from '../utils/recipes';
@@ -13,12 +14,14 @@ interface RecipeBookViewProps {
   guides: Array<PaintingGuide>;
   /** Opens a guide step by step, at the step chosen. */
   onOpenStep: (guide: PaintingGuide, stepIndex: number) => void;
+  /** Saves a guide after one of its recipes was filed somewhere else. */
+  onSaveGuide: (guide: PaintingGuide) => void;
 }
 
 /** How many recipes are shown before "Show more": a big library has thousands. */
 const PAGE = 30;
 
-function RecipeCard({ recipe, onOpen }: { recipe: Recipe; onOpen: () => void }) {
+function RecipeCard({ recipe, onOpen, onFile }: { recipe: Recipe; onOpen: () => void; onFile: (part: SubjectId) => void }) {
   // The result of the recipe is on its last step that has a photo.
   const photo = recipe.steps.flatMap(({ step }) => findStepPhoto(recipe.guide, step) ?? []).at(-1);
   return (
@@ -64,6 +67,22 @@ function RecipeCard({ recipe, onOpen }: { recipe: Recipe; onOpen: () => void }) 
           Open at step {recipe.steps[0].index + 1}
           <ArrowRight className="size-4" aria-hidden="true" />
         </button>
+        {/* Where the book has it: what the guide's maker said, or a guess from its words, to be put right here. */}
+        <label className="no-print ml-4 inline-flex min-h-11 items-center gap-2 text-[13px] text-slate-600">
+          Filed under
+          <select
+            value={recipe.subject}
+            onChange={(e) => onFile(e.target.value as SubjectId)}
+            aria-label={`Where ${recipe.section} of ${recipe.guide.model.name} is filed`}
+            className="min-h-9 rounded-md border border-slate-300 bg-surface px-2 text-[13px] text-slate-900"
+          >
+            {PART_IDS.map((id) => (
+              <option key={id} value={id}>
+                {subjectLabel(id)}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {photo && <StepPhoto photo={photo} label={`${recipe.section} on the ${recipe.guide.model.name}`} className="w-full shrink-0 sm:w-56" />}
     </li>
@@ -74,7 +93,7 @@ function RecipeCard({ recipe, onOpen }: { recipe: Recipe; onOpen: () => void }) 
  * Every guide's steps regrouped by what is being painted, so all the ways of painting
  * gold, or leather, or skin in the library can be read side by side.
  */
-export function RecipeBookView({ guides, onOpenStep }: RecipeBookViewProps) {
+export function RecipeBookView({ guides, onOpenStep, onSaveGuide }: RecipeBookViewProps) {
   const [subject, setSubject] = useState<SubjectId | null>(null);
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
@@ -177,7 +196,12 @@ export function RecipeBookView({ guides, onOpenStep }: RecipeBookViewProps) {
         <>
           <ul aria-label="Recipes" className="space-y-3">
             {recipes.slice(0, shown).map((recipe) => (
-              <RecipeCard key={recipe.id} recipe={recipe} onOpen={() => onOpenStep(recipe.guide, recipe.steps[0].index)} />
+              <RecipeCard
+                key={recipe.id}
+                recipe={recipe}
+                onOpen={() => onOpenStep(recipe.guide, recipe.steps[0].index)}
+                onFile={(part) => onSaveGuide(withPartNamed(recipe.guide, recipe.steps[0].step.section, part))}
+              />
             ))}
           </ul>
           {recipes.length > shown && (

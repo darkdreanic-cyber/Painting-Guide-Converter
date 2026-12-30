@@ -1396,6 +1396,7 @@ export default function App() {
           ) : activeTab === 'recipes' ? (
             <RecipeBookView
               guides={guides}
+              onSaveGuide={(guide) => library.save(guide)}
               onOpenStep={(guide, index) => {
                 setOpenStep({ guideId: guide.id, at: index });
                 setSelectedGuideId(guide.id);

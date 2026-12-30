@@ -535,6 +535,17 @@ test('a part shown painted two ways stays two ways, in the guide, at the workben
   await expect(recipes.first()).toContainText('Skin · Light skin');
   await expect(recipes.first().getByRole('list', { name: 'Paints, in the order they are used' })).toContainText('Cadian Fleshtone');
   await expect(recipes.first().getByRole('list', { name: 'Paints, in the order they are used' })).toContainText('Reikland Fleshshade');
+  // A recipe the book has in the wrong place is filed somewhere else by hand, and stays there.
+  await recipes.first().getByRole('combobox', { name: /^Where Skin · Light skin of .* is filed$/ }).selectOption({ label: 'Hair & fur' });
+  await expect(recipes).toHaveCount(0);
+  await expect(subjects.getByRole('button', { name: /Hair & fur/ })).toContainText('2');
+  await page.reload();
+  await page.getByRole('button', { name: /Recipe Book/ }).first().click();
+  await subjects.getByRole('button', { name: /Hair & fur/ }).click();
+  await expect(recipes).toHaveCount(2);
+  await recipes.first().getByRole('combobox').selectOption({ label: 'Skin & flesh' });
+  await subjects.getByRole('button', { name: /Skin & flesh/ }).click();
+  await expect(recipes).toHaveCount(2);
   // A recipe opens the guide at its first step.
   await recipes.nth(1).getByRole('button', { name: 'Open at step 4' }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();

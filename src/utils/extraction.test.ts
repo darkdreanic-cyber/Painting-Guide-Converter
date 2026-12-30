@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { recipesOf } from './recipes';
+import { isAppTag } from './reviewNotes';
 import assert from 'node:assert/strict';
 import type { ExtractionJob, ExtractionStage, PaintingGuide } from '../types/paintingGuide';
 import {
@@ -315,4 +317,28 @@ test('alternative ways of painting a part are kept apart, as options of that par
   assert.match(GUIDE_EXTRACTION_SCHEMA.properties.steps.items.properties.variation.description, /alternative ways to paint this same part/);
   assert.match(SYSTEM_INSTRUCTION, /never blend two ways into one sequence/);
   assert.equal(GUIDE_EXTRACTION_SCHEMA.properties.steps.items.required.includes('variation'), false, 'most steps have none');
+});
+
+test('what the model says each step paints is kept with the guide, out of sight, for the recipe book', () => {
+  const guide = buildGuideFromModelJson(
+    JSON.stringify({
+      title: 'Captain',
+      model: { name: 'Captain' },
+      paints: [{ name: 'Retributor Armour', brand: 'Citadel' }],
+      steps: [
+        { section: 'Details', title: 'Pick out the studs', instruction: 'Gold.', paintsUsed: ['Retributor Armour'], part: 'gold' },
+        { section: 'Details', title: 'Shade', instruction: 'Wash.', paintsUsed: [], part: 'gold' },
+        { section: 'Tidy up', title: 'Tidy', instruction: 'Tidy.', paintsUsed: [], part: 'other' },
+      ],
+      tags: ['Ultramarines'],
+    }),
+    { fileName: 'captain.mp4', mimeType: 'video/mp4', fileSize: 1 },
+    []
+  );
+  const kept = guide.tags.filter((tag) => tag.startsWith('parts:'));
+  assert.equal(kept.length, 1);
+  assert.ok(kept.every(isAppTag), 'not shown among the guide\'s tags');
+  assert.deepEqual(recipesOf(guide).map((recipe) => `${recipe.section}: ${recipe.subject}`), ['Details: gold', 'Tidy up: other']);
+  assert.deepEqual(GUIDE_EXTRACTION_SCHEMA.properties.steps.items.properties.part.enum.slice(-2), ['finishing', 'other']);
+  assert.match(SYSTEM_INSTRUCTION, /part: what the step paints/);
 });

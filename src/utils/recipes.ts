@@ -4,31 +4,12 @@
 import { lookOf } from '../paints/look';
 import type { ColorFamily, GuideStep, PaintColor, PaintingGuide } from '../types/paintingGuide';
 import { classifyColorFamily } from './guideDb';
+import { namedParts, partKey, SUBJECTS, subjectLabel } from './parts';
+import type { SubjectId } from './parts';
 import { sectionLabel, splitSection } from './variations';
 
-/** What is being painted. The first whose words are found is taken, so the particular come before the general. */
-export const SUBJECTS = [
-  { id: 'eyes', label: 'Eyes, lenses & gems', words: /\b(eyes?|lens(es)?|gems?|jewels?|visor|optics?)\b/ },
-  { id: 'glow', label: 'Glow & energy', words: /\b(glow|osl|plasma|power (sword|weapon|fist|axe)|energy|lightning|flames?|fire|magic|object source)\b/ },
-  { id: 'skin', label: 'Skin & flesh', words: /\b(skin|flesh|face|faces|hands?|muscles?)\b/ },
-  { id: 'hair', label: 'Hair & fur', words: /\b(hair|fur|pelt|beard|mane|feathers?)\b/ },
-  { id: 'leather', label: 'Leather & straps', words: /\b(leather|straps?|belts?|pouch(es)?|holsters?|boots?|gloves?)\b/ },
-  { id: 'bone', label: 'Bone, horn & parchment', words: /\b(bones?|skulls?|horns?|claws?|teeth|tusks?|ivory|parchment|scrolls?|purity seals?)\b/ },
-  { id: 'wood', label: 'Wood', words: /\b(wood|wooden|hafts?|staff|planks?|bark)\b/ },
-  { id: 'gold', label: 'Gold, brass & bronze', words: /\b(gold|golden|brass|bronze|copper)\b/ },
-  { id: 'steel', label: 'Steel & silver', words: /\b(steel|silver|iron|metal|metals|metallics?|chrome|gunmetal|nmm|chainmail)\b/ },
-  { id: 'cloth', label: 'Cloth & robes', words: /\b(cloth|cloaks?|capes?|robes?|tabards?|banners?|fabric|loincloth|sash|hood|trousers|undersuit)\b/ },
-  { id: 'weapons', label: 'Weapons', words: /\b(weapons?|guns?|bolters?|rifles?|swords?|blades?|axes?|spears?|casings?|barrels?)\b/ },
-  { id: 'armour', label: 'Armour', words: /\b(armou?r|plates?|pauldrons?|shoulder pads?|helmets?|carapace|trim|panels?|hull|shields?)\b/ },
-  { id: 'weathering', label: 'Weathering & damage', words: /\b(weather(ing|ed)?|rust|chipping|chips|battle damage|grime|dirt|dust|mud|verdigris|blood|scratches|streaks?)\b/ },
-  { id: 'base', label: 'Bases', words: /\b(bas(e|es|ing)|rocks?|sand|grass|tufts?|snow|rubble|rim)\b/ },
-  { id: 'priming', label: 'Priming & undercoat', words: /\b(prim(e|er|ing)|undercoat|zenithal)\b/ },
-  { id: 'finishing', label: 'Varnish & finishing', words: /\b(varnish|sealing|seal|finishing touches|final)\b/ },
-] as const;
-
-export type SubjectId = (typeof SUBJECTS)[number]['id'] | 'other';
-
-export const subjectLabel = (id: SubjectId) => SUBJECTS.find((subject) => subject.id === id)?.label ?? 'Everything else';
+export { SUBJECTS, subjectLabel };
+export type { SubjectId };
 
 export interface RecipeStep {
   step: GuideStep;
@@ -52,8 +33,11 @@ export interface Recipe {
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** What a run of steps is about: the section's own words first, then the steps' titles and where their paints go. */
-function subjectOf(section: string, steps: Array<GuideStep>, areas: Map<string, string>): SubjectId {
+/** What a run of steps is about: what the guide itself says, else the section's own words, then the steps' titles and where their paints go. */
+function subjectOf(section: string, steps: Array<GuideStep>, areas: Map<string, string>, named: Map<string, SubjectId>): SubjectId {
+  // Said outright, by the model that made the guide or by the painter, beats guessing from words.
+  const said = named.get(partKey(section));
+  if (said) {return said;}
   const also = steps
     .flatMap((step) => [step.title, ...step.paintsUsed.map((name) => areas.get(name.toLowerCase()) ?? '')])
     .join(' ');
@@ -68,6 +52,7 @@ function subjectOf(section: string, steps: Array<GuideStep>, areas: Map<string, 
 export function recipesOf(guide: PaintingGuide): Array<Recipe> {
   const byName = new Map(guide.paints.map((paint) => [paint.name.toLowerCase(), paint]));
   const areas = new Map(guide.paints.map((paint) => [paint.name.toLowerCase(), paint.areaApplied]));
+  const named = namedParts(guide.tags);
   const runs: Array<Array<RecipeStep>> = [];
   guide.steps.forEach((step, index) => {
     const run = runs.at(-1);
@@ -86,7 +71,7 @@ export function recipesOf(guide: PaintingGuide): Array<Recipe> {
       guide,
       section: sectionLabel(section) || 'General',
       // What it is depends on the part, not on which way of painting it this is.
-      subject: subjectOf(splitSection(section).part, steps.map(({ step }) => step), areas),
+      subject: subjectOf(splitSection(section).part, steps.map(({ step }) => step), areas, named),
       steps,
       paints,
       colour: main && 'finish' in main ? classifyColorFamily(lookOf(main).hex, main.finish) : undefined,
