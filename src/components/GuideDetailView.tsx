@@ -2,6 +2,13 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCal
 import { lookOf } from '../paints/look';
 import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
+import { PaintSwapLine } from './PaintSwapLine';
+import { RANGES, RANGE_NAMES } from '../paints/data/index';
+import { coverageOf } from '../paints/swap';
+import type { SwapTarget } from '../paints/swap';
+import { useOwnedPaints } from '../hooks/useOwnedPaints';
+import { useShowIn } from '../hooks/useShowIn';
+import type { ShowIn } from '../hooks/useShowIn';
 import { isAppTag, reviewPoints, unseenPaints } from '../utils/reviewNotes';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { StepPhoto } from './StepPhoto';
@@ -137,6 +144,14 @@ export function GuideDetailView({
   reviewLeft,
 }: GuideDetailViewProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  // The guide rewritten in another range, or in the painter's own paints.
+  const { owned } = useOwnedPaints();
+  const [showIn, setShowIn] = useShowIn();
+  const swapTarget = useMemo<SwapTarget | null>(
+    () => (showIn === '' ? null : showIn === 'owned' ? { kind: 'owned', keys: owned } : { kind: 'range', range: showIn }),
+    [showIn, owned]
+  );
+  const shelf = useMemo(() => coverageOf(guide.paints, owned), [guide.paints, owned]);
   // Where the guide shows a part painted more than one way (light skin, dark skin), and which way is on show.
   const forks = useMemo(() => optionGroups(guide.steps), [guide.steps]);
   const [choices, choose] = useChoices(guide.id);
@@ -930,6 +945,37 @@ export function GuideDetailView({
               </span>
             </div>
 
+            <div className="no-print space-y-2 border-b border-slate-200 px-5 py-3">
+              <label htmlFor="show-paints-in" className="block text-xs font-medium text-slate-600">
+                Show what to use from
+              </label>
+              <select
+                id="show-paints-in"
+                value={showIn}
+                onChange={(e) => setShowIn(e.target.value as ShowIn)}
+                className="min-h-11 w-full rounded-md border border-slate-300 bg-surface px-3 text-sm"
+              >
+                <option value="">The paints as written</option>
+                <option value="owned">My paints</option>
+                {RANGES.map((range) => (
+                  <option key={range.id} value={range.id}>
+                    {RANGE_NAMES[range.id]}
+                  </option>
+                ))}
+              </select>
+              {owned.size > 0 ? (
+                <p className="text-xs text-slate-700 tabular-nums" aria-label="How much of this guide you own">
+                  On your shelf: <span className="font-semibold text-slate-900">{shelf.have} of {shelf.total}</span>
+                  {shelf.close > 0 && <> · {shelf.close} close {shelf.close === 1 ? 'match' : 'matches'}</>}
+                  {shelf.need > 0 && <> · {shelf.need} to buy</>}
+                </p>
+              ) : (
+                showIn === 'owned' && (
+                  <p className="text-xs text-slate-600">Tick the paints you own in the Paint Index, and they are matched here.</p>
+                )
+              )}
+            </div>
+
             <ul className="divide-y divide-slate-100">
               {guide.paints.map((paint) => (
                 <li key={paint.id} className="px-5 py-3.5 hover:bg-slate-50/70">
@@ -965,6 +1011,7 @@ export function GuideDetailView({
                           Alt: {paint.alternatives.join(', ')}
                         </p>
                       )}
+                      {swapTarget && <PaintSwapLine paint={paint} target={swapTarget} className="mt-1.5" />}
                       <PaintStandIns paint={paint} className="mt-0.5" />
                     </div>
                   </div>

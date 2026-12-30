@@ -7,6 +7,10 @@ import { parseTimestampToSeconds } from '../utils/guideDb';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { optionGroups, pathThrough, sectionLabel } from '../utils/variations';
 import { useChoices } from '../hooks/useChoices';
+import { useOwnedPaints } from '../hooks/useOwnedPaints';
+import { useShowIn } from '../hooks/useShowIn';
+import type { SwapTarget } from '../paints/swap';
+import { PaintSwapLine } from './PaintSwapLine';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { PaintsSheet } from './library/PaintsSheet';
@@ -60,6 +64,13 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
     startAt !== undefined && startAt >= 0 && startAt < guide.steps.length ? startAt : savedPlace(guide)
   );
   const [paintsOpen, setPaintsOpen] = useState(false);
+  // The paints to reach for, when the guide is being shown in another range or in the painter's own.
+  const { owned } = useOwnedPaints();
+  const [showIn] = useShowIn();
+  const swapTarget = useMemo<SwapTarget | null>(
+    () => (showIn === '' ? null : showIn === 'owned' ? { kind: 'owned', keys: owned } : { kind: 'range', range: showIn }),
+    [showIn, owned]
+  );
   // Where the guide shows a part painted more than one way, one way is followed and the others skipped.
   const [choices, choose] = useChoices(guide.id);
   const forks = useMemo(() => optionGroups(guide.steps), [guide.steps]);
@@ -274,6 +285,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
                           {[paint.brand, paint.range].filter(Boolean).join(' · ')}
                         </span>
                       )}
+                      {swapTarget && <PaintSwapLine paint={paint ?? { name }} target={swapTarget} className="mt-1 font-normal" />}
                     </span>
                   </li>
                 );

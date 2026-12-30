@@ -539,3 +539,43 @@ test('a part shown painted two ways stays two ways, in the guide, at the workben
   await recipes.nth(1).getByRole('button', { name: 'Open at step 4' }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Dark basecoat' })).toBeVisible();
 });
+
+test('a guide is shown in the paints on your shelf, or in another maker\'s range', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  gemini.respond = (ask) =>
+    ask.kind === 'photos' ? answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) }) : answer(GUIDE);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  // The shelf: a paint the guide uses, ticked where it is listed, and one from another maker found in the whole catalogue.
+  await page.getByRole('button', { name: /Paint Index/ }).first().click();
+  await page.getByRole('checkbox', { name: 'I own Macragge Blue (Citadel)' }).check();
+  const mine = page.getByRole('region', { name: 'My paints' });
+  await mine.getByLabel('Find a paint to add').fill('vallejo game black wash');
+  await mine.getByRole('checkbox', { name: /^I own Black Wash \(Vallejo Game Color\)/ }).check();
+  await expect(mine).toContainText('2 owned');
+
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  // One of its three paints is owned; the black wash will do for Nuln Oil; the gold is to buy.
+  await expect(page.getByLabel('How much of this guide you own')).toHaveText('On your shelf: 1 of 3 · 1 close match · 1 to buy');
+
+  const paints = page.getByRole('heading', { name: 'Paint Colours' }).locator('xpath=ancestor::section[1]');
+  await paints.getByLabel('Show what to use from').selectOption('owned');
+  await expect(paints.getByRole('listitem').filter({ hasText: 'Macragge Blue' }).first()).toContainText('On your shelf');
+  await expect(paints.getByRole('listitem').filter({ hasText: 'Nuln Oil' }).first()).toContainText('Black Wash');
+  await expect(paints.getByRole('listitem').filter({ hasText: 'Retributor Armour' }).first()).toContainText('Nothing on your shelf does this job');
+
+  // In another maker's range every paint gets its nearest, and the workbench shows it beside the one named.
+  await paints.getByLabel('Show what to use from').selectOption('army-painter');
+  await expect(paints.getByRole('listitem').filter({ hasText: 'Retributor Armour' }).first()).toContainText(/→.*Army Painter/);
+  await page.getByRole('button', { name: 'Start painting' }).click();
+  await expect(page.getByRole('dialog').getByRole('list', { name: 'Paints for this step' })).toContainText(/Macragge Blue.*→.*Army Painter/s);
+  await page.keyboard.press('Escape');
+
+  // The choice is kept for the next visit.
+  await page.reload();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByLabel('Show what to use from')).toHaveValue('army-painter');
+});

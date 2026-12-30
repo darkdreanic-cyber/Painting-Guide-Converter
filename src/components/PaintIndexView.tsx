@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { lookOf } from '../paints/look';
 import { PaintSwatch } from './PaintSwatch';
 import { PaintStandIns } from './PaintStandIns';
+import { rangeOf } from '../paints/data/index';
+import { ownedKeyOf, searchCatalogue } from '../paints/swap';
+import { useOwnedPaints } from '../hooks/useOwnedPaints';
 import { Check, ClipboardList, Copy, Palette, Search } from 'lucide-react';
 import type {
   ColorFamily,
@@ -11,8 +14,6 @@ import type {
 import {
   buildShoppingList,
   formatShoppingList,
-  loadOwnedPaints,
-  saveOwnedPaints,
 } from '../utils/paintShopping';
 import { checkbox } from './addVideos/styles';
 
@@ -62,22 +63,13 @@ export function PaintIndexView({
   const [familyFilter, setFamilyFilter] = useState<ColorFamily | ''>('');
 
   const [ownedFilter, setOwnedFilter] = useState<'' | 'owned' | 'missing'>('');
-  const [owned, setOwned] = useState<Set<string>>(() => loadOwnedPaints());
+  const { owned, toggle: toggleOwned } = useOwnedPaints();
+  const [shelfSearch, setShelfSearch] = useState('');
+  const shelfFound = useMemo(() => searchCatalogue(shelfSearch, 30), [shelfSearch]);
   const [planOpen, setPlanOpen] = useState(false);
   const [plannedGuideIds, setPlannedGuideIds] = useState<Set<string>>(new Set());
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    saveOwnedPaints(owned);
-  }, [owned]);
-
-  const toggleOwned = (key: string) =>
-    setOwned((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {next.delete(key);}
-      else {next.add(key);}
-      return next;
-    });
 
   const togglePlanned = (guideId: string) =>
     setPlannedGuideIds((prev) => {
@@ -238,6 +230,57 @@ export function PaintIndexView({
             </select>
           </div>
         </div>
+      </section>
+
+      <section aria-labelledby="my-paints-title" className="bg-surface rounded-md stand p-5">
+        <h2 id="my-paints-title" className="text-sm font-bold text-slate-900">
+          My paints
+          <span className="ml-2 font-normal text-slate-600 tabular-nums">{owned.size} owned</span>
+        </h2>
+        <p className="mt-0.5 text-[13px] text-slate-600">
+          Tick what is on your shelf, from any maker. Guides then show how much of them you already have, and what you own
+          that will do in place of a paint you lack.
+        </p>
+        <label htmlFor="shelf-search" className="mt-3 block text-xs font-medium text-slate-600">
+          Find a paint to add
+        </label>
+        <input
+          id="shelf-search"
+          type="search"
+          value={shelfSearch}
+          onChange={(e) => setShelfSearch(e.target.value)}
+          placeholder="mephiston red, vallejo bone white, pro acryl…"
+          className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-surface px-3 text-sm"
+        />
+        {shelfFound.length > 0 && (
+          <ul aria-label="Paints found" className="mt-2 grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+            {shelfFound.map((paint) => {
+              const key = ownedKeyOf(paint);
+              const range = rangeOf(paint.range);
+              return (
+                <li key={paint.id}>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-1 text-sm text-slate-900 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={owned.has(key)}
+                      onChange={() => toggleOwned(key)}
+                      aria-label={`I own ${paint.name} (${range.label})`}
+                      className={checkbox}
+                    />
+                    <PaintSwatch size="sm" paint={{ name: paint.name, brand: paint.brand, range: range.label }} />
+                    <span className="min-w-0 truncate">
+                      {paint.name}
+                      <span className="text-slate-600"> · {range.short}{paint.type !== range.short ? ` ${paint.type}` : ''}</span>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {shelfSearch.trim() !== '' && shelfFound.length === 0 && (
+          <p role="status" className="mt-2 text-sm text-slate-600">No paint in the catalogue has all of those words.</p>
+        )}
       </section>
 
       {guides.length > 0 && (
