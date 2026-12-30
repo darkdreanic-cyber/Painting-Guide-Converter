@@ -40,6 +40,7 @@ import { GeminiRateLimitError } from './src/services/geminiRetry.ts';
 import type { RateLimitInfo } from './src/services/geminiRetry.ts';
 import { compressVideoForUpload } from './server/videoCompression.ts';
 import { captureStepFrames, extractFinishedModelFrames } from './server/videoFrames.ts';
+import { extractGuideFromFramesWithGemini, NoTranscriptError } from './server/geminiFrames.ts';
 import { extractGuideWithLocalModel, locateModelsLocally } from './server/localExtraction.ts';
 import { findLocalModel } from './server/localModel.ts';
 import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
@@ -262,7 +263,60 @@ async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGu
   }
 }
 
+/**
+ * How Gemini is given a video: "video" (default) sends the video itself; "frames" sends
+ * a transcript made here and a few dozen frames, which is far lighter on its limits.
+ */
+const GEMINI_READS_FRAMES = /^frames$/i.test(process.env.GEMINI_READS || '');
+
+/** Gemini reading a transcript and frames in place of the video. */
+function analyzeFramesWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
+  return extractGuideFromFramesWithGemini({
+    ai: createGeminiClient(),
+    model: activeModel,
+    onModelReplaced: (model) => {
+      activeModel = model;
+    },
+    whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+    filePath,
+    source: { ...source, mimeType: videoMimeType(source.mimeType) },
+    captureStills: (showcaseList, steps) => captureGuidePhotos(filePath, showcaseList, steps),
+    onProgress,
+    onWarning,
+    signal,
+  });
+}
+
+/** True when Gemini refused a video for being too much to take in within a minute. */
+const isTooLargeForTheMinute = (error: unknown) =>
+  error instanceof GeminiRateLimitError && error.info.tokens && !error.info.daily;
+
 async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  if (GEMINI_READS_FRAMES) {
+    try {
+      return await analyzeFramesWithGemini(params);
+    } catch (error) {
+      // Nothing said to send: the video itself is the only way.
+      if (!(error instanceof NoTranscriptError)) {throw error;}
+    }
+  }
+  try {
+    return await sendVideoToGemini(params);
+  } catch (error) {
+    if (!isTooLargeForTheMinute(error) || params.signal?.aborted) {throw error;}
+    // Too much video for this key's per-minute allowance, even at low detail: the
+    // lighter way round fits where the video did not.
+    params.onProgress?.('This video is too large for the key’s per-minute allowance. Sending Gemini a transcript and frames instead...', 'compress');
+    try {
+      return await analyzeFramesWithGemini(params);
+    } catch (framesError) {
+      throw framesError instanceof NoTranscriptError ? error : framesError;
+    }
+  }
+}
+
+async function sendVideoToGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
   const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, ...source } = params;
   const ai = createGeminiClient();
 
