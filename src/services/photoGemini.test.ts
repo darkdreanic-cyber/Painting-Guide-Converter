@@ -5,6 +5,7 @@ import type { PhotoGeminiClient } from './photoGemini';
 import { GEMINI_FALLBACK_MODEL } from './guideExtraction';
 
 const PHOTO = { mimeType: 'image/jpeg', data: 'QUJD' };
+const NOTHING = { box: null, usable: false };
 
 function fakeGemini(reply: (model: string) => { output_text?: string; output_image?: { data?: string; mime_type?: string } }) {
   const asked: Array<{ model: string; images: number; wantsImage: boolean }> = [];
@@ -29,16 +30,21 @@ test('one request locates the model in every photo, in order', async () => {
   const { ai, asked } = fakeGemini(() => ({
     output_text: JSON.stringify({
       boxes: [
-        { found: true, box_2d: [100, 200, 900, 800] },
-        { found: false, box_2d: [0, 0, 1000, 1000] },
-        { found: true, box_2d: ['10', '20', '30', '40'] },
+        { found: true, usable: true, box_2d: [100, 200, 900, 800] },
+        { found: false, usable: false, box_2d: [0, 0, 1000, 1000] },
+        { found: true, usable: false, box_2d: ['10', '20', '30', '40'] },
       ],
     }),
   }));
   const boxes = await locateModels({
     ai, model: 'm', whereToFixKey: 'Fix it.', subject: 'Ork Boy (Orks)', photos: [PHOTO, PHOTO, PHOTO],
   });
-  assert.deepEqual(boxes, [[100, 200, 900, 800], null, [10, 20, 30, 40]]);
+  assert.deepEqual(boxes, [
+    { box: [100, 200, 900, 800], usable: true },
+    { box: null, usable: false },
+    // Found, but under a title card: boxed, and marked as not a clear view.
+    { box: [10, 20, 30, 40], usable: false },
+  ]);
   assert.deepEqual(asked, [{ model: 'm', images: 3, wantsImage: false }]);
 });
 
@@ -48,10 +54,16 @@ test('missing, short or malformed answers leave photos uncropped instead of fail
       ai: fakeGemini(() => ({ output_text })).ai,
       model: 'm', whereToFixKey: '', subject: 's', photos: [PHOTO, PHOTO],
     });
-  assert.deepEqual(await answer(JSON.stringify({ boxes: [{ found: true, box_2d: [1, 2, 3, 4] }] })), [[1, 2, 3, 4], null]);
-  assert.deepEqual(await answer(JSON.stringify({ boxes: [{ found: true, box_2d: [1, 2] }, null] })), [null, null]);
-  assert.deepEqual(await answer('{}'), [null, null]);
-  assert.deepEqual(await answer(undefined), [null, null]);
+  assert.deepEqual(await answer(JSON.stringify({ boxes: [{ found: true, box_2d: [1, 2, 3, 4] }] })), [
+    { box: [1, 2, 3, 4], usable: true },
+    NOTHING,
+  ]);
+  assert.deepEqual(await answer(JSON.stringify({ boxes: [{ found: true, box_2d: [1, 2] }, null] })), [
+    { box: null, usable: true },
+    NOTHING,
+  ]);
+  assert.deepEqual(await answer('{}'), [NOTHING, NOTHING]);
+  assert.deepEqual(await answer(undefined), [NOTHING, NOTHING]);
   assert.deepEqual(await locateModels({ ai: fakeGemini(() => ({})).ai, model: 'm', whereToFixKey: '', subject: 's', photos: [] }), []);
 });
 
@@ -62,7 +74,7 @@ test('locating falls back when the configured model does not exist', async () =>
   });
   assert.deepEqual(
     await locateModels({ ai, model: 'm', whereToFixKey: '', subject: 's', photos: [PHOTO] }),
-    [[0, 0, 500, 500]]
+    [{ box: [0, 0, 500, 500], usable: true }]
   );
   assert.deepEqual(asked.map((a) => a.model), ['m', GEMINI_FALLBACK_MODEL]);
 });

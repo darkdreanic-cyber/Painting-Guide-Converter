@@ -15,6 +15,9 @@ import {
   SYSTEM_INSTRUCTION,
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
+import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
+import { CAREFUL, QUICK, QUICK_SCAN_FPS, withTuning } from './geminiTuning.ts';
+import type { GenerationTuning } from './geminiTuning.ts';
 
 const PROCESSING_TIMEOUT_MS = 300_000;
 
@@ -25,12 +28,18 @@ interface GeminiFile {
   state?: string;
 }
 
-type VideoInput = { type: 'video'; mime_type: string } & (
+type VideoInput = {
+  type: 'video';
+  mime_type: string;
+  resolution?: 'low';
+  /** How densely Gemini samples the video. */
+  processing?: { type: 'static'; fps: number };
+} & (
   | { data: string }
   | { uri: string }
 );
 
-interface ExtractionRequest {
+interface ExtractionRequest extends GenerationTuning {
   model: string;
   system_instruction: string;
   input: Array<VideoInput | { type: 'text'; text: string }>;
@@ -55,7 +64,7 @@ export interface GeminiClient {
   interactions: {
     create: (
       request: ExtractionRequest,
-      options: { signal?: AbortSignal }
+      options: { signal?: AbortSignal; retry_codes?: Array<string> }
     ) => PromiseLike<{ output_text?: string }>;
   };
 }
@@ -80,6 +89,11 @@ export interface AnalysisCallbacks {
   /** Something non-fatal the user should know about (e.g. photos skipped). */
   onWarning?: (message: string) => void;
   signal?: AbortSignal;
+  /**
+   * Quick scan: have Gemini watch the video at low detail from the start. Much less for
+   * it to process, so faster and lighter on rate limits, but small text can be missed.
+   */
+  lowDetail?: boolean;
 }
 
 export interface GeminiExtractionOptions extends AnalysisCallbacks {
@@ -121,7 +135,8 @@ export async function extractGuideWithGemini({
   onProgress,
   onWarning,
   signal,
-  pollIntervalMs = 2500,
+  lowDetail: startLowDetail = false,
+  pollIntervalMs = 1000,
 }: GeminiExtractionOptions): Promise<PaintingGuide> {
   let uploadedName: string | undefined;
   let usedModel = model;
@@ -160,21 +175,58 @@ export async function extractGuideWithGemini({
   };
 
   const askGemini = async (videoInput: VideoInput) => {
+    let lowDetail = startLowDetail;
+    const send = async () => {
+      try {
+        return await withTuning((tuned) =>
+          ai.interactions.create(
+            {
+              model: usedModel,
+              system_instruction: SYSTEM_INSTRUCTION,
+              input: [
+                {
+                  ...videoInput,
+                  ...(lowDetail ? { resolution: 'low' as const } : null),
+                  // Quick scan also looks at fewer frames.
+                  ...(tuned && startLowDetail
+                    ? { processing: { type: 'static' as const, fps: QUICK_SCAN_FPS } }
+                    : null),
+                },
+                { type: 'text', text: buildContextPrompt(source) },
+              ],
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: GUIDE_EXTRACTION_SCHEMA,
+              },
+              store: false,
+              // Less private reasoning before the answer: the bulk of the wait in this step.
+              ...(tuned
+                ? { generation_config: { thinking_level: startLowDetail ? QUICK : CAREFUL } }
+                : null),
+            },
+            { signal, retry_codes: SDK_RETRY_CODES }
+          )
+        );
+      } catch (error) {
+        // Too much video for the per-minute allowance: the next try sends it at low
+        // detail, which costs about a third as much.
+        if (!lowDetail && parseRateLimit(error)?.tokens) {
+          lowDetail = true;
+          onWarning?.(
+            'Watched at low detail to fit this API key’s rate limit. Small text, such as paint pot labels, may have been missed.'
+          );
+        }
+        throw error;
+      }
+    };
+    // A rate limit is waited out here, and only this request is sent again: the upload
+    // and everything before it stay done.
     const ask = () =>
-      ai.interactions.create(
-        {
-          model: usedModel,
-          system_instruction: SYSTEM_INSTRUCTION,
-          input: [videoInput, { type: 'text', text: buildContextPrompt(source) }],
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: GUIDE_EXTRACTION_SCHEMA,
-          },
-          store: false,
-        },
-        { signal }
-      );
+      withRateLimitRetry(send, {
+        signal,
+        onWait: (waitMs, attempt) => onProgress?.(waitMessage(waitMs, attempt)),
+      });
     try {
       return await ask();
     } catch (error) {

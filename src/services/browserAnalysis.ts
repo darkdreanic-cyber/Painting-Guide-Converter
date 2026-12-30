@@ -4,7 +4,12 @@
 import { GoogleGenAI } from '@google/genai';
 import type { FinishedModelImage, PaintingGuide } from '../types/paintingGuide';
 import type { GuideSourceParams } from './guideExtraction';
-import { buildShowcaseCandidates, candidateToImage } from './guideExtraction';
+import {
+  ALTERNATE_OFFSETS,
+  alternateImage,
+  buildShowcaseCandidates,
+  candidateToImage,
+} from './guideExtraction';
 import { extractGuideWithGemini, videoMimeType } from './geminiExtraction';
 import { bestFrameIndex, frameScore, toGray } from '../utils/photoQuality';
 import type { AnalysisCallbacks } from './geminiExtraction';
@@ -97,6 +102,15 @@ async function captureShowcaseFrames(
       images.push(
         candidateToImage(candidates[i], i, canvas.toDataURL('image/jpeg', 0.85))
       );
+      // Stand-ins from a few seconds either side, in case this moment is under a title
+      // card or mid-transition. Photo clean-up picks the first clear one and drops the rest.
+      for (const offset of ALTERNATE_OFFSETS) {
+        const at = named + offset;
+        if (at < 0 || (duration !== null && at > duration - 0.3)) {continue;}
+        if (!(await seekTo(at))) {continue;}
+        ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+        images.push(alternateImage(candidates[i], canvas.toDataURL('image/jpeg', 0.85)));
+      }
     }
     return images;
   } catch {
@@ -111,7 +125,7 @@ async function captureShowcaseFrames(
 export async function analyzeVideoInBrowser(
   video: Blob,
   source: Omit<GuideSourceParams, 'fileSize' | 'mimeType'> & { mimeType?: string },
-  { onProgress, onWarning, signal }: AnalysisCallbacks = {}
+  { onProgress, onWarning, signal, lowDetail }: AnalysisCallbacks = {}
 ): Promise<PaintingGuide> {
   const apiKey = getStoredGeminiKey();
   if (!apiKey) {throw new GeminiKeyMissingError();}
@@ -121,6 +135,7 @@ export async function analyzeVideoInBrowser(
     onProgress,
     onWarning,
     signal,
+    lowDetail,
     ai: new GoogleGenAI({ apiKey }),
     model: getStoredGeminiModel(),
     onModelReplaced: (model) => saveGeminiSettings(apiKey, model),

@@ -26,6 +26,19 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   sharpest frame with the least glare; the local app also removes interlacing
   lines. *Repair glare with AI* is an opt-in tick box: an image model paints
   over bright reflections, and photos it changes are marked "(AI-edited)".
+- **Rate limits handled in place.** When Gemini refuses a request for rate
+  limiting, that one request waits as long as Gemini asks and is sent again;
+  nothing already done is repeated. If it keeps refusing, the queue holds and
+  resumes by itself. A daily limit is reported as such.
+- **Quick scan.** An opt-in tick box that has Gemini watch videos at low
+  detail and half as many frames, with the least reasoning: faster and lighter
+  on rate limits, but small text such as paint pot labels can be missed.
+- **Less waiting in the extract step.** Requests ask Gemini for a low thinking
+  level, since turning a tutorial into a guide is mostly transcription. If a
+  model rejects the setting, the request is sent again without it.
+- **Two at a time in the local app.** While Gemini reads one video, the next
+  is fetched, compressed and uploaded. It drops back to one at a time as soon
+  as Gemini rate limits.
 - **No duplicates.** Drive videos are sorted into *To do* and *Has a guide*.
   Picked videos that already have one are skipped unless you ask for a new guide.
 - **Review step.** Extracted guides are flagged *Needs review* until you check
@@ -96,7 +109,8 @@ This builds the site, starts the server on `http://localhost:3000` (reachable
 from this computer only), and opens it in your browser. Stop it with Ctrl+C.
 
 Options (set in `.env`): `PORT` to change the port, `GEMINI_MODEL` to change
-the model, `VIDEO_COMPRESSION=off` to upload originals.
+the model (a Flash model such as `gemini-flash-latest` answers faster than a
+Pro one), `VIDEO_COMPRESSION=off` to upload originals.
 
 ## Local development
 

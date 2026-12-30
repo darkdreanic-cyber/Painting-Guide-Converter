@@ -12,6 +12,8 @@ export interface VideoDraft {
   includeExisting: boolean;
   /** Opt-in: let AI paint over glare in the photos. Kept between batches. */
   repairGlare: boolean;
+  /** Opt-in: Gemini watches videos at low detail. Faster; small text can be missed. Kept between batches. */
+  quickScan: boolean;
   tab: VideoTab;
   search: string;
 }
@@ -23,6 +25,7 @@ export const EMPTY_DRAFT: VideoDraft = {
   instructor: '',
   includeExisting: false,
   repairGlare: false,
+  quickScan: false,
   tab: 'todo',
   search: '',
 };
@@ -34,4 +37,5 @@ export interface GuideRequest {
   instructorHint: string;
   includeExisting: boolean;
   repairGlare: boolean;
+  quickScan: boolean;
 }

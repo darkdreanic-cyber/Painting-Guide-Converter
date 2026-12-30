@@ -155,3 +155,13 @@ test('non-video types fall back to MP4', () => {
   assert.equal(videoMimeType('application/octet-stream'), 'video/mp4');
   assert.equal(videoMimeType(undefined), 'video/mp4');
 });
+
+test('quick scan sends the video at low detail from the start', async () => {
+  const quick = fakeGemini();
+  await run(quick.ai, { lowDetail: true });
+  assert.equal((quick.sentVideos[0] as { resolution?: string }).resolution, 'low');
+
+  const normal = fakeGemini();
+  await run(normal.ai);
+  assert.equal((normal.sentVideos[0] as { resolution?: string }).resolution, undefined);
+});

@@ -9,11 +9,13 @@ interface MakeGuidesBarProps {
   withGuideCount: number;
   includeExisting: boolean;
   repairGlare: boolean;
+  quickScan: boolean;
   instructor: string;
   /** Drive videos are selected but Drive is not connected. */
   needsDrive: boolean;
   onIncludeExistingChange: (include: boolean) => void;
   onRepairGlareChange: (repair: boolean) => void;
+  onQuickScanChange: (quick: boolean) => void;
   onInstructorChange: (instructor: string) => void;
   onClear: () => void;
   onConnectDrive: () => void;
@@ -27,10 +29,12 @@ export function MakeGuidesBar({
   withGuideCount,
   includeExisting,
   repairGlare,
+  quickScan,
   instructor,
   needsDrive,
   onIncludeExistingChange,
   onRepairGlareChange,
+  onQuickScanChange,
   onInstructorChange,
   onClear,
   onConnectDrive,
@@ -61,6 +65,23 @@ export function MakeGuidesBar({
             {withGuideCount === 1
               ? 'Make a new guide for it too, and keep the old one.'
               : 'Make new guides for them too, and keep the old ones.'}
+          </span>
+        </label>
+      )}
+      {pdfCount < selectedCount && (
+        <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={quickScan}
+            onChange={(e) => onQuickScanChange(e.target.checked)}
+            className={`${checkbox} mt-px`}
+          />
+          <span>
+            Quick scan.{' '}
+            <span className="text-slate-600">
+              Gemini watches at low detail: faster, and lighter on rate limits, but small text such
+              as paint pot labels can be missed.
+            </span>
           </span>
         </label>
       )}

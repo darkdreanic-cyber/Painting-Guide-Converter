@@ -4,6 +4,8 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import {
+  ALTERNATE_OFFSETS,
+  alternateImage,
   buildShowcaseCandidates,
   candidateToImage,
 } from '../src/services/guideExtraction.ts';
@@ -178,6 +180,7 @@ export async function extractFinishedModelFrames(
   const candidates = buildShowcaseCandidates(showcaseList, duration);
   const images: Array<FinishedModelImage> = [];
   let lastDetail = '';
+  let photoCount = 0;
 
   const deinterlace =
     candidates.length > 0 && (await isInterlaced(videoPath, candidates[0].seconds, ffmpegPath));
@@ -194,7 +197,16 @@ export async function extractFinishedModelFrames(
       lastDetail = shot.detail || '';
       return 'failed';
     }
-    images.push(candidateToImage(candidates[index], images.length, shot.dataUrl));
+    images.push(candidateToImage(candidates[index], photoCount, shot.dataUrl));
+    photoCount += 1;
+    // Stand-ins from a few seconds either side, in case this moment is under a title
+    // card or mid-transition. Photo clean-up picks the first clear one and drops the rest.
+    for (const offset of ALTERNATE_OFFSETS) {
+      const at = candidates[index].seconds + offset;
+      if (at < 0 || (duration !== null && at > duration - 0.5)) {continue;}
+      const alt = await captureFrameAtSecond(videoPath, at, ffmpegPath, deinterlace);
+      if (alt.dataUrl) {images.push(alternateImage(candidates[index], alt.dataUrl));}
+    }
     return 'ok';
   };
 

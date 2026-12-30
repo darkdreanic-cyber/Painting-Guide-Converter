@@ -14,6 +14,7 @@ import {
 import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
 import { analyzePdf } from '../services/pdfAnalysis';
 import { isRetryableErrorMessage } from '../services/guideExtraction';
+import { GeminiRateLimitError, RATE_LIMIT_NOTICE } from '../services/geminiRetry';
 import { generateId } from '../utils/guideDb';
 import {
   enterStage,
@@ -35,10 +36,29 @@ type JobSource = (
   instructorHint: string;
   /** Opt-in: let an image model paint over glare in this job's photos. */
   repairGlare: boolean;
+  /** Opt-in: have Gemini watch the video at low detail. Faster, but small text can be missed. */
+  quickScan: boolean;
 };
 
 /** Why the queue has stopped picking up new jobs, if it has. */
-export type QueuePauseReason = 'drive-auth' | 'gemini-key' | null;
+export type QueuePauseReason =
+  | 'drive-auth'
+  | 'gemini-key'
+  /** Gemini is still refusing after waiting. The queue tries again by itself, at `resumeAt`. */
+  | 'rate-limit'
+  /** The key's daily allowance is used up. Waiting a few minutes will not help. */
+  | 'daily-limit'
+  | null;
+
+/** Minutes to hold the queue after Gemini keeps refusing: longer each time in a row. */
+const RATE_LIMIT_HOLD_MINUTES = [2, 5, 15];
+
+export interface EnqueueOptions {
+  /** Also make guides for videos that already have one. */
+  includeExisting?: boolean;
+  repairGlare?: boolean;
+  quickScan?: boolean;
+}
 
 export interface EnqueueResult {
   added: number;
@@ -81,12 +101,29 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 export function useExtractionQueue(options: QueueOptions) {
   const [jobs, setJobs] = useState<Array<ExtractionJob>>([]);
   const [pauseReason, setPauseReason] = useState<QueuePauseReason>(null);
+  /** When a rate-limit hold ends, epoch ms. */
+  const [resumeAt, setResumeAt] = useState<number | null>(null);
+  const resumeTimerRef = useRef<number | undefined>(undefined);
+  const rateLimitStrikesRef = useRef(0);
 
   // Refs are the source of truth for the worker loop; state mirrors them for rendering.
   const jobsRef = useRef<Array<ExtractionJob>>([]);
   const sourcesRef = useRef(new Map<string, JobSource>());
   const pausedRef = useRef<QueuePauseReason>(null);
-  const currentRef = useRef<{ jobId: string; abort: AbortController } | null>(null);
+  /** Jobs under way, with the means to stop each. */
+  const runningRef = useRef(new Map<string, AbortController>());
+  /**
+   * How many jobs may run at once. With the app's own server, two: while Gemini reads
+   * one video, the next is fetched, compressed and uploaded. In the browser alone, one,
+   * since two uploads would only share the same connection and memory. Back to one for
+   * the rest of the session as soon as Gemini rate limits, so it is not pushed harder.
+   */
+  const parallelRef = useRef(1);
+  useEffect(() => {
+    void hasAnalysisServer().then((onServer) => {
+      if (onServer) {parallelRef.current = 2;}
+    });
+  }, []);
   const tallyRef = useRef<{ succeeded: number; failed: number; lastGuide?: PaintingGuide; lastError?: string }>({
     succeeded: 0,
     failed: 0,
@@ -98,6 +135,7 @@ export function useExtractionQueue(options: QueueOptions) {
   }, [options]);
   // pump() re-enters itself after each job; going through a ref keeps that legal for hooks.
   const pumpRef = useRef<() => void>(() => {});
+  const resumeRef = useRef<() => void>(() => {});
 
   const commit = useCallback((next: Array<ExtractionJob>) => {
     jobsRef.current = next;
@@ -119,8 +157,8 @@ export function useExtractionQueue(options: QueueOptions) {
   }, []);
 
   const pump = useCallback(() => {
-    if (currentRef.current || pausedRef.current) {return;}
-    const next = jobsRef.current.find((j) => j.status === 'queued');
+    if (pausedRef.current || runningRef.current.size >= parallelRef.current) {return;}
+    const next = jobsRef.current.find((j) => j.status === 'queued' && !runningRef.current.has(j.id));
     if (!next) {return;}
     const source = sourcesRef.current.get(next.id);
     if (!source) {
@@ -131,7 +169,7 @@ export function useExtractionQueue(options: QueueOptions) {
     }
 
     const abort = new AbortController();
-    currentRef.current = { jobId: next.id, abort };
+    runningRef.current.set(next.id, abort);
     const opts = () => optionsRef.current;
 
     const run = async () => {
@@ -161,6 +199,7 @@ export function useExtractionQueue(options: QueueOptions) {
         });
         try {
           const onProgress = (message: string, stage?: ExtractionStage) => {
+            if (message.startsWith(RATE_LIMIT_NOTICE)) {parallelRef.current = 1;}
             const job = jobsRef.current.find((j) => j.id === next.id);
             if (job) {patchJob(next.id, { message, ...enterStage(job, stage) });}
           };
@@ -168,7 +207,7 @@ export function useExtractionQueue(options: QueueOptions) {
           const onWarning = (message: string) => {
             warning = warning ? `${warning} ${message}` : message;
           };
-          const callbacks = { onProgress, onWarning, signal: abort.signal };
+          const callbacks = { onProgress, onWarning, signal: abort.signal, lowDetail: source.quickScan };
           const from = {
             folderPath: next.folderPath,
             instructorHint: source.instructorHint || undefined,
@@ -230,6 +269,7 @@ export function useExtractionQueue(options: QueueOptions) {
           guides = polished;
           if (abort.signal.aborted) {throw new DOMException('Cancelled.', 'AbortError');}
           for (const guide of guides) {opts().onGuide(guide);}
+          rateLimitStrikesRef.current = 0;
           const [guide] = guides;
           tallyRef.current.succeeded += guides.length;
           tallyRef.current.lastGuide = guides.at(-1);
@@ -265,6 +305,33 @@ export function useExtractionQueue(options: QueueOptions) {
             });
             pause('drive-auth');
             opts().onDriveAuthExpired();
+            return;
+          }
+          if (error instanceof GeminiRateLimitError) {
+            // Each request has already waited as long as Gemini asked. Trying the next
+            // video now would only be refused too, so hold the whole queue instead of
+            // failing this one or starting it over straight away.
+            patchJob(next.id, {
+              status: 'queued',
+              attempts: attempt - 1,
+              stages,
+              stage: undefined,
+              message: error.info.daily
+                ? 'Waiting for Gemini’s daily limit to reset.'
+                : 'Waiting for Gemini’s rate limit to clear.',
+            });
+            parallelRef.current = 1;
+            if (error.info.daily) {
+              pause('daily-limit');
+            } else if (pausedRef.current !== 'rate-limit') {
+              const strikes = rateLimitStrikesRef.current;
+              rateLimitStrikesRef.current = strikes + 1;
+              const holdMs =
+                RATE_LIMIT_HOLD_MINUTES[Math.min(strikes, RATE_LIMIT_HOLD_MINUTES.length - 1)] * 60_000;
+              pause('rate-limit');
+              setResumeAt(Date.now() + holdMs);
+              resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), holdMs);
+            }
             return;
           }
           if (error instanceof GeminiKeyMissingError) {
@@ -315,7 +382,7 @@ export function useExtractionQueue(options: QueueOptions) {
     };
 
     void run().finally(() => {
-      currentRef.current = null;
+      runningRef.current.delete(next.id);
       const stillActive = jobsRef.current.some(isActiveJob);
       if (!stillActive) {
         const tally = tallyRef.current;
@@ -324,6 +391,8 @@ export function useExtractionQueue(options: QueueOptions) {
       }
       pumpRef.current();
     });
+    // Fill any other free slot.
+    pumpRef.current();
   }, [patchJob, pause]);
 
   useEffect(() => {
@@ -360,8 +429,13 @@ export function useExtractionQueue(options: QueueOptions) {
         });
       }
       if (created.length > 0) {
+        const wasIdle = !jobsRef.current.some(isActiveJob);
         commit([...jobsRef.current, ...created]);
-        pump();
+        // Adding work to an empty queue that was holding for a rate limit is the user
+        // saying "try again now".
+        const holding = pausedRef.current === 'rate-limit' || pausedRef.current === 'daily-limit';
+        if (wasIdle && holding) {resumeRef.current();}
+        else {pump();}
       }
       return { added: created.length, skipped };
     },
@@ -373,8 +447,7 @@ export function useExtractionQueue(options: QueueOptions) {
       videos: Array<DriveFileItem>,
       fallbackFolderPath: string,
       instructorHint: string,
-      includeExisting = false,
-      repairGlare = false
+      { includeExisting = false, repairGlare = false, quickScan = false }: EnqueueOptions = {}
     ) =>
       enqueue(
         videos.map((video) => ({
@@ -385,7 +458,7 @@ export function useExtractionQueue(options: QueueOptions) {
             folderPath: video.folderPath || fallbackFolderPath,
             sizeBytes: video.size ? Number(video.size) : undefined,
           },
-          source: { kind: 'drive' as const, video, instructorHint, repairGlare },
+          source: { kind: 'drive' as const, video, instructorHint, repairGlare, quickScan },
         })),
         includeExisting
       ),
@@ -393,7 +466,11 @@ export function useExtractionQueue(options: QueueOptions) {
   );
 
   const enqueueLocalFiles = useCallback(
-    (files: Array<File>, instructorHint: string, includeExisting = false, repairGlare = false) => {
+    (
+      files: Array<File>,
+      instructorHint: string,
+      { includeExisting = false, repairGlare = false, quickScan = false }: EnqueueOptions = {}
+    ) => {
       const videos = files.filter(isLikelyVideoFile).sort((x, y) =>
         (x.webkitRelativePath || x.name).localeCompare(
           y.webkitRelativePath || y.name,
@@ -411,7 +488,7 @@ export function useExtractionQueue(options: QueueOptions) {
               : undefined,
             sizeBytes: file.size,
           },
-          source: { kind: 'local', file, instructorHint, repairGlare },
+          source: { kind: 'local', file, instructorHint, repairGlare, quickScan },
         })),
         includeExisting
       );
@@ -420,7 +497,11 @@ export function useExtractionQueue(options: QueueOptions) {
   );
 
   const enqueuePdfFiles = useCallback(
-    (files: Array<File>, instructorHint: string, includeExisting = false, repairGlare = false) =>
+    (
+      files: Array<File>,
+      instructorHint: string,
+      { includeExisting = false, repairGlare = false }: EnqueueOptions = {}
+    ) =>
       enqueue(
         files.flatMap((file) =>
           isPdfFile(file)
@@ -434,7 +515,7 @@ export function useExtractionQueue(options: QueueOptions) {
                       : undefined,
                     sizeBytes: file.size,
                   },
-                  source: { kind: 'pdf' as const, file, instructorHint, repairGlare },
+                  source: { kind: 'pdf' as const, file, instructorHint, repairGlare, quickScan: false },
                 },
               ]
             : []
@@ -446,8 +527,9 @@ export function useExtractionQueue(options: QueueOptions) {
 
   const cancelJob = useCallback(
     (jobId: string) => {
-      if (currentRef.current?.jobId === jobId) {
-        currentRef.current.abort.abort();
+      const running = runningRef.current.get(jobId);
+      if (running) {
+        running.abort();
         return;
       }
       const job = jobsRef.current.find((j) => j.id === jobId);
@@ -461,12 +543,12 @@ export function useExtractionQueue(options: QueueOptions) {
   const cancelAll = useCallback(() => {
     commit(
       jobsRef.current.map((j) =>
-        j.status === 'queued' && j.id !== currentRef.current?.jobId
+        j.status === 'queued' && !runningRef.current.has(j.id)
           ? { ...j, status: 'cancelled', message: 'Cancelled.' }
           : j
       )
     );
-    currentRef.current?.abort.abort();
+    for (const running of runningRef.current.values()) {running.abort();}
   }, [commit]);
 
   const requeue = useCallback(
@@ -514,17 +596,29 @@ export function useExtractionQueue(options: QueueOptions) {
   /** Call once the thing the queue was waiting for (Drive access, Gemini key) is back. */
   const resume = useCallback(() => {
     if (!pausedRef.current) {return;}
+    window.clearTimeout(resumeTimerRef.current);
+    setResumeAt(null);
     pausedRef.current = null;
     setPauseReason(null);
     pump();
   }, [pump]);
+  useEffect(() => {
+    resumeRef.current = resume;
+  }, [resume]);
 
   // Stop any in-flight request if the app unmounts.
-  useEffect(() => () => currentRef.current?.abort.abort(), []);
+  useEffect(
+    () => () => {
+      for (const running of runningRef.current.values()) {running.abort();}
+      window.clearTimeout(resumeTimerRef.current);
+    },
+    []
+  );
 
   return {
     jobs,
     pauseReason,
+    resumeAt,
     enqueueDriveVideos,
     enqueueLocalFiles,
     enqueuePdfFiles,

@@ -149,10 +149,15 @@ export function summarizeQueue(jobs: Array<ExtractionJob>, now: number): QueueSu
   let etaMs: number | null = null;
   if (active.length > 0 && durations.length > 0) {
     const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
-    const running = active.find((j) => j.status !== 'queued');
-    const elapsed = running?.startedAt !== undefined ? now - running.startedAt : 0;
-    const queuedCount = active.length - (running ? 1 : 0);
-    etaMs = Math.max(0, running ? avg - elapsed : 0) + queuedCount * avg;
+    // Each job under way has the rest of an average job to go; each waiting one has it all.
+    // Jobs that run side by side share the clock.
+    const running = active.filter((j) => j.status !== 'queued');
+    const left = active.reduce(
+      (sum, j) =>
+        sum + (j.status === 'queued' ? avg : Math.max(0, avg - (now - (j.startedAt ?? now)))),
+      0
+    );
+    etaMs = left / Math.max(1, running.length);
   }
 
   return {

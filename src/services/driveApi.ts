@@ -12,6 +12,8 @@ import type { AnalysisCallbacks } from './geminiExtraction';
 import { describeDriveVideoRefusal, parseGoogleApiError } from './googleApiError';
 import { hasAnalysisServer } from './analysisMode';
 import type { PdfGuideDraft } from './pdfExtraction';
+import { GeminiRateLimitError } from './geminiRetry';
+import type { RateLimitInfo } from './geminiRetry';
 
 interface DriveFileListResponse {
   files?: Array<DriveFileItem>;
@@ -23,6 +25,8 @@ interface AnalysisResponse {
   guide?: PaintingGuide;
   code?: string;
   error?: string;
+  /** Sent with code RATE_LIMIT. */
+  rateLimit?: RateLimitInfo;
   /** Non-fatal note sent with a guide, e.g. why no photos were captured. */
   warning?: string;
   /** Streaming replies carry the HTTP-style status in the body. */
@@ -462,6 +466,13 @@ export async function readAnalysisStream(
   };
 }
 
+/** Turns the server's report of a rate limit back into the error the queue pauses on. */
+export function throwIfRateLimited(data: { code?: string; rateLimit?: RateLimitInfo }): void {
+  if (data.code === 'RATE_LIMIT') {
+    throw new GeminiRateLimitError(data.rateLimit ?? { daily: false, tokens: false });
+  }
+}
+
 function guideFromAnalysisReply(
   reply: { status: number; data: AnalysisResponse },
   onWarning?: (message: string) => void
@@ -477,6 +488,7 @@ function guideFromAnalysisReply(
         'Google Drive has not granted access to this video file yet. Use "Pick single videos" in Add Videos to choose it.'
     );
   }
+  throwIfRateLimited(data);
   if (!data.guide) {
     throw new Error(message || `Video analysis failed (${status}).`);
   }
@@ -512,6 +524,7 @@ export async function analyzeDriveVideoOnServer(
         ? formatDurationMillisSimple(params.video.videoMediaMetadata.durationMillis)
         : undefined,
       instructorHint: params.instructorHint,
+      lowDetail: params.lowDetail,
     }),
   });
   return guideFromAnalysisReply(
@@ -551,6 +564,7 @@ export async function analyzeLocalVideoOnServer(
       ...(params.instructorHint
         ? { 'X-Instructor-Hint': encodeURIComponent(params.instructorHint) }
         : null),
+      ...(params.lowDetail ? { 'X-Detail': 'low' } : null),
     },
     body: params.file,
   });

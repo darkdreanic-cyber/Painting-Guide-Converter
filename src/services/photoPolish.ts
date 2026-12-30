@@ -15,7 +15,8 @@ import {
   hasAnalysisServer,
 } from './analysisMode';
 import type { AnalysisCallbacks } from './geminiExtraction';
-import type { PhotoGeminiClient, PhotoInput } from './photoGemini';
+import { isAlternateImage } from './guideExtraction';
+import type { LocatedModel, PhotoGeminiClient, PhotoInput } from './photoGemini';
 
 /** Longest side of a stored photo. */
 const MAX_PHOTO_PIXELS = 960;
@@ -90,14 +91,14 @@ async function findModels(
   photos: Array<PhotoInput>,
   subject: string,
   signal?: AbortSignal
-): Promise<Array<Array<number> | null>> {
+): Promise<Array<LocatedModel>> {
   if (await hasAnalysisServer()) {
-    const reply = await postJson<{ boxes?: Array<Array<number> | null> }>(
+    const reply = await postJson<{ located?: Array<LocatedModel> }>(
       '/api/locate-models',
       { photos, subject },
       signal
     );
-    return reply.boxes ?? [];
+    return reply.located ?? [];
   }
   const { locateModels } = await import('./photoGemini');
   return locateModels({
@@ -136,23 +137,39 @@ function applyGentleLevels(ctx: CanvasRenderingContext2D, width: number, height:
   return toGray(data);
 }
 
+/** A photo and the stand-in frames that could replace it, best first. */
+interface PhotoGroup {
+  photo: FinishedModelImage;
+  /** Indexes into the list of every picture, the photo itself first. */
+  candidates: Array<number>;
+}
+
 export async function polishGuidePhotos(
   guide: PaintingGuide,
   options: PolishOptions,
   { onProgress, signal }: AnalysisCallbacks = {}
 ): Promise<PolishResult> {
-  const photos = guide.finishedImages.filter((img) => img.dataUrl.startsWith('data:image/'));
-  if (photos.length === 0) {return { guide };}
+  // Stand-in frames are working material: whatever happens below, none are saved.
+  const kept = guide.finishedImages.filter((img) => !isAlternateImage(img));
+  const pictures = guide.finishedImages.filter((img) => img.dataUrl.startsWith('data:image/'));
+  const groups: Array<PhotoGroup> = [];
+  pictures.forEach((picture, index) => {
+    const last = groups.at(-1);
+    if (isAlternateImage(picture) && last) {last.candidates.push(index);}
+    else if (!isAlternateImage(picture)) {groups.push({ photo: picture, candidates: [index] });}
+  });
+  if (groups.length === 0) {return { guide: { ...guide, finishedImages: kept } };}
   const problems: Array<string> = [];
 
   const loaded = await Promise.all(
-    photos.map((photo) => loadImage(photo.dataUrl).catch(() => null))
+    pictures.map((picture) => loadImage(picture.dataUrl).catch(() => null))
   );
 
   onProgress?.('Finding the model in each photo...', 'photos');
-  const boxes: Array<Array<number> | null> = photos.map(() => null);
+  /** What Gemini said about each picture, or null where it was not asked or did not answer. */
+  const located: Array<LocatedModel | null> = pictures.map(() => null);
   try {
-    // Photos that would not load are left out of the request and stay uncropped.
+    // Pictures that would not load are left out of the request.
     const asked = loaded.flatMap((img, index) => {
       const copy = img && draw(img, { x: 0, y: 0, width: img.naturalWidth, height: img.naturalHeight }, LOCATE_PIXELS);
       return copy ? [{ index, photo: toPhotoInput(copy.canvas.toDataURL('image/jpeg', 0.8)) }] : [];
@@ -163,7 +180,7 @@ export async function polishGuidePhotos(
       signal
     );
     asked.forEach((entry, i) => {
-      boxes[entry.index] = found[i] ?? null;
+      located[entry.index] = found[i] ?? null;
     });
   } catch (error) {
     if (signal?.aborted) {throw error;}
@@ -173,17 +190,29 @@ export async function polishGuidePhotos(
   }
 
   const polished = new Map<string, FinishedModelImage>();
+  const leftOut = new Set<string>();
   let repairFailed = false;
-  for (let i = 0; i < photos.length; i += 1) {
-    const img = loaded[i];
-    if (!img || signal?.aborted) {continue;}
+  for (const group of groups) {
+    if (signal?.aborted) {break;}
+    // The named moment if it is a clear view, otherwise the nearest stand-in that is.
+    const clear = group.candidates.find((index) => loaded[index] && located[index]?.usable);
+    const judged = group.candidates.some((index) => located[index] !== null);
+    if (clear === undefined && judged && group.photo.source === 'video-frame') {
+      // Gemini looked, and every frame around this moment is covered, blurred or empty.
+      // No photo is better than a title card presented as the finished model.
+      leftOut.add(group.photo.id);
+      continue;
+    }
+    const chosen = clear ?? group.candidates[0];
+    const img = loaded[chosen];
+    if (!img) {continue;}
     const whole = { x: 0, y: 0, width: img.naturalWidth, height: img.naturalHeight };
-    const drawn = draw(img, cropRectFromBox(boxes[i], whole.width, whole.height) ?? whole, MAX_PHOTO_PIXELS);
+    const drawn = draw(img, cropRectFromBox(located[chosen]?.box, whole.width, whole.height) ?? whole, MAX_PHOTO_PIXELS);
     if (!drawn) {continue;}
     const { canvas, ctx } = drawn;
     const gray = applyGentleLevels(ctx, canvas.width, canvas.height);
     let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-    let caption = photos[i].caption;
+    let caption = group.photo.caption;
 
     if (options.repairGlare && !repairFailed && blownFraction(gray) >= GLARE_REPAIR_THRESHOLD) {
       onProgress?.('Repairing glare with AI...', 'photos');
@@ -207,13 +236,19 @@ export async function polishGuidePhotos(
         );
       }
     }
-    polished.set(photos[i].id, { ...photos[i], dataUrl, caption });
+    polished.set(group.photo.id, { ...group.photo, dataUrl, caption });
+  }
+
+  if (leftOut.size > 0) {
+    problems.push(
+      `${leftOut.size} ${leftOut.size === 1 ? 'photo was' : 'photos were'} left out: the model was covered by a title or logo, or not in clear view, at ${leftOut.size === 1 ? 'that moment' : 'those moments'}. You can add photos to the guide yourself.`
+    );
   }
 
   return {
     guide: {
       ...guide,
-      finishedImages: guide.finishedImages.map((img) => polished.get(img.id) ?? img),
+      finishedImages: kept.flatMap((img) => (leftOut.has(img.id) ? [] : [polished.get(img.id) ?? img])),
     },
     problem: problems.length > 0 ? problems.join(' ') : undefined,
   };

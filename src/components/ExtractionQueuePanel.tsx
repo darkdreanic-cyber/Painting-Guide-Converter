@@ -115,6 +115,17 @@ export function ExtractionQueuePanel({
     .filter(Boolean)
     .join(' · ');
 
+  const holdMinutes =
+    queue.resumeAt === null ? 0 : Math.max(1, Math.ceil((queue.resumeAt - now) / 60_000));
+  const pauseMessage =
+    pauseReason === 'drive-auth'
+      ? 'Google Drive has disconnected. Connect it again and the rest will carry on.'
+      : pauseReason === 'gemini-key'
+        ? 'A Gemini API key is needed. Add one and the rest will carry on.'
+        : pauseReason === 'daily-limit'
+          ? 'Gemini’s daily limit for this API key is used up, so nothing more can be made today. Finished guides are saved. The limit resets overnight (Pacific time); a paid key has much higher limits.'
+          : `Gemini is still rate limiting this key after waiting. Nothing is lost: the rest will carry on by itself in about ${holdMinutes} ${holdMinutes === 1 ? 'minute' : 'minutes'}.`;
+
   return (
     <section
       aria-labelledby="queue-heading"
@@ -186,17 +197,23 @@ export function ExtractionQueuePanel({
 
       {pauseReason && (
         <div className="flex flex-wrap items-center justify-between gap-3 bg-amber-50 px-5 py-4 text-sm text-amber-900">
-          <span>
-            {pauseReason === 'drive-auth'
-              ? 'Google Drive has disconnected. Connect it again and the rest will carry on.'
-              : 'A Gemini API key is needed. Add one and the rest will carry on.'}
-          </span>
+          <span className="min-w-0 flex-1">{pauseMessage}</span>
           <button
             type="button"
-            onClick={pauseReason === 'drive-auth' ? onReconnectDrive : onOpenGeminiKey}
+            onClick={
+              pauseReason === 'drive-auth'
+                ? onReconnectDrive
+                : pauseReason === 'gemini-key'
+                  ? onOpenGeminiKey
+                  : queue.resume
+            }
             className={primaryButton}
           >
-            {pauseReason === 'drive-auth' ? 'Connect Google Drive' : 'Add Gemini API key'}
+            {pauseReason === 'drive-auth'
+              ? 'Connect Google Drive'
+              : pauseReason === 'gemini-key'
+                ? 'Add Gemini API key'
+                : 'Try now'}
           </button>
         </div>
       )}
