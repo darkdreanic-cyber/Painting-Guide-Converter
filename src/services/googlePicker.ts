@@ -96,24 +96,14 @@ function getCloudProjectNumber(): string {
 }
 
 function getPickerOrigin(): string {
-  if (
-    typeof window !== 'undefined' &&
-    window.location.ancestorOrigins &&
-    window.location.ancestorOrigins.length > 0
-  ) {
-    return window.location.ancestorOrigins[
-      window.location.ancestorOrigins.length - 1
-    ];
-  }
-  return window.location.origin;
+  // ancestorOrigins is not available in Firefox
+  const ancestors = window.location.ancestorOrigins;
+  return ancestors?.length
+    ? ancestors[ancestors.length - 1]
+    : window.location.origin;
 }
 
 function loadGooglePickerApi(): Promise<void> {
-  if (typeof window === 'undefined') {
-    return Promise.reject(
-      new Error('Google Picker is only available in the browser.')
-    );
-  }
   if (window.google?.picker) {
     return Promise.resolve();
   }
@@ -174,15 +164,36 @@ function loadGooglePickerApi(): Promise<void> {
   return pickerLoadPromise;
 }
 
-export async function pickDriveVideos(
-  accessToken: string,
-  parentFolderId?: string
-): Promise<DriveFileItem[]> {
+type PickerApi = NonNullable<NonNullable<Window['google']>['picker']>;
+
+async function getPickerApi(): Promise<PickerApi> {
   await loadGooglePickerApi();
   const pickerApi = window.google?.picker;
   if (!pickerApi) {
     throw new Error('Google Picker is unavailable.');
   }
+  return pickerApi;
+}
+
+function createPickerBuilder(
+  pickerApi: PickerApi,
+  accessToken: string
+): PickerBuilderInstance {
+  const builder = new pickerApi.PickerBuilder()
+    .setOAuthToken(accessToken)
+    .setOrigin(getPickerOrigin());
+  const appId = getCloudProjectNumber();
+  if (appId) {
+    builder.setAppId(appId);
+  }
+  return builder;
+}
+
+export async function pickDriveVideos(
+  accessToken: string,
+  parentFolderId?: string
+): Promise<DriveFileItem[]> {
+  const pickerApi = await getPickerApi();
 
   return new Promise((resolve) => {
     // Tab 1: Folder-navigable view so the user can open their specific painting folder
@@ -190,13 +201,8 @@ export async function pickDriveVideos(
     const folderBrowseView = new pickerApi.DocsView(pickerApi.ViewId.DOCS)
       .setIncludeFolders(true)
       .setSelectFolderEnabled(false)
-      .setMimeTypes(VIDEO_MIME_TYPES);
-
-    if (parentFolderId && parentFolderId !== 'root') {
-      folderBrowseView.setParent(parentFolderId);
-    } else {
-      folderBrowseView.setParent('root');
-    }
+      .setMimeTypes(VIDEO_MIME_TYPES)
+      .setParent(parentFolderId || 'root');
 
     if (pickerApi.DocsViewMode?.LIST) {
       folderBrowseView.setMode(pickerApi.DocsViewMode.LIST);
@@ -205,18 +211,11 @@ export async function pickDriveVideos(
     // Tab 2: Quick all-videos view
     const allVideosView = new pickerApi.DocsView(pickerApi.ViewId.DOCS_VIDEOS);
 
-    const builder = new pickerApi.PickerBuilder()
+    const builder = createPickerBuilder(pickerApi, accessToken)
       .setTitle('Open your painting folder and select videos to extract')
       .addView(folderBrowseView)
       .addView(allVideosView)
-      .enableFeature(pickerApi.Feature.MULTISELECT_ENABLED)
-      .setOAuthToken(accessToken)
-      .setOrigin(getPickerOrigin());
-
-    const appId = getCloudProjectNumber();
-    if (appId) {
-      builder.setAppId(appId);
-    }
+      .enableFeature(pickerApi.Feature.MULTISELECT_ENABLED);
 
     const picker = builder
       .setCallback((data) => {
@@ -250,27 +249,16 @@ export async function pickDriveVideos(
 export async function pickDriveImages(
   accessToken: string
 ): Promise<DriveFileItem[]> {
-  await loadGooglePickerApi();
-  const pickerApi = window.google?.picker;
-  if (!pickerApi) {
-    throw new Error('Google Picker is unavailable.');
-  }
+  const pickerApi = await getPickerApi();
 
   return new Promise((resolve) => {
     const imageView = new pickerApi.DocsView(pickerApi.ViewId.DOCS_IMAGES)
       .setIncludeFolders(true);
 
-    const builder = new pickerApi.PickerBuilder()
+    const builder = createPickerBuilder(pickerApi, accessToken)
       .setTitle('Select finished model photos from Google Drive')
       .addView(imageView)
-      .enableFeature(pickerApi.Feature.MULTISELECT_ENABLED)
-      .setOAuthToken(accessToken)
-      .setOrigin(getPickerOrigin());
-
-    const appId = getCloudProjectNumber();
-    if (appId) {
-      builder.setAppId(appId);
-    }
+      .enableFeature(pickerApi.Feature.MULTISELECT_ENABLED);
 
     const picker = builder
       .setCallback((data) => {
@@ -297,11 +285,7 @@ export async function pickDriveImages(
 export async function pickDriveFolder(
   accessToken: string
 ): Promise<SavedRootFolder | null> {
-  await loadGooglePickerApi();
-  const pickerApi = window.google?.picker;
-  if (!pickerApi) {
-    throw new Error('Google Picker is unavailable.');
-  }
+  const pickerApi = await getPickerApi();
 
   return new Promise((resolve) => {
     const foldersView = new pickerApi.DocsView(pickerApi.ViewId.FOLDERS)
@@ -314,16 +298,9 @@ export async function pickDriveFolder(
       foldersView.setMode(pickerApi.DocsViewMode.LIST);
     }
 
-    const builder = new pickerApi.PickerBuilder()
+    const builder = createPickerBuilder(pickerApi, accessToken)
       .setTitle('Choose your Painting Tutorials root folder')
-      .addView(foldersView)
-      .setOAuthToken(accessToken)
-      .setOrigin(getPickerOrigin());
-
-    const appId = getCloudProjectNumber();
-    if (appId) {
-      builder.setAppId(appId);
-    }
+      .addView(foldersView);
 
     const picker = builder
       .setCallback((data) => {

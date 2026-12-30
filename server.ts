@@ -17,6 +17,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   GUIDE_EXTRACTION_SCHEMA,
   SYSTEM_INSTRUCTION,
+  type GuideSourceParams,
 } from './src/services/guideExtraction.ts';
 import type {
   FinishedModelImage,
@@ -40,7 +41,6 @@ function createGeminiClient(): GoogleGenAI {
     httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
   });
 }
-
 
 async function getVideoDurationSeconds(videoPath: string): Promise<number | null> {
   try {
@@ -115,24 +115,12 @@ async function extractFinishedModelFrames(
   return images;
 }
 
-async function analyzeVideoFileWithGemini(params: {
-  filePath: string;
-  fileSize: number;
-  mimeType: string;
-  fileName: string;
-  folderPath?: string;
-  instructorHint?: string;
-  driveFileId?: string;
-  webViewLink?: string;
-  durationLabel?: string;
-}): Promise<PaintingGuide> {
+async function analyzeVideoFileWithGemini(
+  params: GuideSourceParams & { filePath: string }
+): Promise<PaintingGuide> {
   const ai = createGeminiClient();
   const safeMime =
-    params.mimeType && params.mimeType.startsWith('video/')
-      ? params.mimeType
-      : 'video/mp4';
-
-  const contextLines = buildContextPrompt(params);
+    params.mimeType.startsWith('video/') ? params.mimeType : 'video/mp4';
 
   let uploadedGeminiFileName: string | null = null;
 
@@ -195,7 +183,7 @@ async function analyzeVideoFileWithGemini(params: {
         videoBlock,
         {
           type: 'text',
-          text: contextLines,
+          text: buildContextPrompt(params),
         },
       ],
       response_format: {
@@ -240,7 +228,7 @@ async function startServer() {
 
   app.post('/api/analyze-drive-video', express.json({ limit: '2mb' }), async (req, res) => {
     const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!authHeader?.startsWith('Bearer ')) {
       res.status(401).json({
         error: 'Missing Google Drive authorization token. Please sign in again.',
       });

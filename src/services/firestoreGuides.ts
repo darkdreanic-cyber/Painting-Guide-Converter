@@ -367,25 +367,22 @@ export async function saveGuideToFirestore(
   const guidePath = `paintingGuides/${safeGuideId}`;
   const guideRef = doc(db, 'paintingGuides', safeGuideId);
   const mutableFields = buildMutableGuideFields(guide);
+  const newGuideFields = {
+    ownerId: uid,
+    ...mutableFields,
+    createdAt: serverTimestamp(),
+  };
 
   try {
     if (knownRemoteGuideIds.has(safeGuideId)) {
       try {
         await updateDoc(guideRef, mutableFields);
       } catch {
-        await setDoc(guideRef, {
-          ownerId: uid,
-          ...mutableFields,
-          createdAt: serverTimestamp(),
-        });
+        await setDoc(guideRef, newGuideFields);
       }
     } else {
       try {
-        await setDoc(guideRef, {
-          ownerId: uid,
-          ...mutableFields,
-          createdAt: serverTimestamp(),
-        });
+        await setDoc(guideRef, newGuideFields);
       } catch {
         await updateDoc(guideRef, mutableFields);
       }

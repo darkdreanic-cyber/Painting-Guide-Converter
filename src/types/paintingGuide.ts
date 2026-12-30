@@ -209,11 +209,6 @@ export interface SavedRootFolder {
   name: string;
 }
 
-export interface DriveBreadcrumb {
-  id: string;
-  name: string;
-}
-
 export type ExtractionJobStatus =
   | 'queued'
   | 'downloading'
