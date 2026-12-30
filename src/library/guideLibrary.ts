@@ -1,0 +1,569 @@
+// One person's guide library: the only place that decides which copy of a guide
+// wins, what has been deleted, and what still has to reach the cloud.
+import type { PaintingGuide } from '../types/paintingGuide';
+import { DATABASE_SCHEMA_VERSION, generateId } from '../utils/guideDb';
+import { cleanGuide } from './cleanGuide';
+import { sameContent, toCloudForm, type CloudForm } from './cloudForm';
+import {
+  CloudError,
+  UNCLAIMED,
+  type CloudGuideRef,
+  type CloudStore,
+  type DeviceStore,
+  type GuideRecord,
+} from './ports';
+
+export interface PartlySyncedGuide {
+  id: string;
+  title: string;
+  /** What only this device has, e.g. ["5 paints"]. */
+  missing: string[];
+}
+
+export interface LibraryState {
+  open: boolean;
+  /** Newest edit first. */
+  guides: PaintingGuide[];
+  /** Guides in this browser that belong to nobody and this person hasn't been asked about. */
+  unclaimedCount: number;
+  /** False when nobody is signed in, so guides stay on this device. */
+  usesCloud: boolean;
+  syncing: boolean;
+  unsyncedCount: number;
+  partlySynced: PartlySyncedGuide[];
+  /** Why the last sync didn't finish. */
+  syncProblem: string | null;
+  /** False when the browser refuses to store guides, so they vanish on reload. */
+  keptOnDevice: boolean;
+}
+
+export interface RestoreResult {
+  added: number;
+  updated: number;
+  kept: number;
+  /** Entries that weren't usable guides. */
+  skipped: number;
+}
+
+export interface GuideLibrary {
+  /** Opens the library of an account, or the unclaimed one when null. */
+  open(accountId: string | null): Promise<void>;
+  close(): void;
+  getState(): LibraryState;
+  subscribe(listener: () => void): () => void;
+  /** Saves an edit or a new guide and returns it as stored. Uploading happens afterwards. */
+  save(guide: PaintingGuide): PaintingGuide;
+  remove(guideId: string): void;
+  /** The whole library as the text of a library backup. */
+  makeBackup(): string;
+  /** Adds missing guides and updates older ones; newer guides are left alone. */
+  restore(backup: unknown): RestoreResult;
+  /** Moves the unclaimed guides into the open library. */
+  claim(): Promise<void>;
+  /** Leaves them for someone else, and stops asking this person. */
+  declineClaim(): Promise<void>;
+  /** Checks the cloud and retries anything unsynced. Resolves when finished. */
+  sync(): Promise<void>;
+}
+
+const CLOSED: LibraryState = {
+  open: false,
+  guides: [],
+  unclaimedCount: 0,
+  usesCloud: false,
+  syncing: false,
+  unsyncedCount: 0,
+  partlySynced: [],
+  syncProblem: null,
+  keptOnDevice: true,
+};
+
+const MAX_PASSES = 5;
+
+const cloudForms = new WeakMap<PaintingGuide, CloudForm>();
+function cloudFormOf(guide: PaintingGuide): CloudForm {
+  let form = cloudForms.get(guide);
+  if (!form) {
+    form = toCloudForm(guide);
+    cloudForms.set(guide, form);
+  }
+  return form;
+}
+
+const isNewer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
+
+function describe(err: unknown): string {
+  const kind = err instanceof CloudError ? err.kind : 'other';
+  if (kind === 'offline') return 'You appear to be offline.';
+  if (kind === 'quota') return 'The cloud has reached its daily limit. Try again tomorrow.';
+  if (kind === 'refused') return 'The cloud refused a guide.';
+  return 'The cloud could not be reached.';
+}
+
+export function createGuideLibrary(deps: {
+  device: DeviceStore;
+  cloud: CloudStore;
+}): GuideLibrary {
+  const listeners = new Set<() => void>();
+  let state = CLOSED;
+  let session: Session | null = null;
+  /** Reopening an account must wait for what the previous session was still storing. */
+  let lastWrites: Promise<void> = Promise.resolve();
+
+  const publish = (next: LibraryState) => {
+    state = next;
+    for (const listener of listeners) listener();
+  };
+
+  const current = (): Session => {
+    if (!session) throw new Error('Sign in before changing your guide library.');
+    return session;
+  };
+
+  return {
+    async open(accountId) {
+      const key = accountId ?? UNCLAIMED;
+      if (session?.accountId === key) return session.ready;
+      const pendingWrites = session?.end() ?? lastWrites;
+      const next: Session = new Session(key, deps, (s) => {
+        if (session === next) publish(s);
+      });
+      session = next;
+      return next.start(pendingWrites);
+    },
+    close() {
+      lastWrites = session?.end() ?? lastWrites;
+      session = null;
+      publish(CLOSED);
+    },
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    save: (guide) => current().save(guide),
+    remove: (guideId) => current().remove(guideId),
+    makeBackup: () => current().makeBackup(),
+    restore: (backup) => current().restore(backup),
+    claim: async () => current().claim(),
+    declineClaim: async () => current().declineClaim(),
+    sync: async () => session?.sync(),
+  };
+}
+
+/** The library while one account has it open. Records are replaced, never mutated. */
+class Session {
+  ready: Promise<void> = Promise.resolve();
+  private records = new Map<string, GuideRecord>();
+  private unclaimedCount = 0;
+  private active = true;
+  private loaded = false;
+  private keptOnDevice = true;
+  private syncProblem: string | null = null;
+  private writes: Promise<void> = Promise.resolve();
+  /** Counts local changes, to notice one that happens while reading the device. */
+  private changes = 0;
+  private wantPass = false;
+  private wantFullPass = false;
+  private everListed = false;
+  private running: Promise<void> | null = null;
+  private syncing = false;
+
+  constructor(
+    readonly accountId: string,
+    private readonly deps: { device: DeviceStore; cloud: CloudStore },
+    private readonly publish: (state: LibraryState) => void
+  ) {}
+
+  private get usesCloud() {
+    return this.accountId !== UNCLAIMED;
+  }
+
+  start(after: Promise<void>): Promise<void> {
+    this.notify();
+    this.ready = after.then(() => this.load());
+    return this.ready;
+  }
+
+  /** Stops this session and returns when its last device writes are done. */
+  end(): Promise<void> {
+    this.active = false;
+    return this.writes;
+  }
+
+  private async load() {
+    const { device } = this.deps;
+    try {
+      const stored = await device.load(this.accountId);
+      for (const record of stored) {
+        const early = this.records.get(record.id);
+        // Something saved before loading finished is newer, but still needs its history.
+        this.records.set(record.id, early ? { ...early, revision: record.revision } : record);
+      }
+      if (this.usesCloud && !(await device.hasDeclinedClaim(this.accountId))) {
+        this.unclaimedCount = (await device.load(UNCLAIMED)).filter((r) => r.guide).length;
+      }
+    } catch (err) {
+      console.error('Could not read guides stored on this device:', err);
+      this.keptOnDevice = false;
+    }
+    this.loaded = true;
+    this.notify();
+    void this.sync();
+  }
+
+  // --- Changes made here -------------------------------------------------
+
+  save(guide: PaintingGuide): PaintingGuide {
+    const before = this.records.get(guide.id);
+    const now = new Date().toISOString();
+    const cleaned = cleanGuide({
+      ...guide,
+      createdAt: before?.guide?.createdAt || guide.createdAt || now,
+      updatedAt: now,
+    });
+    if (!cleaned) throw new Error('A guide needs a title before it can be saved.');
+    this.change([
+      {
+        id: cleaned.id,
+        guide: cleaned,
+        unsynced: true,
+        revision: before?.revision ?? null,
+      },
+    ]);
+    void this.requestPass(false);
+    return cleaned;
+  }
+
+  remove(guideId: string) {
+    const before = this.records.get(guideId);
+    if (!before) return;
+    if (!this.usesCloud) {
+      this.forget(guideId);
+    } else {
+      this.change([
+        {
+          id: guideId,
+          guide: null,
+          deletedAt: new Date().toISOString(),
+          unsynced: true,
+          revision: before.revision,
+        },
+      ]);
+      void this.requestPass(false);
+    }
+    this.notify();
+  }
+
+  makeBackup(): string {
+    return JSON.stringify(
+      {
+        schemaVersion: DATABASE_SCHEMA_VERSION,
+        updatedAt: new Date().toISOString(),
+        guides: this.guides(),
+      },
+      null,
+      2
+    );
+  }
+
+  restore(backup: unknown): RestoreResult {
+    const entries = (backup as { guides?: unknown } | null)?.guides;
+    if (!Array.isArray(entries)) {
+      throw new Error('This file is not a guide library backup.');
+    }
+    const result: RestoreResult = { added: 0, updated: 0, kept: 0, skipped: 0 };
+    const changed = new Map<string, GuideRecord>();
+    for (const entry of entries) {
+      const guide = cleanGuide(entry);
+      if (!guide) {
+        result.skipped += 1;
+        continue;
+      }
+      const existing = changed.get(guide.id) ?? this.records.get(guide.id);
+      const next = { id: guide.id, guide, unsynced: true, revision: existing?.revision ?? null };
+      if (!existing?.guide) {
+        changed.set(guide.id, next);
+        result.added += 1;
+      } else if (
+        isNewer(guide.updatedAt, existing.guide.updatedAt) &&
+        !sameContent(guide, existing.guide)
+      ) {
+        changed.set(guide.id, next);
+        result.updated += 1;
+      } else {
+        result.kept += 1;
+      }
+    }
+    this.change([...changed.values()]);
+    void this.requestPass(true);
+    return result;
+  }
+
+  async claim() {
+    const { device } = this.deps;
+    await this.ready;
+    const unclaimed = await device.load(UNCLAIMED);
+    if (!this.active) return;
+
+    const changed: GuideRecord[] = [];
+    for (const { id, guide } of unclaimed) {
+      if (!guide) continue;
+      const existing = this.records.get(id);
+      if (!existing) {
+        changed.push({ id, guide, unsynced: true, revision: null });
+      } else if (existing.guide && sameContent(cloudFormOf(guide).guide, existing.guide)) {
+        // The library already has it, perhaps cut down by the cloud: keep the fuller copy.
+        changed.push({ ...existing, guide });
+      } else if (
+        isNewer(guide.updatedAt, existing.guide?.updatedAt ?? existing.deletedAt ?? guide.updatedAt)
+      ) {
+        changed.push({ id, guide, unsynced: true, revision: existing.revision });
+      }
+    }
+    this.unclaimedCount = 0;
+    this.change(changed);
+    await this.writes;
+    // Only let go of the unclaimed copies once this library has really stored them.
+    if (this.keptOnDevice) await device.drop(UNCLAIMED, unclaimed.map((r) => r.id));
+    void this.requestPass(true);
+  }
+
+  async declineClaim() {
+    this.unclaimedCount = 0;
+    this.notify();
+    await this.deps.device.declineClaim(this.accountId);
+  }
+
+  // --- Syncing -----------------------------------------------------------
+
+  async sync(): Promise<void> {
+    await this.requestPass(true);
+    await this.writes;
+  }
+
+  private requestPass(full: boolean): Promise<void> {
+    if (!this.usesCloud || !this.active) return Promise.resolve();
+    this.wantPass = true;
+    if (full) this.wantFullPass = true;
+    // Until the device has been read, load() will start the first pass itself.
+    if (!this.loaded) return this.ready;
+    this.syncing = true;
+    // Starting a tick later means a change made meanwhile joins this run instead of starting another.
+    this.running ??= Promise.resolve()
+      .then(() => this.run())
+      .finally(() => {
+        this.running = null;
+        this.syncing = false;
+        this.notify();
+      });
+    this.notify();
+    return this.running;
+  }
+
+  private async run() {
+    for (let i = 0; i < MAX_PASSES && this.wantPass && this.active; i += 1) {
+      const full = this.wantFullPass || !this.everListed;
+      this.wantPass = false;
+      this.wantFullPass = false;
+      this.syncProblem = null;
+      this.notify();
+      try {
+        await (full ? this.fullPass() : this.pushPass());
+      } catch (err) {
+        this.fail(err);
+      }
+    }
+  }
+
+  private fail(err: unknown) {
+    if (err instanceof CloudError && err.kind === 'conflict') {
+      // Another device got there first; look again before deciding.
+      this.wantPass = true;
+      this.wantFullPass = true;
+      return;
+    }
+    console.warn('Guide library sync:', err);
+    this.syncProblem = describe(err);
+  }
+
+  /** Runs one step per guide, so one failure doesn't hold up the others. */
+  private async forEach<T>(items: T[], step: (item: T) => Promise<void>) {
+    for (const item of items) {
+      if (!this.active) return;
+      try {
+        await step(item);
+      } catch (err) {
+        this.fail(err);
+      }
+    }
+  }
+
+  /** Sends local changes without listing the whole cloud library again. */
+  private async pushPass() {
+    const waiting = [...this.records.values()].filter((r) => r.unsynced);
+    await this.forEach(waiting, async (record) => {
+      if (record.guide) return this.upload(record, record.revision);
+      // Whether a guide that was never confirmed is in the cloud takes a full look.
+      if (record.revision === null) throw new CloudError('conflict');
+      return this.removeFromCloud(record, record.revision);
+    });
+  }
+
+  private async fullPass() {
+    await this.rereadDevice();
+    const refs = await this.deps.cloud.list(this.accountId);
+    if (!this.active) return;
+    this.everListed = true;
+    const inCloud = new Map(refs.map((ref) => [ref.id, ref]));
+    const ids = [...new Set([...this.records.keys(), ...inCloud.keys()])];
+    await this.forEach(ids, (id) => this.reconcile(this.records.get(id), inCloud.get(id)));
+  }
+
+  /** The rule for one guide. */
+  private async reconcile(here: GuideRecord | undefined, there: CloudGuideRef | undefined) {
+    if (!there) {
+      if (!here) return;
+      if (here.guide && here.unsynced) return this.upload(here, null);
+      // Deleted on another device, or a deletion that is already done.
+      this.forget(here.id);
+      return;
+    }
+    if (!here) return this.download(there, undefined);
+
+    const changedThere = there.revision !== here.revision;
+    if (!here.unsynced) {
+      if (changedThere) await this.download(there, here);
+      return;
+    }
+    const editedAt = here.guide ? here.guide.updatedAt : here.deletedAt!;
+    if (changedThere && !isNewer(editedAt, there.revision)) return this.download(there, here);
+    return here.guide
+      ? this.upload(here, there.revision)
+      : this.removeFromCloud(here, there.revision);
+  }
+
+  private async download(ref: CloudGuideRef, replacing: GuideRecord | undefined) {
+    const guide = await ref.load();
+    if (!this.active) return;
+    if (this.records.get(ref.id) !== replacing) throw new CloudError('conflict');
+    // The cloud may hold a cut-down copy of what is already here; keep the full one.
+    const same = replacing?.guide && sameContent(cloudFormOf(replacing.guide).guide, guide);
+    this.change([
+      {
+        id: ref.id,
+        guide: same ? replacing.guide : guide,
+        unsynced: false,
+        revision: ref.revision,
+      },
+    ]);
+  }
+
+  private async upload(record: GuideRecord, expected: string | null) {
+    const { cloud } = this.deps;
+    const form = cloudFormOf(record.guide!).guide;
+    let id = record.id;
+    let revision: string;
+    try {
+      revision = await cloud.save(this.accountId, form, expected);
+    } catch (err) {
+      const refused = err instanceof CloudError && err.kind === 'refused';
+      if (!refused || expected !== null) throw err;
+      // The id may belong to a guide in someone else's account (a shared backup or browser).
+      id = generateId('guide');
+      revision = await cloud.save(this.accountId, { ...form, id }, null);
+    }
+    if (!this.active) return;
+
+    // An edit or deletion may have happened during the upload; it stays unsynced.
+    const now = this.records.get(record.id);
+    if (!now) return;
+    const next: GuideRecord = {
+      ...now,
+      id,
+      guide: now.guide && id !== now.id ? { ...now.guide, id } : now.guide,
+      unsynced: now !== record,
+      revision,
+    };
+    if (id !== record.id) this.forget(record.id);
+    this.change([next]);
+    if (next.unsynced) this.wantPass = true;
+  }
+
+  private async removeFromCloud(record: GuideRecord, expected: string) {
+    await this.deps.cloud.remove(this.accountId, record.id, expected);
+    if (this.active && this.records.get(record.id) === record) this.forget(record.id);
+  }
+
+  /** Picks up what another tab has saved for this account. */
+  private async rereadDevice() {
+    await this.writes;
+    if (!this.keptOnDevice) return;
+    const before = this.changes;
+    const stored = await this.deps.device.load(this.accountId);
+    if (!this.active || this.changes !== before) return;
+    // Keep the objects we already hold when nothing changed.
+    this.records = new Map(
+      stored.map((r) => {
+        const held = this.records.get(r.id);
+        return [r.id, held && JSON.stringify(held) === JSON.stringify(r) ? held : r];
+      })
+    );
+    this.notify();
+  }
+
+  // --- Records -----------------------------------------------------------
+
+  private change(records: GuideRecord[]) {
+    if (records.length > 0) {
+      this.changes += 1;
+      for (const record of records) this.records.set(record.id, record);
+      this.write(() => this.deps.device.put(this.accountId, records));
+    }
+    this.notify();
+  }
+
+  private forget(id: string) {
+    this.changes += 1;
+    this.records.delete(id);
+    this.write(() => this.deps.device.drop(this.accountId, [id]));
+    this.notify();
+  }
+
+  private write(op: () => Promise<void>) {
+    this.writes = this.writes.then(op).catch((err) => {
+      console.error('Could not store guides on this device:', err);
+      this.keptOnDevice = false;
+      this.notify();
+    });
+  }
+
+  private guides(): PaintingGuide[] {
+    return [...this.records.values()]
+      .flatMap((r) => (r.guide ? [r.guide] : []))
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  }
+
+  private notify() {
+    if (!this.active) return;
+    const guides = this.guides();
+    this.publish({
+      open: this.loaded,
+      guides,
+      unclaimedCount: this.unclaimedCount,
+      usesCloud: this.usesCloud,
+      syncing: this.syncing,
+      unsyncedCount: this.usesCloud
+        ? [...this.records.values()].filter((r) => r.unsynced).length
+        : 0,
+      partlySynced: this.usesCloud
+        ? guides.flatMap((g) => {
+            const { missing } = cloudFormOf(g);
+            return missing.length > 0 ? [{ id: g.id, title: g.title, missing }] : [];
+          })
+        : [],
+      syncProblem: this.syncProblem,
+      keptOnDevice: this.keptOnDevice,
+    });
+  }
+}
