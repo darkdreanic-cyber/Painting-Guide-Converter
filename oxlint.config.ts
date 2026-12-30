@@ -6,7 +6,9 @@ export default defineConfig({
   env: cloudflare.env,
   ignorePatterns: [...cloudflare.ignorePatterns, 'dist/**'],
   rules: {
-    // Temporarily disabled while migrating; evaluated one rule per commit.
+    // Parsed JSON (Drive, Gemini, Firestore, localStorage) and <select> values are
+    // asserted to their expected types because the project has no runtime schema
+    // validator. Revisit if one is added; the other no-unsafe-* rules stay on.
     'typescript/no-unsafe-type-assertion': 'off',
   },
   overrides: [
