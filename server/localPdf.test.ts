@@ -2,7 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { joinPdfGuides, pageGroups, scanPdfPagesLocally } from './localPdf.ts';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { joinPdfGuides, pageGroups, readScannedPages, scanPdfPagesLocally } from './localPdf.ts';
+import { startPageReader, tidyReading } from './pdfOcr.ts';
+import type { PageReader } from './pdfOcr.ts';
 import type { PdfPage } from './localPdf.ts';
 
 interface Chat {
@@ -51,14 +57,18 @@ async function fakeOllama(answer: (chat: Chat, n: number) => string | { status: 
 }
 
 const pages = (count: number): Array<PdfPage> =>
-  Array.from({ length: count }, (_, i) => ({ page: i + 1, text: `Text of page ${i + 1}`, jpeg: `JPEG${i + 1}` }));
+  Array.from({ length: count }, (_, i) => ({ page: i + 1, text: `Text of page ${i + 1}, which has enough print on it to be a page of text.`, jpeg: `JPEG${i + 1}` }));
 const MODEL = { name: 'mistral-small3.2:24b', thinks: false, sizeBytes: 15 * 1024 ** 3 };
 const SOURCE = { fileName: 'Stormcast.pdf', mimeType: 'application/pdf', fileSize: 1, libraryContext: 'Factions: Stormcast Eternals' };
 const step = (title: string, page: number, paint: string) => ({ title, section: 'Armour', instruction: `${title} with ${paint}.`, paintsUsed: [paint], timestamp: `p. ${page}` });
 
+const one = () => 1;
+
 test('pages are split into runs, and guides that run on are made one', () => {
-  assert.deepEqual(pageGroups([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
-  assert.deepEqual(pageGroups([1, 2], 0), [[1], [2]], 'never fewer than one page at a time');
+  assert.deepEqual(pageGroups([1, 2, 3, 4, 5], one, 100, 2), [[1, 2], [3, 4], [5]]);
+  assert.deepEqual(pageGroups([1, 2], one, 100, 0), [[1], [2]], 'never fewer than one page at a time');
+  // By what each costs: a run ends when the next page would not fit.
+  assert.deepEqual(pageGroups([3, 3, 3, 9, 1, 1], (cost) => cost, 8, 10), [[3, 3], [3], [9], [1, 1]], 'a page too costly for any run still goes, alone');
 
   const joined = joinPdfGuides([
     [{ title: 'Gold Stormcast', instructor: 'Unknown Instructor', model: { name: 'Liberator' }, faction: { name: 'Unknown' }, metadata: { primer: '' }, paints: [{ name: 'Retributor Armour' }], steps: [step('Basecoat', 1, 'Retributor Armour')], finishedModelPages: [{ page: 1 }] }],
@@ -144,4 +154,124 @@ test('a group of pages the model cannot read is passed over, and the user is tol
     await ollama.close();
   }
   await assert.rejects(scanPdfPagesLocally({ model: MODEL, pages: [], source: SOURCE }), /no pages/);
+});
+
+/** A reader that "reads" a picture by looking it up. */
+const fakeReader = (readings: { [picture: string]: { text: string; confidence: number } | undefined }): PageReader & { asked: Array<string> } => {
+  const asked: Array<string> = [];
+  return {
+    asked,
+    read: async (picture) => {
+      asked.push(picture);
+      const reading = readings[picture];
+      if (!reading) {throw new Error('unreadable');}
+      return reading;
+    },
+    close: async () => {},
+  };
+};
+
+test('the text is read off scanned pages, from their enlarged halves, and pages with text are left alone', async () => {
+  const reader = fakeReader({
+    TOP2: { text: 'Step 1: Basecoat with Retributor Armour.', confidence: 91 },
+    BOTTOM2: { text: 'Step 2: Shade with Reikland Fleshshade.', confidence: 88 },
+    WHOLE3: { text: 'A page sent without halves is read whole.', confidence: 80 },
+    TOP4: { text: 'xq zv w', confidence: 12 },
+  });
+  const progress: Array<string> = [];
+  const read = await readScannedPages(
+    [
+      { page: 1, text: 'A page of real, printed text that needs no reading off a picture.', jpeg: 'WHOLE1' },
+      { page: 2, text: '', jpeg: 'WHOLE2', halves: ['TOP2', 'BOTTOM2'] },
+      { page: 3, text: ' 3 ', jpeg: 'WHOLE3' },
+      // One half read with no confidence, the other not at all: nothing is better than a guess.
+      { page: 4, text: '', jpeg: 'WHOLE4', halves: ['TOP4', 'BOTTOM4'] },
+    ],
+    reader,
+    (done, of) => progress.push(`${done}/${of}`)
+  );
+  assert.deepEqual(reader.asked.sort(), ['BOTTOM2', 'BOTTOM4', 'TOP2', 'TOP4', 'WHOLE3']);
+  assert.equal(read[0].readByOcr, undefined);
+  assert.equal(read[1].text, 'Step 1: Basecoat with Retributor Armour.\nStep 2: Shade with Reikland Fleshshade.');
+  assert.equal(read[1].readByOcr, true);
+  assert.equal(read[2].text, 'A page sent without halves is read whole.');
+  assert.deepEqual([read[3].text, read[3].readByOcr], ['', undefined]);
+  assert.deepEqual(progress.sort(), ['1/3', '2/3', '3/3']);
+
+  assert.equal(tidyReading('[J LJ\n  Painting Stormcast Eternals \n\n| _ ~\nStep 1: Basecoat\n— —'), 'Painting Stormcast Eternals\nStep 1: Basecoat');
+});
+
+test('a scanned page goes to the model whole and as enlarged halves, with its machine-read text marked as such', async () => {
+  process.env.LOCAL_MODEL_CONTEXT = '16384';
+  const ollama = await fakeOllama(() => JSON.stringify({ guides: [{ title: 'A', paints: [], steps: [step('One', 1, 'Blue')] }] }));
+  const progress: Array<string> = [];
+  const scans: Array<PdfPage> = [1, 2, 3].map((n) => ({ page: n, text: '', jpeg: `WHOLE${n}`, halves: [`TOP${n}`, `BOTTOM${n}`] }));
+  try {
+    await scanPdfPagesLocally({
+      model: MODEL, pages: [...scans, ...pages(5).slice(3)], source: SOURCE, baseUrl: ollama.url,
+      reader: fakeReader(Object.fromEntries(scans.flatMap((p) => [[`TOP${p.page}`, { text: `Top of ${p.page} with Kantor Blue`, confidence: 90 }], [`BOTTOM${p.page}`, { text: `Bottom of ${p.page}`, confidence: 90 }]]))),
+      onProgress: (message) => progress.push(message),
+    });
+    // Three pictures a scanned page: two scans fill a request that would hold six pages of print.
+    assert.deepEqual(ollama.chats.map((chat) => chat.messages[1].images), [
+      ['WHOLE1', 'TOP1', 'BOTTOM1', 'WHOLE2', 'TOP2', 'BOTTOM2'],
+      ['WHOLE3', 'TOP3', 'BOTTOM3', 'JPEG4', 'JPEG5'],
+    ]);
+    const [first, second] = ollama.chats.map((chat) => chat.messages[1].content);
+    assert.match(first, /page 1, then its two halves enlarged; page 2, then its two halves enlarged/);
+    assert.match(first, /Text on page 1, read off the scan by machine\..*go by the picture\.\nTop of 1 with Kantor Blue\nBottom of 1/);
+    assert.match(second, /page 3, then its two halves enlarged; page 4; page 5/);
+    assert.match(second, /Text printed on page 4:\nText of page 4/);
+    assert.ok(progress.includes('Reading the text off 3 scanned pages...'));
+  } finally {
+    delete process.env.LOCAL_MODEL_CONTEXT;
+    await ollama.close();
+  }
+});
+
+test('with no page reader, scanned pages are still read from their pictures, and the user is told', async () => {
+  const ollama = await fakeOllama(() => JSON.stringify({ guides: [{ title: 'A', paints: [], steps: [step('One', 1, 'Blue')] }] }));
+  const warnings: Array<string> = [];
+  try {
+    const drafts = await scanPdfPagesLocally({
+      model: MODEL, pages: [{ page: 1, text: '', jpeg: 'WHOLE1', halves: ['TOP1', 'BOTTOM1'] }], source: SOURCE, baseUrl: ollama.url,
+      reader: null, onWarning: (m) => warnings.push(m),
+    });
+    assert.equal(drafts.length, 1);
+    assert.match(ollama.chats[0].messages[1].content, /Text printed on page 1:\n\(none could be read: go by the picture\)/);
+    assert.match(warnings.join(' '), /could not be read off them first/);
+  } finally {
+    await ollama.close();
+  }
+});
+
+// A page of print as a picture, the way a scanner would give it. Made with ffmpeg, where it can write text.
+const scanDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork-ocr-'));
+const scan = path.join(scanDir, 'scan.png');
+const LINES = ['Painting Stormcast Eternals', 'Step 1: Basecoat the armour with Retributor Armour.', 'Step 2: Shade the recesses with Reikland Fleshshade.'];
+const madeScan =
+  spawnSync('ffmpeg', ['-version']).status === 0 &&
+  (() => {
+    try {
+      execFileSync('ffmpeg', [
+        '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0xF6F0E4:size=1500x600', '-frames:v', '1',
+        '-vf', LINES.map((line, i) => `drawtext=text='${line.replaceAll(':', String.raw`\:`)}':fontsize=40:fontcolor=0x202020:x=60:y=${80 + i * 120}`).join(','),
+        scan,
+      ]);
+      return fs.existsSync(scan);
+    } catch {
+      return false;
+    }
+  })();
+
+test('the app\'s own page reader reads real print off a picture, with nothing downloaded', { skip: !madeScan, timeout: 120_000 }, async () => {
+  const reader = await startPageReader();
+  assert.ok(reader, 'the reader and its language data come with the app');
+  try {
+    const { text, confidence } = await reader.read(fs.readFileSync(scan).toString('base64'));
+    assert.deepEqual(text.split('\n'), LINES);
+    assert.ok(confidence > 70, `confidence ${confidence}`);
+  } finally {
+    await reader.close();
+  }
 });
