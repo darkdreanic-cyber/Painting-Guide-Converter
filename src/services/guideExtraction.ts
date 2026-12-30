@@ -7,7 +7,12 @@ import {
   sanitizeGuide,
 } from '../utils/guideDb.ts';
 import type {
+  FactionSpec,
   FinishedModelImage,
+  GuideMetadata,
+  GuideStep,
+  ModelSpec,
+  PaintColor,
   PaintingGuide,
 } from '../types/paintingGuide.ts';
 
@@ -285,6 +290,19 @@ export function buildContextPrompt(params: GuideSourceParams): string {
     .join('\n');
 }
 
+/** Gemini's JSON answer. The model can omit any field, so all are optional. */
+export interface GeneratedGuideJson {
+  title?: string;
+  instructor?: string;
+  model?: Partial<ModelSpec>;
+  faction?: Partial<FactionSpec>;
+  metadata?: Partial<GuideMetadata>;
+  paints?: Array<Partial<PaintColor>>;
+  steps?: Array<Partial<GuideStep>>;
+  finishedModelShowcase?: Array<Partial<Omit<ShowcaseCandidate, 'seconds'>>>;
+  tags?: Array<string>;
+}
+
 export interface ShowcaseCandidate {
   seconds: number;
   timestamp: string;
@@ -357,7 +375,7 @@ export function buildGuideFromModelJson(
   params: GuideSourceParams,
   finishedImages: Array<FinishedModelImage>
 ): PaintingGuide {
-  const parsed = JSON.parse(rawJson);
+  const parsed = JSON.parse(rawJson) as GeneratedGuideJson;
   const safeMime = params.mimeType;
   const now = new Date().toISOString();
   const guide: PaintingGuide = sanitizeGuide({
@@ -399,12 +417,12 @@ export function buildGuideFromModelJson(
       additionalNotes: parsed.metadata?.additionalNotes || undefined,
     },
     paints: Array.isArray(parsed.paints)
-      ? parsed.paints.map((p: Record<string, unknown>, idx: number) => ({
+      ? parsed.paints.map((p, idx) => ({
           id: generateId(`paint_${idx + 1}`),
           name: String(p.name || 'Unnamed Paint'),
           brand: String(p.brand || 'Other'),
           range: p.range ? String(p.range) : undefined,
-          finish: (p.finish as PaintingGuide['paints'][number]['finish']) || 'Matte',
+          finish: p.finish || 'Matte',
           hexColor: normalizeHexColor(p.hexColor ? String(p.hexColor) : undefined),
           areaApplied: String(p.areaApplied || 'General'),
           alternatives: Array.isArray(p.alternatives)
@@ -413,7 +431,7 @@ export function buildGuideFromModelJson(
         }))
       : [],
     steps: Array.isArray(parsed.steps)
-      ? parsed.steps.map((s: Record<string, unknown>, idx: number) => ({
+      ? parsed.steps.map((s, idx) => ({
           stepNumber: idx + 1,
           section: String(s.section || 'Painting'),
           title: String(s.title || `Step ${idx + 1}`),

@@ -20,8 +20,10 @@ import {
   GUIDE_EXTRACTION_SCHEMA,
   SYSTEM_INSTRUCTION,
 } from './src/services/guideExtraction.ts';
+import type { GeneratedGuideJson } from './src/services/guideExtraction.ts';
 import type {
   FinishedModelImage,
+  GoogleApiErrorBody,
   PaintingGuide,
 } from './src/types/paintingGuide.ts';
 
@@ -217,7 +219,7 @@ async function analyzeVideoFileWithGemini(params: {
 
     const finishedImages = await extractFinishedModelFrames(
       params.filePath,
-      JSON.parse(rawJson).finishedModelShowcase
+      (JSON.parse(rawJson) as GeneratedGuideJson).finishedModelShowcase
     );
     return buildGuideFromModelJson(
       rawJson,
@@ -234,6 +236,15 @@ async function analyzeVideoFileWithGemini(params: {
     }
   }
 }
+
+type DriveVideoRequestField =
+  | 'fileId'
+  | 'fileName'
+  | 'mimeType'
+  | 'folderPath'
+  | 'webViewLink'
+  | 'durationLabel'
+  | 'instructorHint';
 
 /** Express 4 ignores returned promises, so forward rejections to its error handler. */
 function asyncHandler(
@@ -268,7 +279,7 @@ async function startServer() {
       webViewLink,
       durationLabel,
       instructorHint,
-    } = req.body ?? {};
+    } = (req.body ?? {}) as Partial<Record<DriveVideoRequestField, unknown>>;
 
     if (
       typeof fileId !== 'string' ||
@@ -306,7 +317,7 @@ async function startServer() {
         let reason = '';
         let detailMsg = '';
         try {
-          const parsed = JSON.parse(rawErr);
+          const parsed = JSON.parse(rawErr) as GoogleApiErrorBody | null;
           reason =
             parsed?.error?.errors?.[0]?.reason ||
             parsed?.error?.details?.[0]?.reason ||

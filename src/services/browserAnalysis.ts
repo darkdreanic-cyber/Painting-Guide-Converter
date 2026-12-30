@@ -3,8 +3,16 @@
 // an API key the user stores in this browser only.
 import { GoogleGenAI } from '@google/genai';
 import type { FinishedModelImage, PaintingGuide } from '../types/paintingGuide';
-import { buildContextPrompt, buildGuideFromModelJson, buildShowcaseCandidates, candidateToImage, DEFAULT_GEMINI_MODEL, GUIDE_EXTRACTION_SCHEMA, SYSTEM_INSTRUCTION } from './guideExtraction';
-import type { GuideSourceParams } from './guideExtraction';
+import {
+  buildContextPrompt,
+  buildGuideFromModelJson,
+  buildShowcaseCandidates,
+  candidateToImage,
+  DEFAULT_GEMINI_MODEL,
+  GUIDE_EXTRACTION_SCHEMA,
+  SYSTEM_INSTRUCTION,
+} from './guideExtraction';
+import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction';
 
 const GEMINI_KEY_STORAGE = 'brushwork_codex_gemini_api_key';
 const GEMINI_MODEL_STORAGE = 'brushwork_codex_gemini_model';
@@ -54,8 +62,8 @@ export function hasAnalysisServer(): Promise<boolean> {
     serverProbe = fetch('/api/health')
       .then(async (res) => {
         if (!res.ok) {return false;}
-        const data = await res.json().catch(() => null);
-        return Boolean(data && data.ok === true);
+        const data = (await res.json()) as { ok?: boolean } | null;
+        return data?.ok === true;
       })
       .catch(() => false);
   }
@@ -204,7 +212,7 @@ export async function analyzeVideoInBrowser(
     onProgress?.('Capturing finished model photos...');
     const finishedImages = await captureShowcaseFrames(
       video,
-      JSON.parse(rawJson).finishedModelShowcase
+      (JSON.parse(rawJson) as GeneratedGuideJson).finishedModelShowcase
     );
     return buildGuideFromModelJson(rawJson, params, finishedImages);
   } catch (error) {

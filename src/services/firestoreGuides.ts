@@ -112,6 +112,12 @@ function timestampToIso(value: unknown, fallback: string): string {
   return fallback;
 }
 
+/** Guide document as stored; timestamps may be Firestore Timestamps or ISO strings. */
+type StoredGuide = Omit<PaintingGuide, 'createdAt' | 'updatedAt'> & {
+  createdAt: unknown;
+  updatedAt: unknown;
+};
+
 const knownRemoteGuideIds = new Set<string>();
 
 function buildMutableGuideFields(guide: PaintingGuide) {
@@ -284,7 +290,7 @@ export async function loadGuidesFromFirestore(
 
     for (const docSnap of snap.docs) {
       knownRemoteGuideIds.add(docSnap.id);
-      const data = docSnap.data();
+      const data = docSnap.data() as Partial<StoredGuide>;
       const imagesPath = `${collectionPath}/${docSnap.id}/images`;
       let finishedImages: Array<FinishedModelImage> = [];
 

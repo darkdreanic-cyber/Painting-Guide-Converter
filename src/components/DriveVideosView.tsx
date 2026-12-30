@@ -22,7 +22,12 @@ import type {
   PaintingGuide,
   SavedRootFolder,
 } from '../types/paintingGuide';
-import { DriveAuthError, DrivePermissionError, fetchGrantedDriveScopes, listVideosRecursivelyInFolder } from '../services/driveApi';
+import {
+  DriveAuthError,
+  DrivePermissionError,
+  fetchGrantedDriveScopes,
+  listVideosRecursivelyInFolder,
+} from '../services/driveApi';
 import type { GrantedDriveScopes, RecursiveFolderScanProgress } from '../services/driveApi';
 import { pickDriveFolder, pickDriveVideos } from '../services/googlePicker';
 import {

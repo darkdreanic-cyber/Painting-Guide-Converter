@@ -204,6 +204,16 @@ export interface DriveFileItem {
   };
 }
 
+/** Error body shared by Google REST APIs. */
+export interface GoogleApiErrorBody {
+  error?: {
+    status?: string;
+    message?: string;
+    errors?: Array<{ reason?: string }>;
+    details?: Array<{ reason?: string }>;
+  };
+}
+
 export interface SavedRootFolder {
   id: string;
   name: string;
