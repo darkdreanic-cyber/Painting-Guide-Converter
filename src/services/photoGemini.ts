@@ -1,7 +1,8 @@
 // The Gemini side of photo clean-up, shared between the Express server and the browser.
 // Must stay free of Node-only and DOM-only APIs.
-import { describeGeminiError, GEMINI_FALLBACK_MODEL, isModelNotFoundError } from './guideExtraction.ts';
+import { describeGeminiError, isModelNotFoundError } from './guideExtraction.ts';
 import { SDK_RETRY_CODES, withRateLimitRetry } from './geminiRetry.ts';
+import { askFirstAvailable, photoModels } from './geminiModels.ts';
 import { QUICK, withTuning } from './geminiTuning.ts';
 import type { GenerationTuning } from './geminiTuning.ts';
 
@@ -37,6 +38,23 @@ const LOCATE_SCHEMA = {
             description:
               'False if a logo, title card, caption, transition wipe or other graphic covers or cuts across the miniature, if it is badly blurred, or if a hand, brush or tool hides most of it.',
           },
+          finished: {
+            type: 'boolean',
+            description: 'True only if the miniature shown is fully painted, not still in progress.',
+          },
+          score: {
+            type: 'integer',
+            description:
+              'How good a reference photo this is, 0-10. 9-10: the whole finished miniature, sharp, evenly lit, nothing in the way. 6-8: clear and useful, with a small flaw (slightly soft, a little cropped, some glare). 3-5: usable only if nothing better exists. 0-2: not usable.',
+          },
+          angle: {
+            type: 'string',
+            description: 'The view actually shown: Front, Back, Left side, Right side, Three-quarter, Top, Close-up, or Group.',
+          },
+          caption: {
+            type: 'string',
+            description: 'Up to 12 words on what this picture shows of the paint job, e.g. "Gold trim and red cloak from the front". No mention of quality.',
+          },
           box_2d: {
             type: 'array',
             items: { type: 'integer' },
@@ -44,7 +62,7 @@ const LOCATE_SCHEMA = {
               'Bounding box of the whole miniature including its base, as [ymin, xmin, ymax, xmax] normalised to 0-1000.',
           },
         },
-        required: ['found', 'usable', 'box_2d'],
+        required: ['found', 'usable', 'finished', 'score', 'angle', 'caption', 'box_2d'],
       },
     },
   },
@@ -91,16 +109,27 @@ For each image, find the finished, painted miniature the caption describes and g
 If several miniatures are shown, box the group the caption describes; if the caption does not help, box the most prominent one.
 If the image is a page of a document, box only the miniature in the photo, not the photo's frame, text or swatches.
 Set found to false, with a box of [0, 0, 1000, 1000], when no painted miniature is visible.
-Set usable to false when the picture would make a poor reference photo: a logo, title card, caption, transition wipe or other graphic covers or cuts across the miniature, the miniature is badly blurred, or a hand, brush or tool hides most of it. A clean, unobstructed view is usable.`;
+Set usable to false when the picture would make a poor reference photo: a logo, title card, caption, transition wipe or other graphic covers or cuts across the miniature, the miniature is badly blurred, or a hand, brush or tool hides most of it. A clean, unobstructed view is usable.
+Score each image as a reference photo for someone copying the paint job, and say which view it shows and what it shows. Judge every image on its own; several may be of the same moment a few seconds apart, and the scores decide which is kept.`;
 
 export interface LocatedModel {
   /** [ymin, xmin, ymax, xmax] on a 0-1000 scale, or null when no miniature was found. */
   box: Array<number> | null;
   /** False when the miniature is missing, or is covered by a graphic, blurred or hidden. */
   usable: boolean;
+  /** 0-10, how good a reference photo this is. 0 when not usable. */
+  score: number;
+  /** The view shown and a few words on it, when Gemini gave them. */
+  angle?: string;
+  caption?: string;
 }
 
-/** Asks where the miniature is in each photo, and whether the photo is a clear view of it. */
+/** A short piece of text from Gemini's answer, or undefined if it gave none. */
+function words(value: unknown, max: number): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
+}
+
+/** Asks where the miniature is in each photo, and how good a reference photo each one is. */
 export async function locateModels(
   options: PhotoGeminiOptions & {
     model: string;
@@ -131,30 +160,41 @@ export async function locateModels(
         ...(tuned ? { generation_config: { thinking_level: QUICK } } : null),
       },
       { signal, retry_codes: SDK_RETRY_CODES }
-    )), { ...PHOTO_RETRY, signal });
+    ), model), { ...PHOTO_RETRY, signal });
 
   let model = options.model;
   try {
-    let answer;
-    try {
-      answer = await ask(model);
-    } catch (error) {
-      if (!isModelNotFoundError(error) || model === GEMINI_FALLBACK_MODEL) {throw error;}
-      model = GEMINI_FALLBACK_MODEL;
-      answer = await ask(model);
-    }
+    // The lighter model first: it spares the main model's small daily allowance for videos.
+    const { value: answer } = await askFirstAvailable(photoModels(options.model), (candidate) => {
+      model = candidate;
+      return ask(candidate);
+    });
     const parsed = JSON.parse(answer.output_text?.trim() || '{}') as {
-      boxes?: Array<{ found?: unknown; usable?: unknown; box_2d?: unknown } | null>;
+      boxes?: Array<{
+        found?: unknown;
+        usable?: unknown;
+        finished?: unknown;
+        score?: unknown;
+        angle?: unknown;
+        caption?: unknown;
+        box_2d?: unknown;
+      } | null>;
     } | null;
     const boxes = Array.isArray(parsed?.boxes) ? parsed.boxes : [];
     return photos.map((_, i) => {
       const entry = boxes[i];
       const box = entry?.box_2d;
       const found = entry?.found === true;
+      // An answer that leaves `usable` or `finished` out is taken as a clear view of the finished model.
+      const usable = found && entry.usable !== false && entry.finished !== false;
+      const score = Number(entry?.score);
       return {
         box: found && Array.isArray(box) && box.length === 4 ? box.map(Number) : null,
-        // An answer that leaves `usable` out is taken as a clear view.
-        usable: found && entry.usable !== false,
+        usable,
+        // With no score given, a usable picture counts as a middling one.
+        score: usable ? (Number.isFinite(score) ? Math.min(10, Math.max(0, score)) : 5) : 0,
+        angle: words(entry?.angle, 40),
+        caption: words(entry?.caption, 120),
       };
     });
   } catch (error) {

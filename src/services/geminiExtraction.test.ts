@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { extractGuideWithGemini, videoMimeType } from './geminiExtraction';
 import type { GeminiClient, GeminiExtractionOptions } from './geminiExtraction';
 import { GEMINI_FALLBACK_MODEL } from './guideExtraction';
+import { GEMINI_LITE_MODEL, resetModelState } from './geminiModels';
 
 const ANSWER = JSON.stringify({
   title: 'Blue Marine',
@@ -15,6 +16,8 @@ function fakeGemini({
   answer = ANSWER,
   missingModels = [],
 }: { states?: Array<string>; answer?: string; missingModels?: Array<string> } = {}) {
+  // Which models are spent or unavailable is remembered between requests; each test starts clean.
+  resetModelState();
   const calls: Array<string> = [];
   const sentVideos: Array<unknown> = [];
   const remaining = [...states];
@@ -111,12 +114,14 @@ test('a missing model is replaced once, and remembered only if the replacement w
   await run(gemini.ai, { onModelReplaced });
   assert.deepEqual(replaced, [GEMINI_FALLBACK_MODEL]);
 
-  const none = fakeGemini({ missingModels: ['m', GEMINI_FALLBACK_MODEL] });
-  await assert.rejects(
-    run(none.ai, { onModelReplaced }),
-    new RegExp(`"${GEMINI_FALLBACK_MODEL}" is not available`)
-  );
+  const none = fakeGemini({ missingModels: ['m', GEMINI_FALLBACK_MODEL, GEMINI_LITE_MODEL] });
+  await assert.rejects(run(none.ai, { onModelReplaced }), /is not available for this API key/);
   assert.equal(replaced.length, 1);
+  assert.deepEqual(none.calls.filter((c) => c.startsWith('ask')), [
+    'ask m',
+    `ask ${GEMINI_FALLBACK_MODEL}`,
+    `ask ${GEMINI_LITE_MODEL}`,
+  ]);
 });
 
 test('failures are explained and the upload is still removed', async () => {
@@ -164,4 +169,38 @@ test('quick scan sends the video at low detail from the start', async () => {
   const normal = fakeGemini();
   await run(normal.ai);
   assert.equal((normal.sentVideos[0] as { resolution?: string }).resolution, undefined);
+});
+
+test('when the main model’s daily allowance is used up, a lighter model makes the guide and says so', async () => {
+  const gemini = fakeGemini();
+  const realCreate = gemini.ai.interactions.create;
+  gemini.ai.interactions.create = async (request, options) => {
+    if (request.model === 'm') {
+      gemini.calls.push('ask m');
+      throw Object.assign(new Error('429'), {
+        status: 429,
+        body: '{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}',
+      });
+    }
+    return realCreate(request, options);
+  };
+  const warnings: Array<string> = [];
+  const replaced: Array<string> = [];
+  const guide = await run(gemini.ai, {
+    onWarning: (message) => warnings.push(message),
+    onModelReplaced: (model) => replaced.push(model),
+  });
+  assert.equal(guide.title, 'Blue Marine');
+  assert.deepEqual(gemini.calls, ['upload', 'ask m', `ask ${GEMINI_FALLBACK_MODEL}`, 'delete'], 'one upload, no waiting on a daily limit');
+  assert.match(warnings.join(' '), new RegExp(`Made with ${GEMINI_FALLBACK_MODEL}, because today's allowance for m is used up`));
+  assert.deepEqual(replaced, [], 'the configured model is kept for tomorrow');
+
+  // The next video goes straight to the model that still has allowance.
+  gemini.calls.length = 0;
+  await extractGuideWithGemini({
+    ai: gemini.ai, model: 'm', onModelReplaced: () => {}, whereToFixKey: '',
+    source: { fileName: 'next.mp4', mimeType: 'video/mp4', fileSize: 9 },
+    video: UPLOAD, captureStills: async () => ({ images: [] }), pollIntervalMs: 1,
+  });
+  assert.deepEqual(gemini.calls.filter((c) => c.startsWith('ask')), [`ask ${GEMINI_FALLBACK_MODEL}`]);
 });

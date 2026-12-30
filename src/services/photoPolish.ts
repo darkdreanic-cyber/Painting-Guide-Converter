@@ -7,8 +7,11 @@ import {
   cropRectFromBox,
   gentleLevels,
   GLARE_REPAIR_THRESHOLD,
+  pickGuidePhotos,
+  sharpen,
   toGray,
 } from '../utils/photoQuality';
+import type { ScoredPhoto } from '../utils/photoQuality';
 import {
   getStoredGeminiKey,
   getStoredGeminiModel,
@@ -19,7 +22,9 @@ import { isAlternateImage } from './guideExtraction';
 import type { LocatedModel, PhotoGeminiClient, PhotoInput } from './photoGemini';
 
 /** Longest side of a stored photo. */
-const MAX_PHOTO_PIXELS = 960;
+const MAX_PHOTO_PIXELS = 1200;
+/** A photo's data URL must fit in one cloud document, so it is encoded to stay under this. */
+const MAX_PHOTO_CHARS = 430_000;
 /** Longest side of the copy Gemini looks at to find the model. Boxes are relative, so small is fine. */
 const LOCATE_PIXELS = 768;
 /** Added to the caption of a photo an image model has changed, so it can always be told apart. */
@@ -44,6 +49,24 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = () => reject(new Error('Could not decode photo.'));
     img.src = src;
   });
+}
+
+/**
+ * Encodes the canvas as the best-looking JPEG that fits the cloud's size limit: quality
+ * comes down first, and only then the picture's size.
+ */
+function encodeToFit(canvas: HTMLCanvasElement): string {
+  let current = canvas;
+  for (let round = 0; round < 4; round += 1) {
+    for (const quality of [0.9, 0.84, 0.78, 0.72]) {
+      const dataUrl = current.toDataURL('image/jpeg', quality);
+      if (dataUrl.length <= MAX_PHOTO_CHARS) {return dataUrl;}
+    }
+    const smaller = draw(current, { x: 0, y: 0, width: current.width, height: current.height }, Math.max(current.width, current.height) * 0.85);
+    if (!smaller) {break;}
+    current = smaller.canvas;
+  }
+  return current.toDataURL('image/jpeg', 0.7);
 }
 
 function toPhotoInput(dataUrl: string): PhotoInput {
@@ -120,19 +143,24 @@ async function paintOverGlare(photo: PhotoInput, signal?: AbortSignal): Promise<
   return repairGlare({ ai: await browserClient(), whereToFixKey: WHERE_TO_FIX_KEY, photo, signal });
 }
 
-/** Stretches brightness in place when the photo is flat or dim. Returns the grey version afterwards. */
-function applyGentleLevels(ctx: CanvasRenderingContext2D, width: number, height: number): Uint8Array {
+/**
+ * Finishes a photo in place: stretches brightness when it is flat or dim, then restores
+ * the edge definition lost in scaling. Returns the grey version afterwards.
+ */
+function finishPhoto(ctx: CanvasRenderingContext2D, width: number, height: number, wasScaledDown: boolean): Uint8Array {
   const pixels = ctx.getImageData(0, 0, width, height);
-  const gray = toGray(pixels.data);
-  const levels = gentleLevels(gray);
-  if (!levels) {return gray;}
   const { data } = pixels;
-  for (let i = 0; i < data.length; i += 4) {
-    // Uint8ClampedArray clamps to 0-255 by itself.
-    data[i] = (data[i] - levels.low) * levels.gain;
-    data[i + 1] = (data[i + 1] - levels.low) * levels.gain;
-    data[i + 2] = (data[i + 2] - levels.low) * levels.gain;
+  const levels = gentleLevels(toGray(data));
+  if (levels) {
+    for (let i = 0; i < data.length; i += 4) {
+      // Uint8ClampedArray clamps to 0-255 by itself.
+      data[i] = (data[i] - levels.low) * levels.gain;
+      data[i + 1] = (data[i + 1] - levels.low) * levels.gain;
+      data[i + 2] = (data[i + 2] - levels.low) * levels.gain;
+    }
   }
+  // A crop shown at its full size has nothing to recover, and sharpening would only add noise.
+  if (wasScaledDown) {sharpen(data, width, height);}
   ctx.putImageData(pixels, 0, 0);
   return toGray(data);
 }
@@ -189,30 +217,47 @@ export async function polishGuidePhotos(
     );
   }
 
-  const polished = new Map<string, FinishedModelImage>();
+  // For each moment, the best clear frame: the named one, or a stand-in that scored higher.
   const leftOut = new Set<string>();
-  let repairFailed = false;
+  const choices: Array<ScoredPhoto<{ group: PhotoGroup; index: number }>> = [];
   for (const group of groups) {
-    if (signal?.aborted) {break;}
-    // The named moment if it is a clear view, otherwise the nearest stand-in that is.
-    const clear = group.candidates.find((index) => loaded[index] && located[index]?.usable);
     const judged = group.candidates.some((index) => located[index] !== null);
-    if (clear === undefined && judged && group.photo.source === 'video-frame') {
-      // Gemini looked, and every frame around this moment is covered, blurred or empty.
-      // No photo is better than a title card presented as the finished model.
+    const clear = group.candidates
+      .filter((index) => loaded[index] && located[index]?.usable)
+      .sort((a, b) => (located[b]?.score ?? 0) - (located[a]?.score ?? 0));
+    if (clear.length === 0 && judged && group.photo.source === 'video-frame') {
+      // Gemini looked, and every frame around this moment is covered, blurred, unfinished
+      // or empty. No photo is better than a title card presented as the finished model.
       leftOut.add(group.photo.id);
       continue;
     }
-    const chosen = clear ?? group.candidates[0];
-    const img = loaded[chosen];
+    const index = clear[0] ?? group.candidates[0];
+    choices.push({
+      item: { group, index },
+      // Unjudged photos (the request failed, or a PDF page) keep their place in the middle.
+      score: located[index]?.score ?? 5,
+      angle: located[index]?.angle,
+    });
+  }
+  // Best first, so the strongest photo is the guide's cover, and one of each view before repeats.
+  const chosen = pickGuidePhotos(choices);
+
+  const finished: Array<FinishedModelImage> = [];
+  let repairFailed = false;
+  for (const { group, index } of chosen) {
+    if (signal?.aborted) {break;}
+    const img = loaded[index];
     if (!img) {continue;}
     const whole = { x: 0, y: 0, width: img.naturalWidth, height: img.naturalHeight };
-    const drawn = draw(img, cropRectFromBox(located[chosen]?.box, whole.width, whole.height) ?? whole, MAX_PHOTO_PIXELS);
+    const region = cropRectFromBox(located[index]?.box, whole.width, whole.height) ?? whole;
+    const drawn = draw(img, region, MAX_PHOTO_PIXELS);
     if (!drawn) {continue;}
     const { canvas, ctx } = drawn;
-    const gray = applyGentleLevels(ctx, canvas.width, canvas.height);
-    let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-    let caption = group.photo.caption;
+    const gray = finishPhoto(ctx, canvas.width, canvas.height, canvas.width < region.width);
+    let dataUrl = encodeToFit(canvas);
+    // Describe the frame that was kept, which may not be the moment first named.
+    let caption = located[index]?.caption ?? group.photo.caption;
+    const angle = located[index]?.angle ?? group.photo.angle;
 
     if (options.repairGlare && !repairFailed && blownFraction(gray) >= GLARE_REPAIR_THRESHOLD) {
       onProgress?.('Repairing glare with AI...', 'photos');
@@ -222,7 +267,7 @@ export async function polishGuidePhotos(
           const edited = await loadImage(`data:${repaired.mimeType};base64,${repaired.data}`);
           // Image models choose their own size; put the result back at the size the photo had.
           ctx.drawImage(edited, 0, 0, canvas.width, canvas.height);
-          dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          dataUrl = encodeToFit(canvas);
           if (!caption.includes(AI_EDITED_MARK)) {caption = `${caption} ${AI_EDITED_MARK}`.trim();}
         } else {
           repairFailed = true;
@@ -236,7 +281,7 @@ export async function polishGuidePhotos(
         );
       }
     }
-    polished.set(group.photo.id, { ...group.photo, dataUrl, caption });
+    finished.push({ ...group.photo, dataUrl, caption, angle });
   }
 
   if (leftOut.size > 0) {
@@ -245,11 +290,10 @@ export async function polishGuidePhotos(
     );
   }
 
+  // Pictures that are not inline images (links) are kept as they are, after the photos.
+  const untouched = kept.filter((img) => !img.dataUrl.startsWith('data:image/'));
   return {
-    guide: {
-      ...guide,
-      finishedImages: kept.flatMap((img) => (leftOut.has(img.id) ? [] : [polished.get(img.id) ?? img])),
-    },
+    guide: { ...guide, finishedImages: [...finished, ...untouched] },
     problem: problems.length > 0 ? problems.join(' ') : undefined,
   };
 }

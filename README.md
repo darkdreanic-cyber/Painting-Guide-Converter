@@ -30,6 +30,11 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   limiting, that one request waits as long as Gemini asks and is sent again;
   nothing already done is repeated. If it keeps refusing, the queue holds and
   resumes by itself. A daily limit is reported as such.
+- **More out of a free key.** Free Gemini keys get a separate daily allowance
+  for each model. Photo requests go to the lighter Flash-Lite model, so the
+  main model's allowance is spent only on reading videos; and when the main
+  model's allowance runs out, the next model carries on (the job says which
+  one made the guide). The day is only over when every model is spent.
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
   detail and half as many frames, with the least reasoning: faster and lighter
   on rate limits, but small text such as paint pot labels can be missed.
@@ -39,6 +44,15 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **Two at a time in the local app.** While Gemini reads one video, the next
   is fetched, compressed and uploaded. It drops back to one at a time as soon
   as Gemini rate limits.
+- **Consistent guides.** Gemini is told what is already in your library, so
+  instructors, factions, models and paints are spelled the way your other
+  guides spell them. Paints it names are checked against a built-in catalogue
+  of about 200 Citadel paints for range, finish and swatch (swatches are
+  approximate), duplicates are merged, and every paint a step uses appears in
+  the paint list.
+- **Best photo wins.** Gemini suggests up to six moments and scores every
+  candidate frame as a reference photo. The best becomes the cover, one of
+  each view comes before any repeat, and up to four are kept.
 - **No duplicates.** Drive videos are sorted into *To do* and *Has a guide*.
   Picked videos that already have one are skipped unless you ask for a new guide.
 - **Review step.** Extracted guides are flagged *Needs review* until you check

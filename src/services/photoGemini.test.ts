@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GLARE_REPAIR_MODELS, locateModels, repairGlare } from './photoGemini';
 import type { PhotoGeminiClient } from './photoGemini';
-import { GEMINI_FALLBACK_MODEL } from './guideExtraction';
+import { GEMINI_LITE_MODEL, resetModelState } from './geminiModels';
 
 const PHOTO = { mimeType: 'image/jpeg', data: 'QUJD' };
-const NOTHING = { box: null, usable: false };
+const NOTHING = { box: null, usable: false, score: 0, angle: undefined, caption: undefined };
 
 function fakeGemini(reply: (model: string) => { output_text?: string; output_image?: { data?: string; mime_type?: string } }) {
+  resetModelState();
   const asked: Array<{ model: string; images: number; wantsImage: boolean }> = [];
   const ai: PhotoGeminiClient = {
     interactions: {
@@ -30,22 +31,28 @@ test('one request locates the model in every photo, in order', async () => {
   const { ai, asked } = fakeGemini(() => ({
     output_text: JSON.stringify({
       boxes: [
-        { found: true, usable: true, box_2d: [100, 200, 900, 800] },
-        { found: false, usable: false, box_2d: [0, 0, 1000, 1000] },
-        { found: true, usable: false, box_2d: ['10', '20', '30', '40'] },
+        { found: true, usable: true, finished: true, score: 9, angle: ' Front ', caption: 'Gold trim from the front', box_2d: [100, 200, 900, 800] },
+        { found: false, usable: false, finished: false, score: 7, box_2d: [0, 0, 1000, 1000] },
+        { found: true, usable: false, finished: true, score: 6, box_2d: ['10', '20', '30', '40'] },
+        { found: true, usable: true, finished: false, score: 8, box_2d: [0, 0, 500, 500] },
+        { found: true, usable: true, finished: true, score: 42, box_2d: [0, 0, 500, 500] },
       ],
     }),
   }));
   const boxes = await locateModels({
-    ai, model: 'm', whereToFixKey: 'Fix it.', subject: 'Ork Boy (Orks)', photos: [PHOTO, PHOTO, PHOTO],
+    ai, model: 'm', whereToFixKey: 'Fix it.', subject: 'Ork Boy (Orks)', photos: [PHOTO, PHOTO, PHOTO, PHOTO, PHOTO],
   });
   assert.deepEqual(boxes, [
-    { box: [100, 200, 900, 800], usable: true },
-    { box: null, usable: false },
-    // Found, but under a title card: boxed, and marked as not a clear view.
-    { box: [10, 20, 30, 40], usable: false },
+    { box: [100, 200, 900, 800], usable: true, score: 9, angle: 'Front', caption: 'Gold trim from the front' },
+    { box: null, usable: false, score: 0, angle: undefined, caption: undefined },
+    // Found, but under a title card: boxed, not a clear view, so it scores nothing.
+    { box: [10, 20, 30, 40], usable: false, score: 0, angle: undefined, caption: undefined },
+    // A clear view of a model that is still being painted is not a finished-model photo.
+    { box: [0, 0, 500, 500], usable: false, score: 0, angle: undefined, caption: undefined },
+    // Scores are kept within 0-10.
+    { box: [0, 0, 500, 500], usable: true, score: 10, angle: undefined, caption: undefined },
   ]);
-  assert.deepEqual(asked, [{ model: 'm', images: 3, wantsImage: false }]);
+  assert.deepEqual(asked, [{ model: GEMINI_LITE_MODEL, images: 5, wantsImage: false }], 'photos go to the lighter model');
 });
 
 test('missing, short or malformed answers leave photos uncropped instead of failing', async () => {
@@ -55,11 +62,12 @@ test('missing, short or malformed answers leave photos uncropped instead of fail
       model: 'm', whereToFixKey: '', subject: 's', photos: [PHOTO, PHOTO],
     });
   assert.deepEqual(await answer(JSON.stringify({ boxes: [{ found: true, box_2d: [1, 2, 3, 4] }] })), [
-    { box: [1, 2, 3, 4], usable: true },
+    // No score given: a usable picture counts as a middling one.
+    { ...NOTHING, box: [1, 2, 3, 4], usable: true, score: 5 },
     NOTHING,
   ]);
   assert.deepEqual(await answer(JSON.stringify({ boxes: [{ found: true, box_2d: [1, 2] }, null] })), [
-    { box: null, usable: true },
+    { ...NOTHING, usable: true, score: 5 },
     NOTHING,
   ]);
   assert.deepEqual(await answer('{}'), [NOTHING, NOTHING]);
@@ -67,16 +75,16 @@ test('missing, short or malformed answers leave photos uncropped instead of fail
   assert.deepEqual(await locateModels({ ai: fakeGemini(() => ({})).ai, model: 'm', whereToFixKey: '', subject: 's', photos: [] }), []);
 });
 
-test('locating falls back when the configured model does not exist', async () => {
+test('photos use the configured model when the lighter one is missing or spent for the day', async () => {
   const { ai, asked } = fakeGemini((model) => {
-    if (model === 'm') {throw notFound(model);}
+    if (model === GEMINI_LITE_MODEL) {throw notFound(model);}
     return { output_text: JSON.stringify({ boxes: [{ found: true, box_2d: [0, 0, 500, 500] }] }) };
   });
   assert.deepEqual(
     await locateModels({ ai, model: 'm', whereToFixKey: '', subject: 's', photos: [PHOTO] }),
-    [{ box: [0, 0, 500, 500], usable: true }]
+    [{ ...NOTHING, box: [0, 0, 500, 500], usable: true, score: 5 }]
   );
-  assert.deepEqual(asked.map((a) => a.model), ['m', GEMINI_FALLBACK_MODEL]);
+  assert.deepEqual(asked.map((a) => a.model), [GEMINI_LITE_MODEL, 'm']);
 });
 
 test('a rejected key is reported in plain words', async () => {

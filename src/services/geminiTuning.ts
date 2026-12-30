@@ -22,8 +22,8 @@ export const QUICK: ThinkingLevel = 'minimal';
 /** Frames per second Gemini samples in Quick scan. Its default is 1. */
 export const QUICK_SCAN_FPS = 0.5;
 
-/** Set once a model has refused these settings, so later requests do not try them again. */
-let tuningRefused = false;
+/** Models that have refused these settings, so later requests to them do not try again. */
+const refusedBy = new Set<string>();
 
 function isRefusedRequest(error: unknown): boolean {
   const status = (error as { status?: unknown } | null)?.status;
@@ -37,20 +37,24 @@ function isRefusedRequest(error: unknown): boolean {
  * Sends a request with speed settings, and once more without them if the model rejects
  * the request as malformed. `send` is told whether to include them.
  */
-export async function withTuning<T>(send: (tuned: boolean) => PromiseLike<T>): Promise<T> {
-  if (tuningRefused) {return send(false);}
+export async function withTuning<T>(
+  send: (tuned: boolean) => PromiseLike<T>,
+  /** The model being asked: one model refusing the settings says nothing about another. */
+  model = ''
+): Promise<T> {
+  if (refusedBy.has(model)) {return send(false);}
   try {
     return await send(true);
   } catch (error) {
     if (!isRefusedRequest(error)) {throw error;}
     const answer = await send(false);
     // It worked without them, so they were the problem.
-    tuningRefused = true;
+    refusedBy.add(model);
     return answer;
   }
 }
 
 /** For tests. */
 export function resetTuning(): void {
-  tuningRefused = false;
+  refusedBy.clear();
 }
