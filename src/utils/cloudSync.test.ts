@@ -125,6 +125,8 @@ test('a local deletion is retried until the cloud copy is gone', () => {
   assert.deepEqual(task, { type: 'delete', guideId: 'a' });
   assert.equal(nextCloudTask(db, new Set([cloudTaskKey(task)])), null);
   assert.equal(nextCloudTask(recordDeletion(db, 'a', 'done'), NONE), null);
+  // If the cloud copy is already gone there is nothing left to delete.
+  assert.equal(nextCloudTask(applyRemoteGuides(db, []), NONE), null);
 });
 
 test('an edit made during an upload is uploaded afterwards', () => {

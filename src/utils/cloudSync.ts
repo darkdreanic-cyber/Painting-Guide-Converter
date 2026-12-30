@@ -95,6 +95,10 @@ export function applyRemoteGuides(
   const remoteById = new Map(remoteGuides.map((g) => [g.id, g]));
   const guides: Array<PaintingGuide> = [];
 
+  for (const id of Object.keys(deletions)) {
+    if (!remoteById.has(id)) {deletions[id] = 'done';}
+  }
+
   const accept = (guide: PaintingGuide) => {
     guides.push(guide);
     records[guide.id] = {

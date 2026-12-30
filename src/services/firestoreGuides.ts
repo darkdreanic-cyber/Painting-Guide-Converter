@@ -1,9 +1,7 @@
 import {
   collection,
-  deleteDoc,
   doc,
   getDocFromServer,
-  getDocs,
   getDocsFromServer,
   getFirestore,
   limit,
@@ -11,8 +9,8 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
-  updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import type { FieldValue } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -109,6 +107,11 @@ function toSafeDocId(rawId: string, prefix: string): string {
     .slice(0, 128);
   if (cleaned.length >= 1) {return cleaned;}
   return `${prefix}_${Date.now().toString(36)}`;
+}
+
+function isPermissionDenied(error: unknown): boolean {
+  // The SDK throws errors that are not instances of its exported FirestoreError.
+  return error instanceof Error && 'code' in error && error.code === 'permission-denied';
 }
 
 function timestampToIso(value: unknown, fallback: string): string {
@@ -367,130 +370,120 @@ export async function loadGuidesFromFirestore(
   }
 }
 
-/** Returns the updatedAt the server gave the saved guide. */
+async function listImageDocs(uid: string, imagesPath: string) {
+  const snap = await getDocsFromServer(
+    query(collection(db, imagesPath), where('ownerId', '==', uid), limit(20))
+  );
+  return snap.docs;
+}
+
+function imageDetails(img: FinishedModelImage, idx: number): ImageUpdate {
+  const details: ImageUpdate = {
+    caption: clampStr(img.caption || `Finished view ${idx + 1}`, 200),
+    sortOrder: idx,
+  };
+  if (img.angle) {details.angle = clampStr(img.angle, 60);}
+  if (img.timestamp) {details.timestamp = clampStr(img.timestamp, 20);}
+  return details;
+}
+
+/**
+ * Saves a guide and its photos, and returns the updatedAt the server gave it.
+ *
+ * New photos are uploaded first, one request each because they are large. The guide then
+ * changes in a single batch, so its new updatedAt only appears once every photo is there.
+ * A failure part-way leaves the previous guide in place.
+ */
 export async function saveGuideToFirestore(
   uid: string,
   guide: PaintingGuide
 ): Promise<string> {
-  const safeGuideId = toSafeDocId(guide.id, 'guide');
-  const guidePath = `paintingGuides/${safeGuideId}`;
-  const guideRef = doc(db, 'paintingGuides', safeGuideId);
-  const mutableFields = buildMutableGuideFields(guide);
-  const newGuideFields = {
-    ownerId: uid,
-    ...mutableFields,
-    createdAt: serverTimestamp(),
+  const guideId = toSafeDocId(guide.id, 'guide');
+  const guidePath = `paintingGuides/${guideId}`;
+  const guideRef = doc(db, 'paintingGuides', guideId);
+  const fields = buildMutableGuideFields(guide);
+  const images = splitImagesForCloud(guide.finishedImages).stored;
+
+  const updateExisting = async () => {
+    const existing = await listImageDocs(uid, `${guidePath}/images`);
+    const unused = new Map(existing.map((d) => [d.id, d.ref]));
+    const batch = writeBatch(db);
+    batch.update(guideRef, fields);
+
+    for (const [idx, img] of images.entries()) {
+      const imageId = toSafeDocId(img.id, `img_${idx + 1}`);
+      const imageRef = doc(db, `${guidePath}/images`, imageId);
+      const details = imageDetails(img, idx);
+      if (unused.delete(imageId)) {
+        batch.update(imageRef, details);
+        continue;
+      }
+      const newImage: ImageCreate = {
+        ...details,
+        ownerId: uid,
+        guideId,
+        dataUrl: img.dataUrl,
+        source: img.source,
+        createdAt: serverTimestamp(),
+      };
+      if (img.driveFileId) {
+        newImage.driveFileId = clampStr(img.driveFileId, 128);
+      }
+      await setDoc(imageRef, newImage);
+    }
+
+    for (const ref of unused.values()) {batch.delete(ref);}
+    await batch.commit();
   };
 
-  try {
-    if (knownRemoteGuideIds.has(safeGuideId)) {
-      try {
-        await updateDoc(guideRef, mutableFields);
-      } catch {
-        await setDoc(guideRef, newGuideFields);
-      }
-    } else {
-      try {
-        await setDoc(guideRef, newGuideFields);
-      } catch {
-        await updateDoc(guideRef, mutableFields);
-      }
-    }
-    knownRemoteGuideIds.add(safeGuideId);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, guidePath);
-  }
+  // firestore.rules only accepts photos whose guide already exists, so a new guide
+  // has to be created before its photos are added.
+  const createNew = async () => {
+    await setDoc(guideRef, {
+      ownerId: uid,
+      ...fields,
+      createdAt: serverTimestamp(),
+    });
+    knownRemoteGuideIds.add(guideId);
+    if (images.length > 0) {await updateExisting();}
+  };
 
-  // Sync finished model photos to subcollection
-  const imagesPath = `${guidePath}/images`;
-  try {
-    const existingImgsSnap = await getDocs(
-      query(
-        collection(db, imagesPath),
-        where('ownerId', '==', uid),
-        limit(20)
-      )
-    );
-    const existingImgIds = new Set(existingImgsSnap.docs.map((d) => d.id));
-    const incomingImages = splitImagesForCloud(guide.finishedImages).stored;
-    const desiredIds = new Set<string>();
-
-    for (let idx = 0; idx < incomingImages.length; idx += 1) {
-      const img = incomingImages[idx];
-      const safeImgId = toSafeDocId(img.id, `img_${idx + 1}`);
-      desiredIds.add(safeImgId);
-      const imgRef = doc(db, imagesPath, safeImgId);
-
-      if (existingImgIds.has(safeImgId)) {
-        const updatePayload: ImageUpdate = {
-          caption: clampStr(img.caption || `Finished view ${idx + 1}`, 200),
-          sortOrder: idx,
-        };
-        if (img.angle) {updatePayload.angle = clampStr(img.angle, 60);}
-        if (img.timestamp) {updatePayload.timestamp = clampStr(img.timestamp, 20);}
-        await updateDoc(imgRef, updatePayload);
-      } else {
-        const allowedSources = ['video-frame', 'uploaded', 'drive', 'url'] as const;
-        const safeSource = allowedSources.includes(
-          img.source
-        )
-          ? img.source
-          : 'uploaded';
-        const createPayload: ImageCreate = {
-          ownerId: uid,
-          guideId: safeGuideId,
-          dataUrl: img.dataUrl,
-          caption: clampStr(img.caption || `Finished view ${idx + 1}`, 200),
-          source: safeSource,
-          sortOrder: idx,
-          createdAt: serverTimestamp(),
-        };
-        if (img.angle) {createPayload.angle = clampStr(img.angle, 60);}
-        if (img.timestamp) {createPayload.timestamp = clampStr(img.timestamp, 20);}
-        if (img.driveFileId) {
-          createPayload.driveFileId = clampStr(img.driveFileId, 128);
-        }
-        await setDoc(imgRef, createPayload);
-      }
-    }
-
-    for (const oldDoc of existingImgsSnap.docs) {
-      if (!desiredIds.has(oldDoc.id)) {
-        await deleteDoc(oldDoc.ref);
-      }
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, imagesPath);
-  }
+  const [likely, alternative] = knownRemoteGuideIds.has(guideId)
+    ? [updateExisting, createNew]
+    : [createNew, updateExisting];
 
   try {
+    try {
+      await likely();
+    } catch (error) {
+      // The rules refuse an update to a missing guide and a create over an existing one:
+      // another device added or deleted it since the last sync.
+      if (!isPermissionDenied(error)) {throw error;}
+      await alternative();
+    }
+    knownRemoteGuideIds.add(guideId);
     const saved = await getDocFromServer(guideRef);
     return timestampToIso(saved.data()?.updatedAt, guide.updatedAt);
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, guidePath);
+    handleFirestoreError(error, OperationType.WRITE, guidePath);
   }
 }
 
+/** Deletes a guide and its photos together. Does nothing if the guide is not in the cloud. */
 export async function deleteGuideFromFirestore(
   uid: string,
   guideId: string
 ): Promise<void> {
   const safeGuideId = toSafeDocId(guideId, 'guide');
+  if (!knownRemoteGuideIds.has(safeGuideId)) {return;}
   const guidePath = `paintingGuides/${safeGuideId}`;
-  const imagesPath = `${guidePath}/images`;
 
   try {
-    const imgSnap = await getDocs(
-      query(
-        collection(db, imagesPath),
-        where('ownerId', '==', uid),
-        limit(20)
-      )
-    );
-    for (const imgDoc of imgSnap.docs) {
-      await deleteDoc(imgDoc.ref);
-    }
-    await deleteDoc(doc(db, 'paintingGuides', safeGuideId));
+    const images = await listImageDocs(uid, `${guidePath}/images`);
+    const batch = writeBatch(db);
+    for (const image of images) {batch.delete(image.ref);}
+    batch.delete(doc(db, 'paintingGuides', safeGuideId));
+    await batch.commit();
     knownRemoteGuideIds.delete(safeGuideId);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, guidePath);
