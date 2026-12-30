@@ -20,6 +20,10 @@ import type {
 } from '../types/paintingGuide';
 import { sanitizeGuide } from '../utils/guideDb';
 import { app, auth } from './googleAuth';
+import { shrinkDataUrlToFit } from '../utils/imageUtils';
+
+/** Firestore rules cap a photo document's dataUrl at this many characters. */
+const MAX_IMAGE_DATA_URL_CHARS = 450000;
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
@@ -411,7 +415,13 @@ export async function saveGuideToFirestore(
 
     for (let idx = 0; idx < incomingImages.length; idx += 1) {
       const img = incomingImages[idx];
-      if (!img.dataUrl || img.dataUrl.length > 450000) continue;
+      if (!img.dataUrl) continue;
+      // Oversized photos used to be dropped from cloud sync without a word; shrink them to fit instead.
+      const dataUrl = await shrinkDataUrlToFit(img.dataUrl, MAX_IMAGE_DATA_URL_CHARS);
+      if (!dataUrl) {
+        console.warn(`Photo "${img.caption}" could not be shrunk to fit cloud sync; it stays on this device only.`);
+        continue;
+      }
       const safeImgId = toSafeDocId(img.id, `img_${idx + 1}`);
       desiredIds.add(safeImgId);
       const imgRef = doc(db, imagesPath, safeImgId);
@@ -434,7 +444,7 @@ export async function saveGuideToFirestore(
         const createPayload: Record<string, unknown> = {
           ownerId: uid,
           guideId: safeGuideId,
-          dataUrl: img.dataUrl,
+          dataUrl,
           caption: clampStr(img.caption || `Finished view ${idx + 1}`, 200),
           source: safeSource,
           sortOrder: idx,
@@ -485,10 +495,3 @@ export async function deleteGuideFromFirestore(
   }
 }
 
-export function formatFirestoreUserMessage(error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error);
-  if (raw.includes('Quota exceeded')) {
-    return 'Cloud database daily free quota exceeded. Your guides remain saved locally.';
-  }
-  return 'Could not sync with cloud database. Your changes are still saved locally.';
-}

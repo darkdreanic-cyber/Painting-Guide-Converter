@@ -261,6 +261,21 @@ export function deleteGuideFromDb(
   };
 }
 
+/**
+ * Marks a guide Gemini extracted that nobody has checked yet. Stored as an
+ * ordinary tag so it syncs everywhere without a schema change.
+ */
+export const REVIEW_TAG = 'needs-review';
+
+export function needsReview(guide: PaintingGuide): boolean {
+  return guide.tags.includes(REVIEW_TAG);
+}
+
+export function withReviewFlag(guide: PaintingGuide, flagged: boolean): PaintingGuide {
+  const tags = guide.tags.filter((t) => t !== REVIEW_TAG);
+  return { ...guide, tags: flagged ? [...tags, REVIEW_TAG] : tags };
+}
+
 export function filterGuides(
   guides: PaintingGuide[],
   query: GuideFilterQuery
@@ -281,6 +296,8 @@ export function filterGuides(
   const difficultyFilter = query.difficulty || '';
 
   const matched = guides.filter((guide) => {
+    if (query.needsReview && !needsReview(guide)) return false;
+
     if (modelToken) {
       const modelHaystack = [
         guide.model.name,

@@ -132,6 +132,8 @@ export interface GuideFilterQuery {
   paintBrand?: string;
   colorFamily?: ColorFamily | '';
   difficulty?: GuideDifficulty | '';
+  /** Only guides extracted by Gemini that nobody has checked yet. */
+  needsReview?: boolean;
   sortBy?: GuideSortOption;
 }
 
