@@ -105,13 +105,11 @@ async function driveFetch(
   accessToken: string,
   init?: RequestInit
 ): Promise<Response> {
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      ...(init?.headers || {}),
-    },
-  });
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+  const res = await fetch(url, { ...init, headers });
 
   if (res.status === 401) {
     throw new DriveAuthError();
