@@ -2,12 +2,10 @@
 // finished model, or as one step's photo, which lives in a cell of a sheet.
 import type { FinishedModelImage } from '../types/paintingGuide.ts';
 import { generateId } from './guideDb.ts';
-import { FRAMES_PER_SHEET, readStepSheet, sheetGrid, STEP_FRAME_WIDTH, stepSheetImage } from './stepPhotos.ts';
+import { FRAMES_PER_SHEET, MAX_STEP_SHEETS, readStepSheet, sheetGrid, STEP_FRAME_WIDTH, stepSheetImage } from './stepPhotos.ts';
 
 /** A photo must fit in the cloud library's document. */
 const MAX_PHOTO_CHARS = 430_000;
-/** As many sheets as a guide keeps. */
-const MOST_SHEETS = 2;
 
 export interface Rect {
   x: number;
@@ -47,7 +45,7 @@ export type StepPhotoPlace = 'replace' | 'add' | 'full';
 export function stepPhotoPlace(images: Array<FinishedModelImage>, timestamp: string): StepPhotoPlace {
   const sheets = images.flatMap((image) => readStepSheet(image) ?? []);
   if (sheets.some((sheet) => sheet.timestamps.includes(timestamp))) {return 'replace';}
-  return sheets.some((sheet) => sheet.timestamps.length < FRAMES_PER_SHEET) || sheets.length < MOST_SHEETS ? 'add' : 'full';
+  return sheets.some((sheet) => sheet.timestamps.length < FRAMES_PER_SHEET) || sheets.length < MAX_STEP_SHEETS ? 'add' : 'full';
 }
 
 /** Something that can be drawn, with its size in its own pixels. */

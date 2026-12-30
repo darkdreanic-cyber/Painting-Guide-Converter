@@ -239,6 +239,9 @@ test('a better frame is picked from the video by hand, for a step and for the fi
   const before = await stepPhoto.evaluate((el) => getComputedStyle(el).backgroundImage);
   await expect(page.getByText('4 reference photos')).toBeVisible();
 
+  // Step photos are kept full size: two of 640 pixels side by side, not squeezed to fit.
+  expect(await storedSheetSizes(page)).toEqual(['Step photos|2|640x360|0:05,0:12 at 1280x360']);
+
   // A step's photo: the video is asked for once, opens at the step, and can be nudged.
   await page.getByRole('button', { name: 'Change photo for step 1' }).click();
   const picker = page.getByRole('dialog');
@@ -443,6 +446,33 @@ function storedPhotoColours(page: Page): Promise<Array<{ caption: string; colour
         const [w, h] = [canvas.width, canvas.height];
         return { caption, colours: [at(4, 4), at(w - 5, 4), at(4, h - 5), at(w - 5, h - 5), at(w / 2, h / 2)] };
       })
+    );
+  });
+}
+
+/** Each sheet of step photos in this browser's storage: how it says it is laid out, and its real size. */
+function storedSheetSizes(page: Page): Promise<Array<string>> {
+  return page.evaluate(async () => {
+    const images = await new Promise<Array<{ caption: string; dataUrl: string }>>((resolve) => {
+      const open = indexedDB.open('brushwork_codex_library_v1');
+      open.onsuccess = () => {
+        const all = open.result.transaction('records').objectStore('records').getAll();
+        all.onsuccess = () => {
+          const [first] = all.result as Array<{ record?: { guide?: { finishedImages?: Array<{ caption: string; dataUrl: string }> } } }>;
+          open.result.close();
+          resolve(first?.record?.guide?.finishedImages ?? []);
+        };
+      };
+    });
+    return Promise.all(
+      images
+        .filter((image) => image.caption.startsWith('Step photos|'))
+        .map(async ({ caption, dataUrl }) => {
+          const img = new Image();
+          img.src = dataUrl;
+          await img.decode();
+          return `${caption} at ${img.naturalWidth}x${img.naturalHeight}`;
+        })
     );
   });
 }

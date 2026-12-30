@@ -281,9 +281,10 @@ const FRAMES_AT_ONCE = 6;
 export async function sampleFrames(
   videoPath: string,
   times: Array<number>,
-  options: { ffmpegPath?: string; signal?: AbortSignal; width?: number } = {}
+  /** `quality` is ffmpeg's JPEG scale: 2 is the best, 5 is plenty for a model to read, and smaller files. */
+  options: { ffmpegPath?: string; signal?: AbortSignal; width?: number; quality?: number } = {}
 ): Promise<Array<VideoFrame>> {
-  const { ffmpegPath = 'ffmpeg', signal, width = 640 } = options;
+  const { ffmpegPath = 'ffmpeg', signal, width = 640, quality = 5 } = options;
   const frames: Array<VideoFrame | null> = Array.from({ length: times.length }, () => null);
   let next = 0;
   const worker = async () => {
@@ -299,7 +300,7 @@ export async function sampleFrames(
             '-i', videoPath,
             '-frames:v', '1',
             '-vf', `scale='min(${width},iw)':-2`,
-            '-q:v', '5',
+            '-q:v', String(quality),
             '-f', 'image2pipe', '-c:v', 'mjpeg', '-',
           ],
           { encoding: 'buffer', timeout: 60_000, maxBuffer: 16 * 1024 * 1024, signal }
@@ -333,7 +334,8 @@ export async function captureStepFrames(
     }))
   );
   if (moments.length === 0) {return [];}
-  const frames = await sampleFrames(videoPath, moments.map((m) => m.seconds), { ...options, width: STEP_FRAME_WIDTH });
+  // These are kept and looked at, so they are taken at the best quality.
+  const frames = await sampleFrames(videoPath, moments.map((m) => m.seconds), { ...options, width: STEP_FRAME_WIDTH, quality: 2 });
   return frames.flatMap((frame) => {
     const moment = moments.find((m) => m.seconds === frame.seconds);
     return moment ? [stepFrameImage(moment.timestamp, `data:image/jpeg;base64,${frame.data}`)] : [];

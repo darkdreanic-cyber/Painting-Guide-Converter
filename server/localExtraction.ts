@@ -477,13 +477,15 @@ const STEP_PHOTO_SCHEMA = {
   },
   required: ['shows'],
 };
+/** What a frame shows when it is plainly no use beside a step. */
+const NOT_THE_MODEL: ReadonlySet<string> = new Set(['palette or paint', 'paint pot', 'title or text']);
 /** How far either side of the chosen moment to look for a better frame, nearest first. */
 const STEP_RETRY_OFFSETS = [-4, 4, -9];
 
 /**
- * Looks at each step's photo and keeps it only if it shows the miniature. Otherwise
- * frames a few seconds either side are tried; a step with nothing better goes without,
- * which is better than a picture of the palette beside it.
+ * Looks at each step's photo. One that does not show the miniature is swapped for a
+ * frame a few seconds either side that does. With nothing better nearby, a picture of
+ * the palette, a paint pot or a title is dropped, and a merely doubtful one is kept.
  */
 export async function checkStepFrames(
   images: Array<FinishedModelImage>,
@@ -492,25 +494,26 @@ export async function checkStepFrames(
 ): Promise<Array<FinishedModelImage>> {
   const { model, filePath, duration, baseUrl, ffmpegPath, signal } = options;
   const chosen = new Map(stepPhotoMoments(steps, duration).map((moment) => [moment.timestamp, moment.seconds]));
-  const showsMiniature = async (jpeg: string): Promise<boolean> => {
+  /** What fills a frame, in the model's word; null when it could not be asked. */
+  const whatShows = async (jpeg: string): Promise<string | null> => {
     try {
       const answer = await askLocalModel({
         baseUrl,
         model,
         messages: [
           { role: 'system', content: 'You sort frames from a miniature painting tutorial by what fills the picture.' },
-          { role: 'user', content: 'What does this frame show? "miniature" only if a model being painted, or painted, is plainly in view.', images: [jpeg] },
+          { role: 'user', content: 'What does this frame show? "miniature" if a model being painted, or painted, is in view, held in a hand or not.', images: [jpeg] },
         ],
         schema: STEP_PHOTO_SCHEMA,
         contextTokens: 4096,
         answerTokens: 40,
         signal,
       });
-      return (JSON.parse(answer) as { shows?: unknown }).shows === 'miniature';
+      const { shows } = JSON.parse(answer) as { shows?: unknown };
+      return typeof shows === 'string' ? shows : null;
     } catch (error) {
       if (signal?.aborted) {throw error;}
-      // It could not be asked: the frame is kept, as it would have been unchecked.
-      return true;
+      return null;
     }
   };
 
@@ -520,20 +523,27 @@ export async function checkStepFrames(
       kept.push(image);
       continue;
     }
-    if (await showsMiniature(image.dataUrl.slice(image.dataUrl.indexOf(',') + 1))) {
+    const shows = await whatShows(image.dataUrl.slice(image.dataUrl.indexOf(',') + 1));
+    // It shows the miniature, or it could not be asked: the frame is kept, as it would have been unchecked.
+    if (shows === null || shows === 'miniature') {
       kept.push(image);
       continue;
     }
     const at = chosen.get(image.timestamp ?? '');
-    if (at === undefined) {continue;}
-    const times = STEP_RETRY_OFFSETS.flatMap((offset) => (at + offset >= 0 && at + offset <= duration - 0.5 ? [at + offset] : []));
-    const others = await sampleFrames(filePath, times, { ffmpegPath, signal, width: STEP_FRAME_WIDTH });
+    const times = at === undefined ? [] : STEP_RETRY_OFFSETS.flatMap((offset) => (at + offset >= 0 && at + offset <= duration - 0.5 ? [at + offset] : []));
+    const others = await sampleFrames(filePath, times, { ffmpegPath, signal, width: STEP_FRAME_WIDTH, quality: 2 });
+    let better: FinishedModelImage | undefined;
     for (const other of others) {
-      if (await showsMiniature(other.data)) {
-        kept.push({ ...image, dataUrl: `data:image/jpeg;base64,${other.data}` });
+      if ((await whatShows(other.data)) === 'miniature') {
+        better = { ...image, dataUrl: `data:image/jpeg;base64,${other.data}` };
         break;
       }
     }
+    // Nothing better nearby. A frame that is plainly not the model goes; one the model was
+    // unsure of (a hand in the way, something it could not name) stays: a step with a
+    // doubtful photo is better off than a step with none.
+    if (better) {kept.push(better);}
+    else if (!NOT_THE_MODEL.has(shows)) {kept.push(image);}
   }
   return kept;
 }

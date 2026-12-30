@@ -1028,23 +1028,32 @@ test('writing read off the screen is gathered once, and paint names are respelle
 const frame = (timestamp: string) => stepFrameImage(timestamp, 'data:image/jpeg;base64,AAAA');
 
 test('a step photo that does not show the miniature is swapped for a nearby frame that does, or left out', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
-  // Each frame it is shown in turn: the palette, then a miniature; a paint pot three times over; a miniature.
-  const verdicts = ['palette or paint', 'miniature', 'paint pot', 'paint pot', 'title or text', 'something else', 'miniature'];
+  // Each frame it is shown in turn: the palette, then a miniature; a paint pot three times over;
+  // a miniature; and a hand in the way with nothing clearer either side.
+  const verdicts = [
+    'palette or paint', 'miniature',
+    'paint pot', 'paint pot', 'title or text', 'something else',
+    'miniature',
+    // The last step runs to the end of the video, so only two of its neighbours are within it.
+    'hands or tools only', 'something else', 'palette or paint',
+  ];
   const ollama = await fakeOllama({ answer: () => JSON.stringify({ shows: verdicts.shift() ?? 'miniature' }) });
   const finished = { id: 'frame_1', dataUrl: 'data:image/jpeg;base64,BBBB', caption: 'Front', source: 'video-frame' as const };
   try {
     const kept = await checkStepFrames(
-      [finished, frame('0:05'), frame('0:15'), frame('0:25')],
-      [{ timestamp: '0:05' }, { timestamp: '0:15' }, { timestamp: '0:25' }],
+      [finished, frame('0:05'), frame('0:15'), frame('0:25'), frame('0:30')],
+      [{ timestamp: '0:05' }, { timestamp: '0:15' }, { timestamp: '0:25' }, { timestamp: '0:30' }],
       { model: { name: 'qwen3-vl:8b-instruct', thinks: false }, filePath: clip, duration: 40, baseUrl: ollama.url }
     );
     // The finished photo is not this check's business. The first step got a nearby frame,
-    // the second had nothing better and goes without, the third was fine as it was.
-    assert.deepEqual(kept.map((image) => image.timestamp ?? image.caption), ['Front', '0:05', '0:25']);
+    // the second (a paint pot, and nothing better) goes without, the third was fine as it
+    // was, and the fourth is only doubtful, so it keeps the photo it had.
+    assert.deepEqual(kept.map((image) => image.timestamp ?? image.caption), ['Front', '0:05', '0:25', '0:30']);
+    assert.equal(kept[3].dataUrl, 'data:image/jpeg;base64,AAAA');
     assert.notEqual(kept[1].dataUrl, 'data:image/jpeg;base64,AAAA', 'a different frame, from a few seconds away');
     assert.ok(kept[1].dataUrl.length > 1000);
     assert.equal(kept[2].dataUrl, 'data:image/jpeg;base64,AAAA');
-    assert.equal(ollama.chats.length, 7);
+    assert.equal(ollama.chats.length, 10);
   } finally {
     await ollama.close();
   }

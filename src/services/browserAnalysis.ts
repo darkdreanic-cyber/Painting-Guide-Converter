@@ -113,7 +113,7 @@ async function captureShowcaseFrames(
     for (const moment of smallCtx ? stepPhotoMoments(steps, duration) : []) {
       if (!(await seekTo(moment.seconds))) {continue;}
       smallCtx?.drawImage(el, 0, 0, small.width, small.height);
-      images.push(stepFrameImage(moment.timestamp, small.toDataURL('image/jpeg', 0.8)));
+      images.push(stepFrameImage(moment.timestamp, small.toDataURL('image/jpeg', 0.92)));
     }
     return images;
   } catch {
