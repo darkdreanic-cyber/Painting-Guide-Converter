@@ -10,7 +10,6 @@ export default defineConfig({
     '@nkzw/no-instanceof': 'off',
     'no-promise-executor-return': 'off',
     'quality/no-chained-type-assertions': 'off',
-    'quality/no-conditional-empty-object-spread': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
     'react/refs': 'off',
     'react/set-state-in-effect': 'off',

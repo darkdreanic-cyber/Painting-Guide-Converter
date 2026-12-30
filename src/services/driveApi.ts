@@ -642,7 +642,7 @@ export async function analyzeLocalVideoOnServer(params: {
       'X-File-Name': encodeURIComponent(params.file.name),
       ...(params.instructorHint
         ? { 'X-Instructor-Hint': encodeURIComponent(params.instructorHint) }
-        : {}),
+        : null),
     },
     body: params.file,
   });
