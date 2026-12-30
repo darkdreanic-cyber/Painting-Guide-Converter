@@ -87,9 +87,9 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **A photo for every step.** A small frame is captured for each step and
   shown beside it, at a moment the model picks out as showing the miniature
   with that step's paint on it (tutorials cut to the palette between steps).
-  Without one, the frame is taken part-way through the step. They are stored as one or
-  two sheets (grids of up to nine frames), so they cost a guide only one or
-  two of the ten images it may keep in the cloud. Up to 18 steps get one.
+  Without one, the frame is taken part-way through the step. They are stored in
+  sheets of four, sharp enough to work from, so they cost a guide only a few
+  of the twenty images it may keep in the cloud. Up to 20 steps get one.
 - **Workbench view.** "Start painting" opens a guide one step at a time: its
   photo, large text, the paints as swatches, and a link to the Drive video at
   that step. Swipe, the arrow keys or the buttons move on; the screen stays
