@@ -103,3 +103,58 @@ export function withPaintKept(guide: PaintingGuide, name: string): PaintingGuide
   const tag = keptTag(name);
   return guide.tags.includes(tag) ? guide : { ...guide, tags: [...guide.tags, tag] };
 }
+
+// --- The same mismatch in guide after guide ---------------------------------------
+
+/** One paint, written the same wrong way in one guide or several. */
+export interface SharedMismatch {
+  /** The same for every guide that writes the paint this way. */
+  key: string;
+  /** As the first guide writes it. */
+  name: string;
+  brand: string;
+  kind: MismatchKind;
+  suggestions: Array<Paint>;
+  byColour: boolean;
+  /** Each guide that has it, with its own entry for the paint. */
+  places: Array<{ guide: PaintingGuide; paint: PaintColor }>;
+}
+
+/** What makes two guides' entries the same mistake: the name as written, and the maker. */
+export const mismatchKey = (paint: PaintColor) => `${paint.name.trim().toLowerCase()}|${paint.brand.trim().toLowerCase()}`;
+
+/** Every mismatch in the library, the same one in several guides counted once. Most widespread first. */
+export function sharedMismatches(guides: Array<PaintingGuide>): Array<SharedMismatch> {
+  const shared = new Map<string, SharedMismatch>();
+  for (const guide of guides) {
+    for (const { paint, kind, suggestions, byColour } of paintMismatches(guide)) {
+      const key = mismatchKey(paint);
+      const entry = shared.get(key);
+      if (entry) {entry.places.push({ guide, paint });}
+      else {shared.set(key, { key, name: paint.name, brand: paint.brand, kind, suggestions, byColour, places: [{ guide, paint }] });}
+    }
+  }
+  return [...shared.values()].sort((a, b) => b.places.length - a.places.length || a.name.localeCompare(b.name));
+}
+
+/** How many other guides write this paint the same wrong way. */
+export function alsoMismatchedIn(guides: Array<PaintingGuide>, guide: PaintingGuide, paint: PaintColor): number {
+  const key = mismatchKey(paint);
+  return guides.filter((other) => other.id !== guide.id && paintMismatches(other).some((each) => mismatchKey(each.paint) === key)).length;
+}
+
+/** Each guide that writes the paint this way, with it replaced by the library's. Guides without it are left out. */
+export function withPaintFixedEverywhere(guides: Array<PaintingGuide>, key: string, to: Paint): Array<PaintingGuide> {
+  return guides.flatMap((guide) => {
+    const hit = paintMismatches(guide).find((each) => mismatchKey(each.paint) === key);
+    return hit ? [withPaintFixed(guide, hit.paint.id, to)] : [];
+  });
+}
+
+/** Each guide that writes the paint this way, with it marked as right as written. */
+export function withPaintKeptEverywhere(guides: Array<PaintingGuide>, key: string): Array<PaintingGuide> {
+  return guides.flatMap((guide) => {
+    const hit = paintMismatches(guide).find((each) => mismatchKey(each.paint) === key);
+    return hit ? [withPaintKept(guide, hit.paint.name)] : [];
+  });
+}

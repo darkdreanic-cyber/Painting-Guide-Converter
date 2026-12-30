@@ -1,4 +1,6 @@
 import { rearrange } from '../utils/carry';
+import { PaintsToCheck } from './PaintsToCheck';
+import type { Paint } from '../paints/core';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
@@ -51,6 +53,8 @@ interface GuideLibraryViewProps {
   onAutoRedoChange: (on: boolean) => void;
   /** How many guides have a paint that does not match the paint library. */
   mismatchCount: number;
+  /** Puts a paint right, or with null keeps it as written, in every guide that writes it the same way. */
+  onFixPaintEverywhere: (key: string, to: Paint | null, name: string) => void;
   onRedoBackupGuides: () => void;
   facets: FacetSummary;
   filters: GuideFilterQuery;
@@ -138,6 +142,7 @@ export function GuideLibraryView({
   autoRedo,
   onAutoRedoChange,
   mismatchCount,
+  onFixPaintEverywhere,
   onRedoBackupGuides,
   facets,
   filters,
@@ -483,6 +488,8 @@ export function GuideLibraryView({
           )}
         </div>
       </section>
+
+      {filters.paintMismatch && <PaintsToCheck guides={allGuides} onFix={onFixPaintEverywhere} />}
 
       {guides.length === 0 ? (
         <div className="bg-surface rounded-md stand px-6 py-12 text-center">

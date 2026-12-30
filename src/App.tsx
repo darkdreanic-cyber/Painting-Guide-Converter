@@ -75,7 +75,8 @@ import { nextTimeOfDay } from './utils/schedule';
 import { useLatest } from './hooks/useLatest';
 import { nextDailyReset } from './services/geminiModels';
 import { copyGuidePhotosToDrive, ensurePhotoFolder, photosInDrive, photosToCopy, setDrivePhotoToken, setPhotosInDrive } from './services/drivePhotos';
-import { paintMismatches } from './paints/mismatch';
+import { alsoMismatchedIn, paintMismatches, withPaintFixedEverywhere, withPaintKeptEverywhere } from './paints/mismatch';
+import type { Paint } from './paints/core';
 import type { DeviceFolder } from './services/deviceFolders';
 import type { DeviceEntry } from './utils/videoLibrary';
 import { useDragToDismiss } from './hooks/useDragToDismiss';
@@ -669,6 +670,13 @@ export default function App() {
     const timer = window.setTimeout(() => setRedoDue((n) => n + 1), nextDailyReset(Date.now()) + 2 * 60_000 - Date.now());
     return () => window.clearTimeout(timer);
   }, [autoRedo, backupCount]);
+  /** Puts a paint right, or with null keeps it as written, in every guide that writes it the same wrong way. */
+  const fixPaintEverywhere = (key: string, to: Paint | null, name: string) => {
+    const changed = to ? withPaintFixedEverywhere(guides, key, to) : withPaintKeptEverywhere(guides, key);
+    for (const guide of changed) {library.save(guide);}
+    const where = changed.length === 1 ? '' : ` in ${changed.length} guides`;
+    showToast('success', to ? `“${name}” is now ${to.name}${where}.` : `“${name}” is kept as written${where}.`);
+  };
   const mismatchCount = useMemo(() => guides.filter((guide) => paintMismatches(guide).length > 0).length, [guides]);
 
   const requestDeleteGuide = (guide: PaintingGuide) => {
@@ -1309,6 +1317,8 @@ export default function App() {
                 library.save(fixed);
                 showToast('success', message);
               }}
+              otherGuidesWith={(paint) => alsoMismatchedIn(guides, selectedGuide, paint)}
+              onFixPaintEverywhere={fixPaintEverywhere}
               findVideo={(guide) => findGuideVideo(guide, device.folders)}
               onFilterByPaint={(paintName) => {
                 setSelectedGuideId(null);
@@ -1339,6 +1349,7 @@ export default function App() {
                 }
               }}
               mismatchCount={mismatchCount}
+              onFixPaintEverywhere={fixPaintEverywhere}
               onRedoBackupGuides={() => void handleRedoBackupGuides()}
               facets={facets}
               filters={filters}

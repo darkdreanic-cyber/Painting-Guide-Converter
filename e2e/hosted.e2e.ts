@@ -837,10 +837,7 @@ test('swatches are drawn at once, and take on their measured texture when it arr
   await finishedRow(page);
 
   // The next visit, on a slow line: the texture numbers are held back.
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
   await page.route('**/surface-numbers-*.js', async (route) => {
     await held;
     await route.continue();
@@ -859,4 +856,52 @@ test('swatches are drawn at once, and take on their measured texture when it arr
   release();
   await expect.poll(groove).not.toBe(early);
   expect(await face()).toBe('#31437b');
+});
+
+test('a paint written wrongly in several guides is put right in all of them at once', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  const paints = [
+    { name: 'Macragge Blue', brand: 'Citadel', finish: 'Matte', hexColor: '#888888', areaApplied: 'Armour', evidence: 'label' },
+    { name: 'Mournfang Brown', brand: 'Vallejo', finish: 'Matte', hexColor: '#888888', areaApplied: 'Leather', evidence: 'label' },
+    { name: 'Sunburst Zest', brand: 'Citadel', finish: 'Matte', hexColor: '#F2C12E', areaApplied: 'Lenses', evidence: 'label' },
+  ];
+  const steps = [{ section: 'Leather', title: 'Belts', instruction: 'Pick out the belts.', paintsUsed: ['Mournfang Brown'], timestamp: '0:12' }];
+  let made = 0;
+  gemini.respond = (ask) => {
+    if (ask.kind === 'photos') {return answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });}
+    made += 1;
+    return answer({ ...GUIDE, title: `Guide ${made}`, model: { ...GUIDE.model, name: `Model ${made}` }, paints, steps });
+  };
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: 'Clear finished' }).click();
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(SMALL_VIDEO);
+  await page.getByRole('checkbox', { name: /already has a guide/ }).check();
+  await page.getByRole('button', { name: /^Make/ }).click();
+  await finishedRow(page);
+
+  // In the library: each mismatched paint once, with how many guides write it that way.
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByRole('button', { name: '2 with paints to check' }).click();
+  const panel = page.getByRole('region', { name: '2 paints do not match the paint library' });
+  const brown = panel.getByRole('listitem', { name: 'Mournfang Brown' });
+  await expect(brown).toContainText('in 2 guides');
+  await brown.getByRole('button', { name: 'Use Mournfang Brown (Citadel Colour) instead of Mournfang Brown in 2 guides' }).click();
+  await expect(page.getByText('“Mournfang Brown” is now Mournfang Brown in 2 guides.')).toBeVisible();
+  await expect(page.getByRole('region', { name: '1 paint does not match the paint library' })).toBeVisible();
+
+  // In a guide: the box says the paint is written this way elsewhere too, and keeps it in both unless unticked.
+  await page.getByText('Guide 1', { exact: true }).first().click();
+  const zest = page.getByRole('group', { name: 'Sunburst Zest does not match the paint library' });
+  await expect(zest.getByRole('checkbox', { name: 'Also in 1 other guide that writes it this way' })).toBeChecked();
+  await zest.getByRole('button', { name: 'Keep as written' }).click();
+  await expect(page.getByText('“Sunburst Zest” is kept as written in 2 guides.')).toBeVisible();
+
+  // Both guides are right now, and stay so.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Guide 1' })).toBeVisible();
+  await expect(page.getByRole('group', { name: /does not match the paint library/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await expect(page.getByRole('button', { name: /with paints to check/ })).toHaveCount(0);
 });

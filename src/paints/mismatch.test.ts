@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PaintColor, PaintingGuide } from '../types/paintingGuide.ts';
 import { paintNamed } from './data/index.ts';
-import { paintMismatches, withPaintFixed, withPaintKept } from './mismatch.ts';
+import { alsoMismatchedIn, paintMismatches, sharedMismatches, withPaintFixed, withPaintFixedEverywhere, withPaintKept, withPaintKeptEverywhere } from './mismatch.ts';
 
 const paint = (name: string, brand: string, more: Partial<PaintColor> = {}): PaintColor => ({
   id: `p_${name}`, name, brand, finish: 'Matte', hexColor: '#888888', areaApplied: 'Armour', ...more,
@@ -67,4 +67,30 @@ test('a paint kept as written is not flagged again', () => {
   assert.deepEqual(kept.tags, ['kept-paint:mephistan red']);
   assert.deepEqual(paintMismatches(kept), []);
   assert.equal(withPaintKept(kept, 'Mephistan Red'), kept, 'once is enough');
+});
+
+test('the same mistake in several guides is one thing to fix, and is fixed in all of them at once', () => {
+  const guides = [
+    { ...guide([paint('Mephistan Red', 'Citadel'), paint('Macragge Blue', 'Citadel')], [['Mephistan Red']]), id: 'a' },
+    { ...guide([paint('mephistan red', 'citadel'), paint('Sunburst Zest', 'Citadel', { hexColor: '#F2C12E' })], [['mephistan red', 'Sunburst Zest']]), id: 'b' },
+    { ...guide([paint('Mephistan Red', 'Citadel')], [], ['kept-paint:mephistan red']), id: 'kept' },
+    { ...guide([paint('Macragge Blue', 'Citadel')]), id: 'fine' },
+  ];
+  const shared = sharedMismatches(guides);
+  // The most widespread first; the guide that kept it as written is not counted.
+  assert.deepEqual(shared.map((each) => `${each.name} in ${each.places.map((place) => place.guide.id).join('+')}`), ['Mephistan Red in a+b', 'Sunburst Zest in b']);
+  assert.equal(alsoMismatchedIn(guides, guides[0], guides[0].paints[0]), 1);
+  assert.equal(alsoMismatchedIn(guides, guides[1], guides[1].paints[1]), 0);
+
+  const right = paintNamed('Mephiston Red');
+  assert.ok(right);
+  const fixed = withPaintFixedEverywhere(guides, shared[0].key, right);
+  assert.deepEqual(fixed.map((each) => each.id), ['a', 'b'], 'only the guides that had it');
+  assert.deepEqual(fixed.map((each) => each.paints[0].name), ['Mephiston Red', 'Mephiston Red']);
+  assert.deepEqual(fixed[1].steps[0].paintsUsed, ['Mephiston Red', 'Sunburst Zest']);
+  assert.equal(sharedMismatches([...fixed, guides[2], guides[3]]).some((each) => each.name.toLowerCase() === 'mephistan red'), false);
+
+  const kept = withPaintKeptEverywhere(guides, shared[0].key);
+  assert.deepEqual(kept.map((each) => each.id), ['a', 'b']);
+  assert.deepEqual(sharedMismatches([...kept, guides[2], guides[3]]).map((each) => each.name), ['Sunburst Zest']);
 });

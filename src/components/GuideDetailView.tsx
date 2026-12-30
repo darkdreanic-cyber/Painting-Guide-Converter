@@ -10,7 +10,7 @@ import { ShareToTablet } from './ShareToTablet';
 import { PaintSwapLine } from './PaintSwapLine';
 import { StepMixChip } from './StepMixChip';
 import { PaintMismatchBox } from './PaintMismatchBox';
-import { paintMismatches, withPaintFixed, withPaintKept } from '../paints/mismatch';
+import { mismatchKey, paintMismatches, withPaintFixed, withPaintKept } from '../paints/mismatch';
 import { RANGES, RANGE_NAMES } from '../paints/data/index';
 import { coverageOf } from '../paints/swap';
 import type { SwapTarget } from '../paints/swap';
@@ -48,11 +48,8 @@ import {
   X,
   Brush,
 } from 'lucide-react';
-import type {
-  FinishedModelImage,
-  GuideStep,
-  PaintingGuide,
-} from '../types/paintingGuide';
+import type { FinishedModelImage, GuideStep, PaintColor, PaintingGuide } from '../types/paintingGuide';
+import type { Paint } from '../paints/core';
 import {
   needsReview,
   exportGuideToMarkdown, generateId } from '../utils/guideDb';
@@ -83,6 +80,10 @@ interface GuideDetailViewProps {
   onSetImages: (guide: PaintingGuide, images: Array<FinishedModelImage>, message: string) => void;
   /** Saves the guide after one of its paints was put right, or kept as written. */
   onFixPaints: (guide: PaintingGuide, message: string) => void;
+  /** How many other guides write this paint the same wrong way. */
+  otherGuidesWith: (paint: PaintColor) => number;
+  /** Puts a paint right, or with null keeps it as written, in every guide that writes it the same way. */
+  onFixPaintEverywhere: (key: string, to: Paint | null, name: string) => void;
   /** Finds a guide's video among the folders the app remembers. */
   findVideo?: (guide: PaintingGuide) => Promise<File | null>;
   onFilterByPaint: (paintName: string) => void;
@@ -160,6 +161,8 @@ export function GuideDetailView({
   onAddFinishedImages,
   onSetImages,
   onFixPaints,
+  otherGuidesWith,
+  onFixPaintEverywhere,
   findVideo,
   onFilterByPaint,
   onFilterByFaction,
@@ -1050,8 +1053,17 @@ export function GuideDetailView({
                       {mismatchOf.get(paint.id) && (
                         <PaintMismatchBox
                           mismatch={mismatchOf.get(paint.id)}
-                          onAccept={(to) => onFixPaints(withPaintFixed(guide, paint.id, to), `“${paint.name}” is now ${to.name}.`)}
-                          onKeep={() => onFixPaints(withPaintKept(guide, paint.name), `“${paint.name}” is kept as written.`)}
+                          others={otherGuidesWith(paint)}
+                          onAccept={(to, everywhere) =>
+                            everywhere
+                              ? onFixPaintEverywhere(mismatchKey(paint), to, paint.name)
+                              : onFixPaints(withPaintFixed(guide, paint.id, to), `“${paint.name}” is now ${to.name}.`)
+                          }
+                          onKeep={(everywhere) =>
+                            everywhere
+                              ? onFixPaintEverywhere(mismatchKey(paint), null, paint.name)
+                              : onFixPaints(withPaintKept(guide, paint.name), `“${paint.name}” is kept as written.`)
+                          }
                         />
                       )}
                       {swapTarget && <PaintSwapLine paint={paint} target={swapTarget} className="mt-1.5" />}
