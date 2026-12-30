@@ -126,7 +126,7 @@ export async function fetchGrantedDriveScopes(
   }
 }
 
-async function driveFetch(
+export async function driveFetch(
   url: string,
   accessToken: string,
   init?: RequestInit

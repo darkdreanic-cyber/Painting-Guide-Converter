@@ -5,6 +5,7 @@ import { PaintStandIns } from './PaintStandIns';
 import { answerKeyOf } from '../utils/guideScore';
 import { guideAsScheme } from '../utils/schemeExport';
 import { getServerInfo } from '../services/analysisMode';
+import { useFullPhoto } from '../services/drivePhotos';
 import { ShareToTablet } from './ShareToTablet';
 import { PaintSwapLine } from './PaintSwapLine';
 import { StepMixChip } from './StepMixChip';
@@ -237,6 +238,8 @@ export function GuideDetailView({
   const images = finishedPhotos(guide);
   const safeIndex = images.length > 0 ? Math.min(activeImageIndex, images.length - 1) : 0;
   const activeImage = images[safeIndex] || null;
+  // Where this device has only a preview, the full photo from Drive once it is fetched.
+  const activePicture = useFullPhoto(activeImage ?? undefined);
 
   useEffect(() => {
     if (!lightboxOpen) {return;}
@@ -661,7 +664,7 @@ export function GuideDetailView({
           <div className="p-6 space-y-4">
             <div className="relative w-full h-[300px] sm:h-[420px] rounded-sm overflow-hidden bg-page flex items-center justify-center">
               <img
-                src={activeImage.dataUrl}
+                src={activePicture ?? activeImage.dataUrl}
                 alt={`${guide.model.name} — ${activeImage.caption}`}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain"
@@ -1145,7 +1148,7 @@ export function GuideDetailView({
               )}
 
               <img
-                src={activeImage.dataUrl}
+                src={activePicture ?? activeImage.dataUrl}
                 alt={`${guide.model.name} — ${activeImage.caption}`}
                 referrerPolicy="no-referrer"
                 ref={photoRef}

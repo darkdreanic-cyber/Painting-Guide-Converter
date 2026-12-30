@@ -1,3 +1,4 @@
+import { useFullPhoto } from '../services/drivePhotos';
 import type { StepPhoto as StepPhotoPlace } from '../utils/stepPhotos';
 
 /**
@@ -17,6 +18,8 @@ export function StepPhoto({
   label: string;
   className?: string;
 }) {
+  // On a device that has only a preview of the sheet, the full sheet comes from Drive.
+  const picture = useFullPhoto(photo.image) ?? photo.image.dataUrl;
   return (
     <div
       role="img"
@@ -24,7 +27,7 @@ export function StepPhoto({
       className={`overflow-hidden rounded-lg bg-slate-950 ${className}`}
       style={{
         aspectRatio: `${photo.cellWidth} / ${photo.cellHeight}`,
-        backgroundImage: `url("${photo.image.dataUrl}")`,
+        backgroundImage: `url("${picture}")`,
         backgroundSize: `${photo.columns * 100}% ${photo.rows * 100}%`,
         backgroundPosition: `${at(photo.column, photo.columns)}% ${at(photo.row, photo.rows)}%`,
       }}

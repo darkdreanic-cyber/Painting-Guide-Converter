@@ -750,3 +750,19 @@ test('a squad is taken through a guide as a project, with its time and its own p
   await expect(page.getByRole('listitem', { name: 'First squad' })).toContainText('67% · 1 of 3 finished');
   await expect(page.getByRole('listitem', { name: 'First squad' }).getByRole('button', { name: 'Stop the clock' })).toBeVisible();
 });
+
+test('keeping photos in Google Drive is a choice, off until switched on, and asks for Drive to be connected', async ({ page }, testInfo) => {
+  await fakeGeminiInBrowser(page);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  const drive = page.getByRole('group', { name: 'Photos in Google Drive' });
+  const choice = drive.getByRole('checkbox', { name: 'Keep full-size photos in Google Drive' });
+  await expect(choice).not.toBeChecked();
+  await expect(drive).not.toContainText('Connect Google Drive');
+  await choice.check();
+  await expect(drive).toContainText('Connect Google Drive, in the sidebar, to copy photos there.');
+  // The choice is remembered.
+  await page.reload();
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  await expect(page.getByRole('checkbox', { name: 'Keep full-size photos in Google Drive' })).toBeChecked();
+});

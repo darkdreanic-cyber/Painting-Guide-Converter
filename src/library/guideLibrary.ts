@@ -49,6 +49,8 @@ export interface GuideLibrary {
   /** Saves an edit or a new guide and returns it as stored. Uploading happens afterwards. */
   save(guide: PaintingGuide): PaintingGuide;
   remove(guideId: string): void;
+  /** Told that the setting for photos kept in Drive changed: guides with such photos are sent again, in their new form. */
+  photoPolicyChanged(): void;
   /** Deletes every guide in the open library, here and (once synced) on every device. Returns how many. */
   removeAll(): number;
   /** The whole library as the text of a library backup. */
@@ -92,7 +94,15 @@ interface Dependencies {
   cloud: CloudStore;
   /** Without it, photos too large for the cloud stay on this device. */
   shrinkPhoto?: ShrinkPhoto;
+  /**
+   * True when photos that are also kept in Google Drive go to the cloud as a small
+   * preview only. Asked each time, so the setting can change while the app is open.
+   */
+  previewsForDrivePhotos?: () => boolean;
 }
+
+/** The size of the preview kept in the cloud for a photo whose full size is in Google Drive. */
+export const DRIVE_PREVIEW_CHARS = 60_000;
 
 export function createGuideLibrary(deps: Dependencies): GuideLibrary {
   const listeners = new Set<() => void>();
@@ -135,6 +145,7 @@ export function createGuideLibrary(deps: Dependencies): GuideLibrary {
     save: (guide) => current().save(guide),
     remove: (guideId) => current().remove(guideId),
     removeAll: () => current().removeAll(),
+    photoPolicyChanged: () => current().photoPolicyChanged(),
     makeBackup: () => current().makeBackup(),
     restore: (backup) => current().restore(backup),
     claim: async () => current().claim(),
@@ -161,7 +172,8 @@ class Session {
   private running: Promise<void> | null = null;
   private syncing = false;
   private shrunkPhotos = new Map<string, string>();
-  private triedPhotos = new Set<string>();
+  /** The size each photo was last fitted to, so it is fitted once for each size asked of it. */
+  private triedPhotos = new Map<string, number>();
   private cloudForms = new WeakMap<PaintingGuide, CloudForm>();
 
   constructor(
@@ -221,12 +233,20 @@ class Session {
 
   /** Makes cloud-sized versions of any photos that are too large. The originals stay as they are. */
   private async shrinkPhotos(guide: PaintingGuide) {
-    const { shrinkPhoto } = this.deps;
+    const { shrinkPhoto, previewsForDrivePhotos } = this.deps;
     if (!this.usesCloud || !shrinkPhoto) {return;}
-    for (const { id, dataUrl } of guide.finishedImages) {
-      if (dataUrl.length <= MAX_PHOTO_CHARS || this.triedPhotos.has(id)) {continue;}
-      this.triedPhotos.add(id);
-      const smaller = await shrinkPhoto(dataUrl, MAX_PHOTO_CHARS).catch(() => null);
+    const previews = previewsForDrivePhotos?.() === true;
+    for (const { id, dataUrl, driveFileId } of guide.finishedImages) {
+      // A photo whose full size is in Drive needs only a preview here; any other has to fit.
+      const most = previews && driveFileId ? DRIVE_PREVIEW_CHARS : MAX_PHOTO_CHARS;
+      if (this.triedPhotos.get(id) === most) {continue;}
+      this.triedPhotos.set(id, most);
+      if (dataUrl.length <= most) {
+        // No longer needed smaller: the setting was switched off, or the photo changed.
+        if (this.shrunkPhotos.delete(id)) {this.cloudForms = new WeakMap();}
+        continue;
+      }
+      const smaller = await shrinkPhoto(dataUrl, most).catch(() => null);
       if (smaller) {
         this.shrunkPhotos.set(id, smaller);
         this.cloudForms = new WeakMap();
@@ -261,6 +281,13 @@ class Session {
     ]);
     void this.requestPass(false);
     return cleaned;
+  }
+
+  photoPolicyChanged() {
+    const affected = [...this.records.values()].filter((record) => record.guide?.finishedImages.some((image) => image.driveFileId));
+    if (affected.length === 0) {return;}
+    this.change(affected.map((record) => ({ ...record, unsynced: true })));
+    void this.requestPass(false);
   }
 
   removeAll(): number {

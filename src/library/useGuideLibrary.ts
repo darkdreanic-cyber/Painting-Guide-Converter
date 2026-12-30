@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { photosInDrive } from '../services/drivePhotos';
 import { shrinkDataUrlToFit } from '../utils/imageUtils';
 import { createGuideLibrary } from './guideLibrary';
 import type { GuideLibrary, LibraryState } from './guideLibrary';
@@ -34,6 +35,7 @@ const library = createGuideLibrary({
   device: createIndexedDbDevice(),
   cloud: lazyCloud,
   shrinkPhoto: shrinkDataUrlToFit,
+  previewsForDrivePhotos: photosInDrive,
 });
 
 const subscribe = (listener: () => void) => library.subscribe(listener);

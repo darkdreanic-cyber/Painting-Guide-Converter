@@ -71,6 +71,7 @@ import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDeviceFolders } from './hooks/useDeviceFolders';
 import { openDeviceFile } from './services/deviceFolders';
 import { findGuideVideo } from './services/guideVideo';
+import { copyGuidePhotosToDrive, ensurePhotoFolder, photosInDrive, photosToCopy, setDrivePhotoToken, setPhotosInDrive } from './services/drivePhotos';
 import { paintMismatches } from './paints/mismatch';
 import type { DeviceFolder } from './services/deviceFolders';
 import type { DeviceEntry } from './utils/videoLibrary';
@@ -198,6 +199,10 @@ export default function App() {
   const [needsAuth, setNeedsAuth] = useState(!autostart);
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  // Photos whose full size is in Drive can be fetched while Drive is connected.
+  useEffect(() => {
+    setDrivePhotoToken(token);
+  }, [token]);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
@@ -279,6 +284,11 @@ export default function App() {
   const [videoDraft, setVideoDraft] = useState<VideoDraft>(EMPTY_DRAFT);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
   const [isUsingDriveBackup, setIsUsingDriveBackup] = useState(false);
+  // Photos kept at full size in Drive: the setting, and the copying of photos there.
+  const [keepsPhotosInDrive, setKeepsPhotosInDrive] = useState(photosInDrive);
+  const [photoCopy, setPhotoCopy] = useState<{ done: number; of: number } | null>(null);
+  const [photoCopyProblem, setPhotoCopyProblem] = useState<string | null>(null);
+  const photoCopyAbort = useRef<AbortController | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
     null
   );
@@ -783,6 +793,40 @@ export default function App() {
       showToast('error', 'Nothing added. These already have guides or are already in the queue.');
     }
     return true;
+  };
+
+  /** Copies every photo not yet in Drive there, a guide at a time, saving each guide as it is done. */
+  const handleCopyPhotosToDrive = async () => {
+    if (!token) {
+      handleAuthExpired();
+      return;
+    }
+    const abort = new AbortController();
+    photoCopyAbort.current = abort;
+    const waiting = guides.filter((guide) => photosToCopy([guide]) > 0);
+    let done = 0;
+    setPhotoCopyProblem(null);
+    setPhotoCopy({ done, of: photosToCopy(waiting) });
+    try {
+      const folderId = await ensurePhotoFolder(token);
+      for (const guide of waiting) {
+        if (abort.signal.aborted) {break;}
+        const copied = await copyGuidePhotosToDrive(token, folderId, guide, {
+          signal: abort.signal,
+          onPhoto: () => {
+            done += 1;
+            setPhotoCopy((was) => (was ? { ...was, done } : was));
+          },
+        });
+        library.save(copied);
+      }
+      if (!abort.signal.aborted) {showToast('success', `Copied ${done} ${done === 1 ? 'photo' : 'photos'} to Google Drive.`);}
+    } catch (error) {
+      if (error instanceof DriveAuthError) {handleAuthExpired();}
+      else if (!abort.signal.aborted) {setPhotoCopyProblem(error instanceof Error ? error.message : 'The photos could not be copied to Google Drive.');}
+    } finally {
+      setPhotoCopy(null);
+    }
   };
 
   /** New files have settled in a watched folder: their guides are made without being asked for. */
@@ -1336,6 +1380,20 @@ export default function App() {
               onDownloadBackup={handleDownloadBackup}
               onRestoreFromFile={handleRestoreFromFile}
               onDeleteAll={requestDeleteAllGuides}
+              drivePhotos={{
+                on: keepsPhotosInDrive,
+                toCopy: photosToCopy(guides),
+                progress: photoCopy,
+                problem: photoCopyProblem,
+                onToggle: (on) => {
+                  setPhotosInDrive(on);
+                  setKeepsPhotosInDrive(on);
+                  // Guides whose photos are in Drive go to the cloud again, as previews or whole.
+                  library.photoPolicyChanged();
+                },
+                onCopy: () => void handleCopyPhotosToDrive(),
+                onStop: () => photoCopyAbort.current?.abort(),
+              }}
             />
           )}
           </Suspense>
