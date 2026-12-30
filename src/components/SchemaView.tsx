@@ -7,7 +7,7 @@ import {
   Download,
   Upload,
 } from 'lucide-react';
-import type { PaintingGuideDatabase } from '../types/paintingGuide';
+import type { PaintingGuide } from '../types/paintingGuide';
 import {
   DATABASE_SCHEMA_VERSION,
   DRIVE_DATABASE_FILENAME,
@@ -16,21 +16,23 @@ import {
 } from '../utils/guideDb';
 
 interface SchemaViewProps {
-  db: PaintingGuideDatabase;
-  canSyncDrive: boolean;
-  isSyncingDrive: boolean;
-  onSyncFromDrive: () => void;
-  onRequestSaveToDrive: () => void;
-  onImportDatabaseJson: (file: File) => void;
+  guides: Array<PaintingGuide>;
+  canUseDrive: boolean;
+  isUsingDrive: boolean;
+  onRestoreFromDrive: () => void;
+  onSaveToDrive: () => void;
+  onDownloadBackup: () => void;
+  onRestoreFromFile: (file: File) => void;
 }
 
 export function SchemaView({
-  db,
-  canSyncDrive,
-  isSyncingDrive,
-  onSyncFromDrive,
-  onRequestSaveToDrive,
-  onImportDatabaseJson,
+  guides,
+  canUseDrive,
+  isUsingDrive,
+  onRestoreFromDrive,
+  onSaveToDrive,
+  onDownloadBackup,
+  onRestoreFromFile,
 }: SchemaViewProps) {
   const [schemaFormat, setSchemaFormat] = useState<'tables' | 'sql' | 'json'>(
     'tables'
@@ -68,74 +70,63 @@ export function SchemaView({
     }
   };
 
-  const handleDownloadBackup = () => {
-    const json = JSON.stringify({ ...db, cloudSync: undefined }, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = DRIVE_DATABASE_FILENAME;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const totalPaints = db.guides.reduce((sum, g) => sum + g.paints.length, 0);
-  const totalSteps = db.guides.reduce((sum, g) => sum + g.steps.length, 0);
-  const totalImages = db.guides.reduce(
+  const totalPaints = guides.reduce((sum, g) => sum + g.paints.length, 0);
+  const totalSteps = guides.reduce((sum, g) => sum + g.steps.length, 0);
+  const totalImages = guides.reduce(
     (sum, g) => sum + (g.finishedImages?.length || 0),
     0
   );
 
   return (
     <div className="space-y-6">
-      {/* Storage & Google Drive Sync Card */}
+      {/* Library backups */}
       <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              Database Storage & Google Drive Sync
+              Guide Library Backups
             </h2>
             <p className="mt-1 text-sm text-slate-600 max-w-2xl leading-relaxed">
-              Your structured painting guide database is stored locally in your
-              browser for instant search across models, factions, and paint
-              colours, and can be synced directly to{' '}
+              Your guide library syncs to your Google account by itself. A backup
+              is a separate copy that is only read when you restore it: missing
+              guides are added, and newer ones are left alone. In Google Drive it
+              is saved as{' '}
               <span className="font-mono text-xs text-slate-800">
                 {DRIVE_DATABASE_FILENAME}
-              </span>{' '}
-              in Google Drive.
+              </span>.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {canSyncDrive && (
+            {canUseDrive && (
               <>
                 <button
                   type="button"
-                  onClick={onSyncFromDrive}
-                  disabled={isSyncingDrive}
+                  onClick={onRestoreFromDrive}
+                  disabled={isUsingDrive}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap disabled:opacity-50"
                 >
                   <CloudDownload className="w-3.5 h-3.5" />
-                  Load from Drive
+                  Restore from Drive
                 </button>
                 <button
                   type="button"
-                  onClick={onRequestSaveToDrive}
-                  disabled={isSyncingDrive}
+                  onClick={onSaveToDrive}
+                  disabled={isUsingDrive}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md whitespace-nowrap disabled:opacity-50"
                 >
                   <CloudUpload className="w-3.5 h-3.5" />
-                  Save Library to Drive
+                  Back Up to Drive
                 </button>
               </>
             )}
             <button
               type="button"
-              onClick={handleDownloadBackup}
+              onClick={onDownloadBackup}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
-              Export JSON
+              Download Backup
             </button>
             <input
               ref={importInputRef}
@@ -143,11 +134,11 @@ export function SchemaView({
               accept="application/json,.json"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) {onImportDatabaseJson(file);}
+                if (file) {onRestoreFromFile(file);}
                 e.target.value = '';
               }}
               className="hidden"
-              aria-label="Import painting guides JSON backup"
+              aria-label="Restore a library backup file"
             />
             <button
               type="button"
@@ -155,7 +146,7 @@ export function SchemaView({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5" />
-              Import JSON
+              Restore from File
             </button>
           </div>
         </div>
@@ -164,13 +155,13 @@ export function SchemaView({
           <div>
             <dt className="text-xs text-slate-500">Schema Version</dt>
             <dd className="mt-1 font-mono font-semibold text-slate-900">
-              {db.schemaVersion}
+              {DATABASE_SCHEMA_VERSION}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">Guide Records</dt>
             <dd className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
-              {db.guides.length}
+              {guides.length}
             </dd>
           </div>
           <div>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   BookOpen,
@@ -20,6 +20,7 @@ import type {
   PaintingGuide,
 } from './types/paintingGuide';
 import {
+  DRIVE_DATABASE_FILENAME,
   buildFacetSummary,
   extractPaintCatalog,
   filterGuides,
@@ -37,10 +38,12 @@ import {
 import {
   DriveAuthError,
   exportGuideMarkdownToDrive,
-  loadDatabaseFromDrive,
-  saveDatabaseToDrive,
+  loadLibraryBackupFromDrive,
+  saveLibraryBackupToDrive,
 } from './services/driveApi';
-import { useGuideLibrary } from './hooks/useGuideLibrary';
+import type { RestoreResult } from './library/guideLibrary';
+import { useGuideLibrary } from './library/useGuideLibrary';
+import { SyncStatus } from './components/SyncStatus';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -52,7 +55,6 @@ import {
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { isActiveJob, isLikelyVideoFile } from './utils/extractionQueue';
-import { parseDatabaseJson } from './utils/parseDatabase';
 
 // Views other than the library load on demand, keeping the first page load small.
 const GuideDetailView = lazy(() =>
@@ -130,6 +132,12 @@ function FullPageSpinner({ message }: { message: string }) {
   );
 }
 
+function describeRestore({ added, updated, kept, skipped }: RestoreResult): string {
+  return `Backup restored: ${added} added, ${updated} updated, ${kept} kept${
+    skipped > 0 ? `, ${skipped} unreadable` : ''
+  }.`;
+}
+
 export default function App() {
   const autostart = useMemo(() => isAutostartWorkspaceEnabled(), []);
 
@@ -150,7 +158,7 @@ export default function App() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingGuide, setEditingGuide] = useState<PaintingGuide | null>(null);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
-  const [isSyncingDrive, setIsSyncingDrive] = useState(false);
+  const [isUsingDriveBackup, setIsUsingDriveBackup] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
     null
   );
@@ -191,11 +199,10 @@ export default function App() {
   };
 
   const isSignedOut = needsAuth && !(isLocalApp && signInSkipped);
-  const library = useGuideLibrary(
-    isCheckingAuth || isSignedOut ? undefined : (user?.uid ?? null),
-    (message) => showToast('error', message)
+  const [libraryState, library] = useGuideLibrary(
+    isCheckingAuth || isSignedOut ? undefined : (user?.uid ?? null)
   );
-  const db = library.db;
+  const { guides } = libraryState;
 
   useEffect(() => {
     // Both auth flags already start out false in autostart mode.
@@ -234,55 +241,34 @@ export default function App() {
     }
   };
 
-  const syncFromDriveWithToken = async (accessToken: string, quiet = false) => {
-    setIsSyncingDrive(true);
+  const handleRestoreFromDrive = async () => {
+    if (!token) {return;}
+    setIsUsingDriveBackup(true);
     try {
-      const remote = await loadDatabaseFromDrive(accessToken);
-      if (remote) {
-        library.mergeIn(remote.db, { restoreDeleted: !quiet });
-        if (!quiet) {
-          showToast(
-            'success',
-            `Loaded ${remote.db.guides.length} painting ${
-              remote.db.guides.length === 1 ? 'guide' : 'guides'
-            } from Google Drive.`
-          );
-        }
-      } else if (!quiet) {
-        showToast(
-          'success',
-          'No saved library file found in Google Drive yet. Save your library to create one.'
-        );
-      }
+      const backup = await loadLibraryBackupFromDrive(token);
+      showToast(
+        'success',
+        backup
+          ? describeRestore(library.restore(backup))
+          : 'No library backup found in Google Drive yet.'
+      );
     } catch (error) {
       if (error instanceof DriveAuthError) {
         handleAuthExpired();
         return;
       }
-      if (!quiet) {
-        showToast(
-          'error',
-          error instanceof Error
+      showToast(
+        'error',
+        error instanceof SyntaxError
+          ? 'The backup in Google Drive is damaged and could not be read.'
+          : error instanceof Error
             ? error.message
-            : 'Could not load library from Google Drive.'
-        );
-      }
+            : 'Could not restore the library backup from Google Drive.'
+      );
     } finally {
-      setIsSyncingDrive(false);
+      setIsUsingDriveBackup(false);
     }
   };
-
-  // Quietly check for a library file saved in Drive, once per Drive connection
-  const checkedDriveTokenRef = useRef<string | null>(null);
-  const checkDriveQuietly = useEffectEvent((accessToken: string) =>
-    syncFromDriveWithToken(accessToken, true)
-  );
-  const isLibraryReady = library.isReady;
-  useEffect(() => {
-    if (!token || !isLibraryReady || checkedDriveTokenRef.current === token) {return;}
-    checkedDriveTokenRef.current = token;
-    void checkDriveQuietly(token);
-  }, [token, isLibraryReady]);
 
   const handleLogin = async (forceConsent = false) => {
     setIsLoggingIn(true);
@@ -324,25 +310,25 @@ export default function App() {
     setSelectedGuideId(null);
   };
 
-  const facets = useMemo(() => buildFacetSummary(db.guides), [db.guides]);
+  const facets = useMemo(() => buildFacetSummary(guides), [guides]);
   const filteredGuides = useMemo(
-    () => filterGuides(db.guides, filters),
-    [db.guides, filters]
+    () => filterGuides(guides, filters),
+    [guides, filters]
   );
   const paintCatalog = useMemo(
-    () => extractPaintCatalog(db.guides),
-    [db.guides]
+    () => extractPaintCatalog(guides),
+    [guides]
   );
   const selectedGuide = useMemo(
-    () => db.guides.find((g) => g.id === selectedGuideId) || null,
-    [db.guides, selectedGuideId]
+    () => guides.find((g) => g.id === selectedGuideId) || null,
+    [guides, selectedGuideId]
   );
   const queue = useExtractionQueue({
-    guides: db.guides,
+    guides,
     getDriveToken: () => token,
     onGuide: (extracted) => {
       // Saved straight away so a long batch never loses work, but flagged until a person checks it.
-      library.saveGuide(withReviewFlag(extracted, true));
+      library.save(withReviewFlag(extracted, true));
     },
     onDriveAuthExpired: () => handleAuthExpired(),
     onGeminiKeyMissing: () => setGeminiKeyDialogOpen(true),
@@ -381,19 +367,19 @@ export default function App() {
 
   const handleSaveGuide = (guide: PaintingGuide) => {
     // Saving from the editor means a person has been through it.
-    const cleanGuide = library.saveGuide(withReviewFlag(guide, false));
+    const saved = library.save(withReviewFlag(guide, false));
     setEditorOpen(false);
     setEditingGuide(null);
-    setSelectedGuideId(cleanGuide.id);
+    setSelectedGuideId(saved.id);
     setActiveTab('library');
-    showToast('success', `Saved "${cleanGuide.title}" to your guide database.`);
+    showToast('success', `Saved "${saved.title}" to your guide library.`);
   };
 
   const handleAddFinishedImages = (
     guide: PaintingGuide,
     newImages: Array<FinishedModelImage>
   ) => {
-    const updated = library.saveGuide({
+    const updated = library.save({
       ...guide,
       finishedImages: [...(guide.finishedImages || []), ...newImages],
     });
@@ -406,19 +392,19 @@ export default function App() {
   };
 
   const handleMarkReviewed = (guide: PaintingGuide) => {
-    library.saveGuide(withReviewFlag(guide, false));
+    library.save(withReviewFlag(guide, false));
   };
 
   const reviewCount = useMemo(
-    () => db.guides.filter(needsReview).length,
-    [db.guides]
+    () => guides.filter(needsReview).length,
+    [guides]
   );
 
   const requestDeleteGuide = (guide: PaintingGuide) => {
     setPendingConfirm({
       title: `Delete "${guide.title}"?`,
       description:
-        'This removes the painting guide, its paint recipe records, and its steps from your painting guide database. Your original video in Google Drive will not be modified.',
+        'This removes the painting guide, its paint recipe records, and its steps from your guide library on all your devices. Your original video in Google Drive will not be modified.',
       details: [
         `Model: ${guide.model.name}`,
         `Faction: ${guide.faction.name}`,
@@ -430,7 +416,7 @@ export default function App() {
         if (selectedGuideId === guide.id) {
           setSelectedGuideId(null);
         }
-        library.removeGuide(guide.id);
+        library.remove(guide.id);
         showToast('success', `Deleted "${guide.title}".`);
       },
     });
@@ -443,30 +429,19 @@ export default function App() {
     }
 
     setPendingConfirm({
-      title: db.driveSyncFileId
-        ? 'Update painting guides library in Google Drive?'
-        : 'Save painting guides library to Google Drive?',
-      description: db.driveSyncFileId
-        ? 'This will overwrite your existing brushwork-codex-guides.json file in Google Drive with your current guide database.'
-        : 'This will create brushwork-codex-guides.json in your Google Drive containing your saved guides.',
+      title: 'Save a library backup to Google Drive?',
+      description:
+        'This saves a copy of your guide library as brushwork-codex-guides.json in your Google Drive, replacing the previous backup if there is one.',
       details: [
         `File: brushwork-codex-guides.json`,
-        `Guides included: ${db.guides.length}`,
+        `Guides included: ${guides.length}`,
       ],
-      confirmLabel: db.driveSyncFileId ? 'Overwrite in Drive' : 'Save to Drive',
+      confirmLabel: 'Save Backup',
       onConfirm: async () => {
-        setIsSyncingDrive(true);
+        setIsUsingDriveBackup(true);
         try {
-          const result = await saveDatabaseToDrive(
-            token,
-            db,
-            db.driveSyncFileId
-          );
-          library.setDriveSyncFileId(result.fileId);
-          showToast(
-            'success',
-            'Saved painting guide library to Google Drive.'
-          );
+          await saveLibraryBackupToDrive(token, library.makeBackup());
+          showToast('success', 'Saved a library backup to Google Drive.');
         } catch (error) {
           if (error instanceof DriveAuthError) {
             handleAuthExpired();
@@ -476,10 +451,10 @@ export default function App() {
             'error',
             error instanceof Error
               ? error.message
-              : 'Failed to save library to Google Drive.'
+              : 'Could not save the library backup to Google Drive.'
           );
         } finally {
-          setIsSyncingDrive(false);
+          setIsUsingDriveBackup(false);
         }
       },
     });
@@ -578,26 +553,41 @@ export default function App() {
     );
   };
 
-  const handleImportDatabaseJson = async (file: File) => {
+  const handleRestoreFromFile = async (file: File) => {
     try {
-      const { db: imported, skipped } = parseDatabaseJson(await file.text());
-      library.mergeIn(imported, { restoreDeleted: true });
-      const count = imported.guides.length;
-      showToast(
-        'success',
-        `Imported ${count} painting ${count === 1 ? 'guide' : 'guides'}.${
-          skipped > 0
-            ? ` Skipped ${skipped} unreadable ${skipped === 1 ? 'entry' : 'entries'}.`
-            : ''
-        }`
-      );
+      const backup: unknown = JSON.parse(await file.text());
+      showToast('success', describeRestore(library.restore(backup)));
     } catch (error) {
       showToast(
         'error',
-        error instanceof Error
-          ? error.message
-          : 'Could not parse the selected JSON backup.'
+        error instanceof SyntaxError
+          ? 'This file is not a guide library backup.'
+          : error instanceof Error
+            ? error.message
+            : 'Could not restore the selected backup.'
       );
+    }
+  };
+
+  const handleDownloadBackup = () => {
+    const url = URL.createObjectURL(
+      new Blob([library.makeBackup()], { type: 'application/json' })
+    );
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = DRIVE_DATABASE_FILENAME;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleClaim = async () => {
+    setIsConfirmBusy(true);
+    try {
+      await library.claim();
+    } catch {
+      showToast('error', 'Could not add the guides from this browser. They are still stored here.');
+    } finally {
+      setIsConfirmBusy(false);
     }
   };
 
@@ -634,7 +624,7 @@ export default function App() {
     );
   }
 
-  if (!library.isReady) {
+  if (!libraryState.open) {
     return <FullPageSpinner message="Loading your guide library..." />;
   }
 
@@ -648,7 +638,7 @@ export default function App() {
       id: 'library',
       label: 'Guide Library',
       icon: BookOpen,
-      count: db.guides.length,
+      count: guides.length,
     },
     { id: 'drive', label: 'Add Videos', icon: Film },
     {
@@ -868,17 +858,20 @@ export default function App() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditingGuide(null);
-              setEditorOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            New Guide
-          </button>
+          <div className="flex items-center gap-4 shrink-0">
+            <SyncStatus library={libraryState} onRetry={() => void library.sync()} />
+            <button
+              type="button"
+              onClick={() => {
+                setEditingGuide(null);
+                setEditorOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              New Guide
+            </button>
+          </div>
         </header>
 
         {toast && (
@@ -937,7 +930,7 @@ export default function App() {
           ) : activeTab === 'library' ? (
             <GuideLibraryView
               guides={filteredGuides}
-              totalGuideCount={db.guides.length}
+              totalGuideCount={guides.length}
               reviewCount={reviewCount}
               facets={facets}
               filters={filters}
@@ -958,7 +951,7 @@ export default function App() {
           ) : activeTab === 'drive' ? (
             <DriveVideosView
               accessToken={token}
-              existingGuides={db.guides}
+              existingGuides={guides}
               jobs={jobs}
               queue={queue}
               onOpenGeminiKey={() => setGeminiKeyDialogOpen(true)}
@@ -980,7 +973,7 @@ export default function App() {
           ) : activeTab === 'paints' ? (
             <PaintIndexView
               catalog={paintCatalog}
-              guides={db.guides}
+              guides={guides}
               onSelectPaint={(paintName) => {
                 setFilters({ paintQuery: paintName, sortBy: 'updatedDesc' });
                 setSelectedGuideId(null);
@@ -989,14 +982,13 @@ export default function App() {
             />
           ) : (
             <SchemaView
-              db={db}
-              canSyncDrive={Boolean(token)}
-              isSyncingDrive={isSyncingDrive}
-              onSyncFromDrive={() => {
-                if (token) {void syncFromDriveWithToken(token, false);}
-              }}
-              onRequestSaveToDrive={requestSaveLibraryToDrive}
-              onImportDatabaseJson={handleImportDatabaseJson}
+              guides={guides}
+              canUseDrive={Boolean(token)}
+              isUsingDrive={isUsingDriveBackup}
+              onRestoreFromDrive={handleRestoreFromDrive}
+              onSaveToDrive={requestSaveLibraryToDrive}
+              onDownloadBackup={handleDownloadBackup}
+              onRestoreFromFile={handleRestoreFromFile}
             />
           )}
           </Suspense>
@@ -1026,6 +1018,18 @@ export default function App() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={libraryState.unclaimedCount > 0 && !pendingConfirm}
+        title={`Add ${libraryState.unclaimedCount} ${
+          libraryState.unclaimedCount === 1 ? 'guide' : 'guides'
+        } from this browser?`}
+        description="This browser has guides that were saved without an account. If they are yours, add them. Otherwise they stay here for whoever they belong to, and you won't be asked again."
+        confirmLabel="Add to My Library"
+        isBusy={isConfirmBusy}
+        onConfirm={handleClaim}
+        onCancel={() => void library.declineClaim()}
+      />
 
       <ConfirmDialog
         open={Boolean(pendingConfirm)}

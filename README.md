@@ -3,9 +3,10 @@
 Turn miniature-painting tutorial videos into structured, searchable painting
 guides. Pick a video from Google Drive (or upload one), and Gemini extracts the
 instructor, model, faction, every paint with a colour swatch, the step-by-step
-method, and stills of the finished model. Guides are stored in Firestore under
-your Google account, cached locally, and can be exported to Drive as Markdown
-or JSON.
+method, and stills of the finished model. Each person's guide
+library is kept in the browser and synced through Firestore under their Google
+account. Guides can be saved to Drive as Markdown, and the whole library can be
+backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
 ## Features
 
@@ -96,6 +97,13 @@ bun run dev            # Express + Vite on http://localhost:3000
 
 Other scripts: `bun run lint` (Oxlint), `bun run typecheck`, `bun test`, `bun run build`
 (static site in `dist/`), `bun run preview` (serve `dist/` in static mode).
+
+The Firestore tests run against `firestore.rules` in the emulator and are skipped
+without one (needs a recent Java):
+
+```sh
+npx firebase-tools emulators:exec --config firebase.emulator.json --project demo-brushwork "bun test"
+```
 
 ## Code map
 
