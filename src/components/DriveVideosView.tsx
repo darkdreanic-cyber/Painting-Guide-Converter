@@ -26,6 +26,8 @@ import {
   searchVideos,
   videosInTab,
 } from '../utils/videoPicks';
+import { getServerInfo } from '../services/analysisMode';
+import type { LocalModelInfo } from '../services/analysisMode';
 import type { ExtractionQueue } from '../hooks/useExtractionQueue';
 import { DriveCard } from './addVideos/DriveCard';
 import { LocalVideosCard } from './addVideos/LocalVideosCard';
@@ -80,6 +82,11 @@ export function DriveVideosView({
   wakeLockActive,
   wakeLockBlocked,
 }: DriveVideosViewProps) {
+  // The local app may have a model on this computer to fall back on; say so where guides are made.
+  const [localModel, setLocalModel] = useState<LocalModelInfo | null>(null);
+  useEffect(() => {
+    void getServerInfo().then((info) => setLocalModel(info.localModel));
+  }, []);
   const [grantedScopes, setGrantedScopes] = useState<GrantedDriveScopes | null>(
     null
   );
@@ -594,6 +601,7 @@ export function DriveVideosView({
           includeExisting={draft.includeExisting}
           repairGlare={draft.repairGlare}
           quickScan={draft.quickScan}
+          localModel={localModel}
           instructor={draft.instructor}
           needsDrive={selectedVideos.length > 0 && !accessToken}
           onIncludeExistingChange={(includeExisting) => updateDraft({ includeExisting })}

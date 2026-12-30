@@ -1,3 +1,4 @@
+import type { LocalModelInfo } from '../../services/analysisMode';
 import { checkbox, primaryButton, quietButton, textInput } from './styles';
 
 interface MakeGuidesBarProps {
@@ -10,6 +11,8 @@ interface MakeGuidesBarProps {
   includeExisting: boolean;
   repairGlare: boolean;
   quickScan: boolean;
+  /** The model on this computer that stands in when Gemini's daily limit runs out, if any. */
+  localModel?: LocalModelInfo | null;
   instructor: string;
   /** Drive videos are selected but Drive is not connected. */
   needsDrive: boolean;
@@ -30,6 +33,7 @@ export function MakeGuidesBar({
   includeExisting,
   repairGlare,
   quickScan,
+  localModel,
   instructor,
   needsDrive,
   onIncludeExistingChange,
@@ -100,6 +104,13 @@ export function MakeGuidesBar({
           </span>
         </span>
       </label>
+      {localModel && pdfCount < selectedCount && (
+        <p className="mb-3 text-sm text-slate-600">
+          <span className="text-slate-700">Backup model ready.</span> If Gemini’s daily limit runs
+          out, videos are read on this computer with {localModel.name}
+          {localModel.hearsSpeech ? '' : ', from pictures only'}: slower, and worth a closer check.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:items-end">
         <p aria-live="polite" className="flex min-h-11 items-center text-sm text-slate-900 tabular-nums">
           {selectedCount} selected

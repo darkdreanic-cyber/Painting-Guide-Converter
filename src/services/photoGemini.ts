@@ -20,50 +20,53 @@ export interface PhotoInput {
 
 type ImageInput = { type: 'image'; mime_type: string; data: string };
 
+/** What is asked about one photo. Shared with the local model, which is asked one photo at a time. */
+export const PHOTO_VERDICT_SCHEMA = {
+  type: 'object',
+  properties: {
+    found: {
+      type: 'boolean',
+      description: 'Whether the finished painted miniature is visible in this image.',
+    },
+    usable: {
+      type: 'boolean',
+      description:
+        'False if a logo, title card, caption, transition wipe or other graphic covers or cuts across the miniature, if it is badly blurred, or if a hand, brush or tool hides most of it.',
+    },
+    finished: {
+      type: 'boolean',
+      description: 'True only if the miniature shown is fully painted, not still in progress.',
+    },
+    score: {
+      type: 'integer',
+      description:
+        'How good a reference photo this is, 0-10. 9-10: the whole finished miniature, sharp, evenly lit, nothing in the way. 6-8: clear and useful, with a small flaw (slightly soft, a little cropped, some glare). 3-5: usable only if nothing better exists. 0-2: not usable.',
+    },
+    angle: {
+      type: 'string',
+      description: 'The view actually shown: Front, Back, Left side, Right side, Three-quarter, Top, Close-up, or Group.',
+    },
+    caption: {
+      type: 'string',
+      description: 'Up to 12 words on what this picture shows of the paint job, e.g. "Gold trim and red cloak from the front". No mention of quality.',
+    },
+    box_2d: {
+      type: 'array',
+      items: { type: 'integer' },
+      description:
+        'Bounding box of the whole miniature including its base, as [ymin, xmin, ymax, xmax] normalised to 0-1000.',
+    },
+  },
+  required: ['found', 'usable', 'finished', 'score', 'angle', 'caption', 'box_2d'],
+};
+
 const LOCATE_SCHEMA = {
   type: 'object',
   properties: {
     boxes: {
       type: 'array',
       description: 'One entry per image, in the order the images were given.',
-      items: {
-        type: 'object',
-        properties: {
-          found: {
-            type: 'boolean',
-            description: 'Whether the finished painted miniature is visible in this image.',
-          },
-          usable: {
-            type: 'boolean',
-            description:
-              'False if a logo, title card, caption, transition wipe or other graphic covers or cuts across the miniature, if it is badly blurred, or if a hand, brush or tool hides most of it.',
-          },
-          finished: {
-            type: 'boolean',
-            description: 'True only if the miniature shown is fully painted, not still in progress.',
-          },
-          score: {
-            type: 'integer',
-            description:
-              'How good a reference photo this is, 0-10. 9-10: the whole finished miniature, sharp, evenly lit, nothing in the way. 6-8: clear and useful, with a small flaw (slightly soft, a little cropped, some glare). 3-5: usable only if nothing better exists. 0-2: not usable.',
-          },
-          angle: {
-            type: 'string',
-            description: 'The view actually shown: Front, Back, Left side, Right side, Three-quarter, Top, Close-up, or Group.',
-          },
-          caption: {
-            type: 'string',
-            description: 'Up to 12 words on what this picture shows of the paint job, e.g. "Gold trim and red cloak from the front". No mention of quality.',
-          },
-          box_2d: {
-            type: 'array',
-            items: { type: 'integer' },
-            description:
-              'Bounding box of the whole miniature including its base, as [ymin, xmin, ymax, xmax] normalised to 0-1000.',
-          },
-        },
-        required: ['found', 'usable', 'finished', 'score', 'angle', 'caption', 'box_2d'],
-      },
+      items: PHOTO_VERDICT_SCHEMA,
     },
   },
   required: ['boxes'],
@@ -104,7 +107,7 @@ export interface PhotoGeminiOptions {
   signal?: AbortSignal;
 }
 
-const LOCATE_INSTRUCTION = `You locate painted tabletop miniatures in pictures.
+export const LOCATE_INSTRUCTION = `You locate painted tabletop miniatures in pictures.
 For each image, find the finished, painted miniature the caption describes and give one box around the whole of it, base included.
 If several miniatures are shown, box the group the caption describes; if the caption does not help, box the most prominent one.
 If the image is a page of a document, box only the miniature in the photo, not the photo's frame, text or swatches.
@@ -127,6 +130,34 @@ export interface LocatedModel {
 /** A short piece of text from Gemini's answer, or undefined if it gave none. */
 function words(value: unknown, max: number): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
+}
+
+/** One photo's entry in a model's answer, before any of it is trusted. */
+export interface PhotoVerdict {
+  found?: unknown;
+  usable?: unknown;
+  finished?: unknown;
+  score?: unknown;
+  angle?: unknown;
+  caption?: unknown;
+  box_2d?: unknown;
+}
+
+/** Turns one photo's entry into something safe to use; a missing or malformed entry means "nothing found". */
+export function readPhotoVerdict(entry: PhotoVerdict | null | undefined): LocatedModel {
+  const box = entry?.box_2d;
+  const found = entry?.found === true;
+  // An answer that leaves `usable` or `finished` out is taken as a clear view of the finished model.
+  const usable = found && entry.usable !== false && entry.finished !== false;
+  const score = Number(entry?.score);
+  return {
+    box: found && Array.isArray(box) && box.length === 4 ? box.map(Number) : null,
+    usable,
+    // With no score given, a usable picture counts as a middling one.
+    score: usable ? (Number.isFinite(score) ? Math.min(10, Math.max(0, score)) : 5) : 0,
+    angle: words(entry?.angle, 40),
+    caption: words(entry?.caption, 120),
+  };
 }
 
 /** Asks where the miniature is in each photo, and how good a reference photo each one is. */
@@ -170,33 +201,10 @@ export async function locateModels(
       return ask(candidate);
     });
     const parsed = JSON.parse(answer.output_text?.trim() || '{}') as {
-      boxes?: Array<{
-        found?: unknown;
-        usable?: unknown;
-        finished?: unknown;
-        score?: unknown;
-        angle?: unknown;
-        caption?: unknown;
-        box_2d?: unknown;
-      } | null>;
+      boxes?: Array<PhotoVerdict | null>;
     } | null;
     const boxes = Array.isArray(parsed?.boxes) ? parsed.boxes : [];
-    return photos.map((_, i) => {
-      const entry = boxes[i];
-      const box = entry?.box_2d;
-      const found = entry?.found === true;
-      // An answer that leaves `usable` or `finished` out is taken as a clear view of the finished model.
-      const usable = found && entry.usable !== false && entry.finished !== false;
-      const score = Number(entry?.score);
-      return {
-        box: found && Array.isArray(box) && box.length === 4 ? box.map(Number) : null,
-        usable,
-        // With no score given, a usable picture counts as a middling one.
-        score: usable ? (Number.isFinite(score) ? Math.min(10, Math.max(0, score)) : 5) : 0,
-        angle: words(entry?.angle, 40),
-        caption: words(entry?.caption, 120),
-      };
-    });
+    return photos.map((_, i) => readPhotoVerdict(boxes[i]));
   } catch (error) {
     throw describeGeminiError(error, model, whereToFixKey);
   }

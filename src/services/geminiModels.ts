@@ -95,6 +95,12 @@ export async function askFirstAvailable<T>(
   throw notFound ?? new Error('No Gemini model is available for this API key.');
 }
 
+/** True when every one of these models is known to be out of daily allowance, so asking is pointless. */
+export function allSpent(models: Array<string>, now: number = Date.now()): boolean {
+  const usable = models.filter((model) => !unavailable.has(model));
+  return usable.length > 0 && usable.every((model) => (spentUntil.get(model) ?? 0) > now);
+}
+
 /** What to tell the user when a lighter model stood in because of a daily limit. */
 export function standInNote(used: string, wanted: string): string {
   return `Made with ${used}, because today's allowance for ${wanted} is used up. It is a lighter model, so check this guide a little more carefully.`;

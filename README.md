@@ -35,6 +35,10 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   main model's allowance is spent only on reading videos; and when the main
   model's allowance runs out, the next model carries on (the job says which
   one made the guide). The day is only over when every model is spent.
+- **A backup model on your own computer.** In the local app, when every
+  Gemini model's daily allowance is spent, videos are read by a model running
+  on this computer through [Ollama](https://ollama.com) instead of waiting for
+  tomorrow. See [Backup model](#backup-model-on-your-own-computer).
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
   detail and half as many frames, with the least reasoning: faster and lighter
   on rate limits, but small text such as paint pot labels can be missed.
@@ -155,3 +159,48 @@ npx firebase-tools emulators:exec --config firebase.emulator.json --project demo
 | `src/hooks/useGuideLibrary.ts` | Library state, local persistence, cloud sync |
 | `src/components/` | Views; `guideEditor/` holds the editor's sections, `addVideos/` the Add Videos page's |
 | `src/utils/` | Pure helpers, with tests alongside |
+
+## Backup model on your own computer
+
+Local app only, and optional. Gemini makes the better guides; this keeps the
+queue moving once its daily allowance is gone. It needs a graphics card with
+plenty of memory (12 GB or more; 24 GB or more for the larger models).
+
+1. Install [Ollama](https://ollama.com) and pull a model that can read images:
+
+   ```
+   ollama pull qwen3-vl:8b
+   ```
+
+   Larger models read more carefully and need more memory. The app picks the
+   largest installed model that reads images and fits comfortably; set
+   `OLLAMA_MODEL` in `.env` to choose one yourself.
+
+2. Optional, but guides are much better with it: speech to text. Download a
+   [whisper.cpp](https://github.com/ggml-org/whisper.cpp/releases) release for
+   your system and unzip it into a `.local-models` folder inside the app's
+   folder (or point `WHISPER_CLI` in `.env` at its `whisper-cli` program). The
+   speech model itself downloads on first use, about 550 MB. An ffmpeg built
+   with Whisper (ffmpeg 8 or later, `--enable-whisper`) is used if no
+   `whisper-cli` is found.
+
+3. Check the setup:
+
+   ```
+   bun run local-model
+   ```
+
+How it differs from Gemini:
+
+- A local model cannot watch a video. It is shown up to 48 frames spread
+  through the video, each labelled with its time, and the transcript. Things
+  shown between those frames and never said are missed.
+- Without speech to text it works from the frames alone, which is much weaker.
+- Photos are still scored and cropped, one at a time, but local models find
+  the miniature less precisely, so crops are looser. AI glare repair and PDFs
+  need Gemini.
+- Videos are read one at a time, and every guide made this way carries a note
+  saying so.
+
+Set `LOCAL_MODEL="always"` in `.env` to use the local model for every video,
+or `"off"` to never use it. The settings are listed in `.env.example`.

@@ -1,0 +1,413 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { GUIDE_EXTRACTION_SCHEMA } from '../src/services/guideExtraction.ts';
+import {
+  extractGuideWithLocalModel,
+  forgivingBox,
+  frameCountFor,
+  frameTimes,
+  localSystemInstruction,
+  locateModelsLocally,
+  sampleFrames,
+} from './localExtraction.ts';
+import { askLocalModel, findLocalModel, ollamaUrl } from './localModel.ts';
+import { parseSrt, transcriptText } from './transcript.ts';
+
+const GB = 1024 ** 3;
+
+/** A chat request as Ollama receives it. */
+interface ChatBody {
+  model?: string;
+  messages: Array<{ role: string; content: string; images?: Array<string> }>;
+  format?: unknown;
+  stream?: boolean;
+  think?: boolean;
+  options?: { temperature: number; num_ctx: number; num_predict: number };
+}
+
+const sendJson = (res: http.ServerResponse, status: number, value: unknown) => {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(value));
+};
+
+const askPlainly = (baseUrl: string) =>
+  askLocalModel({ baseUrl, model: { name: 'm', thinks: false }, messages: [], schema: {}, contextTokens: 8192, answerTokens: 10 });
+
+interface FakeOllama {
+  url: string;
+  /** Bodies of the chat requests received, in order. */
+  chats: Array<ChatBody>;
+  close: () => Promise<void>;
+}
+
+/** A stand-in for Ollama: lists models, reports what each can do, and answers chats. */
+async function fakeOllama(options: {
+  models?: Array<{ name: string; size: number; capabilities: Array<string> }>;
+  answer?: (chat: ChatBody, n: number) => string | { status: number; error: string } | { streamError: string };
+}): Promise<FakeOllama> {
+  const chats: Array<ChatBody> = [];
+  const models = options.models ?? [];
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk: Buffer) => {
+      raw += chunk.toString();
+    });
+    req.on('end', () => {
+      const body = (raw ? JSON.parse(raw) : {}) as ChatBody;
+      if (req.url === '/api/tags') {
+        sendJson(res, 200, { models: models.map(({ name, size }) => ({ name, size })) });
+      } else if (req.url === '/api/show') {
+        const found = models.find((m) => m.name === body.model);
+        if (found) {sendJson(res, 200, { capabilities: found.capabilities });}
+        else {sendJson(res, 404, { error: 'model not found' });}
+      } else if (req.url === '/api/chat') {
+        chats.push(body);
+        const answer = options.answer?.(body, chats.length) ?? '{}';
+        if (typeof answer === 'object' && 'status' in answer) {
+          sendJson(res, answer.status, { error: answer.error });
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+        if (typeof answer === 'object') {
+          res.end(`${JSON.stringify({ error: answer.streamError })}\n`);
+          return;
+        }
+        // Streamed in pieces that do not line up with the lines, as a real answer is.
+        const half = Math.ceil(answer.length / 2);
+        const lines = `${JSON.stringify({ message: { content: answer.slice(0, half) } })}\n${JSON.stringify({ message: { content: answer.slice(half) }, done: true })}\n`;
+        res.write(lines.slice(0, 25));
+        res.end(lines.slice(25));
+      } else {
+        sendJson(res, 404, { error: 'unknown' });
+      }
+    });
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    chats,
+    close: () => new Promise((resolve) => {
+      server.close(() => resolve());
+    }),
+  };
+}
+
+test('Ollama’s address setting is understood in the forms Ollama itself accepts', () => {
+  assert.equal(ollamaUrl(''), 'http://127.0.0.1:11434');
+  assert.equal(ollamaUrl('0.0.0.0:11434'), 'http://127.0.0.1:11434');
+  assert.equal(ollamaUrl('http://gpu-box:11434/'), 'http://gpu-box:11434');
+  assert.equal(ollamaUrl('https://example.test'), 'https://example.test');
+});
+
+test('the local model is the largest one that reads images and fits comfortably', async () => {
+  const ollama = await fakeOllama({
+    models: [
+      { name: 'text-only:70b', size: 20 * GB, capabilities: ['completion'] },
+      { name: 'small-vl:8b', size: 6 * GB, capabilities: ['completion', 'vision'] },
+      { name: 'big-vl:30b', size: 20 * GB, capabilities: ['completion', 'vision', 'thinking'] },
+      { name: 'huge-vl:235b', size: 140 * GB, capabilities: ['completion', 'vision'] },
+    ],
+  });
+  try {
+    assert.deepEqual(await findLocalModel({ baseUrl: ollama.url, wanted: '' }), {
+      model: { name: 'big-vl:30b', thinks: true },
+    });
+    // A named model wins, with or without Ollama's ":latest".
+    assert.deepEqual(await findLocalModel({ baseUrl: ollama.url, wanted: 'small-vl:8b' }), {
+      model: { name: 'small-vl:8b', thinks: false },
+    });
+    const missing = await findLocalModel({ baseUrl: ollama.url, wanted: 'nope' });
+    assert.equal(missing.model, null);
+    assert.match(missing.problem ?? '', /ollama pull nope/);
+    const blind = await findLocalModel({ baseUrl: ollama.url, wanted: 'text-only:70b' });
+    assert.match(blind.problem ?? '', /cannot read images/);
+  } finally {
+    await ollama.close();
+  }
+
+  const onlyHuge = await fakeOllama({
+    models: [{ name: 'huge-vl:235b', size: 140 * GB, capabilities: ['vision'] }],
+  });
+  try {
+    assert.equal((await findLocalModel({ baseUrl: onlyHuge.url, wanted: '' })).model?.name, 'huge-vl:235b');
+  } finally {
+    await onlyHuge.close();
+  }
+
+  const none = await fakeOllama({ models: [{ name: 't', size: GB, capabilities: ['completion'] }] });
+  try {
+    assert.match((await findLocalModel({ baseUrl: none.url, wanted: '' })).problem ?? '', /no model that can read images/);
+  } finally {
+    await none.close();
+  }
+  // Nothing listening at all.
+  assert.match((await findLocalModel({ baseUrl: 'http://127.0.0.1:9', wanted: '' })).problem ?? '', /not running/);
+});
+
+test('a question to the local model carries the schema and settings, and its streamed answer is joined up', async () => {
+  const ollama = await fakeOllama({ answer: () => '{"title":"Blue Marine"}' });
+  try {
+    const progress: Array<number> = [];
+    const answer = await askLocalModel({
+      baseUrl: ollama.url,
+      model: { name: 'big-vl:30b', thinks: true },
+      messages: [{ role: 'user', content: 'hi', images: ['AAAA'] }],
+      schema: { type: 'object' },
+      contextTokens: 16_384,
+      answerTokens: 500,
+      onWriting: (n) => progress.push(n),
+    });
+    assert.equal(answer, '{"title":"Blue Marine"}');
+    assert.deepEqual(progress, [12, 23]);
+    const sent = ollama.chats[0];
+    assert.equal(sent.model, 'big-vl:30b');
+    assert.equal(sent.think, false, 'thinking is turned off where the model has it');
+    assert.deepEqual(sent.format, { type: 'object' });
+    assert.deepEqual(sent.options, { temperature: 0.1, num_ctx: 16_384, num_predict: 500 });
+    assert.equal(sent.stream, true);
+
+    await askLocalModel({
+      baseUrl: ollama.url, model: { name: 'plain', thinks: false },
+      messages: [], schema: {}, contextTokens: 8192, answerTokens: 10,
+    });
+    assert.ok(!('think' in ollama.chats[1]), 'and not mentioned to a model without it');
+  } finally {
+    await ollama.close();
+  }
+});
+
+test('the local model’s failures are reported in its own words', async () => {
+  const ask = askPlainly;
+  const refused = await fakeOllama({ answer: () => ({ status: 500, error: 'model requires more system memory' }) });
+  const midway = await fakeOllama({ answer: () => ({ streamError: 'out of memory' }) });
+  const silent = await fakeOllama({ answer: () => '  ' });
+  try {
+    await assert.rejects(ask(refused.url), /could not answer: model requires more system memory/);
+    await assert.rejects(ask(midway.url), /could not answer: out of memory/);
+    await assert.rejects(ask(silent.url), /empty answer/);
+  } finally {
+    await Promise.all([refused.close(), midway.close(), silent.close()]);
+  }
+});
+
+test('subtitles become timed lines, without silence or music markers', () => {
+  const srt = [
+    '1\r\n00:00:01,500 --> 00:00:04,000\r\nHi, I\'m Duncan.\r\n',
+    '2\n00:00:04,000 --> 00:00:09,000\nToday: Macragge Blue,\nthinned two to one.\n',
+    '3\n00:00:09,000 --> 00:00:12,000\n[BLANK_AUDIO]\n',
+    '4\n00:01:05.250 --> 00:01:08.000\n(music)\n',
+    '5\n01:02:03,000 --> 01:02:05,000\nThat is the model finished.\n',
+  ].join('\n');
+  assert.deepEqual(parseSrt(srt), [
+    { seconds: 1.5, text: "Hi, I'm Duncan." },
+    { seconds: 4, text: 'Today: Macragge Blue, thinned two to one.' },
+    { seconds: 3723, text: 'That is the model finished.' },
+  ]);
+  assert.deepEqual(parseSrt(''), []);
+});
+
+test('the transcript is grouped into timed blocks and trimmed evenly to fit', () => {
+  const lines = [
+    { seconds: 0, text: 'One.' }, { seconds: 8, text: 'Two.' }, { seconds: 19, text: 'Three.' },
+    { seconds: 21, text: 'Four.' }, { seconds: 95, text: 'Five.' },
+  ];
+  assert.equal(transcriptText(lines, 10_000), '[0:00] One. Two. Three.\n[0:21] Four.\n[1:35] Five.');
+
+  const long = Array.from({ length: 30 }, (_, i) => ({ seconds: i * 30, text: 'word '.repeat(60).trim() }));
+  const trimmed = transcriptText(long, 4000);
+  assert.ok(trimmed.length <= 4400, `was ${trimmed.length}`);
+  assert.equal(trimmed.split('\n').length, 30, 'every part of the video keeps its place');
+  assert.match(trimmed, /^\[0:00\] word/);
+  assert.match(trimmed, /\[14:30\] word/);
+});
+
+test('frames are spread evenly, about one for every 12 seconds, within limits', () => {
+  assert.deepEqual(frameTimes(100, 4), [12.5, 37.5, 62.5, 87.5]);
+  assert.equal(frameCountFor(60, 48), 16, 'a short video still gets a fair look');
+  assert.equal(frameCountFor(360, 48), 30);
+  assert.equal(frameCountFor(3600, 48), 48, 'a long one stays within what the model can take in');
+});
+
+test('a local model’s box is kept only when it makes sense, with room to spare', () => {
+  assert.deepEqual(forgivingBox([200, 300, 800, 700]), [160, 260, 840, 740]);
+  assert.deepEqual(forgivingBox([0, 10, 990, 1000]), [0, 0, 1000, 1000]);
+  assert.equal(forgivingBox([500, 500, 510, 520]), null, 'a speck is not a miniature');
+  assert.equal(forgivingBox([800, 300, 200, 700]), null, 'upside down');
+  assert.equal(forgivingBox([Number.NaN, 0, 5, 5]), null);
+  assert.equal(forgivingBox(null), null);
+});
+
+test('the local brief keeps Gemini’s rules and explains what the model is given', () => {
+  const heard = localSystemInstruction(true);
+  assert.match(heard, /cannot play the video/);
+  assert.match(heard, /transcript of everything said/);
+  assert.match(heard, /PAINTS/);
+  assert.match(heard, /FINISHED MODEL PHOTOS/);
+  assert.doesNotMatch(heard, /Watch and listen/);
+  assert.match(localSystemInstruction(false), /there is no transcript/);
+});
+
+const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork-local-'));
+const clip = path.join(dir, 'clip.mp4');
+if (hasFfmpeg) {
+  execFileSync('ffmpeg', [
+    '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'testsrc2=duration=40:size=1280x720:rate=10',
+    '-c:v', 'libx264', '-preset', 'ultrafast', clip,
+  ]);
+}
+
+test('frames are grabbed small, at the times asked, skipping ones that cannot be read', { skip: !hasFfmpeg }, async () => {
+  const frames = await sampleFrames(clip, [5, 20, 35, 500]);
+  assert.deepEqual(frames.map((f) => f.seconds), [5, 20, 35]);
+  for (const frame of frames) {
+    const jpeg = Buffer.from(frame.data, 'base64');
+    assert.equal(jpeg.readUInt16BE(0), 0xff_d8, 'a JPEG');
+    assert.ok(jpeg.length < 120 * 1024, `small enough to send many: ${jpeg.length}`);
+  }
+});
+
+const GUIDE = {
+  title: 'Intercessor in blue',
+  instructor: 'Duncan',
+  model: { name: 'Intercessor' },
+  faction: { name: 'Ultramarines' },
+  paints: [{ name: 'macragge blue', brand: 'Citadel', areaApplied: 'Armour' }],
+  steps: [{ title: 'Basecoat', instruction: 'Two thin coats.', paintsUsed: ['Macragge Blue'], timestamp: '0:11' }],
+  finishedModelShowcase: [{ timestamp: '0:31', angle: 'Front', caption: 'Finished' }],
+};
+
+test('a video is read locally from frames and a transcript, and the guide is built the usual way', { skip: !hasFfmpeg }, async () => {
+  const ollama = await fakeOllama({ answer: () => JSON.stringify(GUIDE) });
+  const progress: Array<string> = [];
+  const warnings: Array<string> = [];
+  const asked: Array<unknown> = [];
+  try {
+    const guide = await extractGuideWithLocalModel({
+      baseUrl: ollama.url,
+      model: { name: 'big-vl:30b', thinks: false },
+      filePath: clip,
+      source: { fileName: 'intercessor.mp4', mimeType: 'video/mp4', fileSize: 1, libraryContext: 'Paints: Macragge Blue (Citadel)' },
+      because: 'Gemini’s daily limit is used up.',
+      captureStills: async (showcase) => {
+        asked.push(showcase);
+        return { images: [] };
+      },
+      transcribe: async () => [
+        { seconds: 2, text: 'Hi, I am Duncan.' },
+        { seconds: 11, text: 'Basecoat with Macragge Blue.' },
+      ],
+      onProgress: (message) => progress.push(message),
+      onWarning: (message) => warnings.push(message),
+    });
+
+    assert.equal(guide.title, 'Intercessor in blue');
+    // The same checks as a Gemini guide: the paint is corrected against the catalogue.
+    assert.equal(guide.paints[0].name, 'Macragge Blue');
+    assert.deepEqual(asked, [GUIDE.finishedModelShowcase], 'photos are captured at the moments it chose');
+
+    const sent = ollama.chats[0];
+    assert.deepEqual(sent.format, GUIDE_EXTRACTION_SCHEMA);
+    const frames = sent.messages.filter((m) => m.images);
+    assert.equal(frames.length, 16);
+    assert.equal(frames[0].content, 'Frame 1 of 16, at 0:01.');
+    assert.equal(frames[15].content, 'Frame 16 of 16, at 0:38.');
+    assert.ok(frames.every((m) => m.images?.length === 1 && m.images[0].length > 1000));
+    assert.equal(sent.messages[0].role, 'system');
+    assert.match(sent.messages[0].content, /cannot play the video/);
+    const last = sent.messages.at(-1)?.content ?? '';
+    assert.match(last, /The video is 0:40 long/);
+    assert.match(last, /\[0:02\] Hi, I am Duncan\. Basecoat with Macragge Blue\./);
+    assert.match(last, /intercessor\.mp4/);
+    assert.match(last, /Paints: Macragge Blue \(Citadel\)/, 'the library summary goes to the local model too');
+    const context = sent.options?.num_ctx ?? 0;
+    assert.ok(context >= 8192 && context <= 32_768, `context was ${context}`);
+
+    assert.match(progress[0], /Gemini’s daily limit is used up\. Reading the video on this computer with big-vl:30b/);
+    assert.match(warnings.join(' '), /Made on this computer with big-vl:30b\. A local model sees only some frames/);
+  } finally {
+    await ollama.close();
+  }
+});
+
+test('without speech-to-text the guide is made from pictures alone, and says so', { skip: !hasFfmpeg }, async () => {
+  const ollama = await fakeOllama({ answer: () => JSON.stringify(GUIDE) });
+  const warnings: Array<string> = [];
+  try {
+    await extractGuideWithLocalModel({
+      baseUrl: ollama.url, model: { name: 'm', thinks: false }, filePath: clip,
+      source: { fileName: 'a.mp4', mimeType: 'video/mp4', fileSize: 1 }, because: '',
+      captureStills: async () => ({ images: [], problem: 'No photos.' }),
+      transcribe: async () => null,
+      onWarning: (message) => warnings.push(message),
+    });
+    const sent = ollama.chats[0];
+    assert.match(sent.messages[0].content, /there is no transcript/);
+    assert.match(sent.messages.at(-1)?.content ?? '', /There is no transcript\./);
+    assert.deepEqual(warnings.slice(0, 1), ['No photos.']);
+    assert.match(warnings[1], /from pictures only \(no speech-to-text tool is installed\)/);
+
+    // A transcriber that breaks is treated the same way, not as a failed video.
+    await extractGuideWithLocalModel({
+      baseUrl: ollama.url, model: { name: 'm', thinks: false }, filePath: clip,
+      source: { fileName: 'a.mp4', mimeType: 'video/mp4', fileSize: 1 }, because: '',
+      captureStills: async () => ({ images: [] }),
+      transcribe: async () => {
+        throw new Error('whisper crashed');
+      },
+    });
+    assert.equal(ollama.chats.length, 2);
+  } finally {
+    await ollama.close();
+  }
+});
+
+test('an answer that is cut short is reported plainly', { skip: !hasFfmpeg }, async () => {
+  const ollama = await fakeOllama({ answer: () => '{"title":"Half a gui' });
+  try {
+    await assert.rejects(
+      extractGuideWithLocalModel({
+        baseUrl: ollama.url, model: { name: 'm', thinks: false }, filePath: clip,
+        source: { fileName: 'a.mp4', mimeType: 'video/mp4', fileSize: 1 }, because: '',
+        captureStills: async () => ({ images: [] }), transcribe: async () => null,
+      }),
+      /cut short or malformed/
+    );
+  } finally {
+    await ollama.close();
+  }
+});
+
+test('photos are judged one at a time, and one bad answer does not spoil the rest', async () => {
+  const ollama = await fakeOllama({
+    answer: (_chat, n) => {
+      if (n === 2) {return 'not json';}
+      if (n === 3) {return { status: 500, error: 'boom' };}
+      return JSON.stringify({ found: true, usable: true, finished: true, score: 8, angle: 'Front', caption: 'Blue armour', box_2d: [200, 300, 800, 700] });
+    },
+  });
+  try {
+    const photo = { mimeType: 'image/jpeg', data: 'AAAA' };
+    const located = await locateModelsLocally({
+      baseUrl: ollama.url, model: { name: 'm', thinks: false }, subject: 'Intercessor (Ultramarines)',
+      photos: [photo, photo, photo, photo],
+    });
+    const good = { box: [160, 260, 840, 740], usable: true, score: 8, angle: 'Front', caption: 'Blue armour' };
+    const nothing = { box: null, usable: false, score: 0, angle: undefined, caption: undefined };
+    assert.deepEqual(located, [good, nothing, nothing, good]);
+    assert.equal(ollama.chats.length, 4);
+    const sent = ollama.chats[0];
+    assert.deepEqual(sent.messages[1], { role: 'user', content: 'This image should show: Intercessor (Ultramarines).', images: ['AAAA'] });
+  } finally {
+    await ollama.close();
+  }
+});
