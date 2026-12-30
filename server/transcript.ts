@@ -73,11 +73,15 @@ export function transcriptText(lines: Array<SpokenLine>, maxChars: number): stri
  * and without a nudge it writes them as the nearest real ones. Whisper takes only a
  * short note, so these are the names most often said and most often misheard.
  */
+// Names made of ordinary words (Abaddon Black, Dawnstone) are left out: Whisper spells those without help,
+// and the note has room for few. The armies listed are the ones furthest from any real word.
 const HOBBY_VOCABULARY =
-  'A miniature painting tutorial using Citadel paints: Abaddon Black, Corax White, Wraithbone, Macragge Blue, Kantor Blue, ' +
-  'Mephiston Red, Khorne Red, Averland Sunset, Caliban Green, Warpstone Glow, Rhinox Hide, Mournfang Brown, Balor Brown, Zandri Dust, ' +
-  'Ushabti Bone, Bugman\'s Glow, Cadian Fleshtone, Leadbelcher, Retributor Armour, Runefang Steel, Eshin Grey, Dawnstone, ' +
-  'Naggaroth Night, Xereus Purple, Nuln Oil, Agrax Earthshade, Reikland Fleshshade, Lahmian Medium.';
+  'A miniature painting tutorial using Citadel paints: Wraithbone, Kantor Blue, Averland Sunset, Warpstone Glow, Zandri Dust, ' +
+  'Leadbelcher, Runefang Steel, Retributor Armour, Macragge Blue, Mephiston Red, Rhinox Hide, Mournfang Brown, Balor Brown, ' +
+  'Ushabti Bone, Bugman\'s Glow, Cadian Fleshtone, Naggaroth Night, Xereus Purple, Nuln Oil, Agrax Earthshade, Reikland Fleshshade, ' +
+  'Lahmian Medium. Armies: Tzeentch, Nurgle, Khorne, Slaanesh, Aeldari, Drukhari, T\'au, Tyranids, Necrons, Skaven, Seraphon.';
+/** Changed with the list above, so that transcripts kept from an older list are made again. */
+export const VOCABULARY_VERSION = 'v2';
 /** Whisper reads only the end of a long note, so what is particular to this video goes last and is kept short. */
 const VIDEO_VOCABULARY_CHARS = 320;
 

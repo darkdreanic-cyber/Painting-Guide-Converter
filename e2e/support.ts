@@ -120,6 +120,12 @@ export const GUIDE = {
   tags: [],
 };
 
+/** A verdict as Qwen's vision models write one: the box as bbox_2d, left, top, right, bottom. */
+function asQwen(verdictGiven: object): object {
+  const { box_2d: box, ...rest } = verdictGiven as { box_2d?: Array<number> };
+  return box ? { ...rest, bbox_2d: [box[1], box[0], box[3], box[2]] } : rest;
+}
+
 /** One photo's verdict, as Gemini gives it. */
 export const verdict = (score: number, angle = 'Front', caption = 'Blue armour, gold trim', extra: object = {}) => ({
   found: true, usable: true, finished: true, score, angle, caption, box_2d: [200, 250, 800, 750], ...extra,
@@ -288,7 +294,7 @@ export async function fakeOllama(
         return res.end(`${JSON.stringify({ done: true })}\n`);
       }
       const reply = judging
-        ? judge()
+        ? asQwen(judge())
         : sorting
           ? { shows: 'miniature' }
         : pdfPages > 0

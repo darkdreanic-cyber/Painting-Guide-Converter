@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { namedOnly } from '../utils/naming';
+import { madeBy } from '../utils/guideMaker';
 import { CompareGuides } from './CompareGuides';
 import { lookOf } from '../paints/look';
 import { PaintSwatch } from './PaintSwatch';
@@ -434,7 +436,7 @@ export function GuideDetailView({
         <div className="no-print bg-amber-50 border border-amber-200 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-amber-950">
-              Extracted by Gemini — not checked yet
+              {madeBy(guide) === 'local' ? 'Made by a model on this computer' : 'Extracted by Gemini'} — not checked yet
             </p>
             {toCheck.length > 0 ? (
               <ul aria-label="What to check" className="mt-1.5 max-w-2xl list-disc space-y-1 pl-4 text-xs leading-relaxed text-amber-900">
@@ -549,7 +551,7 @@ export function GuideDetailView({
               {guide.model.name}
             </dd>
             <dd className="text-xs text-slate-500">
-              {guide.model.unitType} · {guide.model.scale}
+              {namedOnly([guide.model.unitType, guide.model.scale])}
             </dd>
           </div>
           <div>

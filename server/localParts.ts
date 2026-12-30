@@ -3,6 +3,7 @@
 // it a closer look and room to write each step out in full. The parts are then put
 // together, and one last request settles what was being painted.
 import { GUIDE_EXTRACTION_SCHEMA } from '../src/services/guideExtraction.ts';
+import { isUnnamed, subjectFromTitle } from '../src/utils/naming.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from '../src/services/guideExtraction.ts';
 import { parseTimestampToSeconds } from '../src/utils/guideDb.ts';
 import { editDistance } from '../src/utils/paintCatalog.ts';
@@ -291,10 +292,7 @@ export function shortTip(tip: string | undefined): string | undefined {
 }
 
 /** True for a name a model gave when it would not commit to one. */
-export function isUnnamed(value: unknown): boolean {
-  const text = typeof value === 'string' ? value.trim() : '';
-  return text === '' || /^(unknown|unspecified|unnamed|none|n\/a|not (stated|specified|known|given))\b/i.test(text);
-}
+export { isUnnamed };
 
 /** A file's name as a title: no extension, underscores as spaces. */
 const fileTitle = (fileName: string) => fileName.replace(/\.[^.]+$/, '').replaceAll(/[_]+/g, ' ').replaceAll(/\s+/g, ' ').trim();
@@ -322,7 +320,8 @@ export function settleIdentity(
     ...answer,
     title,
     instructor: isUnnamed(answer.instructor) ? (source.instructorHint ?? answer.instructor) : answer.instructor,
-    model: { ...answer.model, name: isUnnamed(answer.model?.name) ? (namedIn('Models') ?? answer.model?.name) : answer.model?.name },
+    // Still unnamed: a technique video paints a face or an axe, not a kit, and its title says which.
+    model: { ...answer.model, name: isUnnamed(answer.model?.name) ? (namedIn('Models') ?? subjectFromTitle(title)) : answer.model?.name },
     faction: { ...answer.faction, name: isUnnamed(answer.faction?.name) ? (namedIn('Factions') ?? answer.faction?.name) : answer.faction?.name },
   };
 }

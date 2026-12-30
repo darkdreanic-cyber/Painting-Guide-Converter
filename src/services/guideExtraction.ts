@@ -41,12 +41,13 @@ export const GUIDE_EXTRACTION_SCHEMA = {
       properties: {
         name: {
           type: 'string',
-          description: 'Specific miniature model, kit, or character name.',
+          description:
+            'Specific miniature model, kit, or character name. When none is named, what is being painted, as a painter would call it ("Space Marine head", "Chaos sorcerer\'s axe"). Never "Unknown".',
         },
         unitType: {
           type: 'string',
           description:
-            'Category such as Infantry, Character / HQ, Vehicle, Monster, Terrain, or Bust.',
+            'Category such as Infantry, Character / HQ, Vehicle, Monster, Terrain, or Bust. "Part of a model" when only a head, a weapon or another piece is painted.',
         },
         scale: {
           type: 'string',

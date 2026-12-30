@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { pictureSize, pictureSizeOfBase64 } from './imageSize.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -11,7 +12,9 @@ import { stepFrameImage } from '../src/utils/stepPhotos.ts';
 import { LOCAL_MODEL_TAG } from '../src/utils/guideMaker.ts';
 import {
   extractGuideWithLocalModel,
+  boxFromLocal,
   forgivingBox,
+  LOCAL_VERDICT_SCHEMA,
   frameCountFor,
   frameTimes,
   localSystemInstruction,
@@ -538,13 +541,37 @@ test('an answer that is cut short is reported plainly', { skip: !hasFfmpeg }, as
   }
 });
 
+test('a local model\'s box is read left, top, right, bottom, on its own scale', () => {
+  // A head at the right of a wide frame: from 60% to 95% across, 5% to 80% down.
+  const head = [600, 50, 950, 800];
+  const qwen3 = { name: 'qwen3-vl:8b-instruct' };
+  // Kept as top, left, bottom, right: a tall box on the right, not a wide band across the bottom.
+  assert.deepEqual(boxFromLocal(head, qwen3, null), [50, 600, 800, 950]);
+  // Qwen2.5-VL answers in pixels of the picture; so does any answer with a number over 1000.
+  const frame = { width: 1280, height: 720 };
+  assert.deepEqual(boxFromLocal([768, 36, 1216, 576], { name: 'qwen2.5vl:7b' }, frame), [50, 600, 800, 950]);
+  assert.deepEqual(boxFromLocal([768, 36, 1216, 576], qwen3, frame), [50, 600, 800, 950]);
+  assert.equal(boxFromLocal([768, 36, 1216, 576], qwen3, null), null, 'pixels of a picture of unknown size say nothing');
+  assert.equal(boxFromLocal([1, 2, 3], qwen3, frame), null);
+  assert.equal(boxFromLocal('600, 50, 950, 800', qwen3, frame), null);
+  assert.equal(boxFromLocal([600, 50, 'wide', 800], qwen3, frame), null);
+
+  // The size of a picture, from its first bytes.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  assert.deepEqual(pictureSize(png), { width: 1, height: 1 });
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0xd0, 0x05, 0x00, 0x03, 0x01, 0x22, 0x00]);
+  assert.deepEqual(pictureSize(jpeg), { width: 1280, height: 720 });
+  assert.equal(pictureSize(Buffer.from('not a picture')), null);
+  assert.equal(pictureSizeOfBase64(''), null);
+});
+
 test('photos are judged one at a time, and one bad answer does not spoil the rest', async () => {
   const ollama = await fakeOllama({
     answer: (_chat, n) => {
       if (n === 2) {return 'not json';}
       if (n === 3) {return { status: 500, error: 'boom' };}
-      if (n === 5) {return JSON.stringify({ found: true, usable: true, finished: true, score: 1, angle: 'Front', caption: 'A title card', box_2d: [200, 300, 800, 700] });}
-      return JSON.stringify({ found: true, usable: true, finished: true, score: 8, angle: 'Front', caption: 'Blue armour', box_2d: [200, 300, 800, 700] });
+      if (n === 5) {return JSON.stringify({ found: true, usable: true, finished: true, score: 1, angle: 'Front', caption: 'A title card', bbox_2d: [300, 200, 700, 800] });}
+      return JSON.stringify({ found: true, usable: true, finished: true, score: 8, angle: 'Front', caption: 'Blue armour', bbox_2d: [300, 200, 700, 800] });
     },
   });
   try {
@@ -570,6 +597,10 @@ test('photos are judged one at a time, and one bad answer does not spoil the res
     assert.ok(canPoint({ name: 'qwen2.5vl:7b' }) && !canPoint({ name: 'gemma3:27b' }) && !canPoint({ name: 'mistral-small3.2:24b' }));
     const sent = ollama.chats[0];
     assert.deepEqual(sent.messages[1], { role: 'user', content: 'This image should show: Intercessor (Ultramarines).', images: ['AAAA'] });
+    // It is asked for the box the way it was taught to give one, not the way Gemini does.
+    assert.match(sent.messages[0].content, /Give the box as bbox_2d: \[x1, y1, x2, y2\]\.$/);
+    assert.ok('bbox_2d' in LOCAL_VERDICT_SCHEMA.properties && !('box_2d' in LOCAL_VERDICT_SCHEMA.properties));
+    assert.ok(LOCAL_VERDICT_SCHEMA.required.includes('bbox_2d') && !LOCAL_VERDICT_SCHEMA.required.includes('box_2d'));
   } finally {
     await ollama.close();
   }
@@ -869,8 +900,8 @@ test('what the model would not name is filled in from what the file itself says'
   assert.equal(settled.instructor, 'Louise Sugden');
   // The folder names one faction the library already has: that is the faction.
   assert.equal(settled.faction?.name, 'Stormcast Eternals');
-  // Nothing in the file's name or folder names a model the library has: left for a person.
-  assert.deepEqual(settled.model, { name: 'Unknown', scale: '32mm' });
+  // Nothing names a model the library has: the nameplate says what the video paints, from its title, never "Unknown".
+  assert.deepEqual(settled.model, { name: 'Silver Armour with Blue Undertones', scale: '32mm' });
 
   // What the model did commit to is never overridden.
   const sure = settleIdentity(
