@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import { Play } from 'lucide-react';
 import type { PaintColor, PaintingGuide } from '../../types/paintingGuide';
 import { describeProgress, nextStepNumber } from '../../utils/libraryView';
 import { GuideThumb } from './GuideThumb';
+import { PotRow } from './PotRow';
 import { primaryButton } from './styles';
 
 interface ResumeStripProps {
@@ -9,9 +11,9 @@ interface ResumeStripProps {
   inProgress: Array<PaintingGuide>;
   /** Guides last opened on this device, shown when nothing is being painted. */
   recent: Array<PaintingGuide>;
-  onOpen: (guide: PaintingGuide) => void;
-  /** Opens the leading guide at the step reached. */
-  onResume: (guide: PaintingGuide) => void;
+  onOpen: (guide: PaintingGuide, from?: Element | null) => void;
+  /** Opens the leading guide at the step reached. `from` is its plinth. */
+  onResume: (guide: PaintingGuide, from?: Element | null) => void;
 }
 
 const MAX_OTHERS = 3;
@@ -60,6 +62,7 @@ function paintsFor(guide: PaintingGuide, names: Array<string>): Array<Pick<Paint
  */
 export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStripProps) {
   const [lead, ...others] = inProgress;
+  const plinthRef = useRef<HTMLDivElement | null>(null);
 
   if (!lead) {
     if (recent.length === 0) {return null;}
@@ -94,7 +97,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
         On the bench
       </h2>
 
-      <div className="flex flex-col max-sm:mx-auto max-sm:w-full max-sm:max-w-72">
+      <div ref={plinthRef} className="flex flex-col max-sm:mx-auto max-sm:w-full max-sm:max-w-72">
         <div className="mx-5 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
           <GuideThumb guide={lead} />
         </div>
@@ -103,13 +106,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
             <p className="plate text-base leading-tight sm:text-lg">{lead.model.name}</p>
             <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">{factionOf(lead)}</p>
           </div>
-          {lead.paints.length > 0 && (
-            <div className="mt-3 flex flex-wrap justify-center gap-1.5" aria-hidden="true">
-              {lead.paints.slice(0, 12).map((p) => (
-                <span key={p.id} className="dab size-6" style={{ backgroundColor: p.hexColor }} />
-              ))}
-            </div>
-          )}
+          <PotRow paints={lead.paints.slice(0, 12)} label={`Paints for ${lead.model.name}`} />
         </div>
       </div>
 
@@ -147,7 +144,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
             <button
               type="button"
-              onClick={() => onResume(lead)}
+              onClick={() => onResume(lead, plinthRef.current)}
               className={`${primaryButton} min-h-13 px-6 text-base max-sm:w-full`}
             >
               <Play className="size-4" aria-hidden="true" />

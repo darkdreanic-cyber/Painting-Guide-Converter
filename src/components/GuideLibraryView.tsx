@@ -50,9 +50,9 @@ interface GuideLibraryViewProps {
   filters: GuideFilterQuery;
   onFiltersChange: (next: GuideFilterQuery) => void;
   onResetFilters: () => void;
-  onOpenGuide: (guide: PaintingGuide) => void;
+  onOpenGuide: (guide: PaintingGuide, from?: Element | null) => void;
   /** Opens a guide being painted at the step reached. */
-  onResumeGuide: (guide: PaintingGuide) => void;
+  onResumeGuide: (guide: PaintingGuide, from?: Element | null) => void;
   onEditGuide: (guide: PaintingGuide) => void;
   onDeleteGuide: (guide: PaintingGuide) => void;
   onSetCollections: (guide: PaintingGuide, names: Array<string>) => void;

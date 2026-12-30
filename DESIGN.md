@@ -354,6 +354,16 @@ The same table: a black bar with the app's name in brass, one entry card holding
 ### Missing-key notice
 When guides fail because there is no Gemini key, one amber notice says so in plain words with the way to fix it, and the rows say "Not made: there is no Gemini key yet" in place of the raw error.
 
+### Motion that carries meaning
+- **The carried plinth.** Opening a guide carries the plinth that was tapped across to the guide's masthead (or the step view's finished model), and Back returns it to its place on the shelf: 420ms on the ease-out curve, with the rest of the screen changing in 200ms beneath it. It uses the browser's view transitions (`src/utils/carry.ts`); without them, or with reduced motion, the screen simply changes.
+- **Paints arriving.** A step's paint dabs arrive one after another, 70ms apart, so the eye lands on the pots to reach for.
+- **The drawn tick.** Marking a step done draws its tick in.
+
+### Bench interactions
+- **Step rail.** The step view has a row of 44px step numbers; the current one is a black block with brass numerals, and earlier ones are tinted.
+- **Tappable dabs.** Where dabs stand without names (a plinth's paints), each is a 36px button and the tapped paint's name, brand and finish are written underneath. Never rely on hover for a paint's name.
+- **Undo.** A tap that throws away progress (marking an earlier step, or Stop tracking) shows a notice with Undo for nine seconds.
+
 ### Fonts
 Julius Sans One and Public Sans ship with the app from `src/assets/fonts`, so the lettering holds offline.
 

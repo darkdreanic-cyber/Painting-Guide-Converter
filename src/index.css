@@ -335,6 +335,42 @@
   }
 }
 
+/* The paints for a step arrive one after another, so the eye lands on the pots to reach for. */
+.dab-in {
+  transition:
+    opacity 240ms var(--ease-out),
+    scale 380ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+
+/* A tick that draws itself when a step is marked done. */
+.tick-draw path {
+  stroke-dasharray: 24;
+  transition: stroke-dashoffset 340ms var(--ease-out);
+
+  @starting-style {
+    stroke-dashoffset: 24;
+  }
+}
+
+/*
+ * A plinth carried between the shelf and its guide. It moves on the settle spring; the rest
+ * of the screen changes quickly underneath so the plinth is what the eye follows.
+ */
+::view-transition-group(plinth) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
 /* The stage under way: alive, but calm enough to sit beside. */
 .stage-pulse {
   opacity: 0.6;
@@ -552,6 +588,10 @@ input[type='search']::-webkit-search-cancel-button {
 
   .transition-transform {
     transition: none !important;
+  }
+
+  .tick-draw path {
+    transition: none;
   }
 
   /* Sheets have no fade of their own, so they swap their slide for one. */

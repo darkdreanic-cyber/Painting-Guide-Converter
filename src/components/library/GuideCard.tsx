@@ -6,7 +6,8 @@ import { GuideThumb } from './GuideThumb';
 
 interface GuideCardProps {
   guide: PaintingGuide;
-  onOpen: (guide: PaintingGuide) => void;
+  /** `from` is the plinth tapped, so it can be carried across into the guide. */
+  onOpen: (guide: PaintingGuide, from?: Element | null) => void;
   /** The overflow menu, which sits above the card's own tap target. */
   menu: ReactNode;
 }
@@ -68,7 +69,7 @@ const counts = (guide: PaintingGuide) =>
  */
 export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
   return (
-    <article className="group relative flex flex-col">
+    <article data-guide={guide.id} className="group relative flex flex-col">
       {/* Narrower than the block beneath, so the black reads as the base the model stands on. */}
       <div className="mx-3 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
         <GuideThumb guide={guide} />
@@ -77,7 +78,7 @@ export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
         <h3>
           <button
             type="button"
-            onClick={() => onOpen(guide)}
+            onClick={(e) => onOpen(guide, e.currentTarget.closest('article'))}
             className="block w-full text-left after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-plinth"
           >
             <span className="plate block text-sm leading-snug text-brass-pale line-clamp-2">

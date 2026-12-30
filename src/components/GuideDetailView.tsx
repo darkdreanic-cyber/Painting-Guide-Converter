@@ -36,6 +36,7 @@ import { describeProgress, nextStepNumber } from '../utils/libraryView';
 import { Presence } from './Presence';
 import { ActionMenu } from './library/ActionMenu';
 import { CollectionsDialog } from './library/CollectionsDialog';
+import { PotRow } from './library/PotRow';
 
 interface GuideDetailViewProps {
   guide: PaintingGuide;
@@ -52,7 +53,8 @@ interface GuideDetailViewProps {
   collections: Array<string>;
   onSetCollections: (guide: PaintingGuide, names: Array<string>) => void;
   /** The last step finished, or null to stop tracking this guide. */
-  onSetProgress: (guide: PaintingGuide, stepNumber: number | null) => void;
+  /** `offerUndo` when a deliberate tap may have thrown away steps already marked done. */
+  onSetProgress: (guide: PaintingGuide, stepNumber: number | null, offerUndo?: boolean) => void;
   /** Open straight into the step-by-step view at this step (counting from 0). */
   openAtStep?: number;
   /** How many guides, this one included, nobody has checked yet. */
@@ -354,7 +356,11 @@ export function GuideDetailView({
 
       {/* The guide as the model on its plinth, with what it is and how to begin beside it. */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:items-stretch lg:gap-7">
-        <div className="flex flex-col max-md:mx-auto max-md:w-full max-md:max-w-80">
+        <div
+          className="flex flex-col max-md:mx-auto max-md:w-full max-md:max-w-80"
+          // The plinth tapped on the shelf lands here. Not while the step view covers it.
+          data-carried={workbenchAt === null ? '' : undefined}
+        >
           <div className="mx-5 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
             {images[0] ? (
               <button
@@ -383,18 +389,7 @@ export function GuideDetailView({
                   : guide.faction.name}
               </p>
             </div>
-            {guide.paints.length > 0 && (
-              <div className="mt-3 flex flex-wrap justify-center gap-1.5" aria-hidden="true">
-                {guide.paints.map((paint) => (
-                  <span
-                    key={paint.id}
-                    className="dab size-6"
-                    style={{ backgroundColor: paint.hexColor }}
-                    title={paint.name}
-                  />
-                ))}
-              </div>
-            )}
+            <PotRow paints={guide.paints} label={`Paints for ${guide.model.name}`} />
           </div>
         </div>
 
@@ -668,7 +663,7 @@ export function GuideDetailView({
                 {guide.progress && (
                   <button
                     type="button"
-                    onClick={() => onSetProgress(guide, null)}
+                    onClick={() => onSetProgress(guide, null, true)}
                     className="no-print inline-flex items-center justify-center min-h-11 px-4 text-sm font-medium rounded-md press whitespace-nowrap text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50"
                   >
                     Stop tracking
@@ -695,7 +690,8 @@ export function GuideDetailView({
                     onClick={() =>
                       onSetProgress(
                         guide,
-                        step.stepNumber === stepsDone ? stepsDone - 1 : step.stepNumber
+                        step.stepNumber === stepsDone ? stepsDone - 1 : step.stepNumber,
+                        true
                       )
                     }
                     className={`no-print order-last shrink-0 -mt-1.5 -mr-1.5 inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 text-sm font-medium rounded-md border press whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
@@ -706,7 +702,12 @@ export function GuideDetailView({
                           : 'text-slate-700 bg-surface border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    <Check className="size-4" aria-hidden="true" />
+                    {/* Remade when the step is ticked, so the tick draws itself in. */}
+                    <Check
+                      key={step.stepNumber <= stepsDone ? 'done' : 'todo'}
+                      className={`size-4 ${step.stepNumber <= stepsDone ? 'tick-draw' : ''}`}
+                      aria-hidden="true"
+                    />
                     {step.stepNumber <= stepsDone ? 'Done' : 'Mark done'}
                   </button>
                 )}

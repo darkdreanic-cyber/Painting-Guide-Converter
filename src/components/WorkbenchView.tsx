@@ -149,6 +149,29 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
         />
       </div>
 
+      {guide.steps.length > 1 && (
+        <nav aria-label="Jump to a step" className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 py-1.5">
+          {guide.steps.map((each, i) => (
+            <button
+              key={each.stepNumber}
+              type="button"
+              aria-label={`Step ${i + 1}: ${each.title}`}
+              aria-current={i === index ? 'step' : undefined}
+              onClick={() => setIndex(i)}
+              className={`flex size-11 shrink-0 items-center justify-center rounded-md text-sm font-semibold tabular-nums press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
+                i === index
+                  ? 'bg-plinth text-brass-pale'
+                  : i < index
+                    ? 'bg-slate-100 text-slate-900 hover:bg-slate-200'
+                    : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </nav>
+      )}
+
       <div className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-6xl items-start">
         <article ref={swipeRef} key={index} className="min-w-0 flex-1 px-5 py-6 lg:px-8">
@@ -174,7 +197,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
 
           {step.paintsUsed.length > 0 && (
             <ul aria-label="Paints for this step" className="mt-7 flex flex-wrap gap-x-8 gap-y-5">
-              {step.paintsUsed.map((name) => {
+              {step.paintsUsed.map((name, order) => {
                 const paint = paintByName.get(name.toLowerCase());
                 return (
                   <li
@@ -183,8 +206,8 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
                   >
                     <span
                       aria-hidden="true"
-                      className="dab size-20 border-4"
-                      style={{ backgroundColor: paint?.hexColor ?? 'transparent' }}
+                      className="dab dab-in size-20 border-4"
+                      style={{ backgroundColor: paint?.hexColor ?? 'transparent', transitionDelay: `${120 + order * 70}ms` }}
                     />
                     <span className="text-xl font-semibold leading-tight text-slate-900">
                       {name}
@@ -235,7 +258,10 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
         </article>
         {finished && (
           // On a wide screen the finished model stays beside the step, large enough to check the work against.
-          <aside className="sticky top-0 w-80 shrink-0 py-6 pr-8 max-lg:hidden">
+          <aside
+            className="sticky top-0 w-80 shrink-0 py-6 pr-8 max-lg:hidden"
+            data-carried=""
+          >
             <img
               src={finished.dataUrl}
               alt={`The finished ${guide.model.name}`}

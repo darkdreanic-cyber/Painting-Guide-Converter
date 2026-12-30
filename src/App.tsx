@@ -46,6 +46,7 @@ import { useGuideLibrary } from './library/useGuideLibrary';
 import { SyncStatus } from './components/SyncStatus';
 import { SignedOutLanding } from './components/SignedOutLanding';
 import { GuideLibraryView } from './components/GuideLibraryView';
+import { carry } from './utils/carry';
 import { formatRoute, parseRoute } from './utils/route';
 import type { Tab } from './utils/route';
 import {
@@ -103,6 +104,8 @@ interface ToastBanner {
   id: string;
   tone: 'success' | 'error';
   message: string;
+  /** A way to take back what the notice reports, offered while it shows. */
+  action?: { label: string; run: () => void };
 }
 
 interface PendingConfirm {
@@ -196,6 +199,11 @@ export default function App() {
 
   // Each place has its own address: moving on adds a step to the browser's history, and Back
   // (or a swipe back on a tablet) returns through them instead of leaving the app.
+  // Fetched ahead of need, so the first guide opened is there for its plinth to land on.
+  useEffect(() => {
+    void import('./components/GuideDetailView');
+  }, []);
+
   const addressNamed = useRef(false);
   useEffect(() => {
     const address = formatRoute({ tab: activeTab, guideId: selectedGuideId });
@@ -256,12 +264,20 @@ export default function App() {
     return true;
   };
 
-  const showToast = (tone: 'success' | 'error', message: string) => {
+  const showToast = (
+    tone: 'success' | 'error',
+    message: string,
+    action?: ToastBanner['action']
+  ) => {
     const id = generateId('toast');
-    setToast({ id, tone, message });
-    window.setTimeout(() => {
-      setToast((current) => (current?.id === id ? null : current));
-    }, 4500);
+    setToast({ id, tone, message, action });
+    // Something that can be undone stays up longer, so there is time to reach it.
+    window.setTimeout(
+      () => {
+        setToast((current) => (current?.id === id ? null : current));
+      },
+      action ? 9000 : 4500
+    );
   };
 
   const isSignedOut = needsAuth && !(isLocalApp && signInSkipped);
@@ -483,29 +499,68 @@ export default function App() {
     );
   };
 
-  const handleSetProgress = (guide: PaintingGuide, stepNumber: number | null) => {
+  const handleSetProgress = (
+    guide: PaintingGuide,
+    stepNumber: number | null,
+    offerUndo = false
+  ) => {
+    const before = guide.progress;
     library.save({
       ...guide,
       progress:
         stepNumber === null ? undefined : { stepNumber, at: new Date().toISOString() },
     });
+    // Going backwards throws away steps that were marked done, so it can be taken back.
+    if (!offerUndo || !before || (stepNumber !== null && stepNumber >= before.stepNumber)) {return;}
+    showToast(
+      'success',
+      stepNumber === null
+        ? `Stopped tracking ${guide.model.name}.`
+        : `${guide.model.name}: back to ${stepNumber} of ${guide.steps.length} steps done.`,
+      {
+        label: 'Undo',
+        run: () => {
+          const latest = library.getState().guides.find((g) => g.id === guide.id);
+          if (latest) {library.save({ ...latest, progress: before });}
+        },
+      }
+    );
   };
 
   const handleSetCollections = (guide: PaintingGuide, names: Array<string>) => {
     library.save({ ...guide, collections: names });
   };
 
-  const openGuide = (guide: PaintingGuide) => {
-    setRecentGuideIds(rememberRecentGuide(guide.id));
-    setOpenStep(null);
-    setSelectedGuideId(guide.id);
+  /** `from` is the plinth that was tapped; it is carried across into the guide. */
+  const openGuide = (guide: PaintingGuide, from?: Element | null) => {
+    carry(from, () => {
+      setRecentGuideIds(rememberRecentGuide(guide.id));
+      setOpenStep(null);
+      setSelectedGuideId(guide.id);
+    });
   };
 
   /** Opens a guide being painted straight into the step-by-step view, at the step reached. */
-  const resumeGuide = (guide: PaintingGuide) => {
+  const resumeGuide = (guide: PaintingGuide, from?: Element | null) => {
     const next = nextStepNumber(guide);
-    openGuide(guide);
-    if (next !== null) {setOpenStep({ guideId: guide.id, index: next - 1 });}
+    carry(from, () => {
+      setRecentGuideIds(rememberRecentGuide(guide.id));
+      setSelectedGuideId(guide.id);
+      setOpenStep(next === null ? null : { guideId: guide.id, index: next - 1 });
+    });
+  };
+
+  /** Back to the shelf, with the guide's plinth returning to its place there. */
+  const closeGuide = () => {
+    const id = selectedGuideId;
+    carry(
+      document.querySelector('[data-carried]'),
+      () => {
+        setSelectedGuideId(null);
+        setOpenStep(null);
+      },
+      () => (id ? document.querySelector(`[data-guide="${CSS.escape(id)}"]`) : null)
+    );
   };
 
   /** Marks a guide as checked and moves straight on to the next one that is not. */
@@ -1052,10 +1107,7 @@ export default function App() {
               openAtStep={openStep?.guideId === selectedGuide.id ? openStep.index : undefined}
               reviewLeft={reviewCount}
               canExportToDrive={Boolean(token)}
-              onBack={() => {
-                setSelectedGuideId(null);
-                setOpenStep(null);
-              }}
+              onBack={closeGuide}
               onEdit={(g) => {
                 setEditingGuide(g);
                 setEditorOpen(true);
@@ -1180,6 +1232,18 @@ export default function App() {
                 )}
                 <span>{toast.message}</span>
               </div>
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.run();
+                    setToast(null);
+                  }}
+                  className="-my-1.5 inline-flex min-h-11 shrink-0 items-center px-3 font-semibold underline underline-offset-4"
+                >
+                  {toast.action.label}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setToast(null)}
