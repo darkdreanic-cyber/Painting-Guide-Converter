@@ -495,7 +495,14 @@ export function GuideLibraryView({
                     </span>
                   </button>
                 </h2>
-                {!folded && <div className="pt-1 pb-4">{renderGuides(group.guides)}</div>}
+                <Presence show={!folded} exitMs={220}>
+                  <div className="fold">
+                    {/* Room inside the clip for the plinths' shadows. */}
+                    <div className="-mx-5 min-h-0 overflow-hidden px-5 pt-1 pb-7">
+                      {renderGuides(group.guides)}
+                    </div>
+                  </div>
+                </Presence>
               </section>
             );
           })}

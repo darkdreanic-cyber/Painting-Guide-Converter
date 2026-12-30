@@ -371,6 +371,25 @@
   animation-duration: 200ms;
 }
 
+/* A section that folds open and shut. Its one child must be `min-h-0 overflow-hidden`. */
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 220ms var(--ease-out),
+    opacity 220ms var(--ease-out);
+
+  @starting-style {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+[data-closing] .fold {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
 /* The stage under way: alive, but calm enough to sit beside. */
 .stage-pulse {
   opacity: 0.6;

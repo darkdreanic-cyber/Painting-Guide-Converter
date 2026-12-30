@@ -13,6 +13,7 @@ import {
 import type { ExtractionJob } from '../../types/paintingGuide';
 import { formatBytes, formatDurationMs } from '../../utils/guideDb';
 import { isMissingKeyError } from '../../utils/keyTrouble';
+import { Presence } from '../Presence';
 import { fileKey, videoTitle } from '../../utils/videoPicks';
 import {
   groupByFolder,
@@ -438,8 +439,9 @@ export function FolderList({
                   )}
                 </div>
 
-                {open && (
-                  <div id={panelId} className="border-t border-slate-100">
+                <Presence show={open} exitMs={220}>
+                  <div id={panelId} className="fold">
+                  <div className="min-h-0 overflow-hidden border-t border-slate-100">
                     {shown.length > 1 && (
                       <label className="flex min-h-11 cursor-pointer items-center gap-4 border-b border-slate-100 px-4 text-sm text-slate-600">
                         <input
@@ -532,7 +534,8 @@ export function FolderList({
                       })}
                     </ul>
                   </div>
-                )}
+                  </div>
+                </Presence>
               </li>
             );
           })}

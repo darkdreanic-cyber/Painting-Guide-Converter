@@ -36,7 +36,14 @@ import { describeProgress, nextStepNumber } from '../utils/libraryView';
 import { Presence } from './Presence';
 import { ActionMenu } from './library/ActionMenu';
 import { CollectionsDialog } from './library/CollectionsDialog';
+import { PaintsSheet } from './library/PaintsSheet';
 import { PotRow } from './library/PotRow';
+
+/**
+ * Where the step-by-step view opens: a step (counted from 0), 'resume' for the next step
+ * not yet done, or 'saved' for wherever this device last had it open.
+ */
+export type StepViewAt = number | 'resume' | 'saved';
 
 interface GuideDetailViewProps {
   guide: PaintingGuide;
@@ -55,8 +62,9 @@ interface GuideDetailViewProps {
   /** The last step finished, or null to stop tracking this guide. */
   /** `offerUndo` when a deliberate tap may have thrown away steps already marked done. */
   onSetProgress: (guide: PaintingGuide, stepNumber: number | null, offerUndo?: boolean) => void;
-  /** Open straight into the step-by-step view at this step (counting from 0). */
-  openAtStep?: number;
+  /** The step the step-by-step view is open on; null when it is shut. */
+  workbenchAt: StepViewAt | null;
+  onWorkbench: (at: StepViewAt | null) => void;
   /** How many guides, this one included, nobody has checked yet. */
   reviewLeft: number;
 }
@@ -92,7 +100,8 @@ export function GuideDetailView({
   collections,
   onSetCollections,
   onSetProgress,
-  openAtStep,
+  workbenchAt,
+  onWorkbench: setWorkbenchAt,
   reviewLeft,
 }: GuideDetailViewProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
@@ -132,8 +141,7 @@ export function GuideDetailView({
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  /** The step the workbench is open on; 'resume' for wherever they left off; null when shut. */
-  const [workbenchAt, setWorkbenchAt] = useState<number | 'resume' | null>(openAtStep ?? null);
+  const [paintsOpen, setPaintsOpen] = useState(false);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
@@ -258,6 +266,9 @@ export function GuideDetailView({
 
   return (
     <div className="space-y-6">
+      <Presence show={paintsOpen}>
+        <PaintsSheet guide={guide} onClose={() => setPaintsOpen(false)} />
+      </Presence>
       {workbenchAt !== null && (
         <WorkbenchView
           guide={guide}
@@ -266,7 +277,9 @@ export function GuideDetailView({
               ? guide.progress
                 ? Math.min(stepsDone, guide.steps.length - 1)
                 : undefined
-              : workbenchAt
+              : workbenchAt === 'saved'
+                ? undefined
+                : workbenchAt
           }
           // Looking a step up from Find a Step is not painting; Start painting is.
           onPlace={workbenchAt === 'resume' || guide.progress ? recordPlace : undefined}
@@ -477,7 +490,7 @@ export function GuideDetailView({
           </div>
         </dl>
         {guide.steps.length > 0 && (
-          <div className="no-print mt-6">
+          <div className="no-print mt-6 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => setWorkbenchAt('resume')}
@@ -488,6 +501,15 @@ export function GuideDetailView({
                 ? `Continue at step ${nextStep}`
                 : 'Start painting'}
             </button>
+            {guide.paints.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPaintsOpen(true)}
+                className="inline-flex items-center min-h-12 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap"
+              >
+                Lay out the {guide.paints.length} paints
+              </button>
+            )}
           </div>
         )}
         </div>

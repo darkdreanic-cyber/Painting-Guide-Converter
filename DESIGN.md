@@ -363,6 +363,10 @@ When guides fail because there is no Gemini key, one amber notice says so in pla
 - **Step rail.** The step view has a row of 44px step numbers; the current one is a black block with brass numerals, and earlier ones are tinted.
 - **Tappable dabs.** Where dabs stand without names (a plinth's paints), each is a 36px button and the tapped paint's name, brand and finish are written underneath. Never rely on hover for a paint's name.
 - **Undo.** A tap that throws away progress (marking an earlier step, or Stop tracking) shows a notice with Undo for nine seconds.
+- **Paints to lay out.** A right-hand sheet lists every paint a guide needs, each with a 48px dab, brand, finish and the steps that use it. It opens from the guide's entry card and from the step view's header.
+- **Folding.** Folders and shelf groups fold open and shut over 220ms (`.fold`), never snapping.
+- **"/" for search.** Pressing "/" focuses the search field of the page showing; the header field shows the key on wide screens.
+- **The address keeps your place.** Each page, open guide and step view has its own address, so Back and reload return to it.
 
 ### Fonts
 Julius Sans One and Public Sans ship with the app from `src/assets/fonts`, so the lettering holds offline.

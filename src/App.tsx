@@ -49,6 +49,7 @@ import { GuideLibraryView } from './components/GuideLibraryView';
 import { carry } from './utils/carry';
 import { formatRoute, parseRoute } from './utils/route';
 import type { Tab } from './utils/route';
+import type { StepViewAt } from './components/GuideDetailView';
 import {
   listCollections,
   nextStepNumber,
@@ -190,7 +191,10 @@ export default function App() {
   const [startAt] = useState(() => parseRoute(window.location.hash));
   const [activeTab, setActiveTab] = useState<ActiveTab>(startAt.tab);
   /** A step chosen in Find a Step: its guide opens step by step, there. */
-  const [openStep, setOpenStep] = useState<{ guideId: string; index: number } | null>(null);
+  /** The guide open in its step-by-step view, and the step to open it at. */
+  const [openStep, setOpenStep] = useState<{ guideId: string; at: StepViewAt } | null>(
+    startAt.guideId && startAt.painting ? { guideId: startAt.guideId, at: 'saved' } : null
+  );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
@@ -204,9 +208,31 @@ export default function App() {
     void import('./components/GuideDetailView');
   }, []);
 
+  // "/" goes to the search field of whichever page is showing, as it does on most sites.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) {return;}
+      const at = document.activeElement;
+      if (at?.closest('input, textarea, select, [contenteditable], [role="dialog"]')) {return;}
+      if (document.querySelector('[role="dialog"]')) {return;}
+      const fields = document.querySelectorAll<HTMLInputElement>('input[type="search"]');
+      const field = [...fields].find((each) => each.offsetParent !== null);
+      if (!field) {return;}
+      e.preventDefault();
+      field.focus();
+      field.select();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const addressNamed = useRef(false);
   useEffect(() => {
-    const address = formatRoute({ tab: activeTab, guideId: selectedGuideId });
+    const address = formatRoute({
+      tab: activeTab,
+      guideId: selectedGuideId,
+      painting: openStep !== null && openStep.guideId === selectedGuideId,
+    });
     if (!addressNamed.current) {
       // The first address only names where the app opened; it is not a step to go back to.
       addressNamed.current = true;
@@ -214,14 +240,20 @@ export default function App() {
       return;
     }
     if (window.location.hash !== address) {window.history.pushState(null, '', address);}
-  }, [activeTab, selectedGuideId]);
+  }, [activeTab, selectedGuideId, openStep]);
 
   useEffect(() => {
     const follow = () => {
       const route = parseRoute(window.location.hash);
       setActiveTab(route.tab);
       setSelectedGuideId(route.guideId);
-      setOpenStep(null);
+      setOpenStep((was) =>
+        route.guideId && route.painting
+          ? was?.guideId === route.guideId
+            ? was
+            : { guideId: route.guideId, at: 'saved' }
+          : null
+      );
     };
     window.addEventListener('popstate', follow);
     return () => window.removeEventListener('popstate', follow);
@@ -546,7 +578,7 @@ export default function App() {
     carry(from, () => {
       setRecentGuideIds(rememberRecentGuide(guide.id));
       setSelectedGuideId(guide.id);
-      setOpenStep(next === null ? null : { guideId: guide.id, index: next - 1 });
+      setOpenStep(next === null ? null : { guideId: guide.id, at: next - 1 });
     });
   };
 
@@ -1076,9 +1108,18 @@ export default function App() {
                 aria-label="Search guides"
                 value={filters.searchText || ''}
                 onChange={(e) => setFilters((was) => ({ ...was, searchText: e.target.value }))}
+                aria-keyshortcuts="/"
                 placeholder="Search guides, models, paints"
                 className="w-full min-h-11 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
               />
+              {!filters.searchText && (
+                <kbd
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm border border-slate-300 font-sans text-xs text-slate-600 max-lg:hidden"
+                >
+                  /
+                </kbd>
+              )}
             </div>
           )}
 
@@ -1102,9 +1143,12 @@ export default function App() {
           <Suspense fallback={<ViewLoading />}>
           {activeTab === 'library' && selectedGuide ? (
             <GuideDetailView
-              key={`${selectedGuide.id}:${openStep?.guideId === selectedGuide.id ? openStep.index : ''}`}
+              key={selectedGuide.id}
               guide={selectedGuide}
-              openAtStep={openStep?.guideId === selectedGuide.id ? openStep.index : undefined}
+              workbenchAt={openStep?.guideId === selectedGuide.id ? openStep.at : null}
+              onWorkbench={(at) =>
+                setOpenStep(at === null ? null : { guideId: selectedGuide.id, at })
+              }
               reviewLeft={reviewCount}
               canExportToDrive={Boolean(token)}
               onBack={closeGuide}
@@ -1180,7 +1224,7 @@ export default function App() {
             <StepSearchView
               guides={guides}
               onOpenStep={(guide, index) => {
-                setOpenStep({ guideId: guide.id, index });
+                setOpenStep({ guideId: guide.id, at: index });
                 setSelectedGuideId(guide.id);
                 setActiveTab('library');
               }}

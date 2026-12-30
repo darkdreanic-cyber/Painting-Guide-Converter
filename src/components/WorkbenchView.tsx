@@ -6,6 +6,8 @@ import { parseTimestampToSeconds } from '../utils/guideDb';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { useDragToDismiss } from '../hooks/useDragToDismiss';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
+import { PaintsSheet } from './library/PaintsSheet';
+import { Presence } from './Presence';
 import { StepPhoto } from './StepPhoto';
 import { iconButton, primaryButton, secondaryButton } from './addVideos/styles';
 
@@ -55,6 +57,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
     startAt !== undefined && startAt >= 0 && startAt < guide.steps.length ? startAt : savedPlace(guide)
   );
   const last = guide.steps.length - 1;
+  const [paintsOpen, setPaintsOpen] = useState(false);
   const step = guide.steps[Math.min(index, last)];
   useScreenWakeLock(true);
 
@@ -126,6 +129,15 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
             </span>
           </p>
         </div>
+        {guide.paints.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setPaintsOpen(true)}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-slate-300 px-3.5 text-sm font-medium text-slate-900 press hover:bg-slate-100"
+          >
+            All paints
+          </button>
+        )}
         {finished && (
           // The finished model stays in sight, to check the work against.
           <img
@@ -148,6 +160,10 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, onClose }: 
           style={{ transform: `scaleX(${index / guide.steps.length})` }}
         />
       </div>
+
+      <Presence show={paintsOpen}>
+        <PaintsSheet guide={guide} onClose={() => setPaintsOpen(false)} />
+      </Presence>
 
       {guide.steps.length > 1 && (
         <nav aria-label="Jump to a step" className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 py-1.5">
