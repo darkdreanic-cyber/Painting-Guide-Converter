@@ -1,0 +1,489 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T15:03:29.891Z",
+  "title": "Design System: Brushwork Codex",
+  "extensions": {
+    "colorMeta": {
+      "charcoal-primer": {
+        "role": "neutral",
+        "displayName": "Charcoal Primer",
+        "canonical": "#21201e",
+        "tonalRamp": [
+          "oklch(15% 0.002 85)",
+          "oklch(25% 0.003 85)",
+          "oklch(35% 0.004 85)",
+          "oklch(48% 0.004 85)",
+          "oklch(60% 0.004 85)",
+          "oklch(72% 0.003 85)",
+          "oklch(84% 0.002 85)",
+          "oklch(95% 0.001 85)"
+        ]
+      },
+      "slate-panel": {
+        "role": "neutral",
+        "displayName": "Slate Panel",
+        "canonical": "#2b2a27",
+        "tonalRamp": [
+          "oklch(15% 0.003 90)",
+          "oklch(25% 0.005 90)",
+          "oklch(35% 0.005 90)",
+          "oklch(48% 0.006 90)",
+          "oklch(60% 0.006 90)",
+          "oklch(72% 0.005 90)",
+          "oklch(84% 0.004 90)",
+          "oklch(95% 0.002 90)"
+        ]
+      },
+      "raised-panel": {
+        "role": "neutral",
+        "displayName": "Raised Panel",
+        "canonical": "#3d3b36",
+        "tonalRamp": [
+          "oklch(15% 0.004 90)",
+          "oklch(25% 0.007 90)",
+          "oklch(35% 0.008 90)",
+          "oklch(48% 0.009 90)",
+          "oklch(60% 0.009 90)",
+          "oklch(72% 0.008 90)",
+          "oklch(84% 0.005 90)",
+          "oklch(95% 0.003 90)"
+        ]
+      },
+      "bone-white": {
+        "role": "neutral",
+        "displayName": "Bone White",
+        "canonical": "#f4f2ed",
+        "tonalRamp": [
+          "oklch(15% 0.004 90)",
+          "oklch(25% 0.006 90)",
+          "oklch(35% 0.007 90)",
+          "oklch(48% 0.008 90)",
+          "oklch(60% 0.008 90)",
+          "oklch(72% 0.007 90)",
+          "oklch(84% 0.005 90)",
+          "oklch(95% 0.002 90)"
+        ]
+      },
+      "bone-muted": {
+        "role": "neutral",
+        "displayName": "Bone Muted",
+        "canonical": "#c9c5bb",
+        "tonalRamp": [
+          "oklch(15% 0.007 90)",
+          "oklch(25% 0.011 90)",
+          "oklch(35% 0.013 90)",
+          "oklch(48% 0.014 90)",
+          "oklch(60% 0.014 90)",
+          "oklch(72% 0.012 90)",
+          "oklch(84% 0.008 90)",
+          "oklch(95% 0.004 90)"
+        ]
+      },
+      "stone-label": {
+        "role": "neutral",
+        "displayName": "Stone Label",
+        "canonical": "#b0aca1",
+        "tonalRamp": [
+          "oklch(15% 0.008 90)",
+          "oklch(25% 0.012 90)",
+          "oklch(35% 0.014 90)",
+          "oklch(48% 0.016 90)",
+          "oklch(60% 0.016 90)",
+          "oklch(72% 0.014 90)",
+          "oklch(84% 0.010 90)",
+          "oklch(95% 0.005 90)"
+        ]
+      },
+      "seam": {
+        "role": "neutral",
+        "displayName": "Seam",
+        "canonical": "#45433e",
+        "tonalRamp": [
+          "oklch(15% 0.004 90)",
+          "oklch(25% 0.007 90)",
+          "oklch(35% 0.008 90)",
+          "oklch(48% 0.009 90)",
+          "oklch(60% 0.009 90)",
+          "oklch(72% 0.008 90)",
+          "oklch(84% 0.005 90)",
+          "oklch(95% 0.003 90)"
+        ]
+      },
+      "seam-strong": {
+        "role": "neutral",
+        "displayName": "Seam Strong",
+        "canonical": "#6a675f",
+        "tonalRamp": [
+          "oklch(15% 0.006 90)",
+          "oklch(25% 0.010 90)",
+          "oklch(35% 0.012 90)",
+          "oklch(48% 0.013 90)",
+          "oklch(60% 0.013 90)",
+          "oklch(72% 0.011 90)",
+          "oklch(84% 0.008 90)",
+          "oklch(95% 0.004 90)"
+        ]
+      },
+      "cobalt": {
+        "role": "primary",
+        "displayName": "Cobalt",
+        "canonical": "#3b63e0",
+        "tonalRamp": [
+          "oklch(15% 0.095 265)",
+          "oklch(25% 0.143 265)",
+          "oklch(35% 0.171 265)",
+          "oklch(48% 0.190 265)",
+          "oklch(60% 0.190 265)",
+          "oklch(72% 0.162 265)",
+          "oklch(84% 0.114 265)",
+          "oklch(95% 0.057 265)"
+        ]
+      },
+      "cobalt-deep": {
+        "role": "primary",
+        "displayName": "Cobalt Deep",
+        "canonical": "#2f55cf",
+        "tonalRamp": [
+          "oklch(15% 0.095 265)",
+          "oklch(25% 0.143 265)",
+          "oklch(35% 0.171 265)",
+          "oklch(48% 0.190 265)",
+          "oklch(60% 0.190 265)",
+          "oklch(72% 0.162 265)",
+          "oklch(84% 0.114 265)",
+          "oklch(95% 0.057 265)"
+        ]
+      },
+      "pale-cobalt": {
+        "role": "primary",
+        "displayName": "Pale Cobalt",
+        "canonical": "#a9bffb",
+        "tonalRamp": [
+          "oklch(15% 0.045 268)",
+          "oklch(25% 0.068 268)",
+          "oklch(35% 0.081 268)",
+          "oklch(48% 0.090 268)",
+          "oklch(60% 0.090 268)",
+          "oklch(72% 0.076 268)",
+          "oklch(84% 0.054 268)",
+          "oklch(95% 0.027 268)"
+        ]
+      },
+      "pale-cobalt-bright": {
+        "role": "primary",
+        "displayName": "Pale Cobalt Bright",
+        "canonical": "#c9d7ff",
+        "tonalRamp": [
+          "oklch(15% 0.030 270)",
+          "oklch(25% 0.045 270)",
+          "oklch(35% 0.054 270)",
+          "oklch(48% 0.060 270)",
+          "oklch(60% 0.060 270)",
+          "oklch(72% 0.051 270)",
+          "oklch(84% 0.036 270)",
+          "oklch(95% 0.018 270)"
+        ]
+      },
+      "cobalt-wash": {
+        "role": "primary",
+        "displayName": "Cobalt Wash",
+        "canonical": "#2b3346",
+        "tonalRamp": [
+          "oklch(15% 0.020 265)",
+          "oklch(25% 0.030 265)",
+          "oklch(35% 0.036 265)",
+          "oklch(48% 0.040 265)",
+          "oklch(60% 0.040 265)",
+          "oklch(72% 0.034 265)",
+          "oklch(84% 0.024 265)",
+          "oklch(95% 0.012 265)"
+        ]
+      },
+      "warning-amber": {
+        "role": "tertiary",
+        "displayName": "Warning Amber",
+        "canonical": "#e8b65a",
+        "tonalRamp": [
+          "oklch(15% 0.060 80)",
+          "oklch(25% 0.090 80)",
+          "oklch(35% 0.108 80)",
+          "oklch(48% 0.120 80)",
+          "oklch(60% 0.120 80)",
+          "oklch(72% 0.102 80)",
+          "oklch(84% 0.072 80)",
+          "oklch(95% 0.036 80)"
+        ]
+      },
+      "danger-coral": {
+        "role": "tertiary",
+        "displayName": "Danger Coral",
+        "canonical": "#f08a80",
+        "tonalRamp": [
+          "oklch(15% 0.065 25)",
+          "oklch(25% 0.098 25)",
+          "oklch(35% 0.117 25)",
+          "oklch(48% 0.130 25)",
+          "oklch(60% 0.130 25)",
+          "oklch(72% 0.111 25)",
+          "oklch(84% 0.078 25)",
+          "oklch(95% 0.039 25)"
+        ]
+      },
+      "done-green": {
+        "role": "tertiary",
+        "displayName": "Done Green",
+        "canonical": "#6cc795",
+        "tonalRamp": [
+          "oklch(15% 0.060 155)",
+          "oklch(25% 0.090 155)",
+          "oklch(35% 0.108 155)",
+          "oklch(48% 0.120 155)",
+          "oklch(60% 0.120 155)",
+          "oklch(72% 0.102 155)",
+          "oklch(84% 0.072 155)",
+          "oklch(95% 0.036 155)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The page title and large stat figures."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings and empty-state titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Dialog titles and card headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Rows, buttons, inputs, descriptions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, captions, chips, metadata."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Hex codes and counts, always with tabular figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "small",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "The selected segment in a segmented control."
+      },
+      {
+        "name": "large",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Dialogs and toasts."
+      },
+      {
+        "name": "extra-large",
+        "value": "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)",
+        "purpose": "The full-height guide editor sheet."
+      },
+      {
+        "name": "raised-material",
+        "value": "inset 0 1px 0 rgb(255 255 255 / 0.07), 0 12px 32px rgb(0 0 0 / 0.28)",
+        "purpose": "The floating dock, with its bright top edge."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Entrances, exits, and the press scale."
+      },
+      {
+        "name": "ease-drawer",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Drawer movement."
+      },
+      {
+        "name": "spring-settle",
+        "value": "600ms, CSS linear() sampled spring (damping 1, response 0.38s)",
+        "purpose": "Default arrival for dialogs, sheets, toasts, dock; no overshoot."
+      },
+      {
+        "name": "spring-thrown",
+        "value": "700ms, CSS linear() sampled spring (damping 0.8, response 0.32s)",
+        "purpose": "Only for motion that follows a gesture's momentum; slight overshoot."
+      },
+      {
+        "name": "press",
+        "value": "scale 0.97; 60ms down, 160ms back",
+        "purpose": "Every pressable control."
+      },
+      {
+        "name": "exit",
+        "value": "200ms ease-out (dock 150ms)",
+        "purpose": "Leaving is quicker than arriving and never overshoots."
+      },
+      {
+        "name": "colour",
+        "value": "150ms ease",
+        "purpose": "Colour, background, border and opacity changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in a view.",
+      "html": "<button class=\"ds-btn-primary\">Make guides</button>",
+      "css": ".ds-btn-primary{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,scale 160ms cubic-bezier(0.23,1,0.32,1);cursor:pointer;font-weight:600;color:#fff;background:#3b63e0;border:none;border-radius:6px;padding:8px 16px;white-space:nowrap;} .ds-btn-primary:hover{background:#2f55cf;} .ds-btn-primary:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-btn-primary:active{scale:0.97;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Alternative and cancel actions.",
+      "html": "<button class=\"ds-btn-secondary\">Add by hand</button>",
+      "css": ".ds-btn-secondary{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,scale 160ms cubic-bezier(0.23,1,0.32,1);cursor:pointer;font-weight:500;color:#e8e5dd;background:#2b2a27;border:1px solid #6a675f;border-radius:6px;padding:8px 16px;white-space:nowrap;} .ds-btn-secondary:hover{background:#33322e;} .ds-btn-secondary:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-btn-secondary:active{scale:0.97;}"
+    },
+    {
+      "name": "Quiet Icon Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "A 44px square button holding one icon.",
+      "html": "<button class=\"ds-btn-icon\" aria-label=\"Close\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M18 6 6 18M6 6l12 12\"/></svg></button>",
+      "css": ".ds-btn-icon{transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,scale 160ms cubic-bezier(0.23,1,0.32,1);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;color:#c9c5bb;background:transparent;border:none;border-radius:8px;} .ds-btn-icon:hover{color:#f4f2ed;background:#393733;} .ds-btn-icon:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-btn-icon:active{scale:0.97;}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "Labelled field for search and filters.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Paint</span><input class=\"ds-input\" placeholder=\"Search paints\"></label>",
+      "css": ".ds-field{display:block;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;} .ds-field-label{display:block;font-size:12px;line-height:16px;font-weight:500;color:#c9c5bb;margin-bottom:4px;} .ds-input{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;width:100%;box-sizing:border-box;padding:8px 12px;color:#f4f2ed;background:#2b2a27;border:1px solid #6a675f;border-radius:6px;outline:none;} .ds-input::placeholder{color:#a09c91;} .ds-input:focus{border-color:#a9bffb;box-shadow:0 0 0 2px rgb(169 191 251 / 0.2);}"
+    },
+    {
+      "name": "Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Sidebar row with icon, label and mono count; second item shown active.",
+      "html": "<nav class=\"ds-nav\"><button class=\"ds-nav-item\"><span>Drive Videos</span><span class=\"ds-nav-count\">12</span></button><button class=\"ds-nav-item ds-nav-item-active\" aria-current=\"page\"><span>Guide Library</span><span class=\"ds-nav-count\">48</span></button></nav>",
+      "css": ".ds-nav{display:grid;gap:4px;width:232px;padding:12px;background:#2b2a27;} .ds-nav-item{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:20px;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px 12px;font-weight:500;color:#c9c5bb;background:transparent;border:none;border-radius:6px;cursor:pointer;transition:color 150ms ease,background-color 150ms ease;} .ds-nav-item:hover{color:#f4f2ed;background:rgb(57 55 51 / 0.8);} .ds-nav-item:active{background:rgb(69 67 62 / 0.6);} .ds-nav-item:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-nav-item-active,.ds-nav-item-active:hover{color:#a9bffb;background:rgb(169 191 251 / 0.1);} .ds-nav-count{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums;opacity:0.75;}"
+    },
+    {
+      "name": "Review Chip",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Pill filter toggle; amber when guides need review.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"false\">3 to review</button>",
+      "css": ".ds-chip{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:500;transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,scale 160ms cubic-bezier(0.23,1,0.32,1);cursor:pointer;padding:4px 10px;color:#f3d9a4;background:#2b2a27;border:1px solid #7d673a;border-radius:9999px;} .ds-chip:hover{background:#3a3020;} .ds-chip[aria-pressed=\"true\"]{background:#4a3d26;color:#f7e4bf;} .ds-chip:focus-visible{outline:2px solid #a9bffb;outline-offset:2px;} .ds-chip:active{scale:0.97;}"
+    },
+    {
+      "name": "Stat Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "One panel split into cells by one-pixel seams.",
+      "html": "<div class=\"ds-stats\"><div class=\"ds-stat\"><p class=\"ds-stat-label\">Saved Guides</p><p class=\"ds-stat-value\">48</p></div><div class=\"ds-stat\"><p class=\"ds-stat-label\">Unique Paint Colours</p><p class=\"ds-stat-value\">212</p></div></div>",
+      "css": ".ds-stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#45433e;border:1px solid #45433e;border-radius:8px;overflow:hidden;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;} .ds-stat{background:#2b2a27;padding:16px 20px;} .ds-stat-label{margin:0;font-size:12px;line-height:16px;color:#b0aca1;} .ds-stat-value{margin:4px 0 0;font-size:24px;line-height:32px;font-weight:700;color:#f4f2ed;font-variant-numeric:tabular-nums;}"
+    },
+    {
+      "name": "Paint Swatch Row",
+      "kind": "custom",
+      "refersTo": "swatch",
+      "description": "Signature: the paint's own colour, its name, and its hex code in mono.",
+      "html": "<div class=\"ds-paint\"><span class=\"ds-swatch\" style=\"background:#1E3F7F\"></span><div class=\"ds-paint-text\"><div class=\"ds-paint-head\"><span class=\"ds-paint-name\">Macragge Blue</span><span class=\"ds-paint-hex\">#1E3F7F</span></div><p class=\"ds-paint-meta\">Citadel · Base</p></div></div>",
+      "css": ".ds-paint{display:flex;align-items:flex-start;gap:12px;padding:14px 20px;background:#2b2a27;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;} .ds-paint:hover{background:rgb(51 50 46 / 0.7);} .ds-swatch{width:20px;height:20px;margin-top:2px;border:1px solid #6a675f;border-radius:4px;flex-shrink:0;box-sizing:border-box;} .ds-paint-text{flex:1;min-width:0;} .ds-paint-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;} .ds-paint-name{font-size:14px;line-height:20px;font-weight:600;color:#f4f2ed;} .ds-paint-hex{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:#a09c91;} .ds-paint-meta{margin:2px 0 0;font-size:12px;line-height:16px;color:#b0aca1;}"
+    },
+    {
+      "name": "Stage Bar",
+      "kind": "custom",
+      "description": "Signature: one segment per extraction stage; the current one pulses, none part-fill.",
+      "html": "<div class=\"ds-stages\"><div class=\"ds-stage\"><div class=\"ds-stage-track\"><div class=\"ds-stage-fill\"></div></div><span class=\"ds-stage-label\">Upload</span></div><div class=\"ds-stage\"><div class=\"ds-stage-track\"><div class=\"ds-stage-fill ds-stage-current\"></div></div><span class=\"ds-stage-label ds-stage-label-current\">Extract</span></div><div class=\"ds-stage\"><div class=\"ds-stage-track\"></div><span class=\"ds-stage-label\">Photos</span></div></div>",
+      "css": ".ds-stages{display:flex;gap:6px;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;} .ds-stage{flex:1;min-width:0;} .ds-stage-track{height:4px;border-radius:9999px;background:#45433e;overflow:hidden;} .ds-stage-fill{height:100%;border-radius:9999px;background:#a9bffb;} .ds-stage-current{opacity:0.6;animation:ds-stage-pulse 2s ease-in-out infinite;} @keyframes ds-stage-pulse{50%{opacity:0.25;}} .ds-stage-label{display:block;margin-top:4px;font-size:12px;line-height:16px;color:#b0aca1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .ds-stage-label-current{color:#f4f2ed;} @media (prefers-reduced-motion: reduce){.ds-stage-current{animation:none;}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Neutral Workbench",
+    "overview": "A grey cutting mat under a daylight lamp. The interface is the mat: neutral, matte, and out of the way, so that the things laid on it, paint swatches and photos of finished models, are seen in their true colour. Every surface is a warm-leaning charcoal with almost no chroma, and the only saturated colour the interface owns is one cobalt blue for the action to take next.\n\nIt is a tool for one expert who uses it at the bench, so density is welcome and patterns are familiar: a sidebar, bordered panels, compact rows, small labels. Structure comes from one-pixel seams between surfaces of slightly different lightness, with shadow kept for the few things that float. Motion is physical and short: controls sink under the finger, sheets and dialogs settle on a spring without overshoot, and leaving is quicker than arriving.\n\nThis must not become a generic SaaS dashboard: no big shadowed cards, hero metrics, gradient buttons, or decorative illustration.",
+    "keyCharacteristics": [
+      "Neutral charcoal chrome; colour belongs to paint and photos.",
+      "One cobalt accent, used for the primary action and the current place.",
+      "Seams and tonal steps instead of shadows.",
+      "Dense, small type with tabular figures and monospaced hex codes.",
+      "Dark on screen, light on paper: the same classes print on white."
+    ],
+    "rules": [
+      {
+        "name": "The True Colour Rule",
+        "body": "Chrome is never tinted. Backgrounds, borders, and text stay on the charcoal scale so a swatch or photo is judged against neutral grey.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Cobalt Rule",
+        "body": "Cobalt fill appears on one action per view. Everything else that needs blue uses Pale Cobalt as text or outline.",
+        "section": "colors"
+      },
+      {
+        "name": "The Swapped Greys Rule",
+        "body": "The grey scale swaps ends between screen and print, so components use the scale names (`slate-900` for text, `slate-200` for seams) and never a fixed hex. The frontmatter records the screen values.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tracking By Size Rule",
+        "body": "Tracking and leading are set on the heading elements, tighter as type grows. Do not add tracking or leading classes to headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Floating Only Rule",
+        "body": "A surface gets a shadow or a see-through material only if content scrolls underneath it. Structural surfaces (sidebar, panels, rows) are solid and flat.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Single Material Rule",
+        "body": "One material is never laid over another, and materials turn solid when blur is unsupported or the person asks for less transparency or more contrast.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep every background, border, and text colour on the charcoal scale so swatches and photos read true.",
+      "Do use Cobalt fill for one primary action per view, and Pale Cobalt for links, focus, and the current item.",
+      "Do separate surfaces with a 1px Seam border and a step in lightness.",
+      "Do show lists as divided rows inside one panel.",
+      "Do set hex codes and counts in JetBrains Mono with tabular figures.",
+      "Do give every swatch a Seam Strong border.",
+      "Do use the grey scale names so the same markup prints light.",
+      "Do respect reduced motion, reduced transparency, and increased contrast, as the stylesheet already does."
+    ],
+    "donts": [
+      "Don't drift toward a generic SaaS dashboard: big shadowed cards, hero metrics, gradient buttons, or decorative illustration.",
+      "Don't tint the chrome or add gradients or glows.",
+      "Don't put a shadow or blur on anything that content does not scroll beneath.",
+      "Don't lay one see-through material over another.",
+      "Don't use Cobalt as text on charcoal; use Pale Cobalt.",
+      "Don't set labels in uppercase or add tracking classes to headings.",
+      "Don't part-fill a stage bar segment.",
+      "Don't let anything overshoot on the way out; only gesture-thrown motion may overshoot on the way in."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "5b8cfcdafb30ffb61b6cf7eedb0d40cf67c01a23d2b244b344fc3d7f9d02e00d"
+  }
+}
