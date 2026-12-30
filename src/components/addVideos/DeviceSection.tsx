@@ -60,6 +60,8 @@ export function DeviceSection({
   const filesInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const [choosing, setChoosing] = useState(false);
+  /** The folder whose removal is waiting for a second, deliberate tap. */
+  const [removing, setRemoving] = useState<string | null>(null);
 
   const chooseFolder = async () => {
     setChoosing(true);
@@ -85,7 +87,7 @@ export function DeviceSection({
   return (
     <section
       aria-labelledby="local-videos-heading"
-      className={`p-5 transition-colors ${isDropTarget ? 'bg-blue-50' : ''}`}
+      className={`px-5 py-4 transition-colors ${isDropTarget ? 'bg-blue-50' : ''}`}
     >
       <h2 id="local-videos-heading" className="text-lg font-medium text-slate-900">
         This device
@@ -93,24 +95,34 @@ export function DeviceSection({
 
       {device.folders.length === 0 ? (
         <p className="mt-1 text-sm text-slate-600">
-          {isDropTarget
-            ? 'Drop to add these files.'
-            : canKeepFolders()
-              ? 'Choose the folder you keep your painting videos in. It is remembered, with every folder inside it, so you can see what is done and what is left.'
-              : 'Choose the folder you keep your painting videos in. This browser cannot remember folders, so you choose it again each visit.'}
+          {isDropTarget ? (
+            'Drop to add these files.'
+          ) : (
+            <>
+              <span className="max-sm:hidden">
+                {canKeepFolders()
+                  ? 'Choose the folder you keep your painting videos in. It is remembered, with every folder inside it, so you can see what is done and what is left.'
+                  : 'Choose the folder you keep your painting videos in. This browser cannot remember folders, so you choose it again each visit.'}
+              </span>
+              <span className="sm:hidden">
+                Add videos or PDFs from this device. On a computer, a whole folder can be chosen
+                and remembered.
+              </span>
+            </>
+          )}
         </p>
       ) : (
-        <ul className="mt-2 -mx-2">
+        <ul className="mt-1 -mx-2">
           {device.folders.map((folder) => {
             const trouble = device.troubleFor(folder.id);
             return (
-              <li key={folder.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5">
+              <li key={folder.id} className="flex flex-wrap items-center gap-x-3 px-2 py-1 sm:flex-nowrap">
                 <Folder className="size-5 shrink-0 text-slate-500" aria-hidden="true" />
-                <div className="min-w-0 flex-1 basis-56">
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] text-slate-900">{folder.name}</p>
                   <p
                     aria-live="polite"
-                    className={`text-[13px] leading-snug ${
+                    className={`truncate text-[13px] leading-snug ${
                       trouble === 'missing' ? 'text-red-700' : 'text-slate-600'
                     }`}
                   >
@@ -131,7 +143,7 @@ export function DeviceSection({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1 max-sm:-ml-3 max-sm:basis-full max-sm:pl-8">
-                  {folder.handle && (
+                  {folder.handle && removing !== folder.id && (
                     <button
                       type="button"
                       onClick={() => void device.recheck(folder.id)}
@@ -148,17 +160,35 @@ export function DeviceSection({
                           : 'Check for new files'}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      device.remove(folder.id);
-                      onFolderRemoved(folder);
-                    }}
-                    aria-label={`Remove ${folder.name} from the list`}
-                    className={quietButton}
-                  >
-                    Remove
-                  </button>
+                  {removing === folder.id ? (
+                    <>
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={() => {
+                          setRemoving(null);
+                          device.remove(folder.id);
+                          onFolderRemoved(folder);
+                        }}
+                        aria-label={`Yes, remove ${folder.name} from the list`}
+                        className={`${secondaryButton} text-red-700`}
+                      >
+                        Remove from list
+                      </button>
+                      <button type="button" onClick={() => setRemoving(null)} className={quietButton}>
+                        Keep
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setRemoving(folder.id)}
+                      aria-label={`Remove ${folder.name} from the list`}
+                      className={quietButton}
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
               </li>
             );
@@ -172,7 +202,7 @@ export function DeviceSection({
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
           ref={filesInputRef}
           type="file"

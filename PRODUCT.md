@@ -8,7 +8,7 @@ web
 
 ## Users
 
-One person: the owner, a miniature painter with a collection of tutorial videos in Google Drive. They use it in three situations:
+One person: the owner, a miniature painter with a collection of tutorial videos kept mostly in folders on their own computer, with some in Google Drive. They use it in three situations:
 
 - **While painting:** following a guide step by step at the workbench.
 - **Planning a project:** choosing a scheme and checking which paints it needs.
@@ -26,7 +26,8 @@ Guides come from the owner's own video library. Gemini extracts the instructor, 
 
 ## Operating Context
 
-- Videos are picked from Google Drive or uploaded.
+- Videos come from folders on this device, which the app remembers where the browser allows, and from a Google Drive folder. Single files and PDFs can be added for one batch.
+- The collection is worked through folder by folder; a file with the same name and size on this device and in Drive is one video.
 - Guides are stored in Firestore under the owner's Google account and cached locally.
 - Guides can be exported to Drive as Markdown or JSON.
 - The main areas are Guide Library, Drive Videos, Paint Index, and Database Schema.

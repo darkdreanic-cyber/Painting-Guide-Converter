@@ -23,7 +23,6 @@ import {
   buildLibrary,
   inTab,
   isInQueue,
-  isLeft,
   matchesSearch,
   statusOf,
 } from '../utils/videoLibrary';
@@ -391,13 +390,9 @@ export function DriveVideosView({
     }));
   };
 
-  /** A folder just added is most likely wanted now: tick what is left in it, ready to review. */
+  /** Nothing is selected for the owner: with hundreds of videos, the folder rows do the choosing. */
   const handleFolderAdded = (folder: DeviceFolder) => {
     setLocalNotice(folder.entries.length > 0 ? null : `No videos or PDFs found in “${folder.name}”.`);
-    const left = buildLibrary([], undefined, [folder])
-      .filter((item) => isLeft(statusOf(item, existingGuides, queue.jobs).state))
-      .map((item) => item.key);
-    selectVideos(left, true);
   };
 
   const handleFolderRemoved = (folder: DeviceFolder) => {
@@ -427,13 +422,16 @@ export function DriveVideosView({
     });
   };
 
-  const handleMakeGuides = async () => {
+  /** `withoutDrive` leaves the Drive videos selected and makes the rest, for when Drive is not connected. */
+  const handleMakeGuides = async (withoutDrive = false) => {
     // A video counted as done through its other copy is left out, as its own copy would be.
+    const held = withoutDrive ? selectedRows.flatMap(({ item }) => (item.drive ? [item.key] : [])) : [];
     const wanted = selectedRows.filter(
       ({ item, status }) =>
-        draft.includeExisting ||
-        !status.guide ||
-        (draft.redoBackups && status.state === 'backup' && !item.isPdf)
+        !(withoutDrive && item.drive) &&
+        (draft.includeExisting ||
+          !status.guide ||
+          (draft.redoBackups && status.state === 'backup' && !item.isPdf))
     );
     const opened: Array<{ file: File; isPdf: boolean }> = [];
     const unopened: Array<string> = [];
@@ -471,7 +469,7 @@ export function DriveVideosView({
     if (request.videos.length + request.files.length + request.pdfs.length === 0) {return;}
     if (!onMakeGuides(request)) {return;}
     clearPicks();
-    selectVideos(unopened, true);
+    selectVideos([...unopened, ...held], true);
     // The queue sits at the top of the page, usually out of sight from the list.
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0 });
@@ -519,7 +517,7 @@ export function DriveVideosView({
         />
       </div>
 
-      <div className="grid divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-surface lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+      <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-surface">
         <DeviceSection
           device={device}
           isDropTarget={isDropTarget}
@@ -649,7 +647,8 @@ export function DriveVideosView({
           quickScan={draft.quickScan}
           localModel={localModel}
           instructor={draft.instructor}
-          needsDrive={selectedRows.some((row) => row.item.drive) && !accessToken}
+          driveBlockedCount={accessToken ? 0 : selectedRows.filter((row) => row.item.drive).length}
+          folderCount={new Set(selectedRows.map((row) => `${row.item.source}:${row.item.folder}`)).size}
           onIncludeExistingChange={(includeExisting) => updateDraft({ includeExisting })}
           onRedoBackupsChange={(redoBackups) => updateDraft({ redoBackups })}
           onRepairGlareChange={(repairGlare) => updateDraft({ repairGlare })}
@@ -658,6 +657,7 @@ export function DriveVideosView({
           onClear={clearPicks}
           onConnectDrive={() => onReconnectDrive(false)}
           onMakeGuides={() => void handleMakeGuides()}
+          onMakeWithoutDrive={() => void handleMakeGuides(true)}
         />
       </Presence>
     </div>

@@ -23,7 +23,7 @@ import {
   tally,
 } from '../../utils/videoLibrary';
 import type { ItemStatus, LibraryItem, LibraryTab, Tally } from '../../utils/videoLibrary';
-import { checkbox, iconButton, linkButton, quietButton, secondaryButton, textInput } from './styles';
+import { checkbox, iconButton, linkButton, secondaryButton, textInput } from './styles';
 
 export interface LibraryRow {
   item: LibraryItem;
@@ -54,7 +54,7 @@ const TABS: Array<{ id: LibraryTab; label: string }> = [
 ];
 
 /** Folders opened or shut by hand, kept while the page is open so leaving the tab does not undo it. */
-const turned = new Set<string>();
+const setByHand = new Map<string, boolean>();
 
 const canSelect = (row: LibraryRow) => !isInQueue(row.status.state);
 
@@ -155,20 +155,9 @@ function StateCell({
   }
   if (state === 'failed' && job) {
     return (
-      <>
-        <span className="inline-flex min-w-0 items-center gap-1.5 px-3 text-sm text-red-700" title={job.error}>
-          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-          <span className="truncate sm:max-w-56">{job.error ? `Failed: ${job.error}` : 'Failed'}</span>
-        </span>
-        <button
-          type="button"
-          onClick={() => onRetry(job)}
-          aria-label={`Try ${title} again`}
-          className={linkButton}
-        >
-          Try again
-        </button>
-      </>
+      <button type="button" onClick={() => onRetry(job)} aria-label={`Try ${title} again`} className={linkButton}>
+        Try again
+      </button>
     );
   }
   if (!guide) {return null;}
@@ -178,10 +167,7 @@ function StateCell({
         <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">Not checked</span>
       )}
       {state === 'backup' && (
-        <span
-          className="rounded bg-slate-200 px-1.5 py-0.5 text-xs font-medium text-slate-800"
-          title="Made by a backup model and not checked. It can be made again."
-        >
+        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs font-medium text-slate-800">
           Backup model
         </span>
       )}
@@ -227,10 +213,10 @@ export function FolderList({
 
   // A handful of folders can all stand open; a long list is easier to take in folded.
   const openByDefault = searching || groups.length <= 2;
-  const isOpen = (key: string) => openByDefault !== turned.has(key);
+  // A search opens everything it matches; otherwise what was set by hand stays as it was left.
+  const isOpen = (key: string) => (searching ? true : (setByHand.get(key) ?? openByDefault));
   const turn = (key: string) => {
-    if (turned.has(key)) {turned.delete(key);}
-    else {turned.add(key);}
+    setByHand.set(key, !isOpen(key));
     setTurns((n) => n + 1);
   };
 
@@ -377,6 +363,7 @@ export function FolderList({
             const counts = tally(all.map((row) => row.status.state));
             const left = all.filter((row) => isLeft(row.status.state)).map((row) => row.item.key);
             const leftSelected = left.length > 0 && left.every((key) => selectedKeys.has(key));
+            const selectedHere = all.filter((row) => canSelect(row) && selectedKeys.has(row.item.key)).length;
             const open = isOpen(group.key);
             const shown = group.rows.flatMap((row) => (canSelect(row) ? [row.item.key] : []));
             const allShownSelected = shown.length > 0 && shown.every((key) => selectedKeys.has(key));
@@ -407,6 +394,12 @@ export function FolderList({
                           {group.source === 'device' ? 'This device' : 'Google Drive'}
                           <span aria-hidden="true"> · </span>
                           <Counts counts={counts} />
+                          {selectedHere > 0 && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="font-medium text-link">{selectedHere} selected</span>
+                            </>
+                          )}
                         </span>
                         <span className="mt-2 block max-w-80">
                           <Progress counts={counts} label={`Guides made in ${group.label}`} />
@@ -420,7 +413,7 @@ export function FolderList({
                       aria-pressed={leftSelected}
                       onClick={() => onSelect(left, !leftSelected)}
                       aria-label={`${leftSelected ? 'Deselect' : 'Select'} the ${left.length} left in ${group.label}`}
-                      className={`${leftSelected ? quietButton : secondaryButton} max-sm:ml-9 tabular-nums`}
+                      className={`${secondaryButton} max-sm:ml-9 tabular-nums ${leftSelected ? 'border-link text-link' : ''}`}
                     >
                       {leftSelected ? `Deselect ${left.length}` : `Select ${left.length} left`}
                     </button>
@@ -481,6 +474,20 @@ export function FolderList({
                                 {facts.length > 0 && (
                                   <span className="mt-0.5 block text-[13px] leading-snug text-slate-500 tabular-nums">
                                     {facts.join(' · ')}
+                                  </span>
+                                )}
+                                {status.state === 'failed' && (
+                                  <span className="mt-1 flex items-start gap-1.5 text-[13px] leading-snug text-red-700">
+                                    <AlertCircle className="mt-px size-4 shrink-0" aria-hidden="true" />
+                                    <span className="line-clamp-3 break-words">
+                                      Failed{status.job?.error ? `: ${status.job.error}` : '.'}
+                                    </span>
+                                  </span>
+                                )}
+                                {status.state === 'backup' && (
+                                  <span className="mt-1 block text-[13px] leading-snug text-slate-600">
+                                    Its guide came from a backup model and has not been checked.
+                                    Select it to make the guide again.
                                   </span>
                                 )}
                               </span>
