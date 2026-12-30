@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BUSY_WAITS_MS,
+  GeminiBusyError,
   GeminiRateLimitError,
+  isBusyError,
   MAX_RATE_LIMIT_WAITS,
   parseRateLimit,
   resetRateLimitGate,
@@ -157,4 +160,79 @@ test('photo clean-up can ask for fewer waits, and cancelling stops the wait', as
   abort.abort();
   await assert.rejects(waiting, { name: 'AbortError' });
   resetRateLimitGate();
+});
+
+const overloaded = () =>
+  Object.assign(new Error('503 API error occurred'), {
+    status: 503,
+    body: '{"error":{"code":503,"message":"The model is overloaded. Please try again later.","status":"UNAVAILABLE"}}',
+  });
+
+test('an overloaded Gemini is told apart from a broken request', () => {
+  assert.ok(isBusyError(overloaded()));
+  assert.ok(isBusyError(Object.assign(new Error('x'), { status: 500 })));
+  assert.ok(isBusyError(new Error('got status: UNAVAILABLE. The model is overloaded.')));
+  assert.ok(isBusyError(new Error('504 DEADLINE_EXCEEDED')));
+  assert.ok(isBusyError(new GeminiBusyError()));
+  assert.ok(!isBusyError(Object.assign(new Error('API key not valid'), { status: 400 })));
+  assert.ok(!isBusyError(refusal()), 'a rate limit is its own thing');
+  assert.ok(!isBusyError(new Error('models/x is not found')));
+});
+
+test('an overloaded Gemini is waited out in place, and the same request sent again', async () => {
+  resetRateLimitGate();
+  const clock = fakeClock();
+  const waits: Array<[number, number, boolean]> = [];
+  let calls = 0;
+  const answer = await withRateLimitRetry(
+    async () => {
+      calls += 1;
+      if (calls < 3) {throw overloaded();}
+      return 'guide';
+    },
+    { ...clock, onWait: (ms, attempt, busy) => waits.push([ms, attempt, busy]) }
+  );
+  assert.equal(answer, 'guide');
+  assert.deepEqual(waits, [[BUSY_WAITS_MS[0], 1, true], [BUSY_WAITS_MS[1], 2, true]]);
+
+  // Other requests are not held back: overload is the model's trouble, not the key's.
+  const before = clock.slept.length;
+  await withRateLimitRetry(async () => 'ok', clock);
+  assert.equal(clock.slept.length, before);
+});
+
+test('if Gemini stays overloaded, it gives up quickly and says so, in words the queue retries on', async () => {
+  resetRateLimitGate();
+  const clock = fakeClock();
+  let calls = 0;
+  await assert.rejects(
+    withRateLimitRetry(async () => {
+      calls += 1;
+      throw overloaded();
+    }, clock),
+    (error: unknown) => error instanceof GeminiBusyError && /503/.test(error.message) && /try again/.test(error.message)
+  );
+  assert.equal(calls, BUSY_WAITS_MS.length + 1);
+  assert.ok(clock.slept.reduce((a, b) => a + b, 0) <= 30_000, 'under half a minute of waiting before moving on');
+
+  // Overload waits and rate-limit waits are counted separately.
+  calls = 0;
+  const mixed = await withRateLimitRetry(async () => {
+    calls += 1;
+    if (calls === 1) {throw overloaded();}
+    if (calls <= 1 + MAX_RATE_LIMIT_WAITS) {throw refusal(undefined, '1s');}
+    return 'made it';
+  }, fakeClock());
+  assert.equal(mixed, 'made it');
+
+  // Photo clean-up asks for a single wait.
+  calls = 0;
+  await assert.rejects(
+    withRateLimitRetry(async () => {
+      calls += 1;
+      throw overloaded();
+    }, { ...fakeClock(), maxWaits: 1 }),
+    GeminiBusyError
+  );
+  assert.equal(calls, 2);
 });

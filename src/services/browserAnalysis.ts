@@ -8,7 +8,9 @@ import {
   ALTERNATE_OFFSETS,
   alternateImage,
   buildShowcaseCandidates,
+  buildSpareCandidates,
   candidateToImage,
+  spareImage,
 } from './guideExtraction';
 import { extractGuideWithGemini, videoMimeType } from './geminiExtraction';
 import type { AnalysisCallbacks } from './geminiExtraction';
@@ -87,6 +89,12 @@ async function captureShowcaseFrames(
         if (await seekTo(at)) {images.push(alternateImage(candidate, grab()));}
       }
     }
+    // A safety net, for when none of the chosen moments shows the finished model.
+    if (images.length > 0) {
+      for (const spare of buildSpareCandidates(duration, candidates)) {
+        if (await seekTo(spare.seconds)) {images.push(spareImage(spare, grab()));}
+      }
+    }
     return images;
   } catch {
     return [];
@@ -117,6 +125,8 @@ export async function analyzeVideoInBrowser(
     whereToFixKey: 'Check it under "Gemini API key" in the sidebar.',
     source: { ...source, mimeType, fileSize: video.size },
     video: { mimeType, file: video, sizeBytes: video.size },
+    // So a retry after an overloaded Gemini or a rate limit does not upload the video again.
+    resumeKey: source.driveFileId ? `drive:${source.driveFileId}` : `local:${source.fileName}:${video.size}`,
     captureStills: async (showcaseList) => {
       const images = await captureShowcaseFrames(video, showcaseList);
       return images.length > 0

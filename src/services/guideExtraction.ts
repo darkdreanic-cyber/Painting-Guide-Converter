@@ -436,6 +436,52 @@ export function isAlternateImage(image: FinishedModelImage): boolean {
   return image.id.startsWith(`${ALTERNATE_PREFIX}_`);
 }
 
+/**
+ * Where the finished model most often appears whatever the video's own moments say:
+ * the opening seconds (the reveal before the tutorial starts) and the closing stretch.
+ */
+const SPARE_POSITIONS = [0.04, 0.86, 0.92, 0.97];
+const SPARE_PREFIX = `${ALTERNATE_PREFIX}_spare`;
+
+/**
+ * Extra moments to capture as a safety net. A lighter model's choice of moments is
+ * sometimes wrong for every one of them, and without these the guide has no photo.
+ * Skips any that fall close to a moment already being captured.
+ */
+export function buildSpareCandidates(
+  duration: number | null,
+  taken: Array<ShowcaseCandidate>
+): Array<ShowcaseCandidate> {
+  if (duration === null || duration < 20) {return [];}
+  return SPARE_POSITIONS.flatMap((position) => {
+    const seconds = Math.floor(duration * position);
+    if (taken.some((c) => Math.abs(c.seconds - seconds) < 4)) {return [];}
+    return [{
+      seconds,
+      timestamp: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+      angle: 'Showcase',
+      caption: 'Finished model',
+    }];
+  });
+}
+
+/**
+ * A safety-net frame. Like a stand-in it is working material and is never saved as it
+ * is; photo clean-up uses one only when the video's own moments gave too few photos.
+ */
+export function spareImage(c: ShowcaseCandidate, dataUrl: string): FinishedModelImage {
+  return { ...candidateToImage(c, 0, dataUrl), id: generateId(SPARE_PREFIX) };
+}
+
+export function isSpareImage(image: FinishedModelImage): boolean {
+  return image.id.startsWith(`${SPARE_PREFIX}_`);
+}
+
+/** The id a spare frame takes once it has been chosen as one of the guide's photos. */
+export function promotedSpareId(image: FinishedModelImage): string {
+  return image.id.replace(`${SPARE_PREFIX}_`, 'frame_spare_');
+}
+
 /** Turns Gemini's raw JSON answer into a sanitized PaintingGuide. */
 export function buildGuideFromModelJson(
   rawJson: string,

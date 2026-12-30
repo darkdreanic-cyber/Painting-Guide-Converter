@@ -47,6 +47,20 @@ export interface ServerInfo {
   available: boolean;
   /** It is the local app running on this computer (bun run app). */
   local: boolean;
+  /** The model on this computer that reads videos when Gemini cannot be used today, if one is set up. */
+  localModel: LocalModelInfo | null;
+}
+
+export interface LocalModelInfo {
+  name: string;
+  /** A speech-to-text tool is installed, so it gets a transcript as well as pictures. */
+  hearsSpeech: boolean;
+}
+
+interface HealthReply {
+  ok?: boolean;
+  local?: boolean;
+  localModel?: { name?: unknown; hearsSpeech?: unknown } | null;
 }
 
 let serverProbe: Promise<ServerInfo> | null = null;
@@ -56,12 +70,20 @@ export function getServerInfo(): Promise<ServerInfo> {
     serverProbe = fetch('/api/health')
       .then(async (res) => {
         const data = res.ok
-          ? ((await res.json().catch(() => null)) as { ok?: boolean; local?: boolean } | null)
+          ? ((await res.json().catch(() => null)) as HealthReply | null)
           : null;
         const available = data?.ok === true;
-        return { available, local: available && data.local === true };
+        const model = available ? data.localModel : null;
+        return {
+          available,
+          local: available && data.local === true,
+          localModel:
+            typeof model?.name === 'string' && model.name
+              ? { name: model.name, hearsSpeech: model.hearsSpeech === true }
+              : null,
+        };
       })
-      .catch(() => ({ available: false, local: false }));
+      .catch(() => ({ available: false, local: false, localModel: null }));
   }
   return serverProbe;
 }

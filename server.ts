@@ -16,8 +16,10 @@ import {
 import type { GuideSourceParams } from './src/services/guideExtraction.ts';
 import {
   extractGuideWithGemini,
+  hasHeldUpload,
   videoMimeType,
 } from './src/services/geminiExtraction.ts';
+import { HeldWork, isResumableFailure } from './src/services/heldWork.ts';
 import type { AnalysisCallbacks } from './src/services/geminiExtraction.ts';
 import {
   describeDriveVideoRefusal,
@@ -31,10 +33,15 @@ import type {
 import { PDF_MIME_TYPE, scanPdfForGuides } from './src/services/pdfExtraction.ts';
 import { locateModels, repairGlare } from './src/services/photoGemini.ts';
 import type { PhotoInput } from './src/services/photoGemini.ts';
+import { allSpent, extractionModels, photoModels } from './src/services/geminiModels.ts';
 import { GeminiRateLimitError } from './src/services/geminiRetry.ts';
 import type { RateLimitInfo } from './src/services/geminiRetry.ts';
 import { compressVideoForUpload } from './server/videoCompression.ts';
 import { extractFinishedModelFrames } from './server/videoFrames.ts';
+import { extractGuideWithLocalModel, locateModelsLocally } from './server/localExtraction.ts';
+import { findLocalModel } from './server/localModel.ts';
+import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
+import { findTranscriber } from './server/transcript.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 /** Longest library summary accepted from the browser. */
@@ -106,19 +113,124 @@ function createReporter(req: express.Request, res: express.Response) {
   };
 }
 
-async function analyzeVideoFileWithGemini(
-  params: GuideSourceParams & AnalysisCallbacks & { filePath: string }
-): Promise<PaintingGuide> {
-  const { filePath, signal, onProgress, onWarning, lowDetail, ...source } = params;
+/**
+ * When the model on this computer (through Ollama) is used instead of Gemini:
+ * "fallback" (default) once Gemini cannot be used today, "always", or "off".
+ */
+const LOCAL_MODEL_MODE = /^(always|off)$/i.test(process.env.LOCAL_MODEL || '')
+  ? (process.env.LOCAL_MODEL || '').toLowerCase()
+  : 'fallback';
+
+let localStatus: { at: number; status: LocalModelStatus } | null = null;
+
+/** The local model, if one is ready. Looked up again every so often, so installing one needs no restart. */
+async function getLocalModelStatus(): Promise<LocalModelStatus> {
+  if (LOCAL_MODEL_MODE === 'off') {return { model: null };}
+  const age = localStatus ? Date.now() - localStatus.at : Infinity;
+  if (!localStatus || age > (localStatus.status.model ? 60_000 : 10_000)) {
+    localStatus = { at: Date.now(), status: await findLocalModel() };
+  }
+  return localStatus.status;
+}
+
+/** One graphics card, so one piece of local-model work at a time; the rest wait their turn. */
+let localTurn: Promise<unknown> = Promise.resolve();
+function inLocalTurn<T>(work: () => Promise<T>): Promise<T> {
+  localJobs += 1;
+  const result = localTurn.then(work, work).finally(() => {
+    localJobs -= 1;
+  });
+  localTurn = result.catch(() => {});
+  return result;
+}
+
+let localJobs = 0;
+const localTurnBusy = () => localJobs > 0;
+
+const isDailyLimit = (error: unknown) =>
+  error instanceof GeminiRateLimitError && error.info.daily;
+
+const DAILY_LIMIT_NOTE = 'Gemini’s daily limit is used up.';
+
+type VideoAnalysisParams = GuideSourceParams & AnalysisCallbacks & {
+  filePath: string;
+  /** Names this video across attempts, so a retry can carry on from work already done. */
+  resumeKey?: string;
+};
+
+const removeFile = (file: string) => {
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    // Already gone.
+  }
+};
+/** How long files from a failed attempt are kept for the next one. */
+const FILE_HOLD_MS = 6 * 60 * 60 * 1000;
+/** Compressed copies kept when an attempt failed for a passing reason, by resume key. */
+const heldCompressed = new HeldWork<{ path: string; size: number }>(FILE_HOLD_MS, 6, (copy) => removeFile(copy.path));
+/** Videos downloaded from Drive, kept the same way so a retry need not download again. */
+const heldDownloads = new HeldWork<string>(FILE_HOLD_MS, 4, removeFile);
+process.on('exit', () => {
+  heldCompressed.clear();
+  heldDownloads.clear();
+});
+
+/** Makes the guide with Gemini, or with the model on this computer when Gemini cannot be used today. */
+async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  const readLocally = (model: LocalModel, because: string) => {
+    const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
+    if (localTurnBusy()) {onProgress?.('Waiting for the local model to finish another video...', 'extract');}
+    return inLocalTurn(() =>
+      extractGuideWithLocalModel({
+        model,
+        filePath,
+        source: { ...source, mimeType: videoMimeType(source.mimeType) },
+        because,
+        captureStills: (showcaseList) => extractFinishedModelFrames(filePath, showcaseList),
+        onProgress,
+        onWarning,
+        signal,
+      })
+    );
+  };
+
+  const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY);
+  // Known in advance that Gemini cannot help: skip the compression and upload entirely.
+  const geminiOut = !hasGeminiKey || allSpent(extractionModels(activeModel));
+  if (LOCAL_MODEL_MODE === 'always' || geminiOut) {
+    const { model } = await getLocalModelStatus();
+    if (model) {
+      return readLocally(model, LOCAL_MODEL_MODE === 'always' || !hasGeminiKey ? '' : DAILY_LIMIT_NOTE);
+    }
+  }
+  try {
+    return await analyzeVideoFileWithGemini(params);
+  } catch (error) {
+    if (!isDailyLimit(error) || params.signal?.aborted) {throw error;}
+    const { model } = await getLocalModelStatus();
+    if (!model) {throw error;}
+    return readLocally(model, DAILY_LIMIT_NOTE);
+  }
+}
+
+async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, ...source } = params;
   const ai = createGeminiClient();
 
   // Gemini gets the compressed copy; finished-model frames still come from the original.
   // A video already small enough to send in one request gains nothing from the wait.
   const alreadySmall = source.fileSize <= INLINE_VIDEO_LIMIT_BYTES;
-  if (!alreadySmall) {onProgress?.('Compressing video...', 'compress');}
-  const compressed = alreadySmall
-    ? null
-    : await compressVideoForUpload(filePath, source.fileSize, { signal });
+  // An earlier attempt at this video may have left its compressed copy, or its upload.
+  const earlier = heldCompressed.take(resumeKey);
+  const earlierCopy = earlier && fs.existsSync(earlier.path) ? earlier : null;
+  const skipCompression = alreadySmall || earlierCopy !== null || hasHeldUpload(resumeKey);
+  if (earlierCopy) {onProgress?.('Carrying on from the earlier attempt...', 'compress');}
+  else if (!skipCompression) {onProgress?.('Compressing video...', 'compress');}
+  const compressed =
+    earlierCopy ??
+    (skipCompression ? null : await compressVideoForUpload(filePath, source.fileSize, { signal }));
+  let keepCompressed = false;
   const mimeType = videoMimeType(source.mimeType);
   const upload = compressed
     ? { ...compressed, mimeType: 'video/mp4' }
@@ -153,11 +265,15 @@ async function analyzeVideoFileWithGemini(
       onWarning,
       signal,
       lowDetail,
+      resumeKey,
     });
+  } catch (error) {
+    // Overloaded, rate limited or a dropped connection: the next attempt starts from here.
+    keepCompressed = Boolean(compressed && resumeKey && !signal?.aborted && isResumableFailure(error));
+    throw error;
   } finally {
-    if (compressed) {
-      await fs.promises.unlink(compressed.path).catch(() => {});
-    }
+    if (compressed && keepCompressed && resumeKey) {heldCompressed.put(resumeKey, compressed);}
+    else if (compressed) {await fs.promises.unlink(compressed.path).catch(() => {});}
   }
 }
 
@@ -210,9 +326,17 @@ function asyncHandler(
 async function startServer() {
   const app = express();
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, local: IS_LOCAL_APP });
-  });
+  app.get('/api/health', asyncHandler(async (_req, res) => {
+    // The model on this computer that stands in when Gemini cannot be used today, if any.
+    const { model } = await getLocalModelStatus();
+    res.json({
+      ok: true,
+      local: IS_LOCAL_APP,
+      localModel: model
+        ? { name: model.name, hearsSpeech: (await findTranscriber()) !== null }
+        : null,
+    });
+  }));
 
   app.post('/api/analyze-drive-video', express.json({ limit: '2mb' }), asyncHandler(async (req, res) => {
     const authHeader = req.headers.authorization;
@@ -248,47 +372,57 @@ async function startServer() {
         ? fileName.trim().slice(0, 200)
         : `drive-video-${fileId}.mp4`;
 
-    const tmpFilePath = path.join(
-      os.tmpdir(),
-      `brushwork_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`
-    );
+    const resumeKey = `drive:${fileId}`;
+    // A download kept from an attempt that failed for a passing reason.
+    const earlierDownload = heldDownloads.take(resumeKey);
+    const reuseDownload = earlierDownload !== undefined && fs.existsSync(earlierDownload);
+    const tmpFilePath = reuseDownload
+      ? earlierDownload
+      : path.join(os.tmpdir(), `brushwork_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`);
+    let keepDownload = false;
 
     const report = createReporter(req, res);
     try {
-      report.progress('Downloading video from Google Drive...', 'fetch');
-      const driveUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
-      const driveRes = await fetch(driveUrl, {
-        headers: { Authorization: authHeader },
-        signal: report.signal,
-      });
-
-      if (driveRes.status === 401) {
-        report.fail(401, {
-          error: 'Your Google Drive session expired. Please sign in again.',
+      let downloadedType: string | null = null;
+      if (reuseDownload) {
+        report.progress('Carrying on from the earlier download...', 'fetch');
+      } else {
+        report.progress('Downloading video from Google Drive...', 'fetch');
+        const driveUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
+        const driveRes = await fetch(driveUrl, {
+          headers: { Authorization: authHeader },
+          signal: report.signal,
         });
-        return;
-      }
 
-      if (driveRes.status === 403) {
-        const detail = await parseGoogleApiError(driveRes);
-        report.fail(403, {
-          code: 'DRIVE_PERMISSION_REQUIRED',
-          reason: detail.reason,
-          error: describeDriveVideoRefusal(detail),
-        });
-        return;
-      }
+        if (driveRes.status === 401) {
+          report.fail(401, {
+            error: 'Your Google Drive session expired. Please sign in again.',
+          });
+          return;
+        }
 
-      if (!driveRes.ok || !driveRes.body) {
-        const errText = await driveRes.text().catch(() => '');
-        report.fail(driveRes.status >= 400 ? driveRes.status : 502, {
-          error: `Could not download video from Google Drive (${driveRes.status}). ${errText.slice(0, 180)}`,
-        });
-        return;
-      }
+        if (driveRes.status === 403) {
+          const detail = await parseGoogleApiError(driveRes);
+          report.fail(403, {
+            code: 'DRIVE_PERMISSION_REQUIRED',
+            reason: detail.reason,
+            error: describeDriveVideoRefusal(detail),
+          });
+          return;
+        }
 
-      const nodeStream = Readable.from(driveRes.body);
-      await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
+        if (!driveRes.ok || !driveRes.body) {
+          const errText = await driveRes.text().catch(() => '');
+          report.fail(driveRes.status >= 400 ? driveRes.status : 502, {
+            error: `Could not download video from Google Drive (${driveRes.status}). ${errText.slice(0, 180)}`,
+          });
+          return;
+        }
+
+        const nodeStream = Readable.from(driveRes.body);
+        await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
+        downloadedType = driveRes.headers.get('content-type');
+      }
 
       const stat = await fs.promises.stat(tmpFilePath);
       if (stat.size === 0) {
@@ -296,13 +430,13 @@ async function startServer() {
         return;
       }
 
-      const guide = await analyzeVideoFileWithGemini({
+      const guide = await analyzeVideoFile({
         filePath: tmpFilePath,
         fileSize: stat.size,
         mimeType:
           typeof mimeType === 'string' && mimeType
             ? mimeType
-            : driveRes.headers.get('content-type') || 'video/mp4',
+            : downloadedType || 'video/mp4',
         fileName: safeFileName,
         folderPath: typeof folderPath === 'string' ? folderPath : undefined,
         libraryContext:
@@ -317,15 +451,18 @@ async function startServer() {
         onProgress: report.progress,
         onWarning: report.warn,
         lowDetail: lowDetail === true,
+        resumeKey,
       });
 
       report.done(guide);
     } catch (error) {
       if (report.signal.aborted || isAbortError(error)) {return;}
       console.error('Drive video analysis failed:', error);
+      keepDownload = isResumableFailure(error) && fs.existsSync(tmpFilePath);
       report.fail(500, failureBody(error, 'Failed to analyze painting video.'));
     } finally {
-      await fs.promises.unlink(tmpFilePath).catch(() => {});
+      if (keepDownload) {heldDownloads.put(resumeKey, tmpFilePath);}
+      else {await fs.promises.unlink(tmpFilePath).catch(() => {});}
     }
   }));
 
@@ -359,7 +496,7 @@ async function startServer() {
           report.fail(400, { error: 'No video data received.' });
           return;
         }
-        const guide = await analyzeVideoFileWithGemini({
+        const guide = await analyzeVideoFile({
           filePath: tmpFilePath,
           fileSize: size,
           mimeType,
@@ -371,6 +508,7 @@ async function startServer() {
           onProgress: report.progress,
           onWarning: report.warn,
           lowDetail: req.headers['x-detail'] === 'low',
+          resumeKey: `local:${fileName}:${size}`,
         });
         report.done(guide);
       } catch (error) {
@@ -395,16 +533,40 @@ async function startServer() {
       res.status(400).json({ error: 'Send between one and 24 photos.' });
       return;
     }
+    const subject = typeof body.subject === 'string' ? body.subject.slice(0, 300) : 'a painted miniature';
+    const abort = new AbortController();
+    res.on('close', () => {
+      if (!res.writableEnded) {abort.abort();}
+    });
+    const locally = (model: LocalModel) =>
+      inLocalTurn(() =>
+        locateModelsLocally({ model, photos: photos as Array<PhotoInput>, subject, signal: abort.signal })
+      );
     try {
-      const located = await locateModels({
-        ai: createGeminiClient(),
-        model: activeModel,
-        whereToFixKey,
-        photos: photos as Array<PhotoInput>,
-        subject: typeof body.subject === 'string' ? body.subject.slice(0, 300) : 'a painted miniature',
-      });
+      const geminiOut = !process.env.GEMINI_API_KEY || allSpent(photoModels(activeModel));
+      const local = LOCAL_MODEL_MODE === 'always' || geminiOut ? (await getLocalModelStatus()).model : null;
+      if (local) {
+        res.json({ located: await locally(local) });
+        return;
+      }
+      let located;
+      try {
+        located = await locateModels({
+          ai: createGeminiClient(),
+          model: activeModel,
+          whereToFixKey,
+          photos: photos as Array<PhotoInput>,
+          subject,
+          signal: abort.signal,
+        });
+      } catch (error) {
+        const fallback = isDailyLimit(error) ? (await getLocalModelStatus()).model : null;
+        if (!fallback) {throw error;}
+        located = await locally(fallback);
+      }
       res.json({ located });
     } catch (error) {
+      if (abort.signal.aborted) {return;}
       console.error('Locating models failed:', error);
       res.status(500).json(failureBody(error, 'Could not locate the model.'));
     }
@@ -475,6 +637,13 @@ async function startServer() {
       } catch (error) {
         if (report.signal.aborted || isAbortError(error)) {return;}
         console.error('PDF scan failed:', error);
+        // With a local model standing in for videos, a PDF must not hold the whole queue.
+        if (isDailyLimit(error) && (await getLocalModelStatus()).model) {
+          report.fail(500, {
+            error: 'Gemini’s daily allowance is used up, and only Gemini can read PDFs. Scan this PDF again tomorrow.',
+          });
+          return;
+        }
         report.fail(500, failureBody(error, 'Could not scan this PDF.'));
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});

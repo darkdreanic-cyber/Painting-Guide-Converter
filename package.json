@@ -12,7 +12,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "oxlint .",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "local-model": "tsx server/localCheck.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

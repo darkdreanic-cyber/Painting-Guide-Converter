@@ -109,8 +109,8 @@ test('PDF jobs plan their own stages', () => {
   assert.deepEqual(plannedStages({ fromDrive: false, onServer: false, kind: 'pdf' }), [
     'upload', 'process', 'extract', 'photos',
   ]);
-  // A small PDF goes inline: the upload stages drop out when scanning starts.
+  // A small PDF goes inline: the upload stages are passed over, and the bar keeps its shape.
   const planned = { stages: plannedStages({ fromDrive: false, onServer: true, kind: 'pdf' }), stage: 'fetch' as const };
-  assert.deepEqual(enterStage(planned, 'extract').stages, ['fetch', 'extract', 'photos']);
+  assert.deepEqual(enterStage(planned, 'extract'), { stage: 'extract', stages: planned.stages });
   assert.ok(plannedStages({ fromDrive: false, onServer: true }).includes('compress'), 'videos are unchanged');
 });

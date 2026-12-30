@@ -35,6 +35,23 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   main model's allowance is spent only on reading videos; and when the main
   model's allowance runs out, the next model carries on (the job says which
   one made the guide). The day is only over when every model is spent.
+- **A backup model on your own computer.** In the local app, when every
+  Gemini model's daily allowance is spent, videos are read by a model running
+  on this computer through [Ollama](https://ollama.com) instead of waiting for
+  tomorrow. See [Backup model](#backup-model-on-your-own-computer).
+- **Overloaded Gemini (503).** When Gemini answers that a model is overloaded,
+  the app waits briefly and sends the same request again, then moves to the
+  next model for a few minutes, instead of failing the video and starting it
+  over.
+- **Progress is kept.** When a video fails for a reason that will pass
+  (Gemini overloaded, a rate limit, the daily limit, a dropped connection),
+  the download from Drive, the compressed copy and the upload to Gemini are
+  kept, and the next attempt carries on from them instead of starting over.
+  Kept for up to 6 hours (the Gemini upload for 24), while the app stays open.
+- **A photo safety net.** Besides the moments the model picks, one frame from
+  the opening and a few from the closing stretch are captured and judged, and
+  used when the picked moments give fewer than two good photos. Frames a
+  short answer left unjudged are asked about again rather than dropped.
 - **Quick scan.** An opt-in tick box that has Gemini watch videos at low
   detail and half as many frames, with the least reasoning: faster and lighter
   on rate limits, but small text such as paint pot labels can be missed.
@@ -155,3 +172,55 @@ npx firebase-tools emulators:exec --config firebase.emulator.json --project demo
 | `src/hooks/useGuideLibrary.ts` | Library state, local persistence, cloud sync |
 | `src/components/` | Views; `guideEditor/` holds the editor's sections, `addVideos/` the Add Videos page's |
 | `src/utils/` | Pure helpers, with tests alongside |
+
+## Backup model on your own computer
+
+Local app only, and optional. Gemini makes the better guides; this keeps the
+queue moving once its daily allowance is gone. It needs a graphics card with
+plenty of memory (12 GB or more; 24 GB or more for the larger models).
+
+1. Install [Ollama](https://ollama.com) and pull a model that can read images:
+
+   ```
+   ollama pull qwen3-vl:8b-instruct
+   ```
+
+   Use a model that answers directly rather than one that "thinks" first
+   (in Ollama's library, the `-instruct` tags of `qwen3-vl`): thinking models
+   are slow here and can stall. Larger models such as `mistral-small3.2:24b`
+   or `qwen3-vl:32b-instruct` read more carefully and need more memory. The
+   app picks the largest installed model that reads images, answers directly
+   and is under 16 GB; set `OLLAMA_MODEL` in `.env` to choose one yourself.
+
+2. Optional, but guides are much better with it: speech to text. Download a
+   [whisper.cpp](https://github.com/ggml-org/whisper.cpp/releases) release for
+   your system and unzip it into a `.local-models` folder inside the app's
+   folder (or point `WHISPER_CLI` in `.env` at its `whisper-cli` program). The
+   speech model itself downloads on first use, about 550 MB. An ffmpeg built
+   with Whisper (ffmpeg 8 or later, `--enable-whisper`) is used if no
+   `whisper-cli` is found.
+
+3. Check the setup:
+
+   ```
+   bun run local-model
+   ```
+
+How it differs from Gemini:
+
+- A local model cannot watch a video. It is shown frames spread through the
+  video (up to 48, or fewer when the model has no room for more: a frame can
+  cost it over a thousand tokens), each labelled with its time, and the
+  transcript. Things shown between those frames and never said are missed.
+- If a guide's note says the model did not fit in the graphics card's memory,
+  use a smaller model or lower `LOCAL_MODEL_CONTEXT`: it runs many times
+  slower once it spills over.
+- Without speech to text it works from the frames alone, which is much weaker.
+- Photos are still scored and cropped, one at a time, but local models find
+  the miniature less precisely, so crops are looser. AI glare repair and PDFs
+  need Gemini.
+- Videos are read one at a time, and every guide made this way carries a note
+  saying so.
+
+Set `LOCAL_MODEL="always"` in `.env` to use the local model for every video,
+or `"off"` to never use it. The settings are listed in `.env.example`.
