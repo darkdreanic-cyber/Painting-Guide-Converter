@@ -159,7 +159,7 @@ export function MakeGuidesBar({
             className="min-h-11 rounded-lg border border-slate-300 bg-surface px-3 text-sm text-slate-900"
           />
           <span className="text-slate-600">
-            {startAt ? 'The queue waits until then, with this page left open: for running overnight.' : 'Leave empty to start at once.'}
+            {startAt ? 'The queue waits until then. Leave this page open; this is for running overnight.' : 'Leave empty to start at once.'}
           </span>
         </label>
         {/* In the local app there is something to say only once a time is set. */}

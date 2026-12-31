@@ -80,6 +80,9 @@ export interface FramesExtractionOptions extends AnalysisCallbacks {
   model: string;
   onModelReplaced: (model: string) => void;
   whereToFixKey: string;
+  /** Who stands in when `model` cannot answer, and who makes the second look, when the owner has said. */
+  standIns?: Array<string>;
+  secondLookModel?: string;
   filePath: string;
   source: GuideSourceParams;
   captureStills: (showcaseList: unknown, steps?: unknown) => Promise<CapturedStills>;
@@ -147,7 +150,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
 
     onProgress?.('Extracting steps, paints, model, and faction...', 'extract');
     let standIn = false;
-    const choice = await askFirstAvailable(extractionModels(model), (candidate) => {
+    const choice = await askFirstAvailable(extractionModels(model, options.standIns), (candidate) => {
       usedModel = candidate;
       return withRateLimitRetry(send, {
         signal,
@@ -167,6 +170,8 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
     const rawJson = await withSecondPass(
       firstJson,
       async (text) => {
+        // With a model of its own if one was chosen, or else whichever wrote the guide.
+        usedModel = options.secondLookModel ?? usedModel;
         const again = sendAbout({
           system: `${SECOND_PASS_SYSTEM}\n${howGiven(true)}\n${SECOND_PASS_TIMES_SHOWN}`,
           input: [...input.slice(0, -1), { type: 'text', text: [`The video is ${clock(duration)} long.`, `Transcript:\n${said}`, text].join('\n\n') }],

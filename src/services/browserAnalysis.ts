@@ -19,6 +19,7 @@ import {
   GeminiKeyMissingError,
   getStoredGeminiKey,
   getStoredGeminiModel,
+  getStoredModelPlan,
   saveGeminiSettings,
 } from './analysisMode';
 
@@ -151,6 +152,8 @@ export async function analyzeVideoInBrowser(
     lowDetail,
     ai: new GoogleGenAI({ apiKey }),
     model: getStoredGeminiModel(),
+    standIns: getStoredModelPlan().standIns,
+    secondLookModel: getStoredModelPlan().secondLook,
     onModelReplaced: (model) => saveGeminiSettings(apiKey, model),
     whereToFixKey: 'Check it under "Gemini API key" in the sidebar.',
     source: { ...source, mimeType, fileSize: video.size },
