@@ -22,6 +22,25 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · orchestrator → designer, architect, editor · brief
+What each session does with the owner's answers
+
+- Designer: replace the grey display table with the grimdark codex
+  (parchment throughout, illuminated, guides as book plates, gilt for
+  brass), keeping text readable at arm's length and paint swatches true to
+  colour. Rewrite DESIGN.md. Specify the bench's whole-guide view and its
+  switch, for a tablet first, and where stock phrases show. Show one screen
+  early so the owner can see it before it is carried across every page.
+- Architect: first, the one-paint-one-area rule and a second pass over
+  every video for missed or merged steps, in both modes and on the local
+  model, with tests. Then the state for the bench's two views, the
+  development server answering this computer only, and cloud rules that
+  limit what an account stores, with plain steps for the owner to publish.
+- Editor: the wording of the step rule and of the second pass's brief, the
+  words for the new queue stage and the bench's switch, and the stock
+  phrases. Plain wording stays; place names are looked at again once the
+  designer's first screen exists.
+
 ## 2026-12-31 · owner → orchestrator · owner
 The grilling: twelve answers on steps, the bench, the look and the back end
 
