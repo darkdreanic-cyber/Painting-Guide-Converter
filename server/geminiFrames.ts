@@ -109,7 +109,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
       sampleFrames(filePath, frameTimes(duration, framesToSend(duration)), { ffmpegPath, signal, width: 768 }),
     ]);
     if (!spoken || spoken.length === 0) {throw new NoTranscriptError();}
-    if (frames.length === 0) {throw new Error('No frames could be read from this video.');}
+    if (frames.length === 0) {throw new Error('No pictures could be read from this video. The file may be damaged.');}
 
     const said = transcriptText(spoken, TRANSCRIPT_CHARS);
     if (transcriptText(spoken, Infinity).length > TRANSCRIPT_CHARS) {onWarning?.(TRANSCRIPT_TRIMMED);}
@@ -160,7 +160,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
       onWarning?.(standInNote(choice.model, model, choice.reason));
     }
     const firstJson = choice.value.output_text?.trim();
-    if (!firstJson) {throw new Error('Gemini returned an empty response for this video.');}
+    if (!firstJson) {throw new Error('Gemini gave no answer for this video. Try again.');}
 
     onProgress?.(SECOND_PASS_PROGRESS, 'check');
     // The same frames and transcript, with the steps found so far in place of the request for a guide.

@@ -121,7 +121,7 @@ function request(
       }
     );
     if (timeoutMs) {
-      req.setTimeout(timeoutMs, () => req.destroy(new Error('Ollama did not answer in time.')));
+      req.setTimeout(timeoutMs, () => req.destroy(new Error('Ollama did not answer in time. Check that it is running.')));
     }
     req.on('error', reject);
     req.end(payload ?? undefined);
@@ -362,6 +362,6 @@ export async function askLocalModel(options: LocalAskOptions): Promise<string> {
   }).finally(() => signal?.removeEventListener('abort', onAbort));
   if (reply.status >= 400) {throw new Error(`The local model could not answer: ${ollamaError(reply)}`);}
   if (failure) {throw new Error(`The local model could not answer: ${failure}`);}
-  if (!answer.trim()) {throw new Error('The local model returned an empty answer.');}
+  if (!answer.trim()) {throw new Error('The local model gave no answer. Try again.');}
   return answer;
 }

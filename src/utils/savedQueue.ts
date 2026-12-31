@@ -38,13 +38,13 @@ export interface SavedJob {
 const result = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('Storage request failed.'));
+    request.onerror = () => reject(request.error ?? new Error('This browser could not save that. Reload the page and try again.'));
   });
 
 const finished = (tx: IDBTransaction): Promise<void> =>
   new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error ?? new Error('Storage transaction aborted.'));
+    tx.onabort = () => reject(tx.error ?? new Error('This browser could not save that. Reload the page and try again.'));
   });
 
 async function withStores<T>(

@@ -325,7 +325,7 @@ test('restoring a backup fills in without undoing newer work', async () => {
   const expected = ['deleted', 'from backup', 'my newer version'];
   expect(titles(library)).toEqual(expected);
   expect(cloud.guidesOf('ann').map((g) => g.title).sort()).toEqual(expected);
-  expect(() => library.restore({ guides: 'no' })).toThrow('not a guide library backup');
+  expect(() => library.restore({ guides: 'no' })).toThrow('not a library backup');
 });
 
 test('restoring an old backup on a new device never rolls the cloud back', async () => {

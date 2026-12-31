@@ -281,7 +281,7 @@ export async function extractGuideWithGemini({
         'Gemini could not process this video file format. Try an MP4 or WebM video.'
       );
     }
-    if (!current.uri) {throw new Error('Uploaded video did not return a playable URI.');}
+    if (!current.uri) {throw new Error('Gemini did not keep the uploaded video. Try again.');}
     return { uri: current.uri, mime_type: current.mimeType || video.mimeType };
   };
 
@@ -380,7 +380,7 @@ export async function extractGuideWithGemini({
         onProgress?.('Extracting steps, paints, model, and faction...', 'extract');
         const answer = await askGemini(videoInput, { system: SYSTEM_INSTRUCTION, text: buildContextPrompt(source), schema: GUIDE_EXTRACTION_SCHEMA });
         firstJson = answer.output_text?.trim();
-        if (!firstJson) {throw new Error('Gemini returned an empty response for this video.');}
+        if (!firstJson) {throw new Error('Gemini gave no answer for this video. Try again.');}
         // On record from now: whatever stops this attempt, the next need not ask again.
         if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, standIn: madeByStandIn });}
       }

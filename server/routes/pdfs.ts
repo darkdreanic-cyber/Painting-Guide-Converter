@@ -36,7 +36,7 @@ export function pdfRoutes(app: Express): void {
       try {
         const size = await saveStream(req, tmpFilePath, maxPdfBytes());
         if (size === 0) {
-          report.fail(400, { error: 'No PDF data received.' });
+          report.fail(400, { error: 'No PDF reached the app. Try again.' });
           return;
         }
         // Known in advance that Gemini cannot read it: the model on this computer reads
@@ -109,7 +109,7 @@ export function pdfRoutes(app: Express): void {
       const report = createReporter(req, res);
       try {
         if (usable.length === 0) {
-          report.fail(400, { error: 'No pages were received.' });
+          report.fail(400, { error: 'No pages reached the app. Try again.' });
           return;
         }
         const { model, problem } = await getLocalModelStatus();
