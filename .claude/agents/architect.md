@@ -22,6 +22,10 @@ What this app must keep true:
 - Simple beats general. This serves one expert user, not a market.
 
 How to work:
+- Skills in `.claude/skills/` to reach for: `tdd` when building,
+  `diagnosing-bugs` for a hard fault, `codebase-design` and
+  `improve-codebase-architecture` when shaping modules, and
+  `react-best-practices` for anything slow in the browser.
 - For anything beyond a small fix, settle the plan before writing: what
   changes file by file, the alternative you turned down and why, and what
   could go wrong. If the brief asks for a plan only, stop there and return it.
