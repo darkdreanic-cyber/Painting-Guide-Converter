@@ -10,6 +10,50 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+Saving an answer key in one press; and a proposal for scores in the app
+
+**What stood in the owner's way.** To score the app today the owner must: open a checked
+guide, choose "Save as answer key", find the downloaded file, move it into a folder
+called `eval/cases` inside the app's folder, open a terminal, type where their videos
+are, type a command, and read a table. Each of those is a place to stop.
+
+**Built now, the smallest part** (lint, typecheck, 373 unit tests, 35 browser tests):
+- In the app on this computer, "Save as answer key" puts the key straight where the
+  scoring reads it, under the guide's title, and says so: "Saved as an answer key.
+  There are 3 now: “bun run eval” scores the app against them." Saved again after a
+  correction, it replaces the earlier one. On the site it still downloads a file,
+  there being nowhere else to put it.
+- `bun run eval` is told where the videos are once (`--videos "D:/Painting videos"`)
+  and remembers. After that the whole of it is `bun run eval`, or with `--compare` for
+  two models side by side.
+So the path is now: correct a guide, press one button; do that for a few videos; one
+command.
+
+**Proposed next, for the orchestrator to weigh** (it is a screen, so the designer's and
+the editor's): scores in the app, with no terminal at all.
+- A page or panel, "Accuracy", in the local app: how many answer keys there are and
+  which guides they are; a button "Score the app against them", with the model to
+  score chosen from the same list as in the Gemini dialog, and "compare with" for a
+  second.
+- Pressing it runs on this computer what `bun run eval` runs, and shows the same
+  things in the app as it goes: each guide's score, what was missed (steps, paints,
+  wrong names), the average, and beside it the last run's, so a change of model or of
+  brief shows as a rise or a fall.
+- It needs the videos: the app asks for their folder once, the same folder the owner
+  already points Add Videos at.
+- It spends requests on the owner's key (two a video, a model): the button says how
+  many before it starts.
+The scoring itself is already there and tested; this is a route that runs it and a
+page that shows it. I would build the route and plain markup, as with the model choice.
+
+Wording for the editor: the notice above, and "Answer keys are kept by the app running
+on this computer." The README's part on `bun run eval` still describes moving the file
+and setting EVAL_VIDEOS; it wants bringing into line.
+
+Still `open`, recorded: pinning the workflows' actions to commits (neither of us can
+read those repositories). Decided, not to be added: a content security policy.
+
+## 2026-12-31 · architect → orchestrator · report
 The dialog, the refusals and the settings file in the editor's words; the price of reCAPTCHA said
 
 Lint, typecheck, 372 unit tests and 35 browser tests pass.
