@@ -94,7 +94,7 @@ export function MakeGuidesBar({
   return (
     <section
       aria-label={pdfCount > 0 ? 'Selected videos and PDFs' : 'Selected videos'}
-      className="dock stand sticky bottom-[calc(var(--rim)+0.75rem)] z-10 rounded-md bg-raised p-4"
+      className="dock stand sticky bottom-[calc(var(--rim)_+_0.75rem)] z-10 rounded-md bg-raised p-4"
     >
       {withGuideCount > 0 && (
         <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">

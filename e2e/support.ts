@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { expect } from '@playwright/test';
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 
 const DIST = path.resolve('dist');
 const TYPES: { [extension: string]: string } = {
@@ -379,10 +379,39 @@ export async function openLocalApp(page: Page, app: LocalApp): Promise<void> {
   await page.getByRole('button', { name: /Add Videos/ }).first().click();
 }
 
+/**
+ * Checks a control can be seen, not only pressed. The book's cover is drawn over the
+ * edges of the screen and lets presses through, so a control pinned under it still
+ * answers a click while nobody can see it. A control inside a dialog or the step view
+ * is above the cover; any other must lie between the header and the cover's inner edge.
+ */
+export async function expectClearOfCover(control: Locator): Promise<void> {
+  await control.scrollIntoViewIfNeeded();
+  const hidden = await control.evaluate((el) => {
+    for (let up: Element | null = el; up; up = up.parentElement) {
+      const style = getComputedStyle(up);
+      if (style.position === 'fixed' && Number(style.zIndex) >= 50) {return null;}
+    }
+    const rim = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rim')) || 0;
+    const head = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+    const box = el.getBoundingClientRect();
+    const spine = document.querySelector('aside.margin-rule')?.getBoundingClientRect().right ?? rim;
+    if (box.top < head - 1) {return `its top (${Math.round(box.top)}) is under the header (${Math.round(head)})`;}
+    if (box.bottom > window.innerHeight - rim + 1) {return `its foot (${Math.round(box.bottom)}) is under the cover (${window.innerHeight - rim})`;}
+    if (box.right > window.innerWidth - rim + 1) {return `its right edge (${Math.round(box.right)}) is under the cover (${window.innerWidth - rim})`;}
+    if (box.left < spine - 1) {return `its left edge (${Math.round(box.left)}) is under the cover or the spine (${Math.round(spine)})`;}
+    return null;
+  });
+  expect(hidden, hidden ?? '').toBeNull();
+}
+
 /** Picks videos with the file input and presses Make. */
 export async function makeGuidesFrom(page: Page, files: string | Array<string>): Promise<void> {
   await page.locator('input[aria-label="Videos on this device"]').setInputFiles(files);
-  await page.getByRole('button', { name: /^Make/ }).click();
+  const make = page.getByRole('button', { name: /^Make/ });
+  // Pinned to the foot of the page: it was once hidden under the cover and still pressable.
+  await expectClearOfCover(make);
+  await make.click();
 }
 
 /** The rows of the queue, as text. */

@@ -1003,7 +1003,7 @@ export function GuideDetailView({
           )}
         </div>
 
-        <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:-m-4 lg:p-4">
+        <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-20 lg:max-h-[calc(100dvh_-_6rem_-_var(--rim))] lg:overflow-y-auto lg:-m-4 lg:p-4">
           <section className="bg-surface rounded-md stand overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
