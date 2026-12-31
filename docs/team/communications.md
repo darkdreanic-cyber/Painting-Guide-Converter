@@ -22,6 +22,29 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · orchestrator → owner · decision
+Merged the designer's third codex pass
+
+0ed00a9: blackletter for the app's name and step numbers only; a wider
+binding in near-black burgundy; at the bench a step's photo is a thumbnail
+tapped to enlarge, and Whole guide shows the step in hand and the next at
+tablet size. A fault fixed on the way: the step view's rim had not been
+drawing. Checked on main: lint, typecheck, 345 unit tests, 33 browser
+tests; looked at on a tablet.
+
+## 2026-12-31 · owner → orchestrator · owner
+The owner on the third codex pass, and three other answers
+
+- The look, verbatim: "Background looks too distracting with the darker
+  parchment background. And the binding is too thin". So: a calmer, lighter
+  page behind the leaves, and a binding heavier again.
+- Whole guide on a tablet: **two steps, large text**. Keep it as it is.
+- "The shelf" over the guides becomes **"Your guides"**.
+  closes: 2026-12-31 Rename "The shelf" to "Your guides"?
+- The editor may go further, all three: **rewrite every error message,
+  extend the glossary, tidy the README and docs**.
+  closes: 2026-12-31 The editor is waiting for the owner's word.
+
 ## 2026-12-31 · owner → orchestrator · owner
 Install more skills for the team
 
