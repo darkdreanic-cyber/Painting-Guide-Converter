@@ -283,11 +283,13 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
   const tipRow = benchTip && (
             // The app's standing advice for the step's technique: after the instructor's
             // own tip and never in its container. Not read aloud.
+            // Set as a note in the book's own hand: small red capitals for what it is, then the
+            // line in italic, so it is never taken for the instructor's upright words.
             <div className={`flex items-start gap-3 ${view === 'whole' ? 'mt-4' : 'mt-6'}`} style={nth(4)} data-bench-tip>
-              <BookOpen className="mt-0.5 size-5 shrink-0 text-slate-500" aria-hidden="true" />
+              <BookOpen className="mt-0.5 size-5 shrink-0 text-brass-deep" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="text-sm text-slate-600">Bench tip · {benchTip.technique.name}</p>
-                <p className="max-w-[62ch] text-lg text-slate-700">{benchTip.line}</p>
+                <p className="label-caps text-[11px]">Bench tip · {benchTip.technique.name}</p>
+                <p className={`mt-0.5 max-w-[62ch] italic text-slate-700 ${view === 'whole' ? 'text-base' : 'text-lg'}`}>{benchTip.line}</p>
               </div>
             </div>
   );
@@ -596,6 +598,12 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
           </div>
         )}
       </BenchTools>
+      {!tipsShown && (
+        // What the switch does, said where it is decided: only while tips are off.
+        <p className="mx-auto w-full max-w-7xl px-3 pt-1.5 text-[13px] text-slate-600 sm:px-6 lg:px-8">
+          A standing reminder for the technique a step uses. These are the app’s words, not the instructor’s.
+        </p>
+      )}
       {!chosen && guide.steps.length > 1 && (
         <p className="mx-auto w-full max-w-7xl px-3 pt-1.5 text-right text-[13px] text-slate-600 sm:px-6 lg:px-8">
           Whole guide keeps every step in view with the current one lit. One step shows only the step you are on.
