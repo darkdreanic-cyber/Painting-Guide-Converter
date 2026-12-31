@@ -261,7 +261,7 @@ export async function extractFinishedModelFrames(
     problem:
       duration === null
         ? 'No finished-model photos: this video format could not be read by ffmpeg.'
-        : 'No finished-model photos: ffmpeg could not capture a frame from this video. Details are in the app terminal.',
+        : 'No finished-model photos: ffmpeg could not capture a frame from this video. Details are in the app’s terminal window.',
   };
 }
 
