@@ -22,6 +22,145 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2027-01-01 · orchestrator → owner · decision
+The cause of the lost photos, proved and confirmed, and the whole fix merged
+
+Architect's 9d9a7e9, with 807b7e1 and e7fb10c. Checked on main: lint,
+typecheck, 397 unit tests, 41 browser tests, Firestore emulator tests
+under the current rules (66 pass) and the first-published ones (55 pass).
+
+The cause, one device and no other:
+1. Firebase's own client does not hand a write refused for the cloud's
+   limit back to the app as a failure. It keeps it in the open tab's
+   memory and retries it for as long as the tab stays open (confirmed in
+   the SDK's source).
+2. At the reset, midnight Pacific, the hours-old writes went through with
+   midnight's time. One was the first save of a new guide, without photos.
+3. The app found that copy in the cloud, later than its own and without
+   photos. Its check for "my own upload was cut off" demanded identical
+   words; the owner had since checked the guide, so the words differed,
+   and the app took its own stale write as a newer edit from elsewhere,
+   dropping every photo and undoing the check.
+A test replays this and loses both photos and the check on the old code.
+**Confirmed by the owner:** the affected guides show as not checked again.
+The architect's stated limit: proved able to do this and fitting every
+fact, not proved to be the only thing that happened.
+
+Ruled out: "Delete all" followed by making the guides again (a guide's id
+is random, so a waiting deletion cannot land on a new guide); the phone
+(an empty signed-in device only reads).
+
+The fix is five guards: never drop a held photo because the cloud lacks
+it; delete a cloud photo only when the owner removed it on that device;
+never delete a photo to rewrite it; a device's own late first save never
+wins over what it holds; and every write fails at once when refused, so
+nothing waits in Firebase's client to land later.
+
+Also in it: the queue stops after about an hour of Gemini refusing (it
+had retried every fifteen minutes all night because the refusal was not
+recognised as the daily limit, which is also why the local model was
+never asked).
+
+Recovery, next from the architect: re-attach photos from the Drive folder
+(with the setting on it holds finished photos, the owner's own, and the
+step sheets); retake missing step photos from the videos; a list of
+damaged guides. Other corrections made before checking were rolled back
+with the check and cannot be recovered.
+
+## 2027-01-01 · orchestrator → owner · decision
+Merged the fix that stops a sync costing a device its photos
+
+Architect's 807b7e1 and e7fb10c. Checked on main: lint, typecheck, 396
+unit tests, 41 browser tests, Firestore emulator tests under the current
+rules (65 pass) and the first-published ones (54 pass). `firestore.rules`
+untouched.
+- A device never drops a photo it holds because the cloud's copy lacks
+  it; what it holds goes back up by itself.
+- A save deletes a cloud photo only when the owner took that photo off
+  the guide on that device.
+- A photo already in the cloud is never deleted and written again.
+- Costs: a photo removed on one device comes back if another device still
+  holds it, until a removal can be recorded in the guide itself (a rules
+  change, for the owner). Switching on photos in Drive no longer shrinks
+  photos already in the cloud.
+- An old page still open on any device still deletes: every device must
+  load the new page before it is trusted.
+- A backup can give a newer guide back photos it lacks (not yet on a
+  button).
+- The queue, refused by Gemini for a reason it did not know as the daily
+  limit, tried again every fifteen minutes for as long as the page was
+  open. It now stops after about an hour and waits for "Try now".
+
+Not yet answered, and it may be the actual cause: the owner pressed
+"Delete all guides" on both the hosted site and the local app on this
+computer, around the time the cloud began refusing, then made the guides
+again. Whether a deletion left waiting can land on a guide made again from
+the same video is with the architect. Until it answers, the owner keeps
+the hosted site closed.
+
+Recovery, as the architect reads the code: no photo documents are left in
+Firestore to pull back (unless point-in-time recovery was on for the
+project); finished photos may be in the Drive folder; step photos can be
+taken again from the videos at their surviving times; the owner's own
+added photos only if Drive has them.
+
+## 2027-01-01 · owner → orchestrator · owner
+Photos are to leave Firestore; plan it after the fix and the recovery
+
+The owner asked whether to leave Firebase for Google Drive. The
+orchestrator's advice: yes, in steps and not today, because the fault that
+lost the photos is in the app's own merge rules and must be fixed wherever
+the data lives. The owner approved step 2: "Yes, plan step 2 after the fix
+and recovery." That is a plan, as an ADR revising 0001, for moving photos
+out of Firestore so that Drive is their only cloud home and nothing but
+the owner's own removal deletes one. Moving the guide text to Drive as
+well is leaned towards and left for a later decision.
+
+Also learned: the owner has only ever used the local app on one computer,
+and no other device has synced successfully. So the loss happened on one
+device, and there is no other copy to recover from. The Drive photos
+setting was on. The owner has no earlier backup file and was asked to
+download one now.
+
+## 2027-01-01 · architect → orchestrator · report
+The cause of the lost photos, as far as it is proved
+
+Two failing tests on main. The root: a device taking the cloud's copy of a
+guide drops every local photo that copy lacks, and a save deletes every
+cloud photo the saving copy lacks; so the copy with fewer photos and the
+newer edit deletes photos everywhere. Two routes proved need a second
+device and so are not what happened to the owner, though they are real. A
+third, made possible by yesterday's change that skips looking at photos
+when they are believed unchanged, has a save deleting photo documents
+while writes are refused; it is being proved for one device. The fix in
+hand: never drop a held photo because the cloud lacks it; delete a cloud
+photo only when the owner removed it on that device; never delete a photo
+document in order to rewrite it.
+
+## 2027-01-01 · owner → orchestrator · owner
+Guides lost their pictures overnight
+
+The owner left the local app running overnight and "several of the guides
+lost their pictures". Asked what and which: finished model photos, step
+photos and photos the owner had added themselves; in guides the owner had
+already checked (some not sure). On their return the app showed a cloud or
+sync notice, was signed in to the cloud, and had hit the Gemini key's limit
+and "continually tried".
+
+Because checked guides are never re-made by the queue, the sync is the
+suspect, most likely the pass the app now makes by itself after the
+cloud's daily reset, or the passes around the refusals before it.
+
+The owner lifted the hold for this fault only. The architect is unarchived
+to: prove the cause with a failing test; make it impossible for a device
+to delete a photo it holds because the cloud's copy lacks it; say where a
+lost photo may still exist and how to get it back; and then stop whatever
+kept trying Gemini all night once the key was at its limit. The designer
+and the editor stay archived.
+
+Told to the owner at once: on any device that may still show the pictures,
+go offline before opening the app and download a backup there.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged the cloud-limit notice in the editor's words
 
