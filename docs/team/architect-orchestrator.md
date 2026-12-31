@@ -11,6 +11,94 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**"The cloud has reached its daily limit": what syncing costs, and what is cut.**
+
+What I could not see: the owner's Firebase usage page, the size of their library, or
+Firestore's own words for the refusal (they are in the browser console as "Guide library
+sync:"). The free plan's figures are from memory, not checked: 50,000 reads, 20,000
+writes and 20,000 deletes a day (new day at midnight Pacific), 1 GiB stored, 10 GiB a
+month sent out. The app says "daily limit" for ANY resource-exhausted answer, so it may
+equally be the stored 1 GiB: a guide's photos can be several megabytes, and a few hundred
+guides fill it. If it is storage, tomorrow changes nothing. The Usage tab of Firestore in
+the Firebase console says which.
+
+Counted from the code, for N guides of P photos each (each photo is a document):
+
+| What | Reads | Writes / deletes |
+| --- | --- | --- |
+| Opening the app signed in (a full pass) | N, plus P+1 for each guide changed elsewhere | 0 |
+| Coming back to the tab (was: after 1 minute away; now 15) | N | 0 |
+| Saving a guide, photos unchanged and known | 2 | 1 write |
+| The same when the photos were not known (was: the first save of every guide after every reload) | P + 3 | 1 write |
+| Saving with one photo changed | P + 3, and 1 for the rules' look-up | 2 writes, 1 delete |
+| A device new to the library | N + N x P | 0 |
+| Delete all guides | N x (2P + 1) (the rules look the guide up for each photo) | N x (P + 1) deletes |
+| Restore a backup of guides the cloud lacks | about N x (P + 5) | N x (P + 2) writes |
+
+With 150 guides of 20 photos: opening or coming back 150 reads; a new device 3,150;
+delete all 6,150 reads and 3,150 deletes; a restore about 3,750 reads and 3,300 writes.
+
+What spends it: no timer and no loop. A refusal is not retried in a loop (five passes at
+most, and only after a conflict). But (1) every return to the tab after a minute away
+cost N reads, all evening; (2) every reload forgot which photos the cloud has, so the next
+tick at the bench for each guide read all its photos back; (3) once the limit was
+reached, every guide still waiting was sent to be refused, one after another, on every
+save and every return. Nothing merged tonight raised the cost: the photos mark (tonight)
+lowered it for the session, and four downloads at a time cost the same reads sooner.
+
+Cut, inside today's rules and data:
+- After a resource-exhausted answer the cloud is left alone until five minutes past
+  midnight Pacific, then tried once. No request is made meanwhile, by a save, a return to
+  the tab or the pass under way. "Tap to try again" still tries at once.
+- Coming back to the tab looks at the cloud after 15 minutes away, not 1.
+- The photos mark is kept on the device (a short number for each guide, in localStorage),
+  so a reload does not forget it.
+- The notice (placeholder for the editor): "The cloud has reached its limit for today.
+  Nothing is lost: guides not yet sent stay on this device and go up by themselves when
+  the cloud takes them again. It is tried again at about 08:05 tomorrow morning, when the
+  cloud's day begins afresh."
+
+The real cure for the N reads on every look needs one document for each account listing
+its guides and their revisions (1 read to look, N today), which is a new document and so a
+change to firestore.rules: the owner's. With 150 guides, ten looks a day fall from 1,500
+reads to 10. If the limit reached is storage, the cure is different: photos out of
+Firestore, or the paid plan.
+
+Checks: lint, typecheck, 391 unit pass, 41 e2e pass; emulator 59 pass under the rules as
+they are, 50 under the rules as first published.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
+**A guide either way; the part-painted warning; "All N steps done."**
+
+- The second look is come back for twice from the kept first answer; the third time it
+  fails the guide is made as first written with the "skipped" note. Video path and frames
+  path. The queue allows three retries, so the owner always ends with a guide.
+- Moving a step across the place painting has reached shows, once and in place, the
+  placeholder "This guide is part-painted. Moving a step across the place you have reached
+  changes which steps count as done." The move goes ahead. (`data-step-crossed-progress`.)
+- After "Finished" the guide page says "All 14 steps done." beside the painting button
+  (`data-all-steps-done`), the library card's words with a full stop.
+
+Asked: can a guide in progress be made again or second-looked?
+- Second-looked: no. The second look happens only while a guide is being made; nothing
+  looks again at a guide in the library.
+- Made again: yes (a backup model's guide, once the main model is back, or by hand). The
+  new guide REPLACES the old one and starts with no progress at all: the old guide and its
+  place are deleted. So the effect is not steps shifting under a tick but the place being
+  lost. Carrying the number across would be wrong as often as right (the new guide may
+  have more steps before that place). For the owner with the per-step ticks question.
+- Same family: editing a part-painted guide and adding or removing a step before the
+  place reached shifts what counts as done, as a move does. No warning there yet.
+
+Checks: lint, typecheck, 390 unit pass, 41 e2e pass.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **The orchestrator's seven, done.** (Its ranking of what the read found, 06:11.)
 
 1. A second look stopped by a rate limit or an overload now fails the video as a passing

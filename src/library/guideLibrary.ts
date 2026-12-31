@@ -5,6 +5,8 @@ import { DATABASE_SCHEMA_VERSION, generateId } from '../utils/guideDb';
 import { cleanGuide } from './cleanGuide';
 import { MAX_PHOTO_CHARS, sameContent, toCloudForm, withLocalExtras } from './cloudForm';
 import type { CloudForm } from './cloudForm';
+import { nextDailyReset } from '../services/geminiModels';
+import { aboutWhen } from '../utils/schedule';
 import { CloudError, UNCLAIMED } from './ports';
 import type { CloudGuideRef, CloudStore, DeviceStore, GuideRecord, ShrinkPhoto } from './ports';
 
@@ -66,8 +68,12 @@ export interface GuideLibrary {
   claim(): Promise<void>;
   /** Leaves them for someone else, and stops asking this person. */
   declineClaim(): Promise<void>;
-  /** Checks the cloud and retries anything unsynced. Resolves when finished. */
-  sync(): Promise<void>;
+  /**
+   * Checks the cloud and retries anything unsynced. Resolves when finished. `asked`: the
+   * owner asked for it by hand, so it is tried even while the cloud is being left alone
+   * after saying it had reached its limit.
+   */
+  sync(asked?: boolean): Promise<void>;
 }
 
 const CLOSED: LibraryState = {
@@ -124,7 +130,7 @@ export function describe(err: unknown, title?: string): string {
   const kind = err instanceof CloudError ? err.kind : 'other';
   const guide = title ? `“${title.slice(0, 60)}”` : 'a guide';
   if (kind === 'offline') {return 'You appear to be offline.';}
-  if (kind === 'quota') {return 'The cloud has reached its daily limit. Try again tomorrow.';}
+  if (kind === 'quota') {return quotaNote(null);}
   if (kind === 'refused') {
     // The cloud says "refused" the same way whether its rules or App Check turned the app
     // away. Where its own words name App Check, that is said, with the way back; where
@@ -136,6 +142,18 @@ export function describe(err: unknown, title?: string): string {
   if (kind === 'slow') {return `The cloud stopped answering${title ? ` while ${guide} was being sent` : ''}. It is tried again by itself.`;}
   return 'The cloud could not be reached.';
 }
+
+/**
+ * What is said when the cloud will take no more today. `again`: when it is next tried
+ * without being asked (epoch ms), or null when that is not known.
+ */
+export function quotaNote(again: number | null, now = Date.now()): string {
+  const when = again === null ? '' : ` It is tried again ${aboutWhen(again, now)}, when the cloud’s day begins afresh.`;
+  return `The cloud has reached its limit for today. Nothing is lost: guides not yet sent stay on this device and go up by themselves when the cloud takes them again.${when}`;
+}
+
+/** Google's day begins at midnight, Pacific time. A few minutes are left for it to notice. */
+const AFTER_RESET_MS = 5 * 60_000;
 
 interface Dependencies {
   device: DeviceStore;
@@ -198,7 +216,7 @@ export function createGuideLibrary(deps: Dependencies): GuideLibrary {
     restore: (backup) => current().restore(backup),
     claim: async () => current().claim(),
     declineClaim: async () => current().declineClaim(),
-    sync: async () => session?.sync(),
+    sync: async (asked) => session?.sync(asked === true),
   };
 }
 
@@ -223,6 +241,13 @@ class Session {
   /** The size each photo was last fitted to, so it is fitted once for each size asked of it. */
   private triedPhotos = new Map<string, number>();
   private cloudForms = new WeakMap<PaintingGuide, CloudForm>();
+  /**
+   * Until when the cloud is left alone (epoch ms), after it said it had reached its limit.
+   * Every request made meanwhile would be refused, and there can be hundreds of guides
+   * waiting: none is made, on a save, on coming back to the tab, or by a pass under way.
+   */
+  private restingUntil = 0;
+  private restTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     readonly accountId: string,
@@ -243,6 +268,7 @@ class Session {
   /** Stops this session and returns when its last device writes are done. */
   end(): Promise<void> {
     this.active = false;
+    clearTimeout(this.restTimer);
     return this.writes;
   }
 
@@ -458,15 +484,37 @@ class Session {
 
   // --- Syncing -----------------------------------------------------------
 
-  async sync(): Promise<void> {
+  async sync(asked = false): Promise<void> {
+    // Asked for by hand: tried now, whatever the cloud last said.
+    if (asked) {this.restingUntil = 0;}
     await this.requestPass(true);
     await this.writes;
+  }
+
+  private get resting() {
+    return Date.now() < this.restingUntil;
+  }
+
+  /** Leaves the cloud alone until its day begins afresh, then looks again. */
+  private rest() {
+    const now = Date.now();
+    this.restingUntil = nextDailyReset(now) + AFTER_RESET_MS;
+    this.syncProblem = quotaNote(this.restingUntil, now);
+    clearTimeout(this.restTimer);
+    this.restTimer = setTimeout(() => {
+      this.restingUntil = 0;
+      void this.requestPass(true);
+    }, this.restingUntil - now);
+    // Not kept waiting on by Node, where tests run.
+    (this.restTimer as { unref?: () => void }).unref?.();
   }
 
   private requestPass(full: boolean): Promise<void> {
     if (!this.usesCloud || !this.active) {return Promise.resolve();}
     this.wantPass = true;
     if (full) {this.wantFullPass = true;}
+    // Remembered as wanted, and made when the cloud is tried again.
+    if (this.resting) {return Promise.resolve();}
     // Until the device has been read, load() will start the first pass itself.
     if (!this.loaded) {return this.ready;}
     this.syncing = true;
@@ -483,7 +531,7 @@ class Session {
   }
 
   private async run() {
-    for (let i = 0; i < MAX_PASSES && this.wantPass && this.active; i += 1) {
+    for (let i = 0; i < MAX_PASSES && this.wantPass && this.active && !this.resting; i += 1) {
       const full = this.wantFullPass || !this.everListed;
       this.wantPass = false;
       this.wantFullPass = false;
@@ -505,6 +553,13 @@ class Session {
       return;
     }
     console.warn('Guide library sync:', title ?? '', err);
+    if (err instanceof CloudError && err.kind === 'quota') {
+      // What was wanted is still wanted, once the cloud takes it.
+      this.wantPass = true;
+      this.wantFullPass = true;
+      this.rest();
+      return;
+    }
     this.syncProblem = describe(err, title);
   }
 
@@ -512,7 +567,8 @@ class Session {
   private async forEach<T>(items: Array<T>, step: (item: T) => Promise<void>, idOf: (item: T) => string, atOnce = 1) {
     let next = 0;
     const worker = async () => {
-      while (this.active && next < items.length) {
+      // Once the cloud has said it will take no more, the rest are not sent to be refused.
+      while (this.active && !this.resting && next < items.length) {
         const item = items[next];
         next += 1;
         try {

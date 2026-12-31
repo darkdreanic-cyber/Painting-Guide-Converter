@@ -33,7 +33,7 @@ function Status({ guide }: { guide: PaintingGuide }) {
       )}
       {needsReview(guide) && (
         <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-medium whitespace-nowrap">
-          Needs review
+          Not checked
         </span>
       )}
     </>

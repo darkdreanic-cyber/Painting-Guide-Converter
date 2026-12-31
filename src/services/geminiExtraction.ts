@@ -1,6 +1,6 @@
 // The Gemini side of video analysis, shared between the Express server (server.ts) and
 // the in-browser analyzer (browserAnalysis.ts). Must stay free of Node-only and DOM-only APIs.
-import { SECOND_PASS_PROGRESS, SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, withSecondPass } from './secondPass.ts';
+import { SECOND_LOOK_COME_BACKS, SECOND_PASS_PROGRESS, SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, withSecondPass } from './secondPass.ts';
 import type {
   FinishedModelImage,
   ExtractionReader,
@@ -168,6 +168,8 @@ export interface HeldAnswer {
   standIn: boolean;
   /** Which models were asked, and how closely: an answer is only carried on from by an attempt that asks the same. */
   asked?: string;
+  /** How many times the second look has been set about: after a few that failed, the guide stands without it. */
+  looks?: number;
   /** What was said of the guide while it was written, to be said again of the guide carried on from it. */
   notes?: Array<string>;
 }
@@ -191,6 +193,7 @@ export function isHeldAnswer(value: unknown): value is HeldAnswer {
   return typeof answer?.first === 'string' && typeof answer.standIn === 'boolean' &&
     (answer.final === undefined || typeof answer.final === 'string') &&
     (answer.asked === undefined || typeof answer.asked === 'string') &&
+    (answer.looks === undefined || typeof answer.looks === 'number') &&
     (answer.notes === undefined || (Array.isArray(answer.notes) && answer.notes.every((note) => typeof note === 'string')));
 }
 
@@ -424,13 +427,16 @@ export async function extractGuideWithGemini({
       }
 
       throwIfCancelled(signal);
+      // Counted before it is made: the owner is never left with nothing, so after a few that failed the guide stands as first written.
+      const looks = (earlier?.looks ?? 0) + 1;
+      if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, standIn: madeByStandIn, asked, notes: [...notes], looks });}
       onProgress?.(SECOND_PASS_PROGRESS, 'check');
       rawJson = await withSecondPass(
         firstJson,
         async (text) => (await askGemini(videoInput, { system: SECOND_PASS_SYSTEM, text, schema: SECOND_PASS_SCHEMA, secondLook: true })).output_text,
         // A rate limit or an overload will pass: with the first answer on record, the next attempt makes only this look.
         // Not a day's allowance used up on every model: that will not pass today, and the guide in hand is worth more than the wait.
-        { signal, onWarning, comeBackFor: (error) => Boolean(resumeKey) && !parseRateLimit(error)?.daily && isResumableFailure(describeGeminiError(error, usedModel, whereToFixKey)) }
+        { signal, onWarning, comeBackFor: (error) => Boolean(resumeKey) && looks <= SECOND_LOOK_COME_BACKS && !parseRateLimit(error)?.daily && isResumableFailure(describeGeminiError(error, usedModel, whereToFixKey)) }
       );
       if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, final: rawJson, standIn: madeByStandIn, asked, notes: [...notes] });}
     }

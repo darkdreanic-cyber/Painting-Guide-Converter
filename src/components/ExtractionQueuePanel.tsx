@@ -16,7 +16,7 @@ import { useSlideOnReorder } from '../hooks/useSlideOnReorder';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Presence } from './Presence';
 import { StageBar } from './StageBar';
-import { checkbox, iconButton, linkButton, primaryButton, quietButton, secondaryButton } from './addVideos/styles';
+import { checkbox, iconButton, primaryButton, quietButton, secondaryButton } from './addVideos/styles';
 
 interface ExtractionQueuePanelProps {
   queue: ExtractionQueue;
@@ -260,7 +260,8 @@ export function ExtractionQueuePanel({
                   type="button"
                   onClick={() => onOpenGuideById(guideId)}
                   aria-label={`Check guide for ${title}`}
-                  className={linkButton}
+                  // The one thing to do next once a guide is made, so it is a button and not a line of red text.
+                  className={`${secondaryButton} shrink-0`}
                 >
                   Check guide
                 </button>

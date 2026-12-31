@@ -1310,7 +1310,7 @@ export default function App() {
           )}
 
           <div className="flex items-center gap-4 shrink-0">
-            <SyncStatus library={libraryState} onRetry={() => void library.sync()} />
+            <SyncStatus library={libraryState} onRetry={() => void library.sync(true)} />
             <button
               type="button"
               onClick={() => {
@@ -1487,7 +1487,7 @@ export default function App() {
                 library: libraryState,
                 project: firebaseConfig.projectId,
                 database: firebaseConfig.firestoreDatabaseId,
-                onSync: () => void library.sync(),
+                onSync: () => void library.sync(true),
               }}
               canUseDrive={Boolean(token)}
               isUsingDrive={isUsingDriveBackup}

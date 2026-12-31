@@ -632,6 +632,9 @@ export function GuideDetailView({
                 ? `Continue at step ${nextStep}`
                 : 'Start painting'}
             </button>
+            {guide.progress && nextStep === null && guide.steps.length > 0 && (
+              <p role="status" className="text-sm font-medium text-slate-800" data-all-steps-done>{describeProgress(guide)}.</p>
+            )}
             {guide.paints.length > 0 && (
               <button
                 type="button"

@@ -205,7 +205,8 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
   const tray = step.paintsUsed.length > 0 && (
             <ul
               aria-label="Paints for this step"
-              className={`paint-tray flex min-w-0 flex-1 flex-wrap gap-x-7 rounded-lg px-4 sm:px-5 ${view === 'whole' ? 'clear-both mt-4 gap-y-2.5 py-3' : 'clear-both mt-5 gap-y-4 py-4 xl:mt-7 xl:py-5'}`}
+              // With four paints or more the tray takes the leaf's whole width, so they sit side by side and not in one tall column.
+              className={`paint-tray flex min-w-0 flex-1 flex-wrap gap-x-7 rounded-lg px-4 sm:px-5 ${view === 'whole' && step.paintsUsed.length > 3 ? 'basis-full' : ''} ${view === 'whole' ? 'clear-both mt-4 gap-y-2.5 py-3' : 'clear-both mt-5 gap-y-4 py-4 xl:mt-7 xl:py-5'}`}
               style={nth(2)}
             >
               {step.paintsUsed.map((name, order) => {

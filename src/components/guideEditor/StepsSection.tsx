@@ -11,7 +11,7 @@ import { ALL_BENCH_TIPS, techniqueNamed, withTipInserted } from '../../utils/ben
 import type {
   GuideStep,
 } from '../../types/paintingGuide';
-import { stepNeeds, stepsNeedingAttention, withStepMoved } from './stepFaults';
+import { crossesProgress, stepNeeds, stepsNeedingAttention, withStepMoved } from './stepFaults';
 import type { EditorSectionProps } from './types';
 
 /** Every bench tip, with the one for this step's own technique first. */
@@ -68,6 +68,8 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
   };
 
   const [moved, setMoved] = useState('');
+  /** Said once, and left in place: a step was moved across the place painting has reached. */
+  const [crossedProgress, setCrossedProgress] = useState(false);
   const removeStepRow = (idx: number) => {
     setDraft((prev) => ({
       ...prev,
@@ -82,6 +84,8 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
   const moveStep = (from: number, to: number) => {
     if (to < 0 || to >= draft.steps.length) {return;}
     setMoved(`Step ${from + 1} is now step ${to + 1}.`);
+    // Progress is a place in the guide, not a tick on each step: a move across it changes which steps count as done.
+    if (crossesProgress(draft.progress?.stepNumber, draft.steps.length, from, to)) {setCrossedProgress(true);}
     setDraft((prev) => ({ ...prev, steps: withStepMoved(prev.steps, from, to) }));
     setOpenStep((open) => (open === from ? to : open === to ? from : open));
     // What was noted of the cursor belongs to the steps as they stood.
@@ -105,6 +109,12 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
           Add Step
         </button>
       </div>
+
+      {crossedProgress && (
+        <p role="status" className="text-sm text-slate-800" data-step-crossed-progress>
+          This guide is part-painted. Moving a step across the place you have reached changes which steps count as done.
+        </p>
+      )}
 
       {errors.steps && (
         <p className="text-xs text-red-600">{stepsNeedingAttention(draft.steps) ?? errors.steps}</p>

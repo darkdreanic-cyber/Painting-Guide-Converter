@@ -218,6 +218,9 @@ export function secondPassNote(added: number, split: number): string | null {
  * the guide stands as first written, with a note: a guide in hand is not thrown away for want of a check. When it changes
  * the guide, a note says what, so the new steps can be read against the video.
  */
+/** How many times a second look that failed for a passing reason is come back for, before the guide stands without it. */
+export const SECOND_LOOK_COME_BACKS = 2;
+
 export async function withSecondPass(
   firstJson: string,
   ask: (prompt: string) => Promise<string | undefined>,
