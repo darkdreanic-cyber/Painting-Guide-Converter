@@ -389,7 +389,7 @@ interface UncheckedShowcaseItem {
 }
 
 /** How many moments Gemini may suggest. Photo clean-up keeps the best few. */
-export const MAX_SHOWCASE_MOMENTS = 6;
+const MAX_SHOWCASE_MOMENTS = 6;
 
 /** Picks the moments to grab finished-model frames from, clamped to the video length. */
 export function buildShowcaseCandidates(
@@ -455,7 +455,7 @@ export function candidateToImage(
 }
 
 /** Ids of stand-in frames start with this. They follow the photo they could replace. */
-export const ALTERNATE_PREFIX = 'alt';
+const ALTERNATE_PREFIX = 'alt';
 /**
  * Seconds either side of a named moment to grab stand-in frames from, nearest first.
  * Far enough apart to get clear of a title card or a transition between shots.
