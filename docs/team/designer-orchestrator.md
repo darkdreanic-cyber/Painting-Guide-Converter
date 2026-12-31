@@ -10,6 +10,32 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+Motion: the book opens, a leaf turns without making anyone wait, a seal is pressed
+
+Lint, typecheck, 380 unit tests and 34 browser tests pass. Checked by
+stopping the app mid-movement at 1024 by 768 and listing what was running,
+once with motion and once with reduced motion asked for.
+
+- *The book opens.* Opening the step view, the cover's head comes down and
+  its foot comes up (320ms) while the page fades in. The step no longer also
+  turns as it opens: that was two movements at once.
+- *A leaf turns, faster.* Stopped 130ms into a turn, the leaf was blank: its
+  words did not start to appear until 240ms and were not all there until
+  about 660ms. For someone tapping Next with a brush in hand that is a wait.
+  The turn is now 440ms and the words are on the leaf as it turns, sharp by
+  about 400ms and legible from the first frame.
+- *A seal is pressed* onto its plate after the plate has landed.
+- *A step's photo* grows as it is enlarged.
+- *Reduced motion*: with it asked for, nothing was running after opening,
+  and only an opacity fade after a turn.
+- DESIGN.md's Motion section is rewritten to what now ships, with one rule
+  at its head: words are legible within 150ms of a tap.
+
+Not looked at in motion yet: the library's plates settling and the carried
+plate on a real tablet (they run in the test browser; whether they are
+smooth on the owner's device I cannot tell from here).
+
+## 2026-12-31 · designer → orchestrator · report
 The queue with work running; the guide page, editor and planning pages looked over
 
 Lint, typecheck, 378 unit tests and 34 browser tests pass.

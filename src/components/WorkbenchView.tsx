@@ -87,7 +87,8 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
   const [photoOpen, setPhotoOpen] = useState(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [seen, setSeen] = useState(index);
-  const [entrance, setEntrance] = useState<'next' | 'back' | 'none'>('next');
+  // None on opening: the book opens round the step, which is already lying there.
+  const [entrance, setEntrance] = useState<'next' | 'back' | 'none'>('none');
   if (seen !== index) {
     setEntrance(index > seen ? 'next' : 'back');
     setSeen(index);
@@ -454,7 +455,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
       role="dialog"
       aria-modal="true"
       aria-label={`${guide.title}, step by step`}
-      className="table-lit fixed inset-0 z-50 flex flex-col px-(--rim)"
+      className="table-lit book-open fixed inset-0 z-50 flex flex-col px-(--rim)"
     >
       <div aria-hidden="true" className="rim" />
       <div className="on-plinth head-rule relative z-10 -mx-(--rim) bg-surface px-(--rim) pt-1 md:pt-2">
@@ -535,7 +536,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
 
       {photoOpen && photo && (
         <div className="fade-in-out fixed inset-0 z-[60] flex items-center justify-center bg-plinth/80 p-6 sm:p-12">
-          <StepPhoto photo={photo} label={`Step ${step.stepNumber} enlarged`} className="plate-frame max-h-full w-full max-w-4xl rounded-none!" />
+          <StepPhoto photo={photo} label={`Step ${step.stepNumber} enlarged`} className="photo-grow plate-frame max-h-full w-full max-w-4xl rounded-none!" />
           <button
             type="button"
             autoFocus
