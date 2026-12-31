@@ -267,6 +267,9 @@ At the bench: a leaf with a heavier inked edge and no ornament, 4px corners, 32p
 ### Paint Index: what is looked up comes first
 The owner mostly uses this page to look paints up, and chose to have the tallies fold. The search and filters stay at the head of the page; "My paints" and the shopping list are each one row (a chevron, the name, and its count: how many owned, how many to buy) that opens on a tap and stays as it was left on the device. The paints start near the top. The same holds for any page where a list is the point: what is looked up comes first, and tallies and tools about it fold.
 
+### Tables of results
+A table is ruled as a ledger: a 2px ink rule above and below, column heads in small tracked capitals, a hairline under each row, totals on a Wash row. The figure being looked for is the largest thing in its cell (1.5rem, 700, even-width numerals) and comes first; what explains it follows in body text. A change is shown with an arrow up or down beside its words, never by colour alone. Used on the Accuracy page.
+
 ### Dialogs
 A dialog is a leaf over a dimmed page. Its foot, with its buttons, stays in reach while a long form scrolls above it. From 768px a dialog with several groups of fields lays them side by side rather than growing taller than a tablet: the Gemini key dialog fits 1024 by 768 without scrolling. Close buttons and every button in a dialog are at least 44px.
 

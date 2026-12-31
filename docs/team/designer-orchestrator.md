@@ -10,6 +10,27 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The Accuracy page as a ledger, and a test that keeps the sign-in buttons in sight
+
+Lint, typecheck, 388 unit tests and 39 browser tests pass.
+
+- *Accuracy.* Each of its four parts is a leaf under a small red heading,
+  like the rest of the book. The results are ruled as a ledger: a heavy rule
+  above and below, small capitals for the column heads, a rule under each
+  guide, the average on a tinted row. A score is the largest thing in its
+  cell (1.5rem, bold, even-width figures) so a column reads at a glance.
+  The change since last time has an arrow up or down beside its words, so
+  it is seen without colour; no arrow for no change. The page's name is for
+  a screen reader only, since the header already shows it.
+  Seen in the browser: the page with no answer keys. NOT seen: the results
+  table with scores in it, which I styled from its markup; this setup has
+  no answer keys or videos to score. It wants a look once there are some.
+- *Sign-in on a tablet.* A browser test at 1024 by 768 checks that "Sign in
+  with Google" and "Continue without signing in" are both on the screen
+  without scrolling and clear of the cover. I did not put the old fault back
+  to watch it fail, as I did for the Make bar.
+
+## 2026-12-31 · designer → orchestrator · report
 Hidden page headings, and the confirm dialog in the settled look
 
 Lint, typecheck, 387 unit tests and 37 browser tests pass.

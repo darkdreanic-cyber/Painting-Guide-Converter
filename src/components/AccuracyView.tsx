@@ -2,6 +2,7 @@
 // right (answer keys). Local app only: the scoring is done on this computer, from the
 // videos themselves. Plain markup; the designer finishes it.
 import { useCallback, useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { getServerModels } from '../services/analysisMode';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Presence } from './Presence';
@@ -48,6 +49,12 @@ const moved = (now: number | null | undefined, before: number | null | undefined
   const by = now - before;
   return Math.abs(by) < 0.05 ? ' (no change)' : ` (${by > 0 ? '+' : ''}${by.toFixed(1)})`;
 };
+
+/** Which way a score moved, as a mark beside the words: up, down, or nothing for no change. Seen without colour. */
+function Moved({ now, before }: { now: number | null | undefined; before: number | null | undefined }) {
+  if (now === null || now === undefined || before === null || before === undefined || Math.abs(now - before) < 0.05) {return null;}
+  return now > before ? <ArrowUp className="size-4" aria-hidden="true" /> : <ArrowDown className="size-4" aria-hidden="true" />;
+}
 
 /** What a guide got wrong, in words. Empty when nothing stands out. */
 function faults(result: CaseResult): Array<string> {
@@ -187,24 +194,25 @@ export function AccuracyView() {
   );
 
   return (
-    <div className="space-y-8" data-accuracy>
+    <div className="space-y-6" data-accuracy>
       <header>
-        <h1 className="text-2xl font-bold text-slate-900">Accuracy</h1>
-        <p className="mt-2 max-w-[70ch] text-sm text-slate-600">
+        {/* The header names the page; here it is for a screen reader. */}
+        <h1 className="sr-only">Accuracy</h1>
+        <p className="max-w-[70ch] text-[15px] leading-relaxed text-slate-700">
           How well the app makes guides, measured against guides you have put right. Open a guide you have checked,
           choose “Save as answer key”, and it is listed here. Scoring makes each of those videos into a guide again and
           compares it with yours.
         </p>
       </header>
 
-      <section aria-labelledby="accuracy-keys">
-        <h2 id="accuracy-keys" className="text-lg font-semibold text-slate-900">Answer keys</h2>
+      <section aria-labelledby="accuracy-keys" className="stand rounded-md bg-surface p-5 sm:p-6">
+        <h2 id="accuracy-keys" className="label-caps text-sm">Answer keys</h2>
         {state.keys.length === 0 ? (
           <p className="mt-2 text-sm text-slate-600">None yet. Three or four videos you know well, from different instructors, are enough to start.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-slate-200 text-sm">
+          <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200 text-[15px]">
             {state.keys.map((key) => (
-              <li key={key.name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
+              <li key={key.name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
                 <span className="font-medium text-slate-900">{key.name}</span>
                 <span className={key.found ? 'text-slate-600' : 'text-red-700'}>
                   {key.video}{key.found ? '' : ': video not found in the folder below'}
@@ -215,8 +223,8 @@ export function AccuracyView() {
         )}
       </section>
 
-      <section aria-labelledby="accuracy-videos">
-        <h2 id="accuracy-videos" className="text-lg font-semibold text-slate-900">Where the videos are</h2>
+      <section aria-labelledby="accuracy-videos" className="stand rounded-md bg-surface p-5 sm:p-6">
+        <h2 id="accuracy-videos" className="label-caps text-sm">Where the videos are</h2>
         <p className="mt-1 text-sm text-slate-600">The folder on this computer that holds those videos, written out in full. Folders inside it are looked in too.</p>
         <div className="mt-2 flex flex-wrap gap-3">
           <label className="min-w-0 flex-1 text-sm">
@@ -229,8 +237,8 @@ export function AccuracyView() {
         </div>
       </section>
 
-      <section aria-labelledby="accuracy-score">
-        <h2 id="accuracy-score" className="text-lg font-semibold text-slate-900">Score the app</h2>
+      <section aria-labelledby="accuracy-score" className="stand rounded-md bg-surface p-5 sm:p-6">
+        <h2 id="accuracy-score" className="label-caps text-sm">Score the app</h2>
         <div className="mt-2 grid gap-4 sm:grid-cols-2">
           {select(model, setModel, 'Model to score', 'As the app is set up')}
           {select(compareWith, setCompareWith, 'Compare with', 'No other model')}
@@ -248,8 +256,8 @@ export function AccuracyView() {
       </section>
 
       {showing && showing.runs.length > 0 && (
-        <section aria-labelledby="accuracy-results">
-          <h2 id="accuracy-results" className="text-lg font-semibold text-slate-900">
+        <section aria-labelledby="accuracy-results" className="stand rounded-md bg-surface p-5 sm:p-6">
+          <h2 id="accuracy-results" className="label-caps text-sm">
             {live ? 'Results so far' : 'The last scoring'}
           </h2>
           {!live && state.latest && (
@@ -259,31 +267,37 @@ export function AccuracyView() {
             </p>
           )}
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full border-y-2 border-slate-400 text-left text-[15px]">
               <thead>
-                <tr className="border-b border-slate-300 text-slate-600">
-                  <th scope="col" className="py-2 pr-4 font-medium">Guide</th>
+                <tr className="border-b border-slate-400 text-xs uppercase tracking-[0.08em] text-slate-600">
+                  <th scope="col" className="py-2.5 pr-4 font-semibold">Guide</th>
                   {showing.runs.map((run) => (
-                    <th key={run.label} scope="col" className="py-2 pr-4 font-medium">{run.label === 'as set up' ? 'As set up' : run.label}</th>
+                    <th key={run.label} scope="col" className="py-2.5 pr-4 font-semibold">{run.label === 'as set up' ? 'As set up' : run.label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {names.map((name) => (
                   <tr key={name} className="border-b border-slate-200 align-top">
-                    <th scope="row" className="py-2 pr-4 font-medium text-slate-900">{name}</th>
+                    <th scope="row" className="max-w-[24ch] py-3 pr-4 font-semibold leading-snug text-slate-900">{name}</th>
                     {showing.runs.map((run) => {
                       const result = run.results.find((each) => each.name === name);
                       const earlier = before?.runs.find((each) => each.label === run.label)?.results.find((each) => each.name === name)?.score?.overall;
                       return (
-                        <td key={run.label} className="py-2 pr-4 text-slate-800">
+                        <td key={run.label} className="py-3 pr-4 text-slate-800">
                           {result ? (
                             <>
-                              <span className="font-semibold tabular-nums">{shown(result.score?.overall)}</span>
-                              {!live && <span className="text-slate-600 tabular-nums">{moved(result.score?.overall, earlier)}</span>}
-                              {result.problem && <span className="block text-red-700">{result.problem}</span>}
+                              {/* The score is what is looked for: large, and first. */}
+                              <span className="text-2xl font-bold leading-none tabular-nums text-slate-900">{shown(result.score?.overall)}</span>
+                              {!live && (
+                                <span className="ml-1.5 inline-flex items-center gap-0.5 text-sm font-medium text-slate-700 tabular-nums">
+                                  <Moved now={result.score?.overall} before={earlier} />
+                                  {moved(result.score?.overall, earlier)}
+                                </span>
+                              )}
+                              {result.problem && <span className="mt-1 block text-red-700">{result.problem}</span>}
                               {faults(result).map((fault) => (
-                                <span key={fault} className="block text-[13px] text-slate-600">{fault}</span>
+                                <span key={fault} className="mt-0.5 block text-sm text-slate-700">{fault}</span>
                               ))}
                             </>
                           ) : (
@@ -296,12 +310,17 @@ export function AccuracyView() {
                 ))}
               </tbody>
               <tfoot>
-                <tr>
-                  <th scope="row" className="py-2 pr-4 font-semibold text-slate-900">Average</th>
+                <tr className="bg-slate-50">
+                  <th scope="row" className="py-3 pr-4 pl-2 font-semibold text-slate-900">Average</th>
                   {showing.runs.map((run) => (
-                    <td key={run.label} className="py-2 pr-4 font-semibold tabular-nums text-slate-900">
-                      {shown(average(run))}
-                      {!live && <span className="font-normal text-slate-600">{moved(average(run), average(before?.runs.find((each) => each.label === run.label)))}</span>}
+                    <td key={run.label} className="py-3 pr-4 tabular-nums text-slate-900">
+                      <span className="text-2xl font-bold leading-none">{shown(average(run))}</span>
+                      {!live && (
+                        <span className="ml-1.5 inline-flex items-center gap-0.5 text-sm font-medium text-slate-700">
+                          <Moved now={average(run)} before={average(before?.runs.find((each) => each.label === run.label))} />
+                          {moved(average(run), average(before?.runs.find((each) => each.label === run.label)))}
+                        </span>
+                      )}
                     </td>
                   ))}
                 </tr>

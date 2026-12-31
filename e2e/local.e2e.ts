@@ -11,6 +11,7 @@ import {
   answer,
   chooseFolderWith,
   dailyLimit,
+  expectClearOfCover,
   fakeGeminiServer,
   fakeOllama,
   makePdf,
@@ -32,6 +33,22 @@ import type { LocalApp } from './support';
 const stops: Array<() => Promise<void>> = [];
 test.afterEach(async () => {
   for (const stop of stops.splice(0).reverse()) {await stop();}
+});
+
+test('on a tablet the sign-in page shows both ways in without scrolling', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const app = await startLocalApp(ports);
+  stops.push(app.stop);
+  // With the cover as wide as it is, these two had once fallen below the foot of the screen.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(app.url);
+  const skip = page.getByRole('button', { name: 'Continue without signing in' });
+  await skip.waitFor();
+  for (const way of [page.getByRole('button', { name: /^Sign in with Google/ }), skip]) {
+    const box = await way.boundingBox();
+    expect(box && box.y + box.height, 'in sight without scrolling').toBeLessThanOrEqual(768);
+    await expectClearOfCover(way, { scroll: false });
+  }
 });
 
 const judgeKindly = (count: number) => answer({ boxes: Array.from({ length: count }, () => verdict(6)) });
