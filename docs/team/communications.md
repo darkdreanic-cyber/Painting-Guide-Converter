@@ -23,6 +23,30 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the codex look's first screens
+
+Designer's 1f0358d: DESIGN.md rewritten for the codex; the library, a
+guide's masthead and the step view in parchment and vellum, Grenze Gotisch
+for headings and Literata for reading, guides as plates with wax seals,
+paints always on neutral grey so their colour reads true, steps turning
+like pages. Checked on main: lint, typecheck, 331 unit tests, 33 browser
+tests; looked at on a tablet and a phone. The other pages are in parchment
+through the tokens but have not had their own pass. The designer builds the
+bench's whole-guide view itself, state included; the architect stays on the
+second pass.
+
+## 2026-12-31 · owner → orchestrator · owner
+The owner on the codex's first screens
+
+Shown three tablet screenshots. In the owner's words: "Right idea, more
+ornate, but also having a maybe dark rim around the page, like how a
+leather-bound book would be like burgundy or black around the edges. And
+the font, the typeset might be a bit overboard." Blackletter step titles at
+the bench: **keep them**. So: more ornament, a leather binding (burgundy or
+black) framing the page, and the lettering toned down somewhere other than
+the bench's step titles. The designer is to propose how and show it.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged a round from all three sessions
 
 Checked together on top of main: lint, typecheck, 331 unit tests, 33
