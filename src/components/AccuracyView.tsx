@@ -2,7 +2,6 @@
 // right (answer keys). Local app only: the scoring is done on this computer, from the
 // videos themselves. Plain markup; the designer finishes it.
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
 import { getServerModels } from '../services/analysisMode';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Presence } from './Presence';
@@ -17,7 +16,7 @@ interface CaseResult {
   score?: {
     overall: number;
     paints: { missed: Array<string>; extra: Array<string> };
-    steps: { missed: Array<string>; repeated: number };
+    steps: { missed: Array<string>; merged?: Array<string>; repeated: number };
     names: { model: boolean; faction: boolean; instructor: boolean };
   };
 }
@@ -31,7 +30,7 @@ interface Scoring {
   runs: Array<Run>;
 }
 interface AccuracyState {
-  keys: Array<{ name: string; video: string; found: boolean }>;
+  keys: Array<{ name: string; title?: string; video: string; found: boolean }>;
   videosFolder: string;
   scoring: boolean;
   latest: Scoring | null;
@@ -43,27 +42,43 @@ const average = (run: Run | undefined): number | null => {
   const scored = (run?.results ?? []).flatMap((each) => (each.score ? [each.score.overall] : []));
   return scored.length > 0 ? scored.reduce((sum, value) => sum + value, 0) / scored.length : null;
 };
-const shown = (score: number | null | undefined) => (score === null || score === undefined ? '–' : score.toFixed(1));
-const moved = (now: number | null | undefined, before: number | null | undefined) => {
-  if (now === null || now === undefined || before === null || before === undefined) {return '';}
-  const by = now - before;
-  return Math.abs(by) < 0.05 ? ' (no change)' : ` (${by > 0 ? '+' : ''}${by.toFixed(1)})`;
-};
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Which way a score moved, as a mark beside the words: up, down, or nothing for no change. Seen without colour. */
-function Moved({ now, before }: { now: number | null | undefined; before: number | null | undefined }) {
-  if (now === null || now === undefined || before === null || before === undefined || Math.abs(now - before) < 0.05) {return null;}
-  return now > before ? <ArrowUp className="size-4" aria-hidden="true" /> : <ArrowDown className="size-4" aria-hidden="true" />;
+/** "Up 4 since last time.", or nothing when there is no last time to go by. */
+function sinceLast(now: number | null | undefined, before: number | null | undefined): string {
+  if (now === null || now === undefined || before === null || before === undefined) {return '';}
+  const by = Math.round(now) - Math.round(before);
+  return by === 0 ? 'The same as last time.' : `${by > 0 ? 'Up' : 'Down'} ${Math.abs(by)} since last time.`;
 }
 
-/** What a guide got wrong, in words. Empty when nothing stands out. */
-function faults(result: CaseResult): Array<string> {
+/** "86 out of 100. 2 steps missing, 1 merged, 1 paint missed.", or why there is no score. */
+function verdict(result: CaseResult): string {
+  if (!result.score) {return result.problem ?? 'No guide was made.';}
+  const { paints, steps } = result.score;
+  const merged = steps.merged?.length ?? 0;
+  const missing = steps.missed.length - merged;
+  const found = [
+    missing > 0 ? `${count(missing, 'step')} missing` : '',
+    merged > 0 ? `${merged} merged` : '',
+    paints.missed.length > 0 ? `${count(paints.missed.length, 'paint')} missed` : '',
+  ].filter(Boolean);
+  const wrong = missing + merged === 0 && found.length === 0 ? 'No steps missing or merged.' : `${found.join(', ')}.`;
+  // With steps all there but a paint missed, both are worth saying.
+  const said = missing + merged === 0 && found.length > 0 ? `No steps missing or merged, ${found.join(', ')}.` : wrong;
+  return `${Math.round(result.score.overall)} out of 100. ${said}`;
+}
+
+/** Which steps and paints, and which names, for whoever wants to go and look. */
+function details(result: CaseResult): Array<string> {
   if (!result.score) {return [];}
   const { paints, steps, names } = result.score;
+  const merged = steps.merged ?? [];
+  const missing = steps.missed.filter((title) => !merged.includes(title));
   const wrong = (['model', 'faction', 'instructor'] as const).filter((name) => !names[name]);
   return [
-    steps.missed.length > 0 ? `Steps missed: ${steps.missed.join('; ')}` : '',
-    steps.repeated > 0 ? `${steps.repeated} ${steps.repeated === 1 ? 'step' : 'steps'} told twice` : '',
+    missing.length > 0 ? `Missing: ${missing.join('; ')}` : '',
+    merged.length > 0 ? `Merged into another step: ${merged.join('; ')}` : '',
+    steps.repeated > 0 ? `${count(steps.repeated, 'step')} told twice` : '',
     paints.missed.length > 0 ? `Paints missed: ${paints.missed.join(', ')}` : '',
     paints.extra.length > 0 ? `Paints that are not there: ${paints.extra.join(', ')}` : '',
     wrong.length > 0 ? `Wrong: ${wrong.join(', ')}` : '',
@@ -115,7 +130,10 @@ export function AccuracyView() {
 
   const chosen = [model, compareWith].filter((each, i, all) => each !== AS_SET_UP && all.indexOf(each) === i);
   const ready = state?.keys.filter((key) => key.found).length ?? 0;
-  const requests = ready * Math.max(1, chosen.length) * 2;
+  /** How many guides a scoring makes again: each one found, with each model. */
+  const toMake = ready * Math.max(1, chosen.length);
+  const requests = toMake * 2;
+  const titleOf = (name: string) => state?.keys.find((key) => key.name === name)?.title ?? name;
 
   const score = async () => {
     setAsking(false);
@@ -148,9 +166,12 @@ export function AccuracyView() {
                 : [...runs, { label, results: [result] }],
             };
           });
-        } else if (said.name) {
-          const doing = `${said.name}${said.model && said.model !== 'as set up' ? ` with ${said.model}` : ''}${said.progress ? `: ${said.progress}` : ''}`;
-          setLive((was) => ({ runs: was?.runs ?? [], working: doing }));
+        } else if (said.name && said.working) {
+          const { name } = said;
+          setLive((was) => {
+            const done = (was?.runs ?? []).reduce((sum, run) => sum + run.results.length, 0);
+            return { runs: was?.runs ?? [], working: `Scoring ${done + 1} of ${toMake}: ${titleOf(name)}...` };
+          });
         }
       };
       for (;;) {
@@ -176,7 +197,6 @@ export function AccuracyView() {
 
   const showing = live ? { at: '', runs: live.runs } : state.latest;
   const before = state.previous;
-  const names = Array.from(new Set((showing?.runs ?? []).flatMap((run) => run.results.map((each) => each.name))));
   const select = (value: string, onChange: (next: string) => void, label: string, none: string) => (
     <label className="block text-sm font-medium text-slate-800">
       {label}
@@ -194,42 +214,42 @@ export function AccuracyView() {
   );
 
   return (
-    <div className="space-y-6" data-accuracy>
+    <div className="space-y-8" data-accuracy>
       <header>
-        {/* The header names the page; here it is for a screen reader. */}
-        <h1 className="sr-only">Accuracy</h1>
-        <p className="max-w-[70ch] text-[15px] leading-relaxed text-slate-700">
-          How well the app makes guides, measured against guides you have put right. Open a guide you have checked,
-          choose “Save as answer key”, and it is listed here. Scoring makes each of those videos into a guide again and
-          compares it with yours.
+        <h1 className="text-2xl font-bold text-slate-900">Accuracy</h1>
+        <p className="mt-2 max-w-[70ch] text-sm text-slate-600">
+          How closely the app’s guides match the ones you have checked. Each answer key is a guide you put right by
+          hand; scoring makes its video into a guide again and compares the two.
         </p>
       </header>
 
-      <section aria-labelledby="accuracy-keys" className="stand rounded-md bg-surface p-5 sm:p-6">
-        <h2 id="accuracy-keys" className="label-caps text-sm">Answer keys</h2>
+      <section aria-labelledby="accuracy-keys">
+        <h2 id="accuracy-keys" className="text-lg font-semibold text-slate-900">Answer keys</h2>
         {state.keys.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600">None yet. Three or four videos you know well, from different instructors, are enough to start.</p>
+          <p className="mt-2 max-w-[70ch] text-sm text-slate-600">
+            No answer keys yet. Open a guide you have checked, and choose More, then Save as answer key. Three to five
+            from different kinds of video is plenty.
+          </p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200 text-[15px]">
+          <ul className="mt-2 divide-y divide-slate-200 text-sm">
             {state.keys.map((key) => (
-              <li key={key.name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
-                <span className="font-medium text-slate-900">{key.name}</span>
-                <span className={key.found ? 'text-slate-600' : 'text-red-700'}>
-                  {key.video}{key.found ? '' : ': video not found in the folder below'}
-                </span>
+              <li key={key.name} className="py-2">
+                <span className="font-medium text-slate-900">{key.title ?? key.name}</span>
+                {!key.found && (
+                  <span className="block text-red-700">{key.video} was not found. Say where your videos are, below.</span>
+                )}
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      <section aria-labelledby="accuracy-videos" className="stand rounded-md bg-surface p-5 sm:p-6">
-        <h2 id="accuracy-videos" className="label-caps text-sm">Where the videos are</h2>
-        <p className="mt-1 text-sm text-slate-600">The folder on this computer that holds those videos, written out in full. Folders inside it are looked in too.</p>
-        <div className="mt-2 flex flex-wrap gap-3">
-          <label className="min-w-0 flex-1 text-sm">
-            <span className="sr-only">Folder the videos are in</span>
-            <input type="text" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="D:\Painting videos" spellCheck={false} className={textInput} />
+      <section aria-labelledby="accuracy-videos">
+        <h2 id="accuracy-videos" className="text-lg font-semibold text-slate-900">Where your videos are</h2>
+        <div className="mt-2 flex flex-wrap items-end gap-3">
+          <label className="min-w-0 flex-1 text-sm font-medium text-slate-800">
+            Folder your videos are in
+            <input type="text" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="D:\Painting videos" spellCheck={false} className={`${textInput} mt-1.5`} />
           </label>
           <button type="button" onClick={() => void saveFolder()} disabled={!folder.trim() || folder === state.videosFolder} className={secondaryButton}>
             Use this folder
@@ -237,107 +257,71 @@ export function AccuracyView() {
         </div>
       </section>
 
-      <section aria-labelledby="accuracy-score" className="stand rounded-md bg-surface p-5 sm:p-6">
-        <h2 id="accuracy-score" className="label-caps text-sm">Score the app</h2>
+      <section aria-labelledby="accuracy-score">
+        <h2 id="accuracy-score" className="text-lg font-semibold text-slate-900">Score the app</h2>
         <div className="mt-2 grid gap-4 sm:grid-cols-2">
           {select(model, setModel, 'Model to score', 'As the app is set up')}
           {select(compareWith, setCompareWith, 'Compare with', 'No other model')}
         </div>
-        <p className="mt-3 text-sm text-slate-600">
-          {ready === 0
-            ? 'There is nothing to score yet: it needs an answer key whose video can be found.'
-            : `This reads ${ready} ${ready === 1 ? 'video' : 'videos'} twice${chosen.length > 1 ? ' with each model' : ''}: about ${requests} requests on your Gemini key.`}
-        </p>
-        <button type="button" onClick={() => setAsking(true)} disabled={ready === 0 || live !== null || state.scoring} className={`${primaryButton} mt-3`}>
-          {live || state.scoring ? 'Scoring...' : 'Score the app against them'}
+        <button type="button" onClick={() => setAsking(true)} disabled={ready === 0 || live !== null || state.scoring} className={`${primaryButton} mt-4`}>
+          Score the app
         </button>
         {live && <p className="mt-3 text-sm text-slate-700" role="status">{live.working}</p>}
         {problem && <p className="mt-3 text-sm text-red-700" role="alert">{problem}</p>}
       </section>
 
       {showing && showing.runs.length > 0 && (
-        <section aria-labelledby="accuracy-results" className="stand rounded-md bg-surface p-5 sm:p-6">
-          <h2 id="accuracy-results" className="label-caps text-sm">
+        <section aria-labelledby="accuracy-results" data-accuracy-results>
+          <h2 id="accuracy-results" className="text-lg font-semibold text-slate-900">
             {live ? 'Results so far' : 'The last scoring'}
           </h2>
-          {!live && state.latest && (
-            <p className="mt-1 text-sm text-slate-600">
-              {new Date(state.latest.at).toLocaleString()}
-              {before ? `. Changes are against the one before, on ${new Date(before.at).toLocaleString()}.` : '.'}
-            </p>
-          )}
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-y-2 border-slate-400 text-left text-[15px]">
-              <thead>
-                <tr className="border-b border-slate-400 text-xs uppercase tracking-[0.08em] text-slate-600">
-                  <th scope="col" className="py-2.5 pr-4 font-semibold">Guide</th>
-                  {showing.runs.map((run) => (
-                    <th key={run.label} scope="col" className="py-2.5 pr-4 font-semibold">{run.label === 'as set up' ? 'As set up' : run.label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {names.map((name) => (
-                  <tr key={name} className="border-b border-slate-200 align-top">
-                    <th scope="row" className="max-w-[24ch] py-3 pr-4 font-semibold leading-snug text-slate-900">{name}</th>
-                    {showing.runs.map((run) => {
-                      const result = run.results.find((each) => each.name === name);
-                      const earlier = before?.runs.find((each) => each.label === run.label)?.results.find((each) => each.name === name)?.score?.overall;
-                      return (
-                        <td key={run.label} className="py-3 pr-4 text-slate-800">
-                          {result ? (
-                            <>
-                              {/* The score is what is looked for: large, and first. */}
-                              <span className="text-2xl font-bold leading-none tabular-nums text-slate-900">{shown(result.score?.overall)}</span>
-                              {!live && (
-                                <span className="ml-1.5 inline-flex items-center gap-0.5 text-sm font-medium text-slate-700 tabular-nums">
-                                  <Moved now={result.score?.overall} before={earlier} />
-                                  {moved(result.score?.overall, earlier)}
-                                </span>
-                              )}
-                              {result.problem && <span className="mt-1 block text-red-700">{result.problem}</span>}
-                              {faults(result).map((fault) => (
-                                <span key={fault} className="mt-0.5 block text-sm text-slate-700">{fault}</span>
-                              ))}
-                            </>
-                          ) : (
-                            <span className="text-slate-500">–</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-slate-50">
-                  <th scope="row" className="py-3 pr-4 pl-2 font-semibold text-slate-900">Average</th>
-                  {showing.runs.map((run) => (
-                    <td key={run.label} className="py-3 pr-4 tabular-nums text-slate-900">
-                      <span className="text-2xl font-bold leading-none">{shown(average(run))}</span>
+          {!live && state.latest && <p className="mt-1 text-sm text-slate-600">{new Date(state.latest.at).toLocaleString()}</p>}
+          {showing.runs.map((run) => {
+            const earlier = before?.runs.find((each) => each.label === run.label);
+            return (
+              <div key={run.label} className="mt-4" data-model={run.label}>
+                {showing.runs.length > 1 && (
+                  <h3 className="text-sm font-semibold text-slate-900">{run.label === 'as set up' ? 'As the app is set up' : run.label}</h3>
+                )}
+                <ul className="mt-1 divide-y divide-slate-200 text-sm">
+                  {run.results.map((result) => (
+                    <li key={result.name} className="py-2 text-slate-800">
+                      <span className={result.score ? '' : 'text-red-700'}>
+                        <span className="font-medium text-slate-900">{titleOf(result.name)}:</span> {verdict(result)}
+                      </span>{' '}
                       {!live && (
-                        <span className="ml-1.5 inline-flex items-center gap-0.5 text-sm font-medium text-slate-700">
-                          <Moved now={average(run)} before={average(before?.runs.find((each) => each.label === run.label))} />
-                          {moved(average(run), average(before?.runs.find((each) => each.label === run.label)))}
+                        <span className="text-slate-600">
+                          {sinceLast(result.score?.overall, earlier?.results.find((each) => each.name === result.name)?.score?.overall)}
                         </span>
                       )}
-                    </td>
+                      {details(result).map((line) => (
+                        <span key={line} className="block text-[13px] text-slate-600">{line}</span>
+                      ))}
+                    </li>
                   ))}
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-          <p className="mt-2 max-w-[70ch] text-[13px] text-slate-600">
-            Out of 100: paints 35, steps 35, the paints within steps 10, names 15, times 5. A point or two is within what one run varies by; look at what was missed.
-          </p>
+                </ul>
+                {average(run) !== null && (
+                  <p className="mt-2 text-sm font-semibold text-slate-900">
+                    Average: {Math.round(average(run) ?? 0)} out of 100.{' '}
+                    {!live && <span className="font-normal text-slate-600">{sinceLast(average(run), average(earlier))}</span>}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          {showing.runs.length > 1 && (
+            <p className="mt-3 max-w-[70ch] text-[13px] text-slate-600">
+              A point or two between models is within what one run varies by: look at the steps and paints missed.
+            </p>
+          )}
         </section>
       )}
 
       <Presence show={asking}>
         <ConfirmDialog
-          title="Score the app now?"
-          description={`This makes about ${requests} requests on your Gemini key, which is a paid one, and takes about as long as making ${ready * Math.max(1, chosen.length)} ${ready * Math.max(1, chosen.length) === 1 ? 'guide' : 'guides'}. Nothing in your library is changed.`}
-          confirmLabel="Score them"
+          title="Score the app?"
+          description={`This makes ${count(toMake, 'guide')} again: ${count(requests, 'request')} on your key, and about as long as making them the first time.`}
+          confirmLabel="Start"
           cancelLabel="Not now"
           onConfirm={() => void score()}
           onCancel={() => setAsking(false)}
