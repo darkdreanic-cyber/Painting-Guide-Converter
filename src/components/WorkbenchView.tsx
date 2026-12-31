@@ -285,8 +285,8 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
             // own tip and never in its container. Not read aloud.
             // Set as a note in the book's own hand: small red capitals for what it is, then the
             // line in italic, so it is never taken for the instructor's upright words.
-            <div className={`tip-slip max-w-[66ch] px-4 py-3 ${view === 'whole' ? 'mt-4' : 'mt-6'}`} style={nth(4)} data-bench-tip>
-              <p className="label-caps stamp text-[11px]">Bench tip · {benchTip.technique.name}</p>
+            <div className={`tip-slip max-w-[66ch] py-0.5 pl-4 ${view === 'whole' ? 'mt-4' : 'mt-6'}`} style={nth(4)} data-bench-tip>
+              <p className="label-caps text-xs">Bench tip · {benchTip.technique.name}</p>
               <p className={`mt-1.5 text-slate-800 ${view === 'whole' ? 'text-lg' : 'text-xl'}`}>{benchTip.line}</p>
             </div>
   );

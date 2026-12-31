@@ -10,6 +10,34 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+Between the two edges: a rich cover, a plain page
+
+After the owner's sixth look ("too drab now"; bench tips "too loud"). Lint,
+typecheck, 366 unit tests and 33 browser tests pass.
+
+1. *Burgundy in the leather.* Very dark burgundy again (#22090c).
+2. *Brighter gold.* Polished gilt on the cover: tooling, cornerpieces, the
+   current place on the spine, the current step number and Next step. Iron
+   and tarnished brass are gone.
+3. *Ornament on the cover.* A chain of gilt lozenges tooled along the cover
+   (the foot and right of the screen; both sides of the step view), gilt
+   cornerpieces with an engraved scroll, the pages' edge, and a gilt lozenge
+   on the rule at section headings. None on the text.
+4. *The page is untouched*: #d8d1bd, even, ledger-ruled, paler leaves.
+5. *Bench tips, between quiet and loud*: the oxblood rule and the
+   small-capitals label stay; the darker ground and the stamp go.
+6. *DESIGN.md* is re-founded as "The Bound Codex", with both edges written
+   down in the owner's words as a Two Edges Rule.
+
+## 2026-12-31 · orchestrator → designer · relay
+The owner's sixth look: too drab now; bench tips too loud
+
+"Too drab now". Wanted back, by name: burgundy in the leather, brighter
+gold, ornament on the cover (binding and page edges only, flourishes at
+section headings, none on the text). Not chosen: a warmer page. Bench tips
+on the dark stamped slip: "too loud"; land between that and the quiet row.
+
+## 2026-12-31 · designer → orchestrator · report
 The grim ledger: no filigree, a darker and plainer book, bench tips on a stamped slip
 
 After the owner's fifth look. Lint, typecheck, unit tests and 33 browser
