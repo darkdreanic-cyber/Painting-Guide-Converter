@@ -35,16 +35,16 @@ export function SignedOutLanding({
 
   return (
     <div className="min-h-screen text-slate-900 flex flex-col">
-      <header className="on-plinth bg-surface">
+      <header className="on-plinth head-rule bg-surface">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center">
-          <span className="plate text-sm text-brass">Brushwork Codex</span>
+          <span className="plate text-2xl text-brass-pale">Brushwork Codex</span>
         </div>
       </header>
 
       <main className="flex-1 flex items-center">
         <div className="w-full max-w-6xl mx-auto px-6 py-10 lg:py-14 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12 lg:items-center">
-          <div className="rise stand rounded-md bg-surface p-7 sm:p-10">
-            <h1 className="text-[2rem] sm:text-5xl font-bold tracking-tight leading-[1.04] text-slate-900 text-balance">
+          <div className="rise illuminated stand rounded-md bg-surface p-8 sm:p-12">
+            <h1 className="text-[2.5rem] sm:text-6xl font-bold leading-[0.98] text-slate-900 text-balance">
               Turn your painting videos into guides you can paint from
             </h1>
             <p className="mt-5 max-w-[58ch] text-base sm:text-lg leading-relaxed text-slate-700">
@@ -131,7 +131,7 @@ export function SignedOutLanding({
           {/* A spread of paints on the app's own plinth. */}
           <div className="flex flex-col max-lg:mx-auto max-lg:w-full max-lg:max-w-md">
             <div
-              className="mx-6 flex aspect-4/3 flex-wrap content-end items-end justify-center gap-2.5 px-4 pb-3"
+              className="paint-tray plate-frame mx-6 mb-3 flex aspect-4/3 flex-wrap content-center items-end justify-center gap-2.5 px-4 py-3"
               aria-hidden="true"
             >
               {DABS.map((dab, i) => (
@@ -145,9 +145,9 @@ export function SignedOutLanding({
                 />
               ))}
             </div>
-            <div className="rise on-plinth stand rounded-xs bg-surface px-4 pt-4 pb-5">
+            <div className="rise stand rounded-md bg-surface px-4 pt-4 pb-5">
               <div className="nameplate rounded-xs px-3 py-2.5 text-center">
-                <p className="plate text-lg leading-tight">Brushwork Codex</p>
+                <p className="plate text-3xl leading-[1.05]">Brushwork Codex</p>
                 <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">From your own videos</p>
               </div>
             </div>

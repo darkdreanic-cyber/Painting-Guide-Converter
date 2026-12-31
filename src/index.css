@@ -1,47 +1,57 @@
 @import "tailwindcss";
 
-/* The two faces ship with the app, so nameplates keep their lettering on an offline bench tablet. */
+/* The two faces ship with the app, so the book keeps its lettering on an offline bench tablet. */
 @font-face {
-  font-family: "Public Sans";
+  font-family: "Grenze Gotisch";
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 900;
   font-display: swap;
-  src: url("./assets/fonts/public-sans-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Public Sans";
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("./assets/fonts/public-sans-latin-ext.woff2") format("woff2");
+  src: url("./assets/fonts/grenze-gotisch-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "Julius Sans One";
+  font-family: "Grenze Gotisch";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 400 900;
   font-display: swap;
-  src: url("./assets/fonts/julius-sans-one-400-latin.woff2") format("woff2");
+  src: url("./assets/fonts/grenze-gotisch-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Julius Sans One";
-  font-style: normal;
-  font-weight: 400;
+  font-family: "Literata";
+  font-style: italic;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("./assets/fonts/julius-sans-one-400-latin-ext.woff2") format("woff2");
+  src: url("./assets/fonts/literata-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Literata";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fonts/literata-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Literata";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fonts/literata-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 
 @theme {
-  --font-display: "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Blackletter with a roman skeleton, for headings and captions: heavy, but read at a glance. */
+  --font-display: "Grenze Gotisch", "Literata", Georgia, serif;
+  /* A sturdy book face for everything that is read. */
+  --font-sans: "Literata", Georgia, "Times New Roman", serif;
   /* Figures and codes are set in the text face with even-width numerals, not a code font. */
-  --font-mono: "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  /* Engraved capitals, for nameplates and the names of places. */
-  --font-plate: "Julius Sans One", "Public Sans", ui-sans-serif, sans-serif;
+  --font-mono: "Literata", Georgia, "Times New Roman", serif;
+  /* Lettered captions: the name under a plate, the name of a place. */
+  --font-plate: "Grenze Gotisch", "Literata", Georgia, serif;
 
   /* Entrances and exits. Colour changes use plain `ease`. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -77,70 +87,72 @@
 }
 
 /*
- * On screen the app is a display table: a flat mid-grey photo backdrop for the page,
- * off-white entry cards to read from, and matte black for the rail and the plinths, with
- * brass for nameplates. Mid-grey is what models are photographed against, so dark and
- * light paints both read true on it. The colours above are kept for printing.
+ * On screen the app is an old painting codex: aged parchment for the page, paler vellum
+ * leaves to read from, iron-gall ink, rubric red for what is acted on, lapis for links
+ * and gilt for what is precious. The colours above are kept for printing.
  *
- * Text straight on the backdrop needs dark greys: 500 and above reach 4.5:1 there.
+ * Parchment is warm, so a paint is never shown straight on it: swatches stand on a
+ * neutral grey mount (`paint-tray`, `paint-mount`), where their measured colour reads true.
  */
 @media screen {
   :root {
     color-scheme: light;
 
-    --color-page: #a9abad;
-    /* The backdrop where the lamp falls on it, and where the light has fallen away. */
-    --color-page-lit: #bfc1c3;
-    --color-page-dim: #9fa1a4;
-    --color-surface: #f4f3ef;
-    --color-raised: #ffffff;
+    --color-page: #dccb9f;
+    /* The page where the candle falls on it, and where its edges have browned. */
+    --color-page-lit: #eadbb3;
+    --color-page-dim: #c4ad7c;
+    --color-surface: #f4ecd6;
+    --color-raised: #fbf6e6;
+    /* The neutral grey that paints are mounted on. Never warmed. */
+    --color-mount: #a9abad;
 
-    /* The black of the rail and the plinths, and the brass set into it. */
-    --color-plinth: #141414;
-    --color-plinth-soft: #262626;
-    --color-brass: #c7a45c;
-    --color-brass-pale: #e9cf91;
-    --color-brass-deep: #9a7a36;
+    /* Ink, and gilt. The old names stay: `plinth` is the darkest ink, `brass` is gilt. */
+    --color-plinth: #1d150b;
+    --color-plinth-soft: #2a2014;
+    --color-brass: #b08a2e;
+    --color-brass-pale: #e6cc85;
+    --color-brass-deep: #8a6a1e;
+    --color-rubric: #8a1c14;
 
-    /* The one filled action is a black block with brass lettering, like a plinth. */
-    --color-accent: #141414;
-    --color-accent-strong: #2e2e2e;
-    --color-on-accent: #e9cf91;
-    /* Links, focus, selection and progress: bronze ink, readable on card and backdrop. */
-    --color-link: #4f3505;
-    --color-link-strong: #2f1f02;
+    /* The one filled action is sealing wax: rubric red with pale lettering. */
+    --color-accent: #8a1c14;
+    --color-accent-strong: #6d130d;
+    --color-on-accent: #fbeecb;
+    /* Links, focus, selection and progress: lapis ink. */
+    --color-link: #1f3d73;
+    --color-link-strong: #142a52;
     --color-danger: #a31616;
     --color-danger-strong: #7f1111;
 
-    --color-slate-50: #ebe9e3;
-    --color-slate-100: #e2e0d9;
-    --color-slate-200: #d2d0c8;
-    /* Outlines of things you type in or press: 3:1 against the backdrop. */
-    --color-slate-300: #56585c;
-    --color-slate-400: #484a4e;
-    --color-slate-500: #36383b;
-    --color-slate-600: #303235;
-    --color-slate-700: #2b2d30;
-    --color-slate-800: #232527;
-    --color-slate-900: #17181a;
-    --color-slate-950: #0e0e0e;
+    /* Sepia inks, from the faintest wash to the heading. */
+    --color-slate-50: #ece2c6;
+    --color-slate-100: #e4d8b8;
+    --color-slate-200: #d2c29a;
+    --color-slate-300: #7a6846;
+    --color-slate-400: #5a4a31;
+    --color-slate-500: #433521;
+    --color-slate-600: #3a2d1c;
+    --color-slate-700: #322617;
+    --color-slate-800: #281e11;
+    --color-slate-900: #1d150b;
+    --color-slate-950: #120c05;
 
-    /* Brass washes, for what is selected or being pointed at. */
-    --color-blue-50: #efe6cf;
-    --color-blue-100: #e6d9b6;
-    --color-blue-200: #cdb97e;
-    --color-red-50: #f6e3e0;
+    /* Gilt washes, for what is selected or being pointed at. */
+    --color-blue-50: #f1e3b4;
+    --color-blue-100: #ead596;
+    --color-blue-200: #c7a44a;
+    --color-red-50: #f3dcd2;
     --color-red-200: #e3b3ad;
     --color-red-300: #cf8f88;
     --color-red-600: #7a0f0f;
     --color-red-700: #6a0d0d;
     --color-red-800: #5a0c0c;
     --color-red-900: #4d0d0d;
-    --color-amber-50: #f8e6cf;
-    --color-amber-100: #f3d7b0;
-    --color-amber-200: #e6bd84;
-    --color-amber-300: #cf9a55;
-    /* The mark of a warning: a paused or part-failed bar. */
+    --color-amber-50: #f6e2c0;
+    --color-amber-100: #f0d2a0;
+    --color-amber-200: #e0b877;
+    --color-amber-300: #c9944c;
     --color-amber-400: #b97a1f;
     --color-amber-500: #9a5a0c;
     --color-amber-600: #7a4608;
@@ -148,43 +160,52 @@
     --color-amber-800: #5a3305;
     --color-amber-900: #553005;
     --color-amber-950: #3f2304;
-    --color-emerald-50: #dfeee3;
-    --color-emerald-200: #a9d0b5;
+    --color-emerald-50: #dfe8cf;
+    --color-emerald-200: #a9c9a0;
     --color-emerald-600: #114526;
     --color-emerald-700: #0e3d21;
     --color-emerald-900: #0c331b;
+
+    /* A book has square corners; these are only eased enough not to look cut by machine. */
+    --radius-xs: 1px;
+    --radius-sm: 2px;
+    --radius-md: 3px;
+    --radius-lg: 4px;
+    --radius-xl: 6px;
   }
 
   /*
-   * Inside the rail and on a plinth the same classes read as light lettering on black,
-   * so components need no second set of colours.
+   * The margin: the rail, the head and foot of the step view, and the caption block of a
+   * plate. A deeper parchment with the same inks, so components need no second set of
+   * colours. Names written here are rubricated: `brass-pale` lettering reads as red.
    */
   .on-plinth {
-    --color-surface: #141414;
-    --color-raised: #262626;
-    --color-link: #e9cf91;
-    --color-link-strong: #f6e7c0;
-    --color-slate-50: #1f1f1f;
-    --color-slate-100: #262626;
-    --color-slate-200: #333333;
-    --color-slate-300: #6b6b6b;
-    --color-slate-400: #a09d96;
-    --color-slate-500: #b3b0a8;
-    --color-slate-600: #c9c6be;
-    --color-slate-700: #dcd9d1;
-    --color-slate-800: #e9e6df;
-    --color-slate-900: #f4f3ef;
-    --color-blue-50: #2a2416;
-    --color-blue-100: #3a321d;
-    --color-blue-200: #5a4b25;
-    --color-amber-100: #4a3d26;
-    --color-amber-500: #e0a04a;
-    --color-amber-900: #f3d9a4;
-    --color-emerald-600: #8ad6ac;
-    --color-emerald-700: #8ad6ac;
-    --color-red-50: #3d2826;
-    --color-red-600: #f08a80;
-    --color-red-700: #f5a49b;
+    --color-surface: #cfbb88;
+    --color-raised: #dccb9f;
+    --color-link: #1a3566;
+    --color-link-strong: #10244a;
+    --color-brass-pale: #7d1710;
+    --color-slate-50: #c9b480;
+    --color-slate-100: #c2ac76;
+    --color-slate-200: #b09a62;
+    --color-slate-300: #6b5a3e;
+    --color-slate-400: #4f4029;
+    --color-slate-500: #433521;
+    --color-slate-600: #3a2d1c;
+    --color-slate-700: #322617;
+    --color-slate-800: #281e11;
+    --color-slate-900: #1d150b;
+    --color-blue-50: #dcc88f;
+    --color-blue-100: #e3cf90;
+    --color-blue-200: #a8872f;
+    --color-amber-100: #e9c98f;
+    --color-amber-500: #8a4f08;
+    --color-amber-900: #4a2a04;
+    --color-emerald-600: #0e3d21;
+    --color-emerald-700: #0e3d21;
+    --color-red-50: #e3bfae;
+    --color-red-600: #7a0f0f;
+    --color-red-700: #6a0d0d;
     color: var(--color-slate-900);
   }
 }
@@ -212,6 +233,8 @@
       pointer-events: none;
       background:
         radial-gradient(120% 85% at 50% -8%, var(--color-page-lit) 0%, var(--color-page) 48%, var(--color-page-dim) 100%);
+      /* The edges of an old page, browned where hands have held it. */
+      box-shadow: inset 0 0 160px rgb(96 62 18 / 0.3);
     }
 
     body::after,
@@ -221,8 +244,8 @@
       inset: 0;
       z-index: -1;
       pointer-events: none;
-      opacity: 0.035;
-      background: #000;
+      opacity: 0.09;
+      background: #4a2f0c;
       -webkit-mask-image: var(--plate-noise);
       mask-image: var(--plate-noise);
     }
@@ -243,9 +266,14 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
     text-wrap: balance;
     font-optical-sizing: auto;
+  }
+
+  /* Headings are lettered; the titles of small things (h3) stay in the book face. */
+  h1,
+  h2 {
+    font-family: var(--font-display);
   }
 
   /*
@@ -253,12 +281,12 @@
    * open. Set by element so a heading gets the right pair without remembering classes.
    */
   h1 {
-    letter-spacing: -0.022em;
+    letter-spacing: 0;
     line-height: 1.1;
   }
 
   h2 {
-    letter-spacing: -0.014em;
+    letter-spacing: 0;
     line-height: 1.2;
   }
 
@@ -441,7 +469,7 @@
   opacity: 0;
 }
 
-/* The stage under way: a band of bronze passing along its track, calm enough to sit beside. */
+/* The stage under way: a band of ink passing along its track, calm enough to sit beside. */
 .stage-pulse {
   background: linear-gradient(90deg, transparent 0%, var(--color-link) 45%, var(--color-link) 55%, transparent 100%) 0 0 / 200% 100%;
   animation: stage-run 1.8s linear infinite;
@@ -538,69 +566,58 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Engraved capitals: a nameplate, or the name of a place in the app. */
+/* Lettered captions: the name under a plate, or the name of a place in the app. */
 @utility plate {
   font-family: var(--font-plate);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-}
-
-/* The engraved plate on the front of a plinth: one flat brass. */
-.nameplate {
-  position: relative;
-  background: var(--color-brass);
-  color: #231b08;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 /*
- * On screen the plate is brushed brass, fixed with two pins: light along its top edge,
- * shadow under its foot, and lettering cut into it.
+ * The caption under a plate: the model's name lettered in red between two ruled lines,
+ * with a gilt lozenge at each end of the rules.
  */
+.nameplate {
+  position: relative;
+  color: var(--color-slate-900);
+  border-block: 1px solid color-mix(in srgb, var(--color-plinth) 55%, transparent);
+  box-shadow:
+    inset 0 2px 0 var(--color-surface),
+    inset 0 3px 0 color-mix(in srgb, var(--color-brass-deep) 70%, transparent),
+    inset 0 -2px 0 var(--color-surface),
+    inset 0 -3px 0 color-mix(in srgb, var(--color-brass-deep) 70%, transparent);
+}
+
+.nameplate .plate {
+  color: var(--color-rubric);
+}
+
+/* Gilt leaf laid on the page: the place you are in, the step you are on. */
 @media screen {
-  .nameplate,
   .brass-plate {
-    background-image: linear-gradient(175deg, #e0c078 0%, #c7a45c 42%, #b18f49 100%);
+    background-image: linear-gradient(170deg, #e2c670 0%, #c19a38 45%, #a47f26 100%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.5),
-      inset 0 -1px 0 rgb(0 0 0 / 0.28),
-      0 1px 2px rgb(0 0 0 / 0.6);
-    text-shadow: 0 1px 0 rgb(255 255 255 / 0.28);
-  }
-
-  .nameplate::before,
-  .nameplate::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: 5px;
-    height: 5px;
-    margin-top: -2.5px;
-    border-radius: 9999px;
-    background: radial-gradient(circle at 35% 30%, #f3dfa6, #8a6c2c 70%);
-    box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.45);
-  }
-
-  .nameplate::before {
-    left: 6px;
-  }
-
-  .nameplate::after {
-    right: 6px;
+      inset 0 -1px 0 rgb(70 45 5 / 0.35),
+      0 1px 2px rgb(70 45 5 / 0.45);
+    text-shadow: 0 1px 0 rgb(255 255 255 / 0.3);
   }
 }
 
-/* The one filled action: a black block that stands a little proud and lifts to meet the finger. */
+/* The one filled action is pressed into sealing wax: it stands proud and lifts to meet the finger. */
 @media screen {
   .btn-block {
-    background-image: linear-gradient(#242424, #131313);
+    background-image: linear-gradient(#a3271c, #7a1712);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.14),
-      0 1px 1px rgb(0 0 0 / 0.35),
-      0 6px 14px -6px rgb(0 0 0 / 0.5);
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      inset 0 -2px 0 rgb(0 0 0 / 0.22),
+      0 1px 1px rgb(60 20 10 / 0.4),
+      0 6px 14px -6px rgb(90 20 10 / 0.6);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
     transition:
       color 150ms ease,
       background-color 150ms ease,
+      filter 150ms ease,
       box-shadow 200ms var(--ease-out),
       translate 200ms var(--ease-out),
       scale 160ms var(--ease-out);
@@ -609,10 +626,12 @@
   @media (hover: hover) {
     .btn-block:hover:not(:disabled) {
       translate: 0 -1px;
+      filter: brightness(1.08);
       box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.2),
-        0 1px 1px rgb(0 0 0 / 0.35),
-        0 10px 20px -8px rgb(0 0 0 / 0.6);
+        inset 0 1px 0 rgb(255 255 255 / 0.28),
+        inset 0 -2px 0 rgb(0 0 0 / 0.22),
+        0 1px 1px rgb(60 20 10 / 0.4),
+        0 10px 20px -8px rgb(90 20 10 / 0.7);
     }
   }
 
@@ -620,9 +639,9 @@
     translate: 0 0;
   }
 
-  /* On black chrome the filled action turns over: a brass plate with dark lettering. */
+  /* A gilt button, for a second action that still wants to be found. */
   .btn-brass {
-    color: #231b08;
+    color: #1d150b;
     transition:
       filter 150ms ease,
       scale 160ms var(--ease-out);
@@ -636,81 +655,229 @@
 }
 
 /*
- * A guide on the shelf answers the pointer: the plinth lifts off the table, the model
- * comes a little closer, and its name brightens. Only where there is a pointer to hover
- * with; a finger gets the press instead.
+ * A guide on the shelf is a plate tipped into the book. It answers the pointer: the leaf
+ * lifts off the page, the picture comes a little closer, and its caption catches the light.
+ * Only where there is a pointer to hover with; a finger gets the press instead.
  */
 .plinth-card {
-  transition: translate 320ms var(--ease-out);
+  transition:
+    translate 320ms var(--ease-out),
+    rotate 320ms var(--ease-out);
 }
 
-.plinth-card .plinth-photo > * {
+.plinth-card .plinth-photo > :first-child {
   transition: scale 700ms var(--ease-out);
-}
-
-.plinth-card .plinth-name {
-  transition: color 200ms ease;
 }
 
 @media (hover: hover) {
   .plinth-card:hover {
     translate: 0 -4px;
+    rotate: -0.4deg;
   }
 
-  .plinth-card:hover .plinth-photo > * {
+  .plinth-card:hover .plinth-photo > :first-child {
     scale: 1.045;
-  }
-
-  .plinth-card:hover .plinth-name {
-    color: #f6e7c0;
   }
 }
 
 .plinth-card:has(h3 button:active) {
   translate: 0 0;
+  rotate: 0deg;
   scale: 0.985;
   transition: scale 80ms ease-out;
 }
 
-/* A thread of brass along the top of a plinth: how far the painting has got. */
+/* The picture on a plate: an inked frame with a gilt line inside it. */
+.plate-frame {
+  position: relative;
+  border: 1px solid var(--color-plinth);
+  box-shadow: 0 1px 2px rgb(60 40 10 / 0.35);
+}
+
+.plate-frame::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid color-mix(in srgb, var(--color-brass-pale) 85%, transparent);
+  pointer-events: none;
+}
+
+/* A ribbon laid along the head of a caption: how far the painting has got. */
 .plinth-progress {
   display: block;
   height: 3px;
-  background: rgb(255 255 255 / 0.12);
+  background: color-mix(in srgb, var(--color-plinth) 14%, transparent);
   overflow: hidden;
 }
 
 .plinth-progress > span {
   display: block;
   height: 100%;
-  background: var(--color-brass);
+  background: var(--color-rubric);
   transform-origin: left;
   transition: transform 500ms var(--ease-out);
 }
 
 /*
- * Arriving. Things set on the table come up into place one after another: the shelf's
- * first rows, the parts of a step, the bench. Kept short, and only the first dozen are
- * staggered, so a long shelf is never waited for.
+ * A wax seal: the state of a guide, pressed into the corner of its plate. Red while it is
+ * being painted (the number is the step to do next), green once every step is done.
+ */
+.seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+  color: #fbeecb;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.45);
+  border-radius: 47% 53% 51% 49% / 52% 47% 53% 48%;
+  background: radial-gradient(circle at 34% 28%, #c8402f 0%, #8a1c14 55%, #5c0f0a 100%);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.1),
+    inset 0 0 0 5px rgb(0 0 0 / 0.12),
+    inset 0 -2px 3px rgb(0 0 0 / 0.35),
+    0 2px 4px rgb(60 20 10 / 0.55);
+  rotate: -8deg;
+}
+
+.seal-done {
+  background: radial-gradient(circle at 34% 28%, #3f8a58 0%, #1c5a34 55%, #0f3a20 100%);
+}
+
+.seal-lg {
+  width: 3.25rem;
+  height: 3.25rem;
+  font-size: 1.625rem;
+}
+
+/* A drop capital: the first letter of a step, lettered large in red with a gilt edge. */
+/* The paragraph holds its capital, so a one-line step does not let it hang into what follows. */
+.dropcap {
+  display: flow-root;
+}
+
+.dropcap::first-letter {
+  float: left;
+  margin: 0.06em 0.1em 0 0;
+  font-family: var(--font-display);
+  font-size: 3.1em;
+  font-weight: 800;
+  line-height: 0.82;
+  color: var(--color-rubric);
+  text-shadow:
+    1px 1px 0 var(--color-brass-pale),
+    2px 2px 0 color-mix(in srgb, var(--color-brass-deep) 60%, transparent);
+}
+
+/* A flourish: a ruled line broken by a gilt lozenge, under a heading or between parts. */
+.flourish {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--color-brass-deep);
+}
+
+.flourish::before,
+.flourish::after {
+  content: '';
+  flex: 1;
+  height: 3px;
+  border-block: 1px solid color-mix(in srgb, var(--color-plinth) 45%, transparent);
+}
+
+.flourish > span {
+  width: 0.5rem;
+  height: 0.5rem;
+  rotate: 45deg;
+  background: linear-gradient(135deg, #e2c670, #a47f26);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-plinth) 60%, transparent),
+    0.7rem -0.7rem 0 -0.15rem var(--color-rubric),
+    -0.7rem 0.7rem 0 -0.15rem var(--color-rubric);
+}
+
+/* Gilt lettering that catches the light once as it arrives, and again under a pointer. */
+.gilt {
+  color: var(--color-brass-deep);
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media screen {
+    .gilt {
+      background: linear-gradient(105deg, #8a6a1e 0%, #8a6a1e 38%, #f0dc98 50%, #8a6a1e 62%, #8a6a1e 100%) 100% 0 / 260% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: gilt-catch 1500ms ease-out 350ms 1 backwards;
+    }
+
+    @media (hover: hover) {
+      :is(a, button, article):hover .gilt {
+        animation: gilt-catch-again 1200ms ease-out 1;
+      }
+    }
+  }
+}
+
+@keyframes gilt-catch {
+  from {
+    background-position: 0% 0;
+  }
+}
+
+@keyframes gilt-catch-again {
+  from {
+    background-position: 0% 0;
+  }
+}
+
+/*
+ * Arriving. Plates are laid on the page one after another and settle square; a step is
+ * a leaf turned over from the side you came from; paints are set down on their mount.
+ * Kept short, and only the first dozen are staggered, so a long shelf is never waited for.
  */
 @keyframes rise-in {
   from {
     opacity: 0;
-    translate: 0 14px;
+    translate: 0 16px;
+    rotate: -1.4deg;
   }
 }
 
-@keyframes step-from-right {
+@keyframes page-turn-forward {
   from {
     opacity: 0;
-    translate: 28px 0;
+    transform: perspective(1800px) rotateY(-62deg);
+    box-shadow: 40px 0 60px -20px rgb(60 40 10 / 0.5);
+  }
+
+  60% {
+    opacity: 1;
   }
 }
 
-@keyframes step-from-left {
+@keyframes page-turn-back {
   from {
     opacity: 0;
-    translate: -28px 0;
+    transform: perspective(1800px) rotateY(62deg);
+    box-shadow: -40px 0 60px -20px rgb(60 40 10 / 0.5);
+  }
+
+  60% {
+    opacity: 1;
+  }
+}
+
+@keyframes ink-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
   }
 }
 
@@ -723,12 +890,12 @@
 }
 
 .rise {
-  animation: rise-in 520ms var(--ease-out) backwards;
+  animation: rise-in 560ms var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * 45ms);
 }
 
 .rise-each > * {
-  animation: rise-in 520ms var(--ease-out) backwards;
+  animation: rise-in 560ms var(--ease-out) backwards;
 }
 
 .rise-each > :nth-child(1) { animation-delay: 0ms; }
@@ -744,19 +911,25 @@
 .rise-each > :nth-child(11) { animation-delay: 350ms; }
 .rise-each > :nth-child(n + 12) { animation-delay: 385ms; }
 
-/* While a plinth is being carried between screens, nothing else makes an entrance. */
+/* While a plate is being carried between screens, nothing else makes an entrance. */
 :root:active-view-transition :is(.rise, .rise-each > *) {
   animation: none;
 }
 
-/* A step's parts come in from the side it was reached from, heading first. */
-.step-in > * {
-  animation: step-from-right 420ms var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 50ms);
+/* A step is a leaf of the book: it turns over from its spine, and its words come up after it. */
+.step-in {
+  transform-origin: left center;
+  animation: page-turn-forward 620ms var(--ease-out) backwards;
 }
 
-.step-in[data-from='back'] > * {
-  animation-name: step-from-left;
+.step-in[data-from='back'] {
+  transform-origin: right center;
+  animation-name: page-turn-back;
+}
+
+.step-in > * {
+  animation: ink-in 420ms ease-out backwards;
+  animation-delay: calc(240ms + var(--i, 0) * 60ms);
 }
 
 .drop {
@@ -764,27 +937,40 @@
   animation-delay: calc(200ms + var(--i, 0) * 55ms);
 }
 
-/* The tray a step's paints are set out on: the table's own grey, sunk into the card. */
-.paint-tray {
-  background-color: var(--color-page);
+/*
+ * Where paints are set out. Parchment is warm and would tint what stands on it, so paints
+ * are always mounted on neutral grey: a sunk tray for the paints of a step, a slim strip
+ * for a row of small swatches.
+ */
+.paint-tray,
+.paint-mount {
+  background-color: var(--color-mount);
+  color: #17181a;
   box-shadow:
-    inset 0 1px 2px rgb(0 0 0 / 0.28),
-    inset 0 0 0 1px rgb(0 0 0 / 0.08);
+    inset 0 1px 2px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px rgb(29 21 11 / 0.55);
 }
 
-/* A large engraved numeral: the number of the step in hand. */
+.paint-mount {
+  padding: 3px;
+  border-radius: 2px;
+}
+
+/* The number of the step in hand, lettered large in red. */
 .step-numeral {
-  font-family: var(--font-plate);
-  font-variant-numeric: tabular-nums lining-nums;
-  line-height: 0.9;
-  letter-spacing: 0.02em;
-  color: var(--color-brass-deep);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  line-height: 0.85;
+  color: var(--color-rubric);
 }
 
-/* The header floats over the lit table and takes its colour from it. */
+/* The header floats over the page and takes its colour from it. */
 .header-glass {
-  background-color: color-mix(in srgb, var(--color-page) 72%, transparent);
-  backdrop-filter: blur(16px);
+  background-color: color-mix(in srgb, var(--color-page) 76%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-plinth) 30%, transparent);
+  box-shadow: 0 3px 0 -2px color-mix(in srgb, var(--color-brass-deep) 55%, transparent);
 }
 
 @supports not (backdrop-filter: blur(1px)) {
@@ -793,31 +979,66 @@
   }
 }
 
-/* Something standing on the backdrop: an entry card or a plinth. It casts one soft shadow and has no outline. */
+/*
+ * A leaf of vellum lying on the page: an inked edge, a second ruled line just inside it,
+ * and the soft warm shadow of paper that does not lie quite flat.
+ */
 @utility stand {
+  border: 1px solid color-mix(in srgb, var(--color-plinth) 62%, transparent);
   box-shadow:
-    0 1px 1px rgb(0 0 0 / 0.14),
-    0 12px 26px -8px rgb(0 0 0 / 0.34);
+    inset 0 0 0 3px var(--color-surface),
+    inset 0 0 0 4px color-mix(in srgb, var(--color-brass-deep) 55%, transparent),
+    0 1px 1px rgb(60 40 10 / 0.22),
+    0 12px 24px -10px rgb(60 40 10 / 0.5);
 }
 
-/*
- * A black block standing on the table: the lamp catches its top edge, its face darkens
- * towards the foot, and it sits in a tighter, darker shadow than a card does.
- */
+/* A leaf given the full border: gilt cornerpieces, for the page being read and the masthead. */
 @media screen {
-  /* The same face on a black block that is part of a card, and casts nothing of its own. */
-  .on-plinth.plinth-face {
-    background-image: linear-gradient(#1d1d1d, #111 70%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13);
+  .illuminated {
+    background-image: var(--corner-tl), var(--corner-tr), var(--corner-bl), var(--corner-br);
+    background-repeat: no-repeat;
+    background-position:
+      7px 7px,
+      calc(100% - 7px) 7px,
+      7px calc(100% - 7px),
+      calc(100% - 7px) calc(100% - 7px);
+    background-size: 34px 34px;
   }
 
-  .on-plinth.stand {
-    background-image: linear-gradient(#1d1d1d, #111 70%);
+  :root {
+    --corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M2 32V8a6 6 0 0 1 6-6h24' fill='none' stroke='%238a6a1e' stroke-width='1.5'/%3E%3Cpath d='M6 26V12a6 6 0 0 1 6-6h14' fill='none' stroke='%238a1c14' stroke-width='1'/%3E%3Cpath d='M10 10c5 0 8 3 8 8-5 0-8-3-8-8z' fill='%23b08a2e' stroke='%231d150b' stroke-width='.6'/%3E%3Ccircle cx='21' cy='9' r='1.6' fill='%238a1c14'/%3E%3Ccircle cx='9' cy='21' r='1.6' fill='%231f3d73'/%3E%3C/svg%3E");
+    --corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cg transform='matrix(-1 0 0 1 34 0)'%3E%3Cpath d='M2 32V8a6 6 0 0 1 6-6h24' fill='none' stroke='%238a6a1e' stroke-width='1.5'/%3E%3Cpath d='M6 26V12a6 6 0 0 1 6-6h14' fill='none' stroke='%238a1c14' stroke-width='1'/%3E%3Cpath d='M10 10c5 0 8 3 8 8-5 0-8-3-8-8z' fill='%23b08a2e' stroke='%231d150b' stroke-width='.6'/%3E%3Ccircle cx='21' cy='9' r='1.6' fill='%238a1c14'/%3E%3Ccircle cx='9' cy='21' r='1.6' fill='%231f3d73'/%3E%3C/g%3E%3C/svg%3E");
+    --corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cg transform='matrix(1 0 0 -1 0 34)'%3E%3Cpath d='M2 32V8a6 6 0 0 1 6-6h24' fill='none' stroke='%238a6a1e' stroke-width='1.5'/%3E%3Cpath d='M6 26V12a6 6 0 0 1 6-6h14' fill='none' stroke='%238a1c14' stroke-width='1'/%3E%3Cpath d='M10 10c5 0 8 3 8 8-5 0-8-3-8-8z' fill='%23b08a2e' stroke='%231d150b' stroke-width='.6'/%3E%3Ccircle cx='21' cy='9' r='1.6' fill='%238a1c14'/%3E%3Ccircle cx='9' cy='21' r='1.6' fill='%231f3d73'/%3E%3C/g%3E%3C/svg%3E");
+    --corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cg transform='matrix(-1 0 0 -1 34 34)'%3E%3Cpath d='M2 32V8a6 6 0 0 1 6-6h24' fill='none' stroke='%238a6a1e' stroke-width='1.5'/%3E%3Cpath d='M6 26V12a6 6 0 0 1 6-6h14' fill='none' stroke='%238a1c14' stroke-width='1'/%3E%3Cpath d='M10 10c5 0 8 3 8 8-5 0-8-3-8-8z' fill='%23b08a2e' stroke='%231d150b' stroke-width='.6'/%3E%3Ccircle cx='21' cy='9' r='1.6' fill='%238a1c14'/%3E%3Ccircle cx='9' cy='21' r='1.6' fill='%231f3d73'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  /* The margin beside the page: ruled off from it by a double line, as a gutter is. */
+  .margin-rule {
+    border-right: 1px solid color-mix(in srgb, var(--color-plinth) 55%, transparent);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.13),
-      inset 0 -1px 0 rgb(0 0 0 / 0.6),
-      0 1px 1px rgb(0 0 0 / 0.3),
-      0 16px 28px -10px rgb(0 0 0 / 0.55);
+      inset -3px 0 0 var(--color-surface),
+      inset -4px 0 0 color-mix(in srgb, #8a1c14 70%, transparent);
+  }
+
+  /* The head and foot of the step view: the same margin, ruled along the edge that meets the page. */
+  .head-rule {
+    border-bottom: 1px solid color-mix(in srgb, var(--color-plinth) 55%, transparent);
+    box-shadow: 0 6px 14px -8px rgb(60 40 10 / 0.5);
+  }
+
+  .foot-rule {
+    border-top: 1px solid color-mix(in srgb, var(--color-plinth) 55%, transparent);
+    box-shadow:
+      inset 0 3px 0 var(--color-surface),
+      inset 0 4px 0 color-mix(in srgb, #8a1c14 70%, transparent),
+      0 -6px 14px -8px rgb(60 40 10 / 0.5);
+  }
+
+  .on-plinth.plinth-face {
+    box-shadow:
+      inset 0 -3px 0 var(--color-surface),
+      inset 0 -4px 0 color-mix(in srgb, #8a1c14 70%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-plinth) 55%, transparent);
   }
 }
 
@@ -930,14 +1151,17 @@ input[type='search']::-webkit-search-cancel-button {
   /* Entrances are skipped, not slowed: things are simply there. */
   .rise,
   .rise-each > *,
+  .step-in,
   .step-in > *,
-  .drop {
+  .drop,
+  .gilt {
     animation: none !important;
   }
 
   .plinth-card,
   .btn-block {
     translate: none !important;
+    rotate: none !important;
   }
 
   .tick-draw path {

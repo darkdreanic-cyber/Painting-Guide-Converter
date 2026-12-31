@@ -28,7 +28,7 @@ export function GuideThumb({ guide, swatches = 8 }: { guide: PaintingGuide; swat
   // No photo yet: the scheme's own paints stand in for the model, as swatches on the backdrop.
   return (
     <span
-      className={`size-full flex flex-wrap content-center justify-center bg-page ${
+      className={`size-full flex flex-wrap content-center justify-center bg-(--color-mount) ${
         swatches > 4 ? 'gap-1.5 p-3' : 'gap-0.5 p-1'
       }`}
       title="No model photo yet: these are the guide's paints"

@@ -162,7 +162,7 @@ export function CompareGuides({ guide, guides, onClose, onOpenStep }: CompareGui
 
               {other && paints && (
                 <section aria-labelledby="compare-paints" className="stand space-y-4 rounded-md bg-surface p-4">
-                  <h3 id="compare-paints" className="plate text-[13px] text-slate-800">
+                  <h3 id="compare-paints" className="plate text-xl text-slate-900">
                     Paints
                   </h3>
                   <Paints label="In both" paints={paints.shared} />
@@ -195,7 +195,7 @@ export function CompareGuides({ guide, guides, onClose, onOpenStep }: CompareGui
               {other &&
                 parts.map((part) => (
                   <section key={part.subject} aria-label={part.label} className="stand rounded-md bg-surface p-4">
-                    <h3 className="plate text-[13px] text-slate-800">{part.label}</h3>
+                    <h3 className="plate text-xl text-slate-900">{part.label}</h3>
                     <div className="mt-3 grid gap-5 md:grid-cols-2">
                       <div>
                         <p className="mb-1.5 text-xs uppercase tracking-[0.06em] text-slate-500">{guide.instructor}</p>
