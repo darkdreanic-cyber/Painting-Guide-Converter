@@ -11,6 +11,24 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**The transcript-and-frames path brought level with the video path.**
+
+- Its second look falls back to the writer when the model chosen for it is not there, and
+  says so; a missing writer is said too (it was silent).
+- It shares the local model's transcript (same vocabulary, same cache), so a video that
+  goes from frames to the local model is not transcribed twice.
+- With `GEMINI_READS=frames` and nothing said in the video, the frames are no longer tried
+  a second time after the video proves too large.
+- A test now shows the frames' second look changing the guide, by the chosen model and by
+  the writer in its place.
+
+Still left: no resume on this path; the second-look retry waits for the orchestrator's word.
+Checks: lint, typecheck, 386 unit pass, 40 e2e pass.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **The extraction path read end to end; step rows can be moved; the editor's Accuracy confirm.**
 
 Built: move up / move down on the editor's step rows with the fault each row has (243a8bb);

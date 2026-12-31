@@ -11,14 +11,14 @@ import {
 } from '../src/services/guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from '../src/services/guideExtraction.ts';
 import type { AnalysisCallbacks, CapturedStills } from '../src/services/geminiExtraction.ts';
-import { askFirstAvailable, extractionModels, standInNote } from '../src/services/geminiModels.ts';
+import { askFirstAvailable, extractionModels, standInNote, unavailableNote } from '../src/services/geminiModels.ts';
 import { SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from '../src/services/geminiRetry.ts';
 import { CAREFUL, withTuning } from '../src/services/geminiTuning.ts';
 import type { GenerationTuning } from '../src/services/geminiTuning.ts';
 import type { PaintingGuide } from '../src/types/paintingGuide.ts';
 import { withMaker } from '../src/utils/guideMaker.ts';
-import { frameTimes, howGiven, localSystemInstruction } from './localExtraction.ts';
-import { transcribeVideo, transcriptText } from './transcript.ts';
+import { frameTimes, howGiven, localSystemInstruction, videoVocabulary } from './localExtraction.ts';
+import { transcribeVideo, transcriptText, VOCABULARY_VERSION } from './transcript.ts';
 import { getVideoDurationSeconds, sampleFrames } from './videoFrames.ts';
 
 type FramesInput = { type: 'image'; mime_type: string; data: string } | { type: 'text'; text: string };
@@ -83,6 +83,8 @@ export interface FramesExtractionOptions extends AnalysisCallbacks {
   /** Who stands in when `model` cannot answer, and who makes the second look, when the owner has said. */
   standIns?: Array<string>;
   secondLookModel?: string;
+  /** What the button where models are chosen is called. */
+  modelsChosenUnder?: string;
   filePath: string;
   source: GuideSourceParams;
   captureStills: (showcaseList: unknown, steps?: unknown) => Promise<CapturedStills>;
@@ -104,7 +106,9 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
     if (!duration) {throw new Error('This video could not be read on this computer. Is ffmpeg installed?');}
     const [spoken, frames] = await Promise.all([
       transcribe(filePath, {
-        cacheKey: `${source.fileName}:${source.fileSize}:${process.env.WHISPER_LANGUAGE || 'auto'}`,
+        aboutVideo: videoVocabulary(source),
+        // The same listening the local model would use, so a video that goes on to it is not transcribed twice.
+        cacheKey: `${source.fileName}:${source.fileSize}:${process.env.WHISPER_LANGUAGE || 'auto'}:${VOCABULARY_VERSION}`,
         ffmpegPath,
         signal,
         onProgress: (message) => onProgress?.(message, 'compress'),
@@ -114,8 +118,9 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
     if (!spoken || spoken.length === 0) {throw new NoTranscriptError();}
     if (frames.length === 0) {throw new Error('No pictures could be read from this video. The file may be damaged.');}
 
-    const said = transcriptText(spoken, TRANSCRIPT_CHARS);
-    if (transcriptText(spoken, Infinity).length > TRANSCRIPT_CHARS) {onWarning?.(TRANSCRIPT_TRIMMED);}
+    const whole = transcriptText(spoken, Infinity);
+    const said = whole.length > TRANSCRIPT_CHARS ? transcriptText(spoken, TRANSCRIPT_CHARS) : whole;
+    if (said !== whole) {onWarning?.(TRANSCRIPT_TRIMMED);}
     const input: Array<FramesInput> = [
       ...frames.flatMap((frame, i): Array<FramesInput> => [
         { type: 'text', text: `Frame ${i + 1} of ${frames.length}, at ${clock(frame.seconds)}.` },
@@ -157,7 +162,11 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
         onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
       });
     });
-    if (choice.reason === 'unavailable') {onModelReplaced(choice.model);}
+    if (choice.reason === 'unavailable') {
+      onWarning?.(unavailableNote(choice.model, model, options.modelsChosenUnder));
+      onModelReplaced(choice.model);
+    }
+    const writer = choice.model;
     if (choice.reason === 'daily-limit' || choice.reason === 'busy') {
       standIn = true;
       onWarning?.(standInNote(choice.model, model, choice.reason));
@@ -170,18 +179,22 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
     const rawJson = await withSecondPass(
       firstJson,
       async (text) => {
-        // With a model of its own if one was chosen, or else whichever wrote the guide.
-        usedModel = options.secondLookModel ?? usedModel;
+        // With a model of its own if one was chosen; whichever wrote the guide stands behind it.
+        const own = options.secondLookModel;
         const again = sendAbout({
           system: `${SECOND_PASS_SYSTEM}\n${howGiven(true)}\n${SECOND_PASS_TIMES_SHOWN}`,
           input: [...input.slice(0, -1), { type: 'text', text: [`The video is ${clock(duration)} long.`, `Transcript:\n${said}`, text].join('\n\n') }],
           schema: SECOND_PASS_SCHEMA,
         });
-        const reply = await withRateLimitRetry(again, {
-          signal,
-          onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
+        const checked = await askFirstAvailable(own && own !== writer ? [own, writer] : [writer], (candidate) => {
+          usedModel = candidate;
+          return withRateLimitRetry(again, {
+            signal,
+            onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
+          });
         });
-        return reply.output_text;
+        if (own && checked.reason === 'unavailable' && checked.model !== own) {onWarning?.(unavailableNote(checked.model, own, options.modelsChosenUnder));}
+        return checked.value.output_text;
       },
       { signal, onWarning }
     );
