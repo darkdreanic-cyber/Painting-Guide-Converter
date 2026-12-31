@@ -22,6 +22,15 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · owner → orchestrator · owner
+Cloud limits: App Check only
+
+closes: 2026-12-31 How to limit what an account stores in the cloud. The
+owner chose App Check alone: no count kept for each account, no cap, and
+the rules left as they are. The architect adds it so that the app behaves
+as today until the owner has registered the site and switched enforcement
+on in the Firebase console, and writes the owner's steps.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged the engine for choosing Gemini models, and scoring them side by side
 
