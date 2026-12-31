@@ -130,7 +130,7 @@ export function describe(err: unknown, title?: string): string {
   const kind = err instanceof CloudError ? err.kind : 'other';
   const guide = title ? `“${title.slice(0, 60)}”` : 'a guide';
   if (kind === 'offline') {return 'You appear to be offline.';}
-  if (kind === 'quota') {return quotaNote(null);}
+  if (kind === 'quota') {return quotaNote(null, Date.now(), title);}
   if (kind === 'refused') {
     // The cloud says "refused" the same way whether its rules or App Check turned the app
     // away. Where its own words name App Check, that is said, with the way back; where
@@ -147,9 +147,11 @@ export function describe(err: unknown, title?: string): string {
  * What is said when the cloud will take no more today. `again`: when it is next tried
  * without being asked (epoch ms), or null when that is not known.
  */
-export function quotaNote(again: number | null, now = Date.now()): string {
-  const when = again === null ? '' : ` It is tried again ${aboutWhen(again, now)}, when the cloud’s day begins afresh.`;
-  return `The cloud has reached its limit for today. Nothing is lost: guides not yet sent stay on this device and go up by themselves when the cloud takes them again.${when}`;
+export function quotaNote(again: number | null, now = Date.now(), title?: string): string {
+  const when = again === null ? 'about midnight Pacific time' : aboutWhen(again, now);
+  return title
+    ? `The cloud has taken all it will for today, so “${title.slice(0, 60)}” has not been sent. Nothing is lost: it stays on this device and goes up by itself when the cloud takes guides again, ${when}.`
+    : `The cloud has taken all it will for today. Nothing is lost: guides not yet sent stay on this device, and go up by themselves when it takes them again, ${when}.`;
 }
 
 /** Google's day begins at midnight, Pacific time. A few minutes are left for it to notice. */
@@ -496,10 +498,10 @@ class Session {
   }
 
   /** Leaves the cloud alone until its day begins afresh, then looks again. */
-  private rest() {
+  private rest(title?: string) {
     const now = Date.now();
     this.restingUntil = nextDailyReset(now) + AFTER_RESET_MS;
-    this.syncProblem = quotaNote(this.restingUntil, now);
+    this.syncProblem = quotaNote(this.restingUntil, now, title);
     clearTimeout(this.restTimer);
     this.restTimer = setTimeout(() => {
       this.restingUntil = 0;
@@ -557,7 +559,7 @@ class Session {
       // What was wanted is still wanted, once the cloud takes it.
       this.wantPass = true;
       this.wantFullPass = true;
-      this.rest();
+      this.rest(title);
       return;
     }
     this.syncProblem = describe(err, title);

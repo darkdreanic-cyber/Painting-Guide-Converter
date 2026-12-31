@@ -11,6 +11,31 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**The cloud-limit notice in the editor's words; then holding, on the owner's word.**
+
+The notice now reads as the editor wrote it, with the time, without it, and naming the
+guide that was refused. Its promise holds: waiting guides go up by themselves five minutes
+after midnight Pacific, and nothing is asked of the cloud in between.
+
+Holding from here ("Hold them all after the cloud limit fix", the owner, by way of the
+orchestrator). Waiting, not started:
+- The editor's move warning: "You have started painting this guide. Moving a step past the
+  one you have reached changes which steps count as done." (The placeholder is in.)
+- The same warning when a step is added or removed before the place reached.
+- A guide made again keeps its place when the new one has at least as many steps, with a
+  review note ("Your place was kept at step 9; check it is still the right step.").
+- Two README facts for the editor: the disk check keeps 2 GB spare; a choice in the model
+  dialog replaces the settings file's in that browser only.
+- The test gaps from the audit; a short status-chip form of the notice; a debounce on
+  bench ticks.
+
+Checks: lint, typecheck, 391 unit pass; emulator 59 pass under the rules as they are.
+The 41 e2e were last run at b721eb3; only the notice's words changed since.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **"The cloud has reached its daily limit": what syncing costs, and what is cut.**
 
 What I could not see: the owner's Firebase usage page, the size of their library, or
