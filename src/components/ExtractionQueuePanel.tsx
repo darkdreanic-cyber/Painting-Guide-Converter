@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { clockTime } from '../utils/schedule';
+import { aboutWhen, clockTime } from '../utils/schedule';
 import {
   AlertCircle,
   Ban,
@@ -126,7 +126,7 @@ export function ExtractionQueuePanel({
         : pauseReason === 'scheduled'
           ? `Waiting until ${queue.resumeAt === null ? 'the time set' : clockTime(queue.resumeAt)} to start. Leave this page open.`
           : pauseReason === 'daily-limit'
-          ? 'Gemini’s daily limit for this API key is used up, so nothing more can be made today. Finished guides are saved. The limit resets overnight (Pacific time); a paid key has much higher limits.'
+          ? `Gemini’s daily limit for this API key is used up. Finished guides are saved, and the rest will carry on by itself when the limit resets, ${queue.resumeAt === null ? 'a minute after midnight Pacific time' : aboutWhen(queue.resumeAt, now)}. A paid key has much higher limits.`
           : `Gemini is still rate limiting this key after waiting. Nothing is lost: the rest will carry on by itself in about ${holdMinutes} ${holdMinutes === 1 ? 'minute' : 'minutes'}.`;
 
   return (

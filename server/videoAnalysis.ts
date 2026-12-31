@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { GuideSourceParams } from '../src/services/guideExtraction.ts';
-import { extractGuideWithGemini, hasHeldUpload, persistHeldUploads, videoMimeType } from '../src/services/geminiExtraction.ts';
+import { extractGuideWithGemini, hasHeldAnswer, hasHeldUpload, isHeldAnswer, persistHeldAnswers, persistHeldUploads, videoMimeType } from '../src/services/geminiExtraction.ts';
 import { HeldWork, isResumableFailure } from '../src/services/heldWork.ts';
 import type { HeldStorage } from '../src/services/heldWork.ts';
 import type { AnalysisCallbacks } from '../src/services/geminiExtraction.ts';
@@ -50,6 +50,7 @@ interface KeptWorkFile {
   compressed?: unknown;
   downloads?: unknown;
   uploads?: unknown;
+  answers?: unknown;
 }
 function readKeptWork(): KeptWorkFile {
   try {
@@ -83,6 +84,7 @@ function keptWorkStorage<T>(section: keyof KeptWorkFile, ours: (value: unknown) 
 heldCompressed.attach(keptWorkStorage('compressed', (copy) => isOwnTempFile((copy as { path?: unknown } | null)?.path)));
 heldDownloads.attach(keptWorkStorage('downloads', isOwnTempFile));
 persistHeldUploads(keptWorkStorage('uploads'));
+persistHeldAnswers(keptWorkStorage('answers', isHeldAnswer));
 
 /** The finished-model frames, and a small frame for each step, captured side by side. */
 async function captureGuidePhotos(filePath: string, showcaseList: unknown, steps: unknown) {
@@ -199,7 +201,8 @@ async function sendVideoToGemini(params: VideoAnalysisParams): Promise<PaintingG
   // An earlier attempt at this video may have left its compressed copy, or its upload.
   const earlier = heldCompressed.get(resumeKey);
   const earlierCopy = earlier && fs.existsSync(earlier.path) ? earlier : null;
-  const skipCompression = alreadySmall || earlierCopy !== null || hasHeldUpload(resumeKey);
+  // With Gemini's answer already in hand the video is not sent at all.
+  const skipCompression = alreadySmall || earlierCopy !== null || hasHeldUpload(resumeKey) || hasHeldAnswer(resumeKey);
   if (earlierCopy) {onProgress?.('Carrying on from the earlier attempt...', 'compress');}
   else if (!skipCompression) {onProgress?.('Compressing video...', 'compress');}
   const compressed =

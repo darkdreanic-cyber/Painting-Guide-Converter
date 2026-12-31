@@ -151,9 +151,47 @@ export function hasHeldUpload(resumeKey: string | undefined): boolean {
   return heldUploads.has(resumeKey);
 }
 
-/** For tests: forget every kept upload. */
+/** What Gemini has already said of a video: the guide as first written, and after the second look. */
+export interface HeldAnswer {
+  first: string;
+  /** With the second look worked in. Missing while only the first has been made. */
+  final?: string;
+  /** Whether a lighter model than the one asked for wrote it. */
+  standIn: boolean;
+}
+
+/**
+ * Answers in hand, by resume key. An answer is what the allowance is spent on, so it is
+ * recorded the moment it arrives and removed only when its guide is made. A video stopped
+ * after Gemini has answered (the app closed, the photos failing, the connection going
+ * between the two looks) is then carried on from the answer, not asked for again.
+ */
+const heldAnswers = new HeldWork<HeldAnswer>(UPLOAD_HOLD_MS, 8);
+
+/** Keeps the record of answers in `storage`, so it outlives the page or the app being closed. */
+export function persistHeldAnswers(storage: HeldStorage<HeldAnswer>): void {
+  heldAnswers.attach(storage);
+}
+
+/** Whether a kept value is an answer: for storage that anything could have written to. */
+export function isHeldAnswer(value: unknown): value is HeldAnswer {
+  const answer = value as Partial<HeldAnswer> | null;
+  return typeof answer?.first === 'string' && typeof answer.standIn === 'boolean' &&
+    (answer.final === undefined || typeof answer.final === 'string');
+}
+
+/** True when an earlier attempt got as far as the finished answer, so the video need not be sent at all. */
+export function hasHeldAnswer(resumeKey: string | undefined): boolean {
+  return heldAnswers.get(resumeKey)?.final !== undefined;
+}
+
+/** Said when a video is carried on from what Gemini already answered. */
+export const CARRYING_ON_FROM_ANSWER = 'Carrying on from the answer Gemini already gave...';
+
+/** For tests: forget every kept upload and answer. */
 export function resetHeldUploads(): void {
   heldUploads.clear();
+  heldAnswers.clear();
 }
 
 /** The video type to report, falling back to MP4 when it is missing or not a video. */
@@ -323,24 +361,39 @@ export async function extractGuideWithGemini({
 
   try {
     throwIfCancelled(signal);
-    const videoInput: VideoInput =
-      'data' in video
-        ? { type: 'video', mime_type: video.mimeType, data: video.data }
-        : { type: 'video', ...(await uploadVideo(video.file, video.sizeBytes)) };
+    // What an earlier attempt at this video was already told, if it got that far.
+    const earlier = heldAnswers.get(resumeKey);
+    if (earlier) {
+      madeByStandIn = earlier.standIn;
+      onProgress?.(CARRYING_ON_FROM_ANSWER, earlier.final ? 'check' : 'extract');
+    }
+    let rawJson = earlier?.final;
+    if (rawJson === undefined) {
+      const videoInput: VideoInput =
+        'data' in video
+          ? { type: 'video', mime_type: video.mimeType, data: video.data }
+          : { type: 'video', ...(await uploadVideo(video.file, video.sizeBytes)) };
 
-    throwIfCancelled(signal);
-    onProgress?.('Extracting steps, paints, model, and faction...', 'extract');
-    const answer = await askGemini(videoInput, { system: SYSTEM_INSTRUCTION, text: buildContextPrompt(source), schema: GUIDE_EXTRACTION_SCHEMA });
-    const firstJson = answer.output_text?.trim();
-    if (!firstJson) {throw new Error('Gemini returned an empty response for this video.');}
+      let firstJson = earlier?.first;
+      if (firstJson === undefined) {
+        throwIfCancelled(signal);
+        onProgress?.('Extracting steps, paints, model, and faction...', 'extract');
+        const answer = await askGemini(videoInput, { system: SYSTEM_INSTRUCTION, text: buildContextPrompt(source), schema: GUIDE_EXTRACTION_SCHEMA });
+        firstJson = answer.output_text?.trim();
+        if (!firstJson) {throw new Error('Gemini returned an empty response for this video.');}
+        // On record from now: whatever stops this attempt, the next need not ask again.
+        if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, standIn: madeByStandIn });}
+      }
 
-    throwIfCancelled(signal);
-    onProgress?.(SECOND_PASS_PROGRESS, 'check');
-    const rawJson = await withSecondPass(
-      firstJson,
-      async (text) => (await askGemini(videoInput, { system: SECOND_PASS_SYSTEM, text, schema: SECOND_PASS_SCHEMA })).output_text,
-      { signal, onWarning }
-    );
+      throwIfCancelled(signal);
+      onProgress?.(SECOND_PASS_PROGRESS, 'check');
+      rawJson = await withSecondPass(
+        firstJson,
+        async (text) => (await askGemini(videoInput, { system: SECOND_PASS_SYSTEM, text, schema: SECOND_PASS_SCHEMA })).output_text,
+        { signal, onWarning }
+      );
+      if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, final: rawJson, standIn: madeByStandIn });}
+    }
 
     throwIfCancelled(signal);
     onProgress?.('Capturing finished model photos...', 'photos');
@@ -348,12 +401,23 @@ export async function extractGuideWithGemini({
     const stills = await captureStills(finishedModelShowcase, steps);
     if (stills.problem) {onWarning?.(stills.problem);}
     // Marked, so it can be found and made again when the main model is back.
-    return withMaker(buildGuideFromModelJson(rawJson, source, stills.images), madeByStandIn ? 'backup' : 'main');
+    const guide = withMaker(buildGuideFromModelJson(rawJson, source, stills.images), madeByStandIn ? 'backup' : 'main');
+    // The guide is made, so the answer has done its work: unless whoever asked has gone,
+    // and may never be handed it. Then it stays, and the next attempt costs nothing.
+    if (!(signal?.aborted && keepOnCancel)) {
+      heldAnswers.take(resumeKey);
+      // An upload left by an attempt that this one did not need to look at.
+      const leftOver = uploadedName ? undefined : heldUploads.take(resumeKey);
+      if (leftOver) {discardUpload(leftOver);}
+    }
+    return guide;
   } catch (error) {
     const described = describeGeminiError(error, usedModel, whereToFixKey);
-    // Failed in a way that will pass: the upload stays on record for the next attempt.
+    // Failed in a way that will pass: the upload and the answer stay on record for the next attempt.
     const keep = signal?.aborted ? keepOnCancel : isResumableFailure(described);
     if (resumeKey && keep) {uploadedName = undefined;}
+    // Failed for good: an answer that could not be made into a guide must not be tried again.
+    if (!keep) {heldAnswers.take(resumeKey);}
     throw described;
   } finally {
     if (uploadedName) {

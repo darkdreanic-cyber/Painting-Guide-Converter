@@ -10,6 +10,37 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+An answer Gemini has given is kept until its guide is made
+
+Closes: a paid Gemini answer is not kept; and the second look being resumable only in
+part. Lint, typecheck, 343 unit tests and 33 browser tests pass.
+
+- What Gemini says of a video is put on record the moment it arrives: the guide as
+  first written, then with the second look worked in. It is kept, like an upload, for
+  a day, on the computer (the local app) or in the browser (the site), and removed
+  when its guide is made.
+- A video stopped after the answer (the app closed, the photos failing, the connection
+  going) carries on from it: nothing is asked again, and the video is not compressed
+  or sent again either. Stopped between the two looks, only the second is made.
+- An answer that cannot be made into a guide is not kept, so a bad one is never tried
+  twice. A video made again on purpose is asked afresh.
+- The local app keeps the answer when the browser has gone by the time the guide is
+  ready, since it may never have been handed over.
+
+Still open on the browser's side: a guide whose photos are being tidied when the page
+is reloaded is made again from the kept answer (no allowance spent), but the photo
+tidying is repeated.
+
+Also the editor's daily-limit notice, with the reset in the owner's own time: "...the
+rest will carry on by itself when the limit resets, at about 08:01 tomorrow morning.
+A paid key has much higher limits." The time is written as the device writes times
+(`clockTime`, as elsewhere in the queue), so 24-hour or 12-hour as the device is set.
+
+Wording added, for the editor: "Carrying on from the answer Gemini already gave..."
+(progress, beside "Carrying on from the earlier upload..."), and the form of the time
+above ("at about <time> tomorrow morning / this evening").
+
+## 2026-12-31 · architect → orchestrator · report
 The second look, in the editor's words
 
 The orchestrator's message with the editor's brief crossed with the second pass as
