@@ -2,14 +2,24 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { useRef } from 'react';
 import { CommaListInput } from '../CommaListInput';
+import { ALL_BENCH_TIPS, techniqueNamed, withTipInserted } from '../../utils/benchTips';
 import type {
   GuideStep,
 } from '../../types/paintingGuide';
 import type { EditorSectionProps } from './types';
 
+/** Every bench tip, with the one for this step's own technique first. */
+function tipsFor(technique: string | undefined) {
+  const own = techniqueNamed(technique);
+  return own ? [...ALL_BENCH_TIPS.filter((tip) => tip.technique === own), ...ALL_BENCH_TIPS.filter((tip) => tip.technique !== own)] : ALL_BENCH_TIPS;
+}
+
 /** Editor section: the step-by-step instructions. */
 export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
+  /** Where the cursor was left in each step's instruction, for putting a bench tip in there. */
+  const cursors = useRef(new Map<number, number>());
   const updateStep = (idx: number, patch: Partial<GuideStep>) => {
     setDraft((prev) => ({
       ...prev,
@@ -157,6 +167,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                 onChange={(e) =>
                   updateStep(idx, { instruction: e.target.value })
                 }
+                onBlur={(e) => cursors.current.set(idx, e.target.selectionStart)}
                 placeholder="What to do, where, and what it should look like when right..."
                 className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
               />
@@ -195,6 +206,34 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   placeholder="Edge Highlighting, Glaze..."
                   className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                 />
+                {/* A standing reminder put into the instruction, where it becomes the guide's own words. */}
+                <details className="mt-1.5 text-xs" data-bench-tips>
+                  <summary className="inline-flex min-h-8 cursor-pointer items-center font-medium text-link hover:text-link-strong">
+                    Add a bench tip
+                  </summary>
+                  <div className="mt-1.5 rounded-md border border-slate-300 bg-surface p-2">
+                    <p className="px-1 pb-1 font-medium text-slate-700">Bench tips</p>
+                    <ul className="max-h-56 overflow-y-auto">
+                      {tipsFor(step.technique).map(({ technique, line }) => (
+                        <li key={technique.id}>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              // Where the cursor was when the instruction was last in use, or else at its end.
+                              updateStep(idx, { instruction: withTipInserted(step.instruction, line, cursors.current.get(idx)) });
+                              cursors.current.delete(idx);
+                              event.currentTarget.closest('details')?.removeAttribute('open');
+                            }}
+                            className="block w-full rounded-sm px-1 py-1.5 text-left hover:bg-slate-100"
+                          >
+                            <span className="font-medium text-slate-900">{technique.name}</span>
+                            <span className="block text-slate-600">{line}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </details>
               </div>
               <div>
                 <label

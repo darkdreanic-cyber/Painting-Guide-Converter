@@ -84,4 +84,38 @@ test('a step is read aloud, a timer counts down, and a spoken "next" turns the p
   expect(wav.length).toBeGreaterThan(4000);
   // The new step was read out as it arrived.
   expect(await saidAloud()).toContain('Step 2 of 2. Shade. On: Recesses. Wash the recesses. Paints: Nuln Oil.');
+
+  // A bench tip: the app's standing reminder for the step's technique, read loosely
+  // ("Recess shading" is a shade). Shown beside the step, and never read aloud.
+  const tip = 'Guide the shade into the recesses and lift away any pools before they dry.';
+  await expect(bench.locator('[data-bench-tip]')).toContainText('Bench tip · Shade & wash');
+  await expect(bench.locator('[data-bench-tip]')).toContainText(tip);
+  expect((await saidAloud()).join(' ')).not.toContain('Guide the shade');
+  // A step with no technique has none.
+  await bench.getByRole('button', { name: 'Show bench tips' }).click();
+  await expect(bench.locator('[data-bench-tip]')).toHaveCount(0);
+  await expect(bench.getByRole('button', { name: 'Show bench tips' })).toHaveAttribute('aria-pressed', 'false');
+  // Switched off, they stay off when the page is opened again, here and on the guide's page.
+  await page.reload();
+  const again = page.getByRole('dialog');
+  await expect(again.getByRole('button', { name: 'Show bench tips' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-bench-tip]')).toHaveCount(0);
+  // Switched back on, the guide's page shows the tip under its step too.
+  await again.getByRole('button', { name: 'Show bench tips' }).click();
+  await expect(again.getByRole('button', { name: 'Show bench tips' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('[data-bench-tip]').first()).toContainText(tip);
+
+  // In the editor a bench tip is put into the step's instruction, where it becomes the
+  // guide's own words. The step's own technique is offered first.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const instruction = page.locator('#step-instruction-1');
+  await expect(instruction).toHaveValue('Wash the recesses.');
+  const tips = page.locator('[data-bench-tips]').nth(1);
+  await tips.getByText('Add a bench tip').click();
+  await expect(tips.getByRole('button').first()).toContainText('Shade & wash');
+  await tips.getByRole('button').first().click();
+  await expect(instruction).toHaveValue(`Wash the recesses. ${tip}`);
+  await expect(page.locator('#step-thinning-1')).toHaveValue('');
 });
