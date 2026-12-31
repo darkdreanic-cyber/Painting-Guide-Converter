@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ExternalLink } from 'lucide-react';
+import { AlertCircle, ExternalLink, Film } from 'lucide-react';
 import type { DriveFileItem, PaintingGuide, SavedRootFolder } from '../types/paintingGuide';
 import {
   DriveAuthError,
@@ -561,6 +561,18 @@ export function DriveVideosView({
           }}
           onForgetFolder={handleClearRootFolder}
         />
+      </div>
+
+      {/* Where files are dropped: a blank leaf waiting to be written on. Not on a phone, which cannot drag. */}
+      <div
+        aria-hidden="true"
+        data-over={isDropTarget ? '' : undefined}
+        className="drop-tray flex min-h-36 flex-col items-center justify-center gap-3 rounded-md px-6 py-8 text-center max-sm:hidden"
+      >
+        <Film className="size-8" aria-hidden="true" />
+        <p className="text-base font-medium">
+          {isDropTarget ? 'Drop to add these files.' : 'Drop videos and PDFs here to add them.'}
+        </p>
       </div>
 
       {problem && (

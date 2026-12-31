@@ -254,6 +254,9 @@ At the bench: an illuminated leaf, 4px corners, 32px to 56px padding. The numera
 ### The queue
 On Add Videos, what is being made is headed on leather, tooled with a gilt line: the state in pale gilt at 1.5rem, the count beneath, and a 6px gilt progress track (the warning mark when some failed). Its rows are vellum beneath. The stage under way is a band of lapis passing along its track every 1.8s.
 
+### The drop tray
+On Add Videos, under the two sources: a blank leaf 144px tall with a 2px broken ink outline, a film mark and one line saying files can be dropped. While files are held over the page it lifts 4px, its outline turns solid gilt and it fills with Gilt Wash. Not shown on a phone, which cannot drag.
+
 ### Steps on the guide page
 Each step opens with its number as a 1.5rem red numeral, faded once done. The step to do next is washed in Gilt Wash with a 3px gilt rule down its left edge. An instructor's note stands against a 2px gilt rule. From 1024px the paints list stays in view beside the steps.
 
