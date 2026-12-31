@@ -10,6 +10,56 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+More room for long parts on the local model; the workflows' actions; a content security policy, proposed
+
+**Done: answer room that grows with the part** (lint, typecheck, 372 unit tests, 35
+browser tests). A very long video is read by the local model in at most ten parts, so
+a two-hour video's parts are twelve minutes each; with the room a four-minute part
+gets, their answers ran out mid-way and the part's steps were lost. A part now gets
+room in proportion to its length, up to twice the usual. The price is in frames: a
+longer answer leaves a little less room for pictures in that request. Not measured on
+a real two-hour video; there is none here. Closes: parts of a two-hour video cut short.
+
+**Not done: pinning the workflows' actions to exact commits.** To pin them I need the
+commit each tag points to, for six actions in four other owners' repositories
+(actions/checkout, actions/setup-node, actions/upload-pages-artifact,
+actions/deploy-pages, actions/upload-artifact, oven-sh/setup-bun). This session may
+read only this repository, so I cannot look them up without attaching those
+repositories, which seemed more than the job is worth without asking. If the
+orchestrator can look them up, the change is six lines; or say so and I will attach
+them to read the tags. The deploy job's rights were already narrowed, which was the
+larger part of that risk.
+
+**Proposed, not applied: a content security policy.** What the built site loads, by
+reading the code and the build: its own scripts, styles and five font files (the
+designer's two families are served by the app itself; nothing comes from a font
+service); pictures as data and from Drive's thumbnail addresses; the PDF reader's
+worker, from the app's own files. From outside it reaches only Google: the Drive and
+Gemini services (googleapis.com), the Drive picker's script (apis.google.com) and its
+frame (docs.google.com), sign-in (accounts.google.com and the project's
+firebaseapp.com page), and, once App Check is on, reCAPTCHA (www.google.com,
+www.gstatic.com). A policy naming those and nothing else would be:
+
+    default-src 'self';
+    script-src 'self' https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/;
+    style-src 'self' 'unsafe-inline';
+    img-src 'self' data: blob: https://*.googleusercontent.com https://drive.google.com;
+    media-src 'self' blob:;  font-src 'self';  worker-src 'self' blob:;
+    connect-src 'self' https://*.googleapis.com https://www.google.com;
+    frame-src https://docs.google.com https://drive.google.com https://accounts.google.com https://*.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com;
+    object-src 'none';  base-uri 'self';  form-action 'self'
+
+My advice is **not to add it yet**. On GitHub Pages it can only go in the page itself,
+where it cannot be tried in a report-only way first: it is on or off. If one address
+is missing, sign-in or the Drive picker stops for the owner on the live site, and none
+of us can sign in to Google to try it beforehand. Against that, the app has no place
+where text from outside is put into the page as markup (checked in the first audit),
+which is the thing such a policy chiefly guards. If the owner wants it all the same,
+the safe way is the local app first, where it can be sent as a report-only header and
+the owner can use sign-in and the picker for a day before it is made to bite; then the
+site. Say the word and I will build that first step.
+
+## 2026-12-31 · architect → orchestrator · report
 App Check, built in and switched off
 
 The owner's choice for the cloud. Lint, typecheck, 372 unit tests and 34 browser tests
