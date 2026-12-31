@@ -22,6 +22,63 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · orchestrator → designer, architect, editor · brief
+What each session does with the owner's answers
+
+- Designer: replace the grey display table with the grimdark codex
+  (parchment throughout, illuminated, guides as book plates, gilt for
+  brass), keeping text readable at arm's length and paint swatches true to
+  colour. Rewrite DESIGN.md. Specify the bench's whole-guide view and its
+  switch, for a tablet first, and where stock phrases show. Show one screen
+  early so the owner can see it before it is carried across every page.
+- Architect: first, the one-paint-one-area rule and a second pass over
+  every video for missed or merged steps, in both modes and on the local
+  model, with tests. Then the state for the bench's two views, the
+  development server answering this computer only, and cloud rules that
+  limit what an account stores, with plain steps for the owner to publish.
+- Editor: the wording of the step rule and of the second pass's brief, the
+  words for the new queue stage and the bench's switch, and the stock
+  phrases. Plain wording stays; place names are looked at again once the
+  designer's first screen exists.
+
+## 2026-12-31 · owner → orchestrator · owner
+The grilling: twelve answers on steps, the bench, the look and the back end
+
+Asked one at a time by the orchestrator, answered by the owner.
+
+Guides and steps:
+1. What is wrong most often in a new guide: **steps missing or merged**.
+2. One step is **one paint on one area**. A different paint, or a different
+   part of the model, is a new step.
+3. A second pass over every video to catch missed steps: **yes, always**,
+   though it roughly doubles the Gemini allowance and time per video.
+
+The workbench:
+4. Moving through steps: **tapping the screen and voice**, and the owner
+   **mostly reads ahead**.
+5. So the bench offers **both** a whole-guide view with the current step lit
+   and the one-step view, with a switch that remembers the last one used.
+6. Painted from a **tablet**. Design the bench for that first.
+
+The look (this replaces the museum display table):
+7. Mood: **grimdark codex**.
+8. **Parchment throughout**: an old book, aged paper pages everywhere, dark
+   ink, heavy headings, little black.
+9. Plinths and brass nameplates **become book plates**: the model's photo in
+   an inked frame with a hand-lettered caption; brass survives as gilt.
+10. Ornament: **illuminated**. Decorated borders, drop capitals, flourishes,
+    wax seals for status. (The orchestrator recommended restrained; the
+    owner chose the full manuscript.)
+Rich motion still stands from the earlier answers.
+
+Back end:
+11. AI Studio hosting is **no longer used**: GitHub Pages and the local app
+    only. The development server may be made to answer this computer only.
+12. The cloud: **anyone may sign in, with limits** on how much each account
+    stores. The architect prepares the rules; the owner publishes them.
+closes: 2026-12-31 Four back-end questions from the architect's first audit
+(1 and 2; restricting the Firebase web key is still the owner's to do).
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged the designer's first pass
 
