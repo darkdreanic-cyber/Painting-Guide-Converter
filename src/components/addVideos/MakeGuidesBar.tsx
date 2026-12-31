@@ -206,7 +206,7 @@ export function MakeGuidesBar({
       </details>
       {localModel && pdfCount < selectedCount && (
         <p className="mb-3 text-sm text-slate-600">
-          <span className="text-slate-700">Backup model ready.</span> If Gemini’s daily limit runs
+          <span className="text-slate-700">Local model ready.</span> If Gemini’s daily limit runs
           out, videos are read on this computer with {localModel.name}
           {localModel.hearsSpeech ? '' : ', from pictures only'}: slower, and worth a closer check.
         </p>
