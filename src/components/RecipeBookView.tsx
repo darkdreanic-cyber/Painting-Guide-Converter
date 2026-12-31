@@ -114,7 +114,7 @@ export function RecipeBookView({ guides, onOpenStep, onSaveGuide, finding, onFin
   if (book.length === 0) {
     return (
       <p className="text-sm leading-relaxed text-slate-700">
-        The recipe book fills itself in from your guides: the steps of every guide, regrouped by what is being painted. Make a
+        The Recipe Book fills itself in from your guides: the steps of every guide, regrouped by what is being painted. Make a
         guide and its recipes appear here.
       </p>
     );

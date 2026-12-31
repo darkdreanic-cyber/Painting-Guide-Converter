@@ -637,7 +637,7 @@ export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
     },
     {
       tableName: 'guide_paints',
-      displayName: 'Paint Colours',
+      displayName: 'Paint List',
       description: 'Normalised paint colour records linked to each guide, enabling exact search by paint name, manufacturer, finish, or colour family.',
       primaryKey: 'id',
       foreignKey: 'guideId -> painting_guides.id',
@@ -654,7 +654,7 @@ export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
     },
     {
       tableName: 'guide_steps',
-      displayName: 'Instructor Steps',
+      displayName: 'Steps',
       description: 'Ordered sequence of painting steps with video timestamps, paints applied, dilution ratios, and instructor commentary.',
       primaryKey: 'stepNumber',
       foreignKey: 'guideId -> painting_guides.id',
@@ -672,7 +672,7 @@ export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
     },
     {
       tableName: 'guide_images',
-      displayName: 'Finished Model Images',
+      displayName: 'Finished Model Photos',
       description: 'Finished miniature reference photographs captured automatically from video showcase frames or uploaded by the hobbyist.',
       primaryKey: 'id',
       foreignKey: 'guideId -> painting_guides.id',
