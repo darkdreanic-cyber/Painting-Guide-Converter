@@ -459,7 +459,7 @@ test('the app is scored against an answer key from its own Accuracy page, and th
   const before = gemini.asked.filter((ask) => ask.kind === 'guide').length;
   await accuracy.getByRole('button', { name: 'Score the app' }).click();
   const asking = page.getByRole('dialog', { name: 'Score the app?' });
-  await expect(asking).toContainText('This makes 1 guide again: 2 requests on your key, and about as long as making them the first time.');
+  await expect(asking).toContainText('This makes about 2 requests on your Gemini key. The key is a paid one, so they cost money. It takes about as long as making 1 guide, and nothing in your library is changed.');
   await asking.getByRole('button', { name: 'Start' }).click();
   const results = accuracy.locator('[data-accuracy-results]');
   await expect(accuracy.getByRole('heading', { name: 'The last scoring' })).toBeVisible({ timeout: 90_000 });

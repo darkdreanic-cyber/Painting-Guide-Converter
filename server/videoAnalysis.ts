@@ -132,7 +132,8 @@ export async function analyzeVideoFile(params: VideoAnalysisParams): Promise<Pai
   // Known in advance that Gemini cannot help: skip the compression and upload entirely.
   const plan = modelsFor(params.models);
   const geminiOut = !hasGeminiKey || allSpent(extractionModels(plan.writer, plan.standIns));
-  if (LOCAL_MODEL_MODE === 'always' || geminiOut) {
+  // Unless Gemini's answer for this video is already in hand: then nothing more is asked of anyone.
+  if ((LOCAL_MODEL_MODE === 'always' || geminiOut) && !hasHeldAnswer(params.resumeKey)) {
     const { model } = await getLocalModelStatus();
     if (model) {
       return readLocally(model, LOCAL_MODEL_MODE === 'always' || !hasGeminiKey ? '' : DAILY_LIMIT_NOTE);
