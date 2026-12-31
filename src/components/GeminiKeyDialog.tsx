@@ -115,7 +115,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
   }, [open, onClose]);
 
   const inputClass =
-    'mt-1.5 w-full px-3 py-2 text-sm font-mono text-slate-900 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/30 focus:border-link';
+    'mt-1.5 w-full min-h-11 px-3 py-2 text-base sm:text-sm font-mono text-slate-900 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/30 focus:border-link';
 
   return (
     <div
@@ -125,7 +125,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
       aria-labelledby="gemini-key-dialog-title"
     >
       <form
-        className="dialog-panel max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-lg bg-surface border border-slate-200 shadow-lg p-6"
+        className="dialog-panel stand max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg bg-surface p-6 md:max-w-3xl"
         onSubmit={(e) => {
           e.preventDefault();
           save();
@@ -169,9 +169,9 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
             type="button"
             onClick={onClose}
             aria-label="Close Gemini API key dialog"
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 press"
+            className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -191,23 +191,23 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
           </label>
         )}
 
-        <fieldset className="mt-5" data-model-plan>
+        <fieldset className="mt-5 md:grid md:grid-cols-2 md:items-start md:gap-x-8" data-model-plan>
           <legend className="text-sm font-semibold text-slate-900">Which model does what</legend>
           {!usesServerKey && (
-            <p className="mt-1.5 text-xs text-slate-600">
+            <p className="mt-1.5 text-xs text-slate-600 md:col-span-2">
               <button
                 type="button"
                 disabled={!apiKey.trim() || listing}
                 onClick={() => void listForKey()}
-                className="font-medium text-link hover:underline disabled:text-slate-400 disabled:no-underline"
+                className="inline-flex min-h-11 items-center font-medium text-link hover:underline disabled:text-slate-400 disabled:no-underline"
               >
                 {listing ? 'Asking Gemini...' : 'List the models this key can use'}
               </button>
             </p>
           )}
-          {listProblem && <p className="mt-1.5 text-xs text-red-700" role="alert">{listProblem}</p>}
+          {listProblem && <p className="mt-1.5 text-xs text-red-700 md:col-span-2" role="alert">{listProblem}</p>}
           {server && (
-            <p className="mt-1.5 text-xs text-slate-600" data-env-says>
+            <p className="mt-1.5 text-xs text-slate-600 md:col-span-2" data-env-says>
               The app’s settings file (.env) says: {server.using.writer} writes the guide
               {server.using.standIns.length > 0 ? `, ${server.using.standIns.join(' then ')} ${server.using.standIns.length === 1 ? 'takes' : 'take'} over` : ', no model takes over'}
               {server.using.secondLook ? `, ${server.using.secondLook} makes the second look` : ''}. A choice made here is used instead, in this browser.
@@ -234,7 +234,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
             )}
           </label>
 
-          <div className="mt-4 text-xs font-semibold text-slate-700">
+          <div className="mt-4 text-xs font-semibold text-slate-700 md:col-start-2 md:row-span-2">
             Takes over if it cannot answer
             {Array.from({ length: Math.min(STAND_IN_PLACES, standIns.length + 1) }, (_, place) => (
               <label key={place} className="mt-1.5 flex items-center gap-2 font-normal">
@@ -267,7 +267,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
             <p className="mt-1.5 font-normal text-slate-600">In this order. Leave empty and a video waits for the first model instead.</p>
           </div>
 
-          <label className="mt-4 block text-xs font-semibold text-slate-700">
+          <label className="mt-4 block text-xs font-semibold text-slate-700 md:col-start-1">
             Makes the second look
             {listed.length > 0 ? (
               <select value={secondLook} onChange={(e) => setSecondLook(e.target.value)} className={inputClass}>
@@ -291,7 +291,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
             </span>
           </label>
 
-          <p className="mt-3 text-xs text-slate-600">
+          <p className="mt-3 text-xs text-slate-600 md:col-span-2">
             Your key lists model names only. Their limits and prices are on{' '}
             <a
               href="https://aistudio.google.com/rate-limit"
@@ -319,17 +319,18 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
           </label>
         )}
 
-        <div className="mt-6 flex items-center justify-end gap-3">
+        {/* Always in reach: the foot of the dialog stays put while a long form scrolls above it. */}
+        <div className="sticky -bottom-6 -mx-6 -mb-6 mt-6 flex items-center justify-end gap-3 border-t border-slate-200 bg-surface px-6 py-4">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press"
+            className="min-h-11 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="px-4 py-2 text-sm font-semibold text-on-accent rounded-md press bg-accent hover:bg-accent-strong"
+            className="btn-block min-h-11 px-5 text-sm font-semibold text-on-accent rounded-md bg-accent hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             Save
           </button>

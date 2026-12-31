@@ -493,6 +493,12 @@
   }
 }
 
+@keyframes stage-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* With motion turned down the band stands still, so the stage is shown half-filled instead. */
 @media (prefers-reduced-motion: reduce) {
   .stage-pulse {
@@ -1390,6 +1396,24 @@ input[type='search']::-webkit-search-cancel-button {
 
   .transition-transform {
     transition: none !important;
+  }
+
+  /* A fold opens at once, with only its fade. */
+  .fold {
+    transition: opacity 220ms var(--ease-out);
+  }
+
+  /* Progress is shown, not animated. */
+  .plinth-progress > span,
+  [role='progressbar'] > * {
+    transition: none !important;
+  }
+
+  /* A loader that cannot turn still has to show it is alive: it breathes instead. */
+  .animate-spin {
+    animation: stage-breathe 1.6s ease-in-out infinite !important;
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
   }
 
   /* Entrances are skipped, not slowed: things are simply there. */

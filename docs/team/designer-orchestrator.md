@@ -10,6 +10,61 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The Gemini key dialog, and an accessibility review with its fixes
+
+Lint, typecheck, 383 unit tests and 35 browser tests pass.
+
+**The Gemini key dialog** was 802px tall in a 734px space on a tablet, with
+Cancel and Save below the fold. From 768px it is wider, "Writes guides" and
+"Makes the second look" sit beside "Stands in", and the foot with its two
+buttons stays in reach while the form scrolls. It needs no scrolling at 1024
+by 768. Close and both buttons are 44px.
+
+**The review** (web-design-guidelines) went over the shell, the step view,
+the library, the guide page, Add Videos, the queue and the dialogs:
+27 findings. Fixed here, the ones that are markup, style or small handlers:
+
+- The More menu said it was a menu and was not: it is one now, and focus goes
+  into it. (Three browser tests press its items as menu items.)
+- While a step's photo is enlarged, Escape closed the whole step view and the
+  arrow keys turned the step beneath. The keys are the photo's own now.
+- The navigation drawer: Escape closes it; the current page is marked for a
+  screen reader as it is in the rail (and shown in gilt, as in the rail).
+- A way past the rail for a keyboard, straight to the page.
+- Touch targets under 44px brought up to it: the drawer's close, key and sign
+  out; the menu button; a toast's close; sync status; the view switch (40px);
+  the confirm dialog's buttons; the guide editor's fields; the photo viewer's
+  close and arrows; the review banner's button; the auto-redo tick.
+- Reduced motion: folds, progress bars and the plate ribbon no longer animate;
+  a loader that cannot turn breathes instead of standing as a broken ring.
+- Focus rings on fields were 20% strong; they are 45%. The step view's tool
+  buttons had no focus ring; they have one.
+- The queue's list and the key dialog no longer scroll the page behind them.
+- The browser's toolbar colour matches the leather; full height uses the
+  screen's real height.
+
+`open` **For the architect** (logic, not mine):
+1. No dialog or sheet keeps focus inside itself or returns it on close, and
+   several never move focus in (the drawer, the step view, the guide editor,
+   the photo viewer). One shared hook for all eight.
+2. The guide editor has no Escape, and closing it throws away a long form
+   with no warning. A dirty close should ask.
+3. On a failed save in the editor the errors are at the top of a long form
+   while Save is at the foot: move focus to the first field in error and tie
+   each message to its field.
+4. "Cancel all" in the queue acts at once with no undo.
+5. Sync status is not announced below 640px.
+6. The key field takes focus as the dialog opens, raising the keyboard over
+   it on a tablet.
+
+`open` **For the editor**: the skip link reads "Skip to the page", which I
+wrote as a stand-in; and the library and Add Videos pages have no page
+heading for a screen reader (other pages have a hidden one).
+
+Could not be checked from the code: focus rings on leather, real target
+sizes, contrast of hover states, safe areas on a notched tablet.
+
+## 2026-12-31 · designer → orchestrator · report
 Motion: the book opens, a leaf turns without making anyone wait, a seal is pressed
 
 Lint, typecheck, 380 unit tests and 34 browser tests pass. Checked by
