@@ -1,4 +1,6 @@
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronDown,
   Plus,
   Trash2,
@@ -9,6 +11,7 @@ import { ALL_BENCH_TIPS, techniqueNamed, withTipInserted } from '../../utils/ben
 import type {
   GuideStep,
 } from '../../types/paintingGuide';
+import { stepNeeds, stepsNeedingAttention, withStepMoved } from './stepFaults';
 import type { EditorSectionProps } from './types';
 
 /** Every bench tip, with the one for this step's own technique first. */
@@ -74,6 +77,15 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
     // The step that was open is still the one open, wherever it now stands; if it was the one removed, none is.
     setOpenStep((open) => (open === null || open === idx ? null : open > idx ? open - 1 : open));
   };
+  /** Moves a step one place up or down. The step that was open stays open, wherever it now stands. */
+  const moveStep = (from: number, to: number) => {
+    if (to < 0 || to >= draft.steps.length) {return;}
+    setDraft((prev) => ({ ...prev, steps: withStepMoved(prev.steps, from, to) }));
+    setOpenStep((open) => (open === from ? to : open === to ? from : open));
+    // What was noted of the cursor belongs to the steps as they stood.
+    cursors.current.clear();
+  };
+  const moveButton = 'flex size-11 shrink-0 items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link';
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between pb-2 border-b border-slate-200">
@@ -91,14 +103,17 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
       </div>
 
       {errors.steps && (
-        <p className="text-xs text-red-600">{errors.steps}</p>
+        <p className="text-xs text-red-600">{stepsNeedingAttention(draft.steps) ?? errors.steps}</p>
       )}
 
       <div className="space-y-4">
         {draft.steps.map((step, idx) => (
           <div
             key={idx}
-            className="p-4 rounded-md border border-slate-200 bg-slate-50/70 space-y-3"
+            // Folded, a step is one ruled line of the ledger; open, it is marked down its side in oxblood.
+            className={`space-y-3 border-b border-slate-200 ${
+              openStep === idx ? 'rounded-md border-l-4 border-l-accent bg-slate-50 p-4' : 'px-1 py-1'
+            }`}
           >
             <div className="flex items-center justify-between gap-2">
               {/* The step folded to a row: its number, its title and its paints. Pressing it opens or folds the step. */}
@@ -108,20 +123,33 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                 aria-controls={`step-fields-${idx}`}
                 onClick={() => setOpenStep((open) => (open === idx ? null : idx))}
                 data-step-row
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+                className="flex min-h-14 min-w-0 flex-1 items-center gap-4 rounded-md px-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
               >
-                <span className="shrink-0 text-xs font-mono font-semibold text-slate-500">
-                  Step {String(idx + 1).padStart(2, '0')}
+                {/* What pressing it does, for a screen reader; the row's own words follow. */}
+                <span className="sr-only">{openStep === idx ? `Close step ${idx + 1}` : `Edit step ${idx + 1}`}:</span>
+                <span className="step-numeral w-9 shrink-0 text-2xl">
+                  {String(idx + 1).padStart(2, '0')}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-sm font-medium ${step.title.trim() ? 'text-slate-900' : 'text-slate-500'}`}>
+                  <span className={`block truncate text-base font-semibold ${step.title.trim() ? 'text-slate-900' : 'text-slate-500'}`}>
                     {step.title.trim() || 'No title yet'}
                   </span>
-                  {step.paintsUsed.length > 0 && (
-                    <span className="block truncate text-xs text-slate-600">{step.paintsUsed.join(', ')}</span>
+                  <span className="block truncate text-sm text-slate-600">{step.paintsUsed.length > 0 ? step.paintsUsed.join(', ') : 'No paint'}</span>
+                  {errors.steps && stepNeeds(step, idx + 1) && (
+                    <span className="block text-xs text-red-600" data-step-needs>{stepNeeds(step, idx + 1)}</span>
                   )}
                 </span>
-                <ChevronDown className={`size-4 shrink-0 text-slate-500 ${openStep === idx ? 'rotate-180' : ''}`} aria-hidden="true" />
+                {openStep === idx ? (
+                  <span className="shrink-0 text-sm font-medium text-link" aria-hidden="true">Done</span>
+                ) : (
+                  <ChevronDown className="size-5 shrink-0 text-slate-500" aria-hidden="true" />
+                )}
+              </button>
+              <button type="button" onClick={() => moveStep(idx, idx - 1)} disabled={idx === 0} aria-label={`Move step ${idx + 1} up`} className={moveButton}>
+                <ArrowUp className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button type="button" onClick={() => moveStep(idx, idx + 1)} disabled={idx === draft.steps.length - 1} aria-label={`Move step ${idx + 1} down`} className={moveButton}>
+                <ArrowDown className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -135,7 +163,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
             </div>
 
             {openStep === idx && (
-            <div id={`step-fields-${idx}`} className="space-y-3">
+            <div id={`step-fields-${idx}`} className="unfold space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-4">
                 <label
