@@ -22,6 +22,39 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · orchestrator → owner · decision
+Merged: the editor asks before losing changes, dialogs hold the keyboard, and the guide editor proofed and finger-sized
+
+Checked together on main: lint, typecheck, 374 unit tests, 37 browser
+tests, and the Firestore emulator tests (57 pass), since `src/library`
+changed by one message.
+- Architect (a933171): the guide editor closes on Escape and, with anything
+  changed, asks before closing. One keeper for every dialog moves focus in,
+  holds Tab inside, and returns focus on closing. A refused save scrolls to
+  and focuses the first field at fault. "Cancel all" asks first when more
+  than one video is in hand. The key field no longer raises the tablet's
+  keyboard as its dialog opens. Sync status is announced at every width.
+- Architect (11cb261): when the cloud refuses the app, the notice names
+  App Check as well as the rules, and says so outright when the cloud's own
+  words name it.
+- Editor (011c3f4, 2bb90bb): the App Check price paragraph separates what
+  is believed from what is not confirmed; the guide editor's sections
+  proofed (the paint field no longer teaches two paints in a step); the
+  skip link; "Add Finished Photos".
+- Designer (d393338): every control in the guide editor under 40px brought
+  up, the destructive ones included.
+`GuideEditorModal.tsx` was changed by two sessions; joined by hand.
+Decided: "Cancel all" is a confirmation, not an undo, on the architect's
+reasoning that a video being worked on cannot be un-stopped, so an undo
+would promise more than it did. The editor's words for it are used.
+
+## 2026-12-31 · designer → owner · question for owner
+open: Fold steps in the guide editor?
+
+A sixty-step guide is one form with 547 fields all open; to correct step 41
+you scroll past forty steps. Proposed: each step folds to one row (number,
+title, paints) and opens to its fields when tapped.
+
 ## 2026-12-31 · owner → orchestrator · owner
 Paint Index is for looking paints up
 
