@@ -71,7 +71,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
       const { listModelsInBrowser } = await import('../services/browserAnalysis');
       setListed(await listModelsInBrowser(apiKey.trim()));
     } catch (error) {
-      setListProblem(error instanceof Error ? error.message : 'The models could not be listed.');
+      setListProblem(error instanceof Error ? error.message : 'The models could not be listed. Check the key and try again.');
     } finally {
       setListing(false);
     }
@@ -208,9 +208,9 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
           {listProblem && <p className="mt-1.5 text-xs text-red-700 md:col-span-2" role="alert">{listProblem}</p>}
           {server && (
             <p className="mt-1.5 text-xs text-slate-600 md:col-span-2" data-env-says>
-              The app’s settings file (.env) says: {server.using.writer} writes the guide
+              The app’s settings file (.env) starts with: {server.using.writer} writes the guide
               {server.using.standIns.length > 0 ? `, ${server.using.standIns.join(' then ')} ${server.using.standIns.length === 1 ? 'takes' : 'take'} over` : ', no model takes over'}
-              {server.using.secondLook ? `, ${server.using.secondLook} makes the second look` : ''}. A choice made here is used instead, in this browser.
+              {server.using.secondLook ? `, ${server.using.secondLook} makes the second look` : ''}. Anything chosen here is used in its place, in this browser only.
             </p>
           )}
 
@@ -292,14 +292,14 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
           </label>
 
           <p className="mt-3 text-xs text-slate-600 md:col-span-2">
-            Your key lists model names only. Their limits and prices are on{' '}
+            Gemini does not tell the app what each model costs or how much of it this key may use.{' '}
             <a
               href="https://aistudio.google.com/rate-limit"
               target="_blank"
               rel="noreferrer"
               className="font-medium text-link hover:underline"
             >
-              Google AI Studio’s rate limit page
+              See the limits for your key
             </a>
             .
           </p>
@@ -314,7 +314,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
               ))}
             </select>
             <span className="mt-1.5 block font-normal text-slate-600">
-              More at once is quicker, but works this computer harder. Two suits most. On this computer only.
+              More at once is quicker only if this computer keeps up: each video is compressed and photographed here. If Gemini slows the key down, the app drops to one by itself.
             </span>
           </label>
         )}
