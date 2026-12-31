@@ -61,7 +61,7 @@ export function getGoogleAuthErrorDetails(err: unknown): AuthErrorDetails {
       return {
         isUserCancellation: true,
         message:
-          'The Google sign-in window was closed before finishing. Click Sign in with Google when you are ready to connect.',
+          'The Google sign-in window was closed before finishing. Tap Sign in with Google to try again.',
       };
     case 'auth/popup-blocked':
       return {
