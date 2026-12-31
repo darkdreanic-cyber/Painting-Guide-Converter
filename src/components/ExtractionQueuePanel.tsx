@@ -138,7 +138,7 @@ export function ExtractionQueuePanel({
       <div className="on-plinth plinth-face bg-surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
-            <h2 id="queue-heading" className="text-xl font-semibold text-brass-pale">
+            <h2 id="queue-heading" className="text-3xl font-bold leading-none text-brass-pale">
               {hasActive ? (pauseReason ? 'Paused' : 'Making guides') : 'Finished'}
             </h2>
             <p className="mt-1 text-sm text-slate-600 tabular-nums" aria-live="polite">
@@ -174,7 +174,7 @@ export function ExtractionQueuePanel({
         >
           <div
             className={`h-full rounded-full transition-transform duration-500 ease-(--ease-out) ${
-              summary.failed > 0 && !hasActive ? 'bg-amber-500' : 'bg-brass'
+              summary.failed > 0 && !hasActive ? 'bg-amber-500' : 'bg-accent'
             }`}
             style={{ transform: `translateX(${Math.round(summary.fraction * 100) - 100}%)` }}
           />

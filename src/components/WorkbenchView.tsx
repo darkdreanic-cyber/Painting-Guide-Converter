@@ -21,7 +21,7 @@ import { StepPhoto } from './StepPhoto';
 import { StepVideo } from './StepVideo';
 import { BenchTools } from './BenchTools';
 import { isFromVideo, rememberedVideo } from '../services/guideVideo';
-import { brassButton, iconButton, secondaryButton } from './addVideos/styles';
+import { iconButton, primaryButton, secondaryButton } from './addVideos/styles';
 
 const PLACE_KEY = 'brushwork_codex_workbench_place_';
 
@@ -179,13 +179,13 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
       aria-label={`${guide.title}, step by step`}
       className="table-lit fixed inset-0 z-50 flex flex-col"
     >
-      <div className="on-plinth bg-surface shadow-[0_6px_18px_-6px_rgb(0_0_0/0.5)]">
+      <div className="on-plinth head-rule bg-surface">
         <header className="flex items-center gap-3 px-3 py-2 sm:px-4">
           <button type="button" onClick={onClose} aria-label="Close" className={iconButton}>
             <X className="size-5" aria-hidden="true" />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="plate text-xs leading-snug text-brass-pale line-clamp-2 sm:text-base sm:line-clamp-1">{guide.model.name}</p>
+            <p className="plate text-lg leading-none text-brass-pale line-clamp-2 sm:text-2xl sm:line-clamp-1">{guide.model.name}</p>
             <p className="text-[13px] text-slate-600 tabular-nums" aria-live="polite">
               Step {place} of {path.length}
               <span className="max-sm:hidden">
@@ -246,7 +246,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
           className="h-1 bg-slate-200"
         >
           <div
-            className="h-full origin-left bg-brass transition-transform duration-500 ease-(--ease-out)"
+            className="h-full origin-left bg-accent transition-transform duration-500 ease-(--ease-out)"
             style={{ transform: `scaleX(${(place - 1) / path.length})` }}
           />
         </div>
@@ -271,7 +271,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
           ref={swipeRef}
           key={index}
           data-from={entrance === 'back' ? 'back' : undefined}
-          className={`stand min-w-0 flex-1 rounded-lg bg-surface px-5 py-6 sm:px-9 sm:py-9 lg:px-12 lg:py-10 ${entrance === 'none' ? '' : 'step-in'}`}
+          className={`illuminated stand min-w-0 flex-1 rounded-lg bg-surface px-6 py-8 sm:px-11 sm:py-11 lg:px-14 lg:py-12 ${entrance === 'none' ? '' : 'step-in'}`}
         >
           {watching ? (
             <StepVideo guide={guide} index={index} file={watching.file} onFile={(file) => setWatching({ file })} />
@@ -308,11 +308,11 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
           )}
           <div className="flex items-start gap-4 sm:gap-6" style={nth(0)}>
             {/* The number of the step, cut large: readable from where the model is being held. */}
-            <span aria-hidden="true" className="step-numeral shrink-0 pt-1 text-6xl sm:text-7xl lg:text-8xl">
+            <span aria-hidden="true" className="step-numeral shrink-0 text-7xl sm:text-8xl lg:text-9xl">
               {String(place).padStart(2, '0')}
             </span>
             <div className="min-w-0 pt-0.5">
-              <h2 className="text-3xl font-bold leading-[1.05] tracking-tight text-slate-900 text-balance sm:text-4xl lg:text-5xl">
+              <h2 className="text-4xl font-bold leading-[0.95] text-slate-900 text-balance sm:text-5xl lg:text-6xl">
                 {step.title}
               </h2>
               <p className="mt-2 text-sm text-slate-600 sm:text-base">
@@ -327,7 +327,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
               </p>
             </div>
           </div>
-          <p className="mt-6 max-w-[62ch] text-xl leading-relaxed text-slate-800 sm:text-[1.375rem]" style={nth(1)}>
+          <p className="dropcap mt-6 max-w-[62ch] text-xl leading-relaxed text-slate-900 sm:text-2xl sm:leading-relaxed" style={nth(1)}>
             {step.instruction}
           </p>
 
@@ -417,17 +417,17 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
         {finished && (
           // On a wide screen the finished model stays beside the step, large enough to check the work against.
           <aside
-            className="sticky top-0 w-80 shrink-0 max-lg:hidden xl:w-[26rem]"
+            className="stand sticky top-0 w-80 shrink-0 rounded-md bg-surface max-lg:hidden xl:w-[26rem]"
             data-carried=""
           >
             <img
               src={finished.dataUrl}
               alt={`The finished ${guide.model.name}`}
-              className="mx-5 block aspect-4/3 w-[calc(100%-2.5rem)] rounded-t-xs object-cover"
+              className="mx-3.5 mt-3.5 block aspect-4/3 w-[calc(100%-1.75rem)] border border-plinth object-cover"
             />
-            <div className="on-plinth stand rounded-xs bg-surface px-3.5 pt-3.5 pb-4">
+            <div className="px-3.5 pt-3.5 pb-4">
               <div className="nameplate rounded-xs px-4 py-2 text-center">
-                <p className="plate text-sm">Finished model</p>
+                <p className="plate text-2xl leading-none">Finished model</p>
               </div>
             </div>
           </aside>
@@ -435,7 +435,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
         </div>
       </div>
 
-      <footer className="on-plinth flex gap-3 bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-6px_18px_-6px_rgb(0_0_0/0.5)]">
+      <footer className="on-plinth foot-rule flex gap-3 bg-surface p-3 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
           disabled={isFirst}
@@ -449,7 +449,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
           <button
             type="button"
             onClick={() => setIndex((i) => along(i, 1))}
-            className={`${brassButton} min-h-14 flex-[2] text-lg`}
+            className={`${primaryButton} min-h-14 flex-[2] text-lg`}
           >
             Next step
             <ArrowRight className="size-5" aria-hidden="true" />
@@ -461,7 +461,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
               onFinished?.();
               onClose();
             }}
-            className={`${brassButton} min-h-14 flex-[2] text-lg`}
+            className={`${primaryButton} min-h-14 flex-[2] text-lg`}
           >
             Finished
           </button>

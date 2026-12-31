@@ -45,13 +45,13 @@ function Pots({ guide, max }: { guide: PaintingGuide; max: number }) {
   if (guide.paints.length === 0) {return null;}
   return (
     <span className="flex items-center gap-1" aria-hidden="true">
-      <span className="flex flex-wrap gap-1 overflow-hidden min-w-0 max-h-[1.375rem] p-px">
+      <span className="paint-mount flex flex-wrap gap-1 overflow-hidden min-w-0 max-h-[1.375rem]">
         {guide.paints.slice(0, max).map((p) => (
-          <PaintSwatch key={p.id} paint={p} size="xs" onDark />
+          <PaintSwatch key={p.id} paint={p} size="xs" />
         ))}
       </span>
       {guide.paints.length > max && (
-        <span className="pl-0.5 text-xs text-slate-500 tabular-nums shrink-0">
+        <span className="pl-0.5 text-xs text-slate-600 tabular-nums shrink-0">
           +{guide.paints.length - max}
         </span>
       )}
@@ -65,47 +65,51 @@ const counts = (guide: PaintingGuide) =>
   }`;
 
 /**
- * A guide as a model on its plinth: the photo above, and below it a black block engraved
- * with the model's name and set with its paints. The whole thing opens the guide.
+ * A guide as a plate in the book: the model's picture in an inked frame, and under it a
+ * lettered caption with its paints mounted on grey. A wax seal in the corner of the picture
+ * says how the painting stands. The whole plate opens the guide.
  */
 export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
   const total = guide.steps.length;
   const done = Math.min(guide.progress?.stepNumber ?? 0, total);
+  const next = nextStepNumber(guide);
   return (
-    <article data-guide={guide.id} className="plinth-card group relative flex flex-col">
-      {/* Narrower than the block beneath, so the black reads as the base the model stands on. */}
-      <div className="plinth-photo mx-3 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
+    <article data-guide={guide.id} className="plinth-card stand group relative flex flex-col rounded-md bg-surface p-2.5">
+      <div className="plinth-photo plate-frame relative aspect-4/3 overflow-hidden bg-slate-200">
         <GuideThumb guide={guide} />
+        {guide.progress && total > 0 && (
+          // Red wax with the step to do next while it is being painted; green once every step is done.
+          <span aria-hidden="true" className={`seal absolute right-1.5 bottom-1.5 ${next === null ? 'seal-done' : ''}`}>
+            {next === null ? '✓' : next}
+          </span>
+        )}
       </div>
-      <div className="on-plinth stand flex flex-1 flex-col gap-1 bg-surface px-3 pt-3 pb-1 min-w-0 rounded-xs">
-        {/* How far the painting has got, as a thread of brass along the top of the block. Kept
-            in place when nothing is started, so every name on a row sits at the same height. */}
-        <span
-          aria-hidden="true"
-          className={`plinth-progress -mx-3 -mt-3 mb-2 rounded-t-xs ${guide.progress && total > 0 ? '' : 'invisible'}`}
-        >
-          <span style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }} />
-        </span>
+      {/* How far the painting has got, as a red ribbon under the picture. Kept in place when
+          nothing is started, so every caption on a row sits at the same height. */}
+      <span aria-hidden="true" className={`plinth-progress mt-2 ${guide.progress && total > 0 ? '' : 'invisible'}`}>
+        <span style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }} />
+      </span>
+      <div className="flex flex-1 flex-col gap-1 px-1 pt-2 min-w-0">
         <h3>
           <button
             type="button"
             onClick={(e) => onOpen(guide, e.currentTarget.closest('article'))}
-            className="block w-full text-left after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-plinth"
+            className="block w-full text-left after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-link"
           >
-            <span className="plinth-name plate text-sm leading-snug text-brass-pale line-clamp-2">
+            <span className="plinth-name plate text-[1.375rem] leading-[1.05] text-accent line-clamp-2">
               {guide.model.name}
             </span>
-            <span className="mt-1.5 block text-[13px] font-medium text-slate-800 truncate">
+            <span className="mt-1 block text-sm font-normal italic text-slate-700 truncate">
               {factionOf(guide)}
             </span>
-            <span className="mt-0.5 text-xs font-normal leading-snug text-slate-500 line-clamp-2">{guide.title}</span>
+            <span className="mt-0.5 text-[13px] font-normal leading-snug text-slate-600 line-clamp-2">{guide.title}</span>
           </button>
         </h3>
         <div className="mt-auto pt-2">
           <Pots guide={guide} max={8} />
         </div>
         <div className="flex items-center justify-between gap-2 -mr-2">
-          <span className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 tabular-nums">
+          <span className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 tabular-nums">
             <Status guide={guide} />
             {!guide.progress && <span className="truncate">{counts(guide)}</span>}
           </span>

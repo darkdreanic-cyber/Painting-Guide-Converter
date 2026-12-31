@@ -474,11 +474,11 @@ export function GuideDetailView({
       {/* The guide as the model on its plinth, with what it is and how to begin beside it. */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:items-stretch lg:gap-7">
         <div
-          className="flex flex-col max-md:mx-auto max-md:w-full max-md:max-w-80"
+          className="stand flex flex-col rounded-md bg-surface max-md:mx-auto max-md:w-full max-md:max-w-80"
           // The plinth tapped on the shelf lands here. Not while the step view covers it.
           data-carried={workbenchAt === null ? '' : undefined}
         >
-          <div className="mx-5 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
+          <div className="plate-frame mx-3.5 mt-3.5 aspect-4/3 overflow-hidden bg-slate-200">
             {images[0] ? (
               <button
                 type="button"
@@ -497,9 +497,9 @@ export function GuideDetailView({
               </span>
             )}
           </div>
-          <div className="on-plinth stand flex-1 bg-surface px-3.5 pt-3.5 pb-4 rounded-xs">
+          <div className="flex-1 px-3.5 pt-3.5 pb-4">
             <div className="nameplate rounded-xs px-3 py-2 text-center">
-              <p className="plate text-lg leading-tight">{guide.model.name}</p>
+              <p className="plate text-2xl leading-[1.05]">{guide.model.name}</p>
               <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">
                 {guide.faction.subfaction
                   ? `${guide.faction.name} · ${guide.faction.subfaction}`
@@ -510,9 +510,9 @@ export function GuideDetailView({
           </div>
         </div>
 
-        <div className="stand min-w-0 rounded-md bg-surface p-6 sm:p-8">
+        <div className="illuminated stand min-w-0 rounded-md bg-surface p-7 sm:p-11">
         <h1
-          className="text-[1.75rem] sm:text-4xl font-bold leading-[1.08] tracking-tight text-slate-900"
+          className="text-4xl sm:text-5xl font-bold leading-none text-slate-900"
           style={{ textWrap: 'balance' }}
         >
           {guide.title}
