@@ -22,6 +22,15 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · orchestrator → owner · decision
+Merged the editor's plainer timeout messages
+
+e3d8690: "Gemini took too long to process the video. Try again." and the
+same for a PDF. The editor's lines for the Drive batch (the notice beside
+"Start at", the fetching progress, the refusal when the disk has not the
+room, and the hosted site's notice about Google's hour) went to the
+architect word for word.
+
 ## 2026-12-31 · owner → orchestrator · owner
 What comes back to lift the look from drab
 
