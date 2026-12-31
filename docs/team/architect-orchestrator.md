@@ -11,6 +11,36 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**Lost photos on one device: the route, and two more guards.**
+
+The owner used one browser store (the local app). Ids are random, so nothing deleted
+earlier can be aimed at a guide made again; an empty device only reads.
+
+The route, replayed in a test that loses both photos on main:
+1. Firestore's client does not hand back a write the cloud refuses for its limit
+   (confirmed in its source, isPermanentError: resource-exhausted is retried). It keeps
+   the write queued in the page's memory and goes on sending it. The app gave up on each
+   after two minutes and queued it again, all night.
+2. At midnight Pacific the queue went through. The first save of a guide (the document
+   without photos) landed with midnight's revision.
+3. The device found its own guide in the cloud, later than its last edit, without photos.
+   Its check for "my own cut-off upload" wanted identical words; the owner had checked the
+   guide since. So it took the cloud's copy: stale words, no photos.
+
+Added:
+4. A guide made here, never seen to reach the cloud, and found there without photos is
+   always this device's own cut-off upload, sent again whole. The check and edits survive
+   as well as the photos.
+5. Every write to the cloud is sent so that a refusal is a refusal at once (a
+   transaction of one attempt). Nothing waits in the client to land hours later.
+
+Checks: lint, typecheck, 397 unit pass, 41 e2e pass; emulator 66 pass under the rules as
+they are, 55 under the rules as first published.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **Lost photos: getting them back; and the queue that tried all night.**
 
 Where a lost photo may still be, most likely first:

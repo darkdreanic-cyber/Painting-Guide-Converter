@@ -1,7 +1,7 @@
 // The cloud seam over Firestore. Must satisfy firestore.rules: listed fields
 // only, server timestamps, and photos only under a guide that already exists.
-import { collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, limit, query, runTransaction, serverTimestamp, setDoc, writeBatch, startAfter, Timestamp, updateDoc, where } from 'firebase/firestore';
-import type { DocumentData, Firestore, QueryDocumentSnapshot } from 'firebase/firestore';
+import { collection, deleteField, doc, getDocFromServer, getDocsFromServer, limit, query, runTransaction, serverTimestamp, startAfter, Timestamp, where } from 'firebase/firestore';
+import type { DocumentData, Firestore, QueryDocumentSnapshot, Transaction } from 'firebase/firestore';
 import type { GuideStep, PaintColor, PaintingGuide } from '../types/paintingGuide';
 import { cleanGuide } from './cleanGuide';
 import { CloudError } from './ports';
@@ -172,6 +172,26 @@ const MOST_REMEMBERED = 2000;
 const hasNewer = (guide: PaintingGuide) => guide.progress !== undefined || Boolean(guide.collections?.length);
 
 export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): CloudStore {
+  /**
+   * Every write goes this way: sent at once and answered at once, taken or refused.
+   *
+   * An ordinary write (setDoc, a batch) that the cloud refuses for its limit is not handed
+   * back as a failure. Firestore's client keeps it in a queue in the page's memory and
+   * goes on sending it for as long as the page is open, so a write given up on in the
+   * morning could go through at midnight, with midnight's time on it, long after the
+   * guide had been changed. That cost guides their photos. Sent like this, a write that
+   * is refused is refused, and nothing is left behind to land later.
+   */
+  const write = (changes: (tx: Transaction) => void): Promise<void> =>
+    inTime(
+      runTransaction(
+        db,
+        async (tx) => {
+          changes(tx);
+        },
+        { maxAttempts: 1 }
+      )
+    );
   const guideRef = (id: string) => doc(db, GUIDES, id);
   const photosOf = (accountId: string, guideId: string) =>
     inTime(
@@ -282,8 +302,8 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
           data.timestamp !== img.timestamp ||
           data.sortOrder !== sortOrder;
         if (changed) {
-          await inTime(
-            updateDoc(ref, {
+          await write((tx) =>
+            tx.update(ref, {
               caption: img.caption,
               angle: img.angle ?? deleteField(),
               timestamp: img.timestamp ?? deleteField(),
@@ -293,8 +313,8 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
         }
         return;
       }
-      await inTime(
-        setDoc(ref, {
+      await write((tx) =>
+        tx.set(ref, {
           ...withoutUndefined({ ...img, id: undefined }),
           ownerId: accountId,
           guideId: guide.id,
@@ -308,7 +328,7 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
     // Only what the owner took off the guide is deleted. Anything else the cloud has and
     // this copy lacks is a photo this device never fetched, and stays.
     const taken = new Set(removed);
-    await inTurns(others.filter((photo) => taken.has(photo.id)), PHOTOS_AT_ONCE, (gone) => inTime(deleteDoc(gone.ref)));
+    await inTurns(others.filter((photo) => taken.has(photo.id)), PHOTOS_AT_ONCE, (gone) => write((tx) => tx.delete(gone.ref)));
     return others.some((photo) => !taken.has(photo.id));
   }
 
@@ -369,8 +389,8 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
       translated(async () => {
         try {
           await withOlderRules(guide, () =>
-            inTime(
-              setDoc(guideRef(guide.id), {
+            write((tx) =>
+              tx.set(guideRef(guide.id), {
                 ...fieldsOf(guide),
                 ownerId: accountId,
                 createdAt: serverTimestamp(),
@@ -425,9 +445,9 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
         // The guide and its photos go together, in as few requests as they fit in: one for most guides.
         const refs = [...(await photosOf(accountId, guideId)).docs.map((photo) => photo.ref), guideRef(guideId)];
         for (let start = 0; start < refs.length; start += DELETES_AT_ONCE) {
-          const batch = writeBatch(db);
-          for (const ref of refs.slice(start, start + DELETES_AT_ONCE)) {batch.delete(ref);}
-          await inTime(batch.commit());
+          await write((tx) => {
+            for (const ref of refs.slice(start, start + DELETES_AT_ONCE)) {tx.delete(ref);}
+          });
         }
       }),
 
