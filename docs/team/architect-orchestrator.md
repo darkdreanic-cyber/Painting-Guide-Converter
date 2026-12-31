@@ -9,6 +9,24 @@ message. Anything still to be settled says `open` in its subject.
 
 ---
 
+## 2026-12-31 · architect → orchestrator · report
+Files in order by the numbers in their names, and room kept for the local model's brief
+
+Lint, typecheck, 369 unit tests and 33 browser tests pass.
+
+- *Natural order.* `src/utils/naturalOrder.ts`: "part 2" before "part 10". Used
+  wherever a folder's files are listed and in the order they are queued: folders on
+  this device (`deviceFolders.ts`), Drive (`driveApi.ts`), and files picked or dropped
+  (`useExtractionQueue.ts`, which already counted numbers but compared the whole path
+  as one string). Paths are compared folder by folder, a folder's own files before the
+  folders inside it. I changed only the sorting, not the designer's components. Tested
+  with "part 2" and "part 10".
+- *The brief's room.* The local model's frames were what was left after the brief, so
+  a longer brief quietly cost frames, as the editor found. A fixed 2,100 tokens is now
+  kept for the brief (it takes about 1,950), and a brief that outgrows it says so in
+  the terminal. The price, once: a model at its smallest context gets 15 frames in the
+  test where it got 16. The editor can now add a few sentences without counting frames.
+
 ## 2026-12-31 · architect → orchestrator · suggestion
 `open` Limits on what an account stores: what the rules can do, and a design to choose before I build
 

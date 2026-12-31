@@ -1,3 +1,4 @@
+import { byPath as inPathOrder } from '../utils/naturalOrder';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   DriveFileItem,
@@ -653,11 +654,7 @@ export function useExtractionQueue(options: QueueOptions) {
       { includeExisting = false, repairGlare = false, quickScan = false, redoBackups = true }: EnqueueOptions = {}
     ) => {
       const videos = files.filter(isLikelyVideoFile).sort((x, y) =>
-        (x.webkitRelativePath || x.name).localeCompare(
-          y.webkitRelativePath || y.name,
-          undefined,
-          { numeric: true }
-        )
+        inPathOrder((x.webkitRelativePath || x.name).split('/'), (y.webkitRelativePath || y.name).split('/'))
       );
       return enqueue(
         videos.map((file) => ({

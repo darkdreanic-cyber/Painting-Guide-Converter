@@ -62,8 +62,13 @@ a session is doing. Find the sessions by title with `list_sessions`.
   ahead. It offers a whole-guide view with the current step lit and a
   one-step view, with a switch that remembers. In the whole-guide view
   photos are small (tap to enlarge) so the next steps show without scrolling.
-- **The cloud:** anyone may sign in, with limits on what an account stores.
-  AI Studio hosting is no longer used.
+- **The cloud:** anyone may sign in. App Check (Google's check that
+  requests come from the real app) guards it; no count or cap for each
+  account. AI Studio hosting is no longer used.
+- **Gemini:** the owner's key is a paid one with far more allowance than
+  the app uses, so requests cost money, not allowance. Which model writes
+  the most accurate guide is the open question; `bun run eval --compare`
+  answers it once the owner has saved answer keys.
 - **Ask.** When a choice turns on the owner's taste or priorities, ask them
   with the question card (AskUserQuestion), a few plain choices at a time,
   and log the answer as an `owner` entry. Ask at each weekly meeting too.

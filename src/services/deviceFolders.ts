@@ -1,6 +1,7 @@
 // Folders on this device that the owner keeps videos in. Where the browser allows, the
 // folder itself is remembered, so its list is there next visit and can be checked for new
 // files. The list of what was in it is kept either way, like the saved Drive list.
+import { byPath as inPathOrder } from '../utils/naturalOrder';
 import { isLikelyVideoFile, isPdfFile } from '../utils/extractionQueue';
 import { mayRead, pickFolderHandle, reopen } from '../utils/fileOrigins';
 import type { FolderHandle, ReopenFailure } from '../utils/fileOrigins';
@@ -25,7 +26,8 @@ const STORE = 'folders';
 const visitFiles = new Map<string, Map<string, File>>();
 
 const isWanted = (file: { type: string; name: string }) => isLikelyVideoFile(file) || isPdfFile(file);
-const byPath = (a: DeviceEntry, b: DeviceEntry) => a.path.join('/').localeCompare(b.path.join('/'));
+// By the numbers in their names, so a series is listed, and made into guides, in order.
+const byPath = (a: DeviceEntry, b: DeviceEntry) => inPathOrder(a.path, b.path);
 const newId = () => `folder_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 function openDb(): Promise<IDBDatabase> {
