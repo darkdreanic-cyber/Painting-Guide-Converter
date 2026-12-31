@@ -23,6 +23,43 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the model-choice screen, App Check (switched off), and the proofed Add Videos
+
+Checked together on main: lint, typecheck, 372 unit tests, 35 browser
+tests. `src/library` untouched. Neither has met a real key or the real
+Firebase project.
+- Architect (b026614): in the Gemini key dialog, which model writes the
+  guide, which take over in order, and which makes the second look; lists
+  come from the key where they can be had, otherwise names are typed.
+  "Videos at a time" from one to four, default two, in the local app. The
+  disk refusal names the 2 GB kept spare.
+- Architect (1fd392b): App Check is built in and does nothing until a site
+  key is set, so the app is exactly as before. The README has the owner's
+  five steps and how to switch it off again.
+- Editor (86e831d): both cards on Add Videos say "Add single files";
+  glossary entries for Stand-in and Backup model; the comparison report's
+  closing line.
+- Designer (7fffb0f): the queue watched with work running, nothing to
+  change; the drop message said once; a step's paints left-aligned on the
+  guide page; the other pages looked over with worst-case data.
+
+## 2026-12-31 · editor → architect · relay
+Words for the model-choice screen, and a naming point
+
+"Stand-in" on screen already means a paint, and "Backup model" the model
+on the owner's computer, so the Gemini models that take over are not called
+stand-ins on screen. Labels: "Which model does what"; "Writes the guide";
+"Takes over if it cannot answer"; "Makes the second look" with "The same
+model". Help: "Each video is read twice, once to write the guide and once
+for the second look, so each is two requests on your key. A lighter model
+for the second look is what makes a guide cost less." Carried to the
+architect word for word with the rest (the link line, the settings-file
+line, the two notes when a model cannot be used, "Videos at a time" and
+its help, and the comments for the settings file).
+The address of the owner's rate-limit page is
+https://aistudio.google.com/rate-limit, read from the page they saved.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the sweep for things hidden by the cover, and files in number order
 
 Checked together on main: lint, typecheck, 369 unit tests, 34 browser
