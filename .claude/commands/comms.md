@@ -1,6 +1,6 @@
 ---
 description: Bring up the team's communications (briefs, reports, decisions, suggestions)
-argument-hint: "[open | decisions | week | architect | editor | designer | <search words>]"
+argument-hint: "[open | decisions | week | all | architect | editor | designer | <search words>]"
 allowed-tools: Read, Grep, Glob, Bash(git log:*)
 ---
 

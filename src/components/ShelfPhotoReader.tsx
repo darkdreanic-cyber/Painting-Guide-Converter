@@ -72,7 +72,7 @@ export function ShelfPhotoReader({ owned, onAdd }: ShelfPhotoReaderProps) {
         {isReading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
         {isReading ? 'Reading the labels…' : 'Read my paints from a photo'}
       </button>
-      <p className="mt-1 text-xs text-slate-600">Labels facing the camera, a row or two at a time, reads best.</p>
+      <p className="mt-1 text-xs text-slate-600">Labels facing the camera, a row or two at a time, read best.</p>
 
       {problem && <p role="alert" className="mt-2 text-sm text-red-700">{problem}</p>}
 

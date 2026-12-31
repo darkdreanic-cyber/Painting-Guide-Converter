@@ -1,8 +1,7 @@
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { tempFile } from './tempFiles.ts';
 import {
   ALTERNATE_OFFSETS,
   alternateImage,
@@ -136,10 +135,7 @@ async function captureFrameAtSecond(
   ffmpegPath: string,
   deinterlace: boolean
 ): Promise<{ dataUrl: string | null; missingFfmpeg?: boolean; detail?: string }> {
-  const outPath = path.join(
-    os.tmpdir(),
-    `brushwork_frame_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`
-  );
+  const outPath = tempFile('frame', '.jpg');
   try {
     await execFileAsync(
       ffmpegPath,

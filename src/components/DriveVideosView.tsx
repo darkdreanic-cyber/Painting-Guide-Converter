@@ -419,7 +419,7 @@ export function DriveVideosView({
     try {
       handleAddFiles(await readDroppedFiles(e.dataTransfer));
     } catch {
-      setLocalNotice('Those files could not be read. Try choosing them with the buttons below.');
+      setLocalNotice('Those files could not be read. Try choosing them with the buttons above.');
     }
   };
 

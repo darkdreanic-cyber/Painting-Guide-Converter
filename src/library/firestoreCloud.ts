@@ -125,6 +125,24 @@ export async function inTurns<T>(items: Array<T>, atOnce: number, work: (item: T
   await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, worker));
 }
 
+/**
+ * A short mark of a guide's photos: which they are, in what order, and what is written
+ * under each. Two guides with the same mark have the same photos in the cloud. The
+ * picture itself is marked by its length and a sample of it, which is enough: a photo
+ * keeps its id only while it is the same picture.
+ */
+export function photosMark(photos: PaintingGuide['finishedImages']): string {
+  return JSON.stringify(
+    photos.map((photo) => {
+      const { dataUrl, ...rest } = photo;
+      let sample = '';
+      const stride = Math.max(1, Math.floor(dataUrl.length / 64));
+      for (let at = 0; at < dataUrl.length; at += stride) {sample += dataUrl[at];}
+      return [rest, dataUrl.length, sample, dataUrl.slice(-32)];
+    })
+  );
+}
+
 const hasNewer = (guide: PaintingGuide) => guide.progress !== undefined || Boolean(guide.collections?.length);
 
 export function createFirestoreCloud(db: Firestore): CloudStore {
@@ -180,6 +198,19 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
   async function revisionOf(id: string): Promise<string> {
     return isoOf((await inTime(getDocFromServer(guideRef(id)))).data()?.updatedAt);
   }
+
+  /**
+   * The photos each guide had in the cloud when this device last sent or fetched it, and
+   * the revision that was. Sending a guide used to fetch every one of its photos back, to
+   * see which had changed: megabytes, to tick off one step. While the cloud's copy is
+   * still at that revision and the photos here are the same, nothing about them needs
+   * asking or sending.
+   */
+  const photosAt = new Map<string, { revision: string; mark: string }>();
+  const photosUnchanged = (guide: PaintingGuide, revision: string) => {
+    const known = photosAt.get(guide.id);
+    return known !== undefined && known.revision === revision && known.mark === photosMark(guide.finishedImages);
+  };
 
   async function savePhotos(accountId: string, guide: PaintingGuide) {
     const existing = new Map(
@@ -240,6 +271,7 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
       updatedAt: isoOf(data.updatedAt),
     });
     if (!guide) {throw new CloudError('other', `Cloud guide ${snap.id} could not be read.`);}
+    photosAt.set(guide.id, { revision: isoOf(data.updatedAt), mark: photosMark(guide.finishedImages) });
     return guide;
   }
 
@@ -297,9 +329,15 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
 
     save: (accountId, guide, expected) =>
       translated(async () => {
-        await checkRevision(guide.id, expected);
-        // Photos first: the guide's new revision then tells other devices everything is there.
-        await savePhotos(accountId, guide);
+        // With the photos as the cloud already has them, the guide alone is sent; the
+        // transaction below still refuses if another device got there first.
+        if (!photosUnchanged(guide, expected)) {
+          await checkRevision(guide.id, expected);
+          // Whatever happens next, the photos in the cloud are no longer known to be the old ones.
+          photosAt.delete(guide.id);
+          // Photos first: the guide's new revision then tells other devices everything is there.
+          await savePhotos(accountId, guide);
+        }
         await withOlderRules(guide, () =>
           inTime(
             runTransaction(db, async (tx) => {
@@ -314,12 +352,15 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
             })
           )
         );
-        return revisionOf(guide.id);
+        const revision = await revisionOf(guide.id);
+        photosAt.set(guide.id, { revision, mark: photosMark(guide.finishedImages) });
+        return revision;
       }),
 
     remove: (accountId, guideId, expected) =>
       translated(async () => {
         await checkRevision(guideId, expected);
+        photosAt.delete(guideId);
         // The guide and its photos go together, in as few requests as they fit in: one for most guides.
         const refs = [...(await photosOf(accountId, guideId)).docs.map((photo) => photo.ref), guideRef(guideId)];
         for (let start = 0; start < refs.length; start += DELETES_AT_ONCE) {

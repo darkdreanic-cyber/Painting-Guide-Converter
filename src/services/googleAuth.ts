@@ -73,7 +73,7 @@ export function getGoogleAuthErrorDetails(err: unknown): AuthErrorDetails {
       return {
         isUserCancellation: false,
         message:
-          'This domain is not authorized for Google Sign-In. Please open the app from its authorized URL and try again.',
+          'This domain is not authorised for Google Sign-In. Please open the app from its authorised URL and try again.',
       };
     case 'auth/network-request-failed':
       return {

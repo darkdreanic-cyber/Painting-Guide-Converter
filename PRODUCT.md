@@ -30,12 +30,12 @@ Guides come from the owner's own video library. Gemini extracts the instructor, 
 - The collection is worked through folder by folder; a file with the same name and size on this device and in Drive is one video.
 - Guides are stored in Firestore under the owner's Google account and cached locally.
 - Guides can be exported to Drive as Markdown or JSON.
-- The main areas are Guide Library, Drive Videos, Paint Index, and Database Schema.
+- The main areas are Guide Library, Recipe Book, Projects, Paint Index, Add Videos, and Backups.
 
 ## Capabilities and Constraints
 
 - Runs in two modes, chosen automatically: static (GitHub Pages, with the Gemini key held in the browser) and server (Express, with the key held on the server).
-- Signing in with Google is required.
+- Signing in with Google is required, except in the local app, which can be used without signing in; guides then stay in the browser.
 - Terms in use: guide, instructor, model, faction, paint, step, finished model.
 - The interface uses British spelling ("colour").
 

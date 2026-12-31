@@ -50,6 +50,15 @@ export function safeId(id: string): string {
   return id.trim().replaceAll(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
 }
 
+/**
+ * A photo is kept in the guide as its own data, never as an address to fetch. A guide
+ * from a backup or a share could otherwise name an address of its sender's choosing,
+ * and showing the photo would call it. Anything that could be an address elsewhere is
+ * blanked, and a photo with no picture is then left out of the guide.
+ */
+const ELSEWHERE = /^\s*(?:(?:[a-z][a-z0-9+.-]*:)?[/\\]{2}|(?:https?|ftp|wss?|file|blob|javascript|vbscript):)/i;
+const pictureData = (value: string): string => (!/^data:/i.test(value) && ELSEWHERE.test(value) ? '' : value);
+
 /** Turns anything read from outside into a complete guide, or null if it isn't one. */
 export function cleanGuide(input: unknown): PaintingGuide | null {
   const raw = obj(input);
@@ -124,7 +133,7 @@ export function cleanGuide(input: unknown): PaintingGuide | null {
     })),
     finishedImages: objs(raw.finishedImages).map((img) => ({
       id: safeId(str(img.id)),
-      dataUrl: str(img.dataUrl),
+      dataUrl: pictureData(str(img.dataUrl)),
       caption: str(img.caption),
       angle: opt(img.angle),
       timestamp: opt(img.timestamp),
