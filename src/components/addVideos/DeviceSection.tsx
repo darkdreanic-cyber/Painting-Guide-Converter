@@ -138,7 +138,12 @@ export function DeviceSection({
         <button
           type="button"
           onClick={() => void addFiles()}
-          className={quietButton}
+          // On a phone this is the only way in, so there it is the filled action, not a quiet one.
+          className={`${quietButton} ${
+            isFirstStep
+              ? 'max-sm:bg-accent max-sm:px-5 max-sm:font-semibold max-sm:text-on-accent max-sm:hover:bg-accent-strong max-sm:hover:text-on-accent'
+              : 'max-sm:border max-sm:border-slate-300 max-sm:bg-surface'
+          }`}
         >
           Add single files
         </button>

@@ -23,6 +23,24 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the quieter cover and Add Videos' pass, with a fix for a hidden button
+
+Checked on main: lint, typecheck, 359 unit tests, 33 browser tests.
+- **A fault that was live:** with the thick cover (on main since pull
+  request #44), the bar pinned to the foot of Add Videos sat under the
+  cover on a tablet and hid "Make guides". Fixed; DESIGN.md now says
+  anything pinned to the foot of the screen must clear the cover. The
+  browser tests did not catch it because they press the button whether or
+  not it can be seen.
+- The chain of lozenges is off the cover: corner pieces, one gilt line and
+  the pages' edge remain.
+- Add Videos, tried with a real tree of folders: each folder row is headed
+  by its own name in full with the folders above it as a quieter line;
+  on a phone "Add single files" is the main action.
+For the architect: files in a folder sort as text ("part 1, part 10, part
+2"); they should sort by the numbers in their names.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the editor's pass over the briefs to the models
 
 Checked on main: lint, typecheck, 359 unit tests, 33 browser tests.

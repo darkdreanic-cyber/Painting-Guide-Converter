@@ -94,7 +94,7 @@ export function MakeGuidesBar({
   return (
     <section
       aria-label={pdfCount > 0 ? 'Selected videos and PDFs' : 'Selected videos'}
-      className="dock material-raised sticky bottom-3 z-10 rounded-xl border border-slate-200 p-3"
+      className="dock stand sticky bottom-[calc(var(--rim)+0.75rem)] z-10 rounded-md bg-raised p-4"
     >
       {withGuideCount > 0 && (
         <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
@@ -164,7 +164,7 @@ export function MakeGuidesBar({
         </label>
         {/* In the local app there is something to say only once a time is set. */}
         {driveNotice && (driveNotice === 'an-hour' || startAt) && (
-          <p className="mb-3 text-sm text-slate-600" data-drive-notice>
+          <p className="mb-3 max-w-[70ch] border-l-2 border-slate-400 pl-3 text-sm text-slate-700" data-drive-notice>
             {driveNotice === 'fetched-first'
               ? 'Drive videos are fetched now and made into guides at the time you set.'
               : 'Google signs this page out of Drive after an hour. A longer batch stops then and waits: tap Connect Google Drive and it carries on where it stopped.'}

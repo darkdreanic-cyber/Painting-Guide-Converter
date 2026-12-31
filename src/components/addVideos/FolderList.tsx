@@ -394,7 +394,7 @@ export function FolderList({
                       aria-expanded={open}
                       aria-controls={panelId}
                       onClick={() => turn(group.key)}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+                      className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
                     >
                       <ChevronDown
                         className={`size-4 shrink-0 text-slate-500 transition-transform duration-200 ease-out ${
@@ -403,8 +403,16 @@ export function FolderList({
                         aria-hidden="true"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-medium text-slate-900">
-                          {group.label}
+                        {/* A folder is known by its own name, which is the end of its path: that is
+                            written in full, and the folders above it are the quieter line over it. */}
+                        {group.label.includes(' / ') && (
+                          <span className="block truncate text-xs font-normal text-slate-600">
+                            {group.label.slice(0, group.label.lastIndexOf(' / '))}
+                            <span className="sr-only"> / </span>
+                          </span>
+                        )}
+                        <span className="block text-base font-semibold leading-snug text-slate-900 line-clamp-2">
+                          {group.label.slice(group.label.lastIndexOf(' / ') + (group.label.includes(' / ') ? 3 : 1))}
                         </span>
                         <span className="mt-0.5 block text-[13px] font-normal text-slate-600 tabular-nums">
                           {group.source === 'device' ? 'This device' : 'Google Drive'}
