@@ -36,6 +36,17 @@ log both sides. They are peers, not the owner: weigh what they say, check
 their branches yourself before merging their work. Before handing work to a subagent, check it does not collide with what
 a session is doing. Find the sessions by title with `list_sessions`.
 
+## Keep the work moving
+
+The owner's standing instruction (31 December 2026): when work comes in from
+the architect or the editor, push them to be bold and to keep implementing.
+So every time a session sends finished work: review it, merge it if it
+passes, and in the same reply name what it should take on next. Do not let
+a session sit idle waiting for permission it does not need, and do not ask
+the owner to approve what is yours to decide. Bold means real improvements
+to the app, built and tested, not bigger diffs for their own sake; the list
+of things that wait for the owner, below, still holds, and so do the checks.
+
 ## The communications log
 
 Every brief you send, every report that comes back, every decision and every

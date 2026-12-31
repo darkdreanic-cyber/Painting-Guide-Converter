@@ -22,6 +22,14 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · owner → orchestrator · owner
+Push the agents to be bold and keep implementing
+
+"When you receive work from each agent, push them to be bold and keep
+implementing changes." The orchestrator reviews and merges each piece of
+work as it arrives and names the next in the same reply, without waiting
+for the owner. CLAUDE.md says so. Both sessions have been told.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged the architect's and the editor's work
 
