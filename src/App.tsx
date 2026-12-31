@@ -1,3 +1,4 @@
+import { useDialogFocus } from './hooks/useDialogFocus';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import type { User } from 'firebase/auth';
 import {
@@ -314,6 +315,8 @@ export default function App() {
   // Static hosting (no Express backend): Gemini runs in the browser with the user's own key.
   const [needsOwnGeminiKey, setNeedsOwnGeminiKey] = useState(false);
   const [geminiKeyDialogOpen, setGeminiKeyDialogOpen] = useState(false);
+  // Every dialog, sheet and drawer: focus goes in as it opens, stays in, and comes back as it closes.
+  useDialogFocus();
 
   // Local app (bun run app): may be used for local videos without a Google account.
   const [isLocalApp, setIsLocalApp] = useState(false);

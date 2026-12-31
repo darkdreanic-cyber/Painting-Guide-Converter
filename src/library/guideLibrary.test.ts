@@ -2,10 +2,10 @@
 import { expect, test } from 'bun:test';
 import type { PaintingGuide } from '../types/paintingGuide';
 import { cleanGuide } from './cleanGuide';
-import { createGuideLibrary, DRIVE_PREVIEW_CHARS, sameStored } from './guideLibrary';
+import { createGuideLibrary, describe, DRIVE_PREVIEW_CHARS, sameStored } from './guideLibrary';
 import type { GuideLibrary } from './guideLibrary';
 import { MemoryCloud, MemoryDevice } from './memoryStores';
-import { UNCLAIMED } from './ports';
+import { CloudError, UNCLAIMED } from './ports';
 
 const photo = (id: string, size = 10) => ({
   id,
@@ -610,7 +610,7 @@ test('a guide the cloud will not take is named, with what to do, and the others 
   cloud.failing.set('Slow one', 'slow');
   library.save(guide('a', { title: 'Refused one' }));
   await library.sync();
-  expect(library.getState().syncProblem).toBe('The cloud refused “Refused one”. Its security rules may be older than this app: see Backups.');
+  expect(library.getState().syncProblem).toBe('The cloud refused “Refused one”. Its security rules may be older than this app, or App Check may be turning the app away: see Backups.');
 
   library.save(guide('b', { title: 'Slow one' }));
   library.save(guide('c', { title: 'Fine' }));
@@ -701,4 +701,16 @@ test('a device new to a large library fetches several guides at a time, and ends
   expect(second.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
   expect(most).toBeGreaterThan(1);
   expect(most).toBeLessThanOrEqual(4);
+});
+
+test('a refusal that names App Check is told apart from one that could be the rules', () => {
+  expect(describe(new CloudError('refused', 'AppCheck token is invalid'), 'Captain')).toBe(
+    'The cloud refused “Captain”: App Check is turning the app away. The README says how to switch its enforcement off again.'
+  );
+  expect(describe(new CloudError('refused', 'Firebase App Check token is missing'))).toMatch(/^The cloud refused a guide: App Check is turning/);
+  // As the cloud usually words a refusal, which could be either.
+  expect(describe(new CloudError('refused', 'Missing or insufficient permissions.'), 'Captain')).toBe(
+    'The cloud refused “Captain”. Its security rules may be older than this app, or App Check may be turning the app away: see Backups.'
+  );
+  expect(describe(new CloudError('offline'))).toBe('You appear to be offline.');
 });
