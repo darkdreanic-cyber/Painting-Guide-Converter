@@ -211,7 +211,7 @@ The `plate` utility is Literata 700: a model's name under its plate. Both faces 
 - **Step title at the bench** (Literata 700, tight: 1.875rem to 3rem in the one-step view, 1.5rem to 1.875rem in the whole guide).
 - **Headline** (Literata 700, 1.875rem to 2.5rem): a guide's title; the sign-in headline is 2.125rem to 3rem.
 - **Caption** (`plate`, Literata 700, rubric): a model's name under its plate (1.0625rem on the shelf, 1.125rem to 1.25rem on the bench).
-- **Place label** (`label-caps`: Literata 700, uppercase, 0.14em, rubric, 0.75rem to 1rem): the name of the place in the header, "The shelf", "Also on the bench", "Finished model", section names in the whole guide, colour families in Paint Index.
+- **Place label** (`label-caps`: Literata 700, uppercase, 0.14em, rubric, 0.75rem to 1rem): the name of the place in the header, "Your guides", "Also on the bench", "Finished model", section names in the whole guide, colour families in Paint Index.
 - **Bench body** (Literata 400, 1.25rem, rising to 1.5rem from 1280px in the one-step view, 62ch): the instruction being followed. Paint names at the bench are Literata 600, 1.25rem to 1.5rem.
 - **Title** (Literata 600, 1rem to 1.25rem): step titles in lists, panel headings.
 - **Body** (Literata 400, 0.875rem to 0.9375rem) and **Label** (500, 0.75rem to 0.8125rem). A faction under a caption is italic.
