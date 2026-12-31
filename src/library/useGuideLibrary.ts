@@ -6,8 +6,14 @@ import type { GuideLibrary, LibraryState } from './guideLibrary';
 import { createIndexedDbDevice } from './indexedDbDevice';
 import type { CloudStore } from './ports';
 
-/** How long to leave the cloud alone when someone keeps switching back to this tab. */
-const RECHECK_AFTER_MS = 60_000;
+/**
+ * How long to leave the cloud alone when someone keeps switching back to this tab. Looking
+ * costs one read for every guide in the library, so a minute (as it was) spent a large
+ * library's daily allowance of reads in an evening of going to and fro.
+ */
+const RECHECK_AFTER_MS = 15 * 60_000;
+/** The connection coming back is worth a look sooner, but not each time it flickers. */
+const RECHECK_ONLINE_AFTER_MS = 60_000;
 
 let firestoreCloud: Promise<CloudStore> | null = null;
 /** The same store once it has been fetched, for what can be asked of it without waiting. */
@@ -73,10 +79,13 @@ export function useGuideLibrary(
         recheck();
       }
     };
-    window.addEventListener('online', recheck);
+    const onOnline = () => {
+      if (Date.now() - checkedAt >= RECHECK_ONLINE_AFTER_MS) {recheck();}
+    };
+    window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      window.removeEventListener('online', recheck);
+      window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);

@@ -714,3 +714,37 @@ test('a refusal that names App Check is told apart from one that could be the ru
   );
   expect(describe(new CloudError('offline'))).toBe('You appear to be offline.');
 });
+
+test('once the cloud says it has reached its limit it is left alone, and nothing is lost', async () => {
+  const cloud = new MemoryCloud();
+  const library = await browser(cloud).open();
+  let attempts = 0;
+  cloud.beforeSave = () => {
+    attempts += 1;
+  };
+  for (const title of ['One', 'Two', 'Three']) {cloud.failing.set(title, 'quota');}
+  library.save(guide('a', { title: 'One' }));
+  library.save(guide('b', { title: 'Two' }));
+  library.save(guide('c', { title: 'Three' }));
+  await library.sync();
+  // The first refusal is the last request: the other guides are not sent to be refused too.
+  expect(attempts).toBe(1);
+  expect(library.getState().syncProblem).toMatch(/^The cloud has reached its limit for today\. Nothing is lost: guides not yet sent stay on this device and go up by themselves when the cloud takes them again\. It is tried again at about .+, when the cloud’s day begins afresh\.$/);
+  expect(library.getState().unsyncedCount).toBe(3);
+
+  // Coming back to the tab, or saving another guide, asks nothing of the cloud meanwhile.
+  const lists = cloud.lists;
+  await library.sync();
+  library.save(guide('d', { title: 'Four' }));
+  await later();
+  expect(attempts).toBe(1);
+  expect(cloud.lists).toBe(lists);
+  expect(library.getState().guides).toHaveLength(4);
+
+  // Asked for by hand, it is tried; and with the cloud taking guides again, they all go.
+  cloud.failing.clear();
+  await library.sync(true);
+  expect(library.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+  expect(cloud.guidesOf('ann')).toHaveLength(4);
+  library.close();
+});

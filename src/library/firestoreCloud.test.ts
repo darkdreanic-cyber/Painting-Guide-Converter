@@ -3,11 +3,12 @@
 // The README has the command.
 import { deleteApp, initializeApp } from 'firebase/app';
 import type { FirebaseApp } from 'firebase/app';
-import { connectFirestoreEmulator, deleteField, doc, getFirestore, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { connectFirestoreEmulator, deleteDoc, deleteField, doc, getFirestore, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { afterAll, expect, test } from 'bun:test';
 import { cleanGuide } from './cleanGuide';
 import { toCloudForm } from './cloudForm';
 import { createFirestoreCloud, inTime, inTurns, photosMark } from './firestoreCloud';
+import type { PhotosMemory } from './firestoreCloud';
 import { createGuideLibrary } from './guideLibrary';
 import { MemoryDevice } from './memoryStores';
 import type { CloudError } from './ports';
@@ -394,4 +395,35 @@ emulated('a guide sent again with the same photos keeps them, and a changed phot
   await phone.sync();
   expect(phone.getState().guides[0].title).toBe('from the phone');
   expect(phone.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['two', 'three']);
+});
+
+emulated('what is known of a guide\'s photos outlasts a reload, so the first save afterwards does not read them all back', async () => {
+  const ann = uid('ann');
+  const id = uid('guide');
+  // What the browser keeps between visits.
+  let kept: ReturnType<PhotosMemory['load']> = [];
+  const memory: PhotosMemory = { load: () => kept, save: (entries) => { kept = entries; } };
+  const before = createFirestoreCloud(dbFor(ann), memory);
+  const sent = toCloudForm(guide(id, { finishedImages: [photo('one'), photo('two')] })).guide;
+  const first = await before.save(ann, sent, await before.create(ann, sent));
+  expect(kept.map(([guideId, at]) => [guideId, at.revision])).toEqual([[id, first]]);
+  expect(JSON.stringify(kept).length).toBeLessThan(200);
+
+  // A photo goes missing behind the app's back, which only reading them all would notice.
+  const db = dbFor(ann);
+  await deleteDoc(doc(db, 'paintingGuides', id, 'images', 'one'));
+
+  // The page is reloaded: a new cloud, with what was kept. Only the words change.
+  const after = createFirestoreCloud(dbFor(ann), memory);
+  const second = await after.save(ann, { ...sent, title: 'retitled' }, first);
+  const [ref] = await after.list(ann);
+  const there = await ref.load();
+  expect(there.title).toBe('retitled');
+  expect(there.finishedImages.map((image) => image.id)).toEqual(['two']);
+  expect(kept.map(([guideId, at]) => [guideId, at.revision])).toEqual([[id, second]]);
+
+  // With nothing kept, the photos are read and the missing one is put back, as it always was.
+  const forgetful = createFirestoreCloud(dbFor(ann));
+  await forgetful.save(ann, { ...sent, title: 'retitled again' }, second);
+  expect((await (await forgetful.list(ann))[0].load()).finishedImages.map((image) => image.id)).toEqual(['one', 'two']);
 });

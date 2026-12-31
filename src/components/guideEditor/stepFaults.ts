@@ -26,3 +26,12 @@ export function withStepMoved<T extends { stepNumber: number }>(steps: Array<T>,
   [moved[from], moved[to]] = [moved[to], moved[from]];
   return moved.map((step, i) => ({ ...step, stepNumber: i + 1 }));
 }
+
+/**
+ * Whether moving a step between two neighbouring places crosses the place painting has
+ * reached. Progress is "the last step finished", so such a move changes which steps count as done.
+ */
+export function crossesProgress(reached: number | undefined, total: number, from: number, to: number): boolean {
+  const done = reached ?? 0;
+  return done > 0 && done < total && Math.min(from, to) === done - 1 && Math.abs(from - to) === 1;
+}

@@ -456,6 +456,34 @@ test('a second look stopped by an overloaded Gemini is come back for, not skippe
   assert.deepEqual(gemini.calls.filter((call) => call === 'check'), ['check']);
 });
 
+test('a second look that keeps failing does not cost the owner the guide', async () => {
+  const gemini = countingGemini();
+  const ai: GeminiClient = {
+    ...gemini.ai,
+    interactions: {
+      create: async (request, options) => {
+        if (request.system_instruction.startsWith('You are checking')) {throw new Error('fetch failed');}
+        return gemini.ai.interactions.create(request, options);
+      },
+    },
+  };
+  const warnings: Array<string> = [];
+  const quiet = console.warn;
+  console.warn = () => {};
+  try {
+    const attempt = () => run(ai, { resumeKey: 'drive:never', onWarning: (note) => warnings.push(note) });
+    // Come back for twice; the third time the guide is made as first written, and says so.
+    await assert.rejects(attempt());
+    await assert.rejects(attempt());
+    const guide = await attempt();
+    assert.equal(guide.title, 'Blue Marine');
+  } finally {
+    console.warn = quiet;
+  }
+  assert.equal(warnings.filter((note) => /second look/i.test(note)).length, 1);
+  assert.equal(gemini.calls.filter((call) => call === 'ask').length, 1, 'and the guide was written only once');
+});
+
 test('an answer kept from one model is not handed to an attempt that asks another', async () => {
   const gemini = countingGemini();
   gemini.state.failSecondLook = true;

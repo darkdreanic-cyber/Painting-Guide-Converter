@@ -261,6 +261,8 @@ test('a guide is checked, followed step by step, and its steps found by search',
   await expect(workbench).toContainText('Step 2 of 2');
   await expect(views.getByRole('button', { name: 'One step' })).toHaveAttribute('aria-pressed', 'true');
   await workbench.getByRole('button', { name: 'Finished' }).click();
+  // Back on the guide's own page, it says the guide is done.
+  await expect(page.locator('[data-all-steps-done]')).toHaveText('All 2 steps done.');
 
   // Marking it reviewed goes straight to the next guide nobody has checked.
   await page.getByRole('button', { name: 'Looks right: next (1 left)' }).click();
