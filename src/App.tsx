@@ -378,7 +378,7 @@ export default function App() {
     if (user || signInSkipped) {
       showToast(
         'error',
-        'Your Google Drive session expired. Click Connect Google Drive in Add Videos to refresh it.'
+        'Google Drive has signed you out. Tap Connect Google Drive in Add Videos to carry on.'
       );
     } else {
       setNeedsAuth(true);

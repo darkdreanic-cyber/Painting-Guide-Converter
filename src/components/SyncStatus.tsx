@@ -46,7 +46,7 @@ function describe(library: LibraryState): {
   if (unsyncedCount > 0) {
     return {
       label: `${guides(unsyncedCount)} not synced yet`,
-      detail: `${syncProblem ? `${syncProblem} ` : ''}Your changes are saved in this browser. Click to try again.`,
+      detail: `${syncProblem ? `${syncProblem} ` : ''}Your changes are saved in this browser. Tap to try again.`,
       icon: CloudUpload,
       tone: 'text-amber-800',
     };
@@ -54,7 +54,7 @@ function describe(library: LibraryState): {
   if (syncProblem) {
     return {
       label: 'Could not check the cloud',
-      detail: `${syncProblem} Click to try again.`,
+      detail: `${syncProblem} Tap to try again.`,
       icon: AlertCircle,
       tone: 'text-amber-800',
     };
