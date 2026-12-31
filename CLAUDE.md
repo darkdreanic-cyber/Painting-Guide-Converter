@@ -44,7 +44,9 @@ a session is doing. Find the sessions by title with `list_sessions`.
   book: aged paper, dark ink, heavy headings, decorated borders, drop
   capitals, wax seals for status. Each guide is a book plate (the model's
   photo in an inked frame with a lettered caption); brass survives as gilt.
-  This replaces the grey display table and its plinths. Body text must stay
+  The page sits in a dark leather binding, burgundy or black, round its
+  edges. More ornate than the first pass, but the lettering must not go
+  overboard. This replaces the grey display table and its plinths. Body text must stay
   easy to read at the bench. DESIGN.md holds the detail once rewritten.
 - **Motion:** rich, as part of the feel, always with a reduced-motion form.
 - **What comes first:** the workbench and organising videos, together.

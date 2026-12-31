@@ -70,7 +70,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
     if (recent.length === 0) {return null;}
     return (
       <section aria-labelledby="recent-heading" className="rise stand bg-surface rounded-md p-3">
-        <h2 id="recent-heading" className="plate px-1.5 pt-1 pb-1.5 text-xs text-slate-700">
+        <h2 id="recent-heading" className="plate px-1.5 pt-1 pb-1.5 text-xl text-slate-900">
           Recently opened
         </h2>
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1">
@@ -99,21 +99,21 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
         On the bench
       </h2>
 
-      <div ref={plinthRef} className="rise flex flex-col max-sm:mx-auto max-sm:w-full max-sm:max-w-72">
-        <div className="mx-5 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
+      <div ref={plinthRef} className="rise stand flex flex-col rounded-md bg-surface max-sm:mx-auto max-sm:w-full max-sm:max-w-72">
+        <div className="plate-frame mx-3 mt-3 aspect-4/3 overflow-hidden bg-slate-200 sm:mx-3.5 sm:mt-3.5">
           <GuideThumb guide={lead} />
         </div>
-        <div className="on-plinth stand flex-1 bg-surface px-3.5 pt-3.5 pb-4 rounded-xs">
+        <div className="flex-1 px-3.5 pt-3.5 pb-4">
           <div className="nameplate rounded-xs px-3 py-2 text-center">
-            <p className="plate text-base leading-tight sm:text-lg">{lead.model.name}</p>
+            <p className="plate text-xl leading-[1.05] sm:text-2xl">{lead.model.name}</p>
             <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">{factionOf(lead)}</p>
           </div>
           <PotRow paints={lead.paints.slice(0, 12)} label={`Paints for ${lead.model.name}`} />
         </div>
       </div>
 
-      <div className="rise stand flex min-w-0 flex-col rounded-md bg-surface" style={{ '--i': 1 } as CSSProperties}>
-        <div className="flex-1 px-5 pt-5 pb-5 sm:px-7 sm:pt-6">
+      <div className="rise illuminated stand flex min-w-0 flex-col rounded-md bg-surface" style={{ '--i': 1 } as CSSProperties}>
+        <div className="flex-1 px-6 pt-6 pb-5 sm:px-10 sm:pt-9">
           <div className="flex items-start gap-4 sm:gap-5">
             {step && next !== null && (
               // The number of the step in hand, cut large: what the eye finds first from across the bench.
@@ -122,7 +122,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
               </span>
             )}
             <div className="min-w-0">
-              <p className="text-2xl font-bold leading-[1.1] tracking-tight text-slate-900 sm:text-[2rem] text-balance">
+              <p className="font-display text-3xl font-bold leading-none text-slate-900 sm:text-[2.5rem] text-balance">
                 {step ? step.title : lead.title}
               </p>
               {step ? (
@@ -181,7 +181,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
                 className="h-2 rounded-full bg-slate-200 overflow-hidden"
               >
                 <div
-                  className="h-full rounded-full bg-brass-deep transition-[width] duration-500 ease-out"
+                  className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out"
                   style={{ width: total > 0 ? `${(done / total) * 100}%` : '0%' }}
                 />
               </div>
@@ -190,8 +190,8 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
         </div>
 
         {others.length > 0 && (
-          <div className="border-t border-slate-200 px-3.5 py-2.5 sm:px-4">
-            <h3 className="plate px-1.5 pb-1 text-[11px] text-slate-600">Also on the bench</h3>
+          <div className="border-t border-slate-200 px-5 py-3 sm:px-9 sm:pb-6">
+            <h3 className="plate px-1.5 pb-1 text-lg text-slate-800">Also on the bench</h3>
             <ul className="grid grid-cols-1 gap-x-2 sm:grid-cols-3">
               {others.slice(0, MAX_OTHERS).map((guide) => (
                 <li key={guide.id} className="min-w-0">

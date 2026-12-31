@@ -10,6 +10,119 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The codex: DESIGN.md rewritten, and the library, a guide and the step view rebuilt
+
+On `claude/loving-ride-7x458p`, with main merged in. Lint, typecheck, 337 unit
+tests and 33 browser tests pass. Looked at in the browser at 1440px, 1024 by
+768 (the tablet) and 390px. The owner's answers were read in the
+orchestrator's session before starting.
+
+**What ships in this commit**
+
+1. *The page.* Aged parchment, lit at the head and browned at the edges, with
+   a grain. Vellum leaves with an inked edge and an inner gilt rule. Corners
+   are 1px to 6px. Almost no black: the rail and the head and foot of the step
+   view are a deeper parchment margin, ruled off with a double line.
+2. *Lettering.* Grenze Gotisch (blackletter on a roman skeleton) for headings,
+   captions and numerals; Literata for everything read. Both ship with the
+   app; Public Sans and Julius Sans One are removed. Credited in NOTICE.md.
+3. *Colour.* Rubric red for names, numerals and the one filled action, which
+   is sealing wax; lapis for links and focus; gilt for the current place, the
+   rules and the cornerpieces.
+4. *Guides are plates.* The photo in an inked frame, a red ribbon of progress,
+   the model's name lettered in red, a wax seal in the corner (red with the
+   next step's number, green with a tick when done).
+5. *Paints read true.* A paint is never drawn on parchment: the paints of a
+   step stand on a sunk neutral grey tray, small rows on a grey strip, and a
+   guide with no photo shows its paints on grey.
+6. *The step view*, tablet first: an illuminated leaf with gilt cornerpieces,
+   a large red numeral, a blackletter title, the instruction in Literata at
+   1.25rem to 1.5rem with a drop capital, Next step in wax.
+7. *Motion.* Steps turn like a page from the side you came from; plates are
+   laid down and settle square; gilt catches light. Each has a reduced-motion
+   form (nothing turns, rises or shines).
+8. *DESIGN.md* is rewritten from the top for the new world.
+
+**Carried by the tokens but not yet looked at page by page**: Add Videos'
+folder rows, Paint Index, Recipe Book, Projects, Backups, the guide editor,
+dialogs and sheets. They are in parchment and ink already; they have not had
+their own pass.
+
+**Specification: the whole-guide view at the bench, and the switch**
+
+The switch: a two-segment control at the right of the tools row (beside Read
+aloud, Timer, Voice), 44px, the app's ordinary segmented control. Segments
+carry an icon and a word each (words needed from the editor: one word each,
+for "the whole guide" and "one step"). It remembers the last view used, on
+this device, for all guides (the architect's state: one key in localStorage,
+default the whole guide). `aria-pressed` on each segment. Switching keeps the
+step in hand and plays no page turn: the views cross-fade over 200ms.
+
+The whole-guide view, between the same head and foot margins:
+
+- One scrolling column, max 56rem, centred; from 1024px the finished-model
+  plate stays beside it as now (sticky).
+- Every step on the path is a leaf in the column, in order, 12px apart.
+- *The step in hand* is the leaf exactly as the one-step view draws it
+  (`illuminated stand`, numeral, title, drop capital, tray, notes), with a
+  3px rubric rule down its left edge inside the inked edge.
+- *Every other step is folded*: one leaf, 16px by 20px padding, a single row:
+  the numeral at 2.25rem (rubric; at 50% once passed), the title in Literata
+  600 at 1.25rem, then the step's paints as 22px swatches on a grey strip at
+  the right (at most six, then "+n"). Under the title, the first line of the
+  instruction in Literata 1rem, Quiet Ink, one line, truncated. Passed steps
+  carry a small green seal with a tick at the far left of the row instead of
+  being struck through.
+- A folded step is a button (whole row, at least 64px tall): tapping it makes
+  it the step in hand.
+- Sections: where `section` changes between steps, a `flourish` divider with
+  the section's name in blackletter at 1.5rem above the next leaf.
+- Moving on: Next step (tap, voice, arrow key) folds the step in hand and
+  unfolds the next over 320ms (`.fold`, grid rows), then scrolls so the new
+  step's top edge sits 16px under the head margin (smooth; instant under
+  reduced motion). The swipe gesture is off in this view, since the column
+  scrolls. Back does the reverse.
+- The step rail in the head margin stays, and jumps the column the same way.
+- Read aloud reads the step in hand only.
+- Forks (a part painted more than one way): the chooser sits above the first
+  step of the fork as now; steps of ways not taken are left out.
+- Worst cases: sixty steps (folded rows are cheap; do not virtualise unless
+  it stutters on the tablet); a step with no paints (no strip); a title of
+  three lines (wraps, row grows); no photo (no plate beside the column).
+- Reduced motion: folding and unfolding are instant, and the scroll jumps.
+
+**Stock phrases** stand as specified in the entry below, restyled by the new
+tokens: the open-book mark, no rule, always last. The instructor's tip keeps
+its gilt rule.
+
+**Open**
+
+- `open` **For the editor:** two words for the view switch; and the earlier
+  asks (stock-phrase label, toggle label, editor button, and a line for an
+  empty Add Videos).
+- `open` **For the owner, through the orchestrator:** whether blackletter is
+  right for step titles at the bench. It is large (2.25rem to 3.75rem) and I
+  judge it readable, but it is their arm's length. One class changes it.
+- `open` The two `styles.ts` files, for the architect.
+
+**Next:** build the whole-guide view's markup once the architect has the
+state in (or do both myself if told to), then Add Videos' folder rows and
+empty state, then the planning pages and the dialogs.
+
+## 2026-12-31 · orchestrator → designer · relay
+A change of direction from the owner: the grimdark codex
+
+Mood: grimdark codex. Parchment throughout: aged paper pages everywhere, dark
+ink, heavy headings, little black. Plinths and brass nameplates become book
+plates, with brass surviving as gilt. Ornament: illuminated (borders, drop
+capitals, flourishes, wax seals for status). Motion rich, as a book moves.
+Hold two things: body text and paint names easy to read at arm's length under
+a desk lamp, and paint swatches true (parchment must not tint them). The
+bench: tablet first, moved by tap and voice by someone who reads ahead, so
+two views with a switch that remembers. Send the new direction as soon as
+DESIGN.md and one screen show it.
+
+## 2026-12-31 · designer → orchestrator · report
 Second pass: the queue, the guide's steps, and the stock-phrase specification
 
 On `claude/loving-ride-7x458p`, with main merged in. Lint, typecheck, 337 unit

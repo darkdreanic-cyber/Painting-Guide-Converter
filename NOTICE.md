@@ -57,3 +57,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Lettering
+
+The app's two typefaces ship with it in `src/assets/fonts`, both under the SIL Open Font License 1.1
+(https://openfontlicense.org):
+
+- **Grenze Gotisch** by Omnibus-Type (https://github.com/Omnibus-Type/Grenze-Gotisch): headings, captions and numerals.
+- **Literata** by TypeTogether for Google (https://github.com/googlefonts/literata): everything that is read.

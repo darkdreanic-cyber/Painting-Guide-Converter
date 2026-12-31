@@ -397,7 +397,7 @@ export function PaintIndexView({
             if (inFamily.length === 0) {return null;}
             return (
               <section key={family} aria-label={`${family} paints`}>
-                <h2 className="plate mb-2.5 flex items-center gap-2 text-[13px] text-slate-800">
+                <h2 className="plate mb-2.5 flex items-center gap-2 text-2xl text-slate-900">
                   <PaintSwatch hex={FAMILY_COLOR[family]} size="xs" />
                   {family}
                   <span className="font-sans text-xs tracking-normal text-slate-600 tabular-nums">

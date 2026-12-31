@@ -19,7 +19,7 @@ export function PotRow({ paints, label }: PotRowProps) {
 
   return (
     <div className="mt-2">
-      <ul aria-label={label} className="flex flex-wrap justify-center">
+      <ul aria-label={label} className="paint-mount flex flex-wrap justify-center">
         {paints.map((paint) => (
           <li key={paint.id}>
             <button
@@ -31,7 +31,6 @@ export function PotRow({ paints, label }: PotRowProps) {
             >
               <PaintSwatch
                 paint={paint}
-                onDark
                 className={`transition-[scale] duration-200 ease-out ${paint.id === shownId ? 'scale-110' : ''}`}
               />
             </button>
