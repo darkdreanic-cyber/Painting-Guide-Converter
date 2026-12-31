@@ -108,7 +108,7 @@ async function captureGuidePhotos(filePath: string, showcaseList: unknown, steps
 /** Makes the guide with Gemini, or with the model on this computer when Gemini cannot be used today. */
 export async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGuide> {
   const readLocally = (model: LocalModel, because: string) => {
-    const { filePath, signal, onProgress: report, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, models: _models, ...source } = params;
+    const { filePath, signal, onProgress: report, onWarning, lowDetail, resumeKey: _resumeKey, models: _models, ...source } = params;
     // From here on the progress bar should name the local model, not Gemini.
     const onProgress: typeof report = (message, stage) => report?.(message, stage, 'local');
     if (localTurnBusy()) {onProgress?.('Waiting for the local model to finish another video...', 'extract');}
@@ -120,6 +120,7 @@ export async function analyzeVideoFile(params: VideoAnalysisParams): Promise<Pai
         filePath,
         source: { ...source, mimeType: videoMimeType(source.mimeType) },
         because,
+        quick: lowDetail,
         captureStills: (showcaseList, steps) => captureGuidePhotos(filePath, showcaseList, steps),
         onProgress,
         onWarning,
@@ -157,7 +158,7 @@ const GEMINI_READS_FRAMES = /^frames$/i.test(process.env.GEMINI_READS || '');
 
 /** Gemini reading a transcript and frames in place of the video. */
 function analyzeFramesWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
-  const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, models, ...source } = params;
+  const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, models, ...source } = params;
   const plan = modelsFor(models);
   return extractGuideFromFramesWithGemini({
     ai: createGeminiClient(),
@@ -165,6 +166,8 @@ function analyzeFramesWithGemini(params: VideoAnalysisParams): Promise<PaintingG
     standIns: plan.standIns,
     secondLookModel: plan.secondLook,
     modelsChosenUnder: 'Gemini models',
+    quick: lowDetail,
+    resumeKey,
     onModelReplaced: (model) => {
       if (!plan.asked) {activeGemini.model = model;}
     },

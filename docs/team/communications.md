@@ -22,6 +22,34 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · owner → orchestrator · owner
+The cloud says it has reached its daily limit when syncing
+
+The owner reports that syncing shows "The cloud has reached its daily
+limit." The app shows that when Firestore refuses for quota. Sent to the
+architect as its first job: count what each kind of sync reads and writes,
+find whether anything merged tonight raised it or whether the app keeps
+trying once refused, fix what can be fixed within today's rules, and make
+the notice say that nothing is lost and when the limit resets.
+
+## 2026-12-31 · orchestrator → owner · decision
+Merged: the second look is retried, steps fit a phone's row, the caveat under the scores
+
+Checked together on main: lint, typecheck, 388 unit tests, 41 browser
+tests. `src/library` untouched.
+- Architect (20d3e75): a second look stopped by a rate limit or overload
+  is come back for from the kept first answer, on both paths; when every
+  model's allowance for the day is gone the guide stands with its note.
+  The frames path resumes from a kept answer. A browser test in which the
+  second look adds a missed step and splits a merged one. Quick scan does
+  real work on the frames and local paths. A guide is marked as a backup
+  model's only when another model wrote it. The Accuracy page carries the
+  editor's caveat under its results.
+- Designer (2cf83f1): on a phone a folded step's row left its title 30px
+  wide beside three buttons; below 640px the move and remove buttons sit
+  under the open step.
+- Editor (104b03c): the glossary's Backup model entry.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged: the shared guide page mended, the Accuracy page styled, and the first evening read through
 

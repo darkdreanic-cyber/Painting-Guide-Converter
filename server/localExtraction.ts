@@ -56,7 +56,7 @@ const OVERHEAD_TOKENS = 2000;
 const TRANSCRIPT_TOKENS = 8000;
 const CHARS_PER_TOKEN = 3.5;
 /** Kept for the brief whatever its length: a little more than it takes today, so small rewordings cost nothing. */
-export const BRIEF_TOKENS = 2100;
+const BRIEF_TOKENS = 2100;
 const FEWEST_FRAMES = 8;
 
 /** As many of `times` as there is room for, taken evenly from across them. */
@@ -170,6 +170,8 @@ export interface LocalExtractionOptions extends AnalysisCallbacks {
   /** Why the local model is being used, for the note on the job. */
   because: string;
   captureStills: (showcaseList: unknown, steps?: unknown) => Promise<CapturedStills>;
+  /** Quick scan was asked for: the whole video in one request, and photos not checked. As LOCAL_MODEL_DETAIL=quick, for this video. */
+  quick?: boolean;
   /** The model that looks at photos, when it is not the one reading the video. */
   photoModel?: LocalModel;
   baseUrl?: string;
@@ -184,6 +186,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     model, filePath, source, because, captureStills, photoModel, baseUrl, ffmpegPath,
     onProgress, onWarning, signal, transcribe = transcribeVideo,
   } = options;
+  const quick = options.quick === true || /^quick$/i.test(process.env.LOCAL_MODEL_DETAIL || '');
   const contextLimit = numberFromEnv('LOCAL_MODEL_CONTEXT', defaultContextFor(model), 8192, 262_144);
   const frameLimit = numberFromEnv('LOCAL_MODEL_FRAMES', 48, 8, 240);
 
@@ -308,7 +311,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
 
   const whole: PartRange = { start: 0, end: duration };
   const partSeconds = numberFromEnv('LOCAL_MODEL_PART_MINUTES', 4, 1, 60) * 60;
-  const parts = /^quick$/i.test(process.env.LOCAL_MODEL_DETAIL || '') ? 1 : partCount(duration, partSeconds);
+  const parts = quick ? 1 : partCount(duration, partSeconds);
   let rawJson: string;
   if (parts === 1) {
     // Short, or asked to be quick: the whole video in one request.
@@ -500,7 +503,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   const stills = await captureStills(showcase, steps);
   if (stills.problem) {onWarning?.(stills.problem);}
   // Unless asked to be quick, each step's photo is looked at: a palette or a paint pot is no use beside a step.
-  if (!/^quick$/i.test(process.env.LOCAL_MODEL_DETAIL || '')) {
+  if (!quick) {
     onProgress?.('Checking each step’s photo shows the miniature...', 'photos');
     stills.images = await checkStepFrames(stills.images, steps, {
       model: photoModel ?? model,

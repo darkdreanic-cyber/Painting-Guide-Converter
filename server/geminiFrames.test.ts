@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { resetModelState } from '../src/services/geminiModels.ts';
-import { extractGuideFromFramesWithGemini, framesToSend, NoTranscriptError, TRANSCRIPT_CHARS, TRANSCRIPT_TRIMMED } from './geminiFrames.ts';
+import { extractGuideFromFramesWithGemini, framesToSend, resetHeldFramesAnswers, NoTranscriptError, TRANSCRIPT_CHARS, TRANSCRIPT_TRIMMED } from './geminiFrames.ts';
 import type { FramesGeminiClient } from './geminiFrames.ts';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
@@ -167,4 +167,39 @@ test('the frames are gone through a second time, by the model chosen for it or e
   assert.deepEqual(fallen.asked, ['write m', 'check checker', 'check m']);
   assert.equal(fallen.guide.steps.length, 2);
   assert.ok(fallen.warnings.some((note) => /“checker” is not a model this API key can use, so “m” did the work\. Choose another under Gemini models/.test(note)));
+});
+
+test('a second look the frames could not have is come back for, from the answer already given', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
+  resetModelState();
+  resetHeldFramesAnswers();
+  const asked: Array<string> = [];
+  // The connection drops as the second look is asked for.
+  let busy = true;
+  const make = () =>
+    extractGuideFromFramesWithGemini({
+      ai: { interactions: { create: async (request) => {
+        const secondLook = request.system_instruction.startsWith('You are checking');
+        asked.push(secondLook ? 'check' : 'write');
+        if (secondLook && busy) {throw new Error('fetch failed');}
+        return { output_text: JSON.stringify(secondLook ? { missed: [], merged: [], newPaints: [] } : GUIDE) };
+      } } },
+      model: 'm', standIns: [], resumeKey: 'local:frames', onModelReplaced: () => {}, whereToFixKey: '', filePath: clip,
+      source: { fileName: 'again.mp4', mimeType: 'video/mp4', fileSize: 1 },
+      captureStills: async () => ({ images: [] }),
+      transcribe: async () => [{ seconds: 11, text: 'Basecoat with Macragge Blue.' }],
+    });
+  await assert.rejects(make());
+  assert.equal(asked[0], 'write');
+  assert.ok(asked.includes('check'));
+
+  busy = false;
+  asked.length = 0;
+  const guide = await make();
+  assert.equal(guide.title, 'Intercessor in blue');
+  assert.deepEqual(asked, ['check'], 'the guide is not written again');
+
+  // Its work done, the answer is not kept.
+  asked.length = 0;
+  await make();
+  assert.deepEqual(asked, ['write', 'check']);
 });

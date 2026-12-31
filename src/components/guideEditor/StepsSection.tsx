@@ -119,7 +119,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
               openStep === idx ? 'rounded-md border-l-4 border-l-accent bg-slate-50 p-4' : 'px-1 py-1'
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-x-2">
               {/* The step folded to a row: its number, its title and its paints. Pressing it opens or folds the step. */}
               <button
                 type="button"
@@ -127,7 +127,8 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                 aria-controls={`step-fields-${idx}`}
                 onClick={() => setOpenStep((open) => (open === idx ? null : idx))}
                 data-step-row
-                className="flex min-h-14 min-w-0 flex-1 items-center gap-4 rounded-md px-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+                // On a phone the open step's row takes the whole line, and its buttons sit beneath it.
+                className={`flex min-h-14 min-w-0 flex-1 items-center gap-4 rounded-md px-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${openStep === idx ? 'basis-full sm:basis-0' : ''}`}
               >
                 {/* What pressing it does, for a screen reader; the row's own words follow. */}
                 <span className="sr-only">{openStep === idx ? `Close step ${idx + 1}` : `Edit step ${idx + 1}`}:</span>
@@ -149,21 +150,24 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   <ChevronDown className="size-5 shrink-0 text-slate-500" aria-hidden="true" />
                 )}
               </button>
-              <button type="button" onClick={() => moveStep(idx, idx - 1)} disabled={idx === 0} aria-label={`Move step ${idx + 1} up`} className={moveButton}>
-                <ArrowUp className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button type="button" onClick={() => moveStep(idx, idx + 1)} disabled={idx === draft.steps.length - 1} aria-label={`Move step ${idx + 1} down`} className={moveButton}>
-                <ArrowDown className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => removeStepRow(idx)}
-                disabled={draft.steps.length <= 1}
-                aria-label={`Remove step ${idx + 1}`}
-                className="flex size-11 shrink-0 items-center justify-center rounded-md text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              {/* Moving and removing: always there from a tablet up; on a phone, on the open step only, so a folded row keeps its title. */}
+              <div className={`shrink-0 items-center gap-2 ${openStep === idx ? 'flex' : 'hidden sm:flex'}`}>
+                <button type="button" onClick={() => moveStep(idx, idx - 1)} disabled={idx === 0} aria-label={`Move step ${idx + 1} up`} className={moveButton}>
+                  <ArrowUp className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => moveStep(idx, idx + 1)} disabled={idx === draft.steps.length - 1} aria-label={`Move step ${idx + 1} down`} className={moveButton}>
+                  <ArrowDown className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeStepRow(idx)}
+                  disabled={draft.steps.length <= 1}
+                  aria-label={`Remove step ${idx + 1}`}
+                  className="flex size-11 shrink-0 items-center justify-center rounded-md text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {openStep === idx && (

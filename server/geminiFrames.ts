@@ -12,8 +12,9 @@ import {
 import type { GeneratedGuideJson, GuideSourceParams } from '../src/services/guideExtraction.ts';
 import type { AnalysisCallbacks, CapturedStills } from '../src/services/geminiExtraction.ts';
 import { askFirstAvailable, extractionModels, standInNote, unavailableNote } from '../src/services/geminiModels.ts';
-import { SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from '../src/services/geminiRetry.ts';
-import { CAREFUL, withTuning } from '../src/services/geminiTuning.ts';
+import { HeldWork, isResumableFailure } from '../src/services/heldWork.ts';
+import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from '../src/services/geminiRetry.ts';
+import { CAREFUL, QUICK, withTuning } from '../src/services/geminiTuning.ts';
 import type { GenerationTuning } from '../src/services/geminiTuning.ts';
 import type { PaintingGuide } from '../src/types/paintingGuide.ts';
 import { withMaker } from '../src/utils/guideMaker.ts';
@@ -85,6 +86,10 @@ export interface FramesExtractionOptions extends AnalysisCallbacks {
   secondLookModel?: string;
   /** What the button where models are chosen is called. */
   modelsChosenUnder?: string;
+  /** Names this video across attempts, so a retry carries on from what Gemini has already answered. */
+  resumeKey?: string;
+  /** Quick scan was asked for: half the frames, and less thought before answering. */
+  quick?: boolean;
   filePath: string;
   source: GuideSourceParams;
   captureStills: (showcaseList: unknown, steps?: unknown) => Promise<CapturedStills>;
@@ -93,13 +98,38 @@ export interface FramesExtractionOptions extends AnalysisCallbacks {
   transcribe?: typeof transcribeVideo;
 }
 
+/** What Gemini has said of a video's frames: as on the video path, kept until its guide is made. */
+interface HeldFramesAnswer {
+  first: string;
+  final?: string;
+  /** Who wrote it, to stand behind the second look. */
+  writer: string;
+  standIn: boolean;
+  asked: string;
+  notes: Array<string>;
+}
+const heldFramesAnswers = new HeldWork<HeldFramesAnswer>(24 * 60 * 60 * 1000, 8);
+
+/** For tests: forget every kept answer. */
+export function resetHeldFramesAnswers(): void {
+  heldFramesAnswers.clear();
+}
+
 /** Makes a guide by sending Gemini a transcript and frames in place of the video. */
 export async function extractGuideFromFramesWithGemini(options: FramesExtractionOptions): Promise<PaintingGuide> {
   const {
     ai, model, onModelReplaced, whereToFixKey, filePath, source, captureStills, ffmpegPath,
-    onProgress, onWarning, signal, transcribe = transcribeVideo,
+    onProgress, onWarning: say, signal, transcribe = transcribeVideo, resumeKey,
   } = options;
   let usedModel = model;
+  // Who is asked and how: an answer is only carried on from by an attempt that asks the same.
+  const asked = JSON.stringify([model, options.standIns ?? null, options.secondLookModel ?? null, options.quick === true]);
+  // What is said of the guide as it is written is kept with its answer, and said again with it.
+  const notes: Array<string> = [];
+  const onWarning = (message: string) => {
+    notes.push(message);
+    say?.(message);
+  };
   try {
     onProgress?.('Making a transcript and picking frames to send to Gemini...', 'compress');
     const duration = await getVideoDurationSeconds(filePath, ffmpegPath);
@@ -113,14 +143,14 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
         signal,
         onProgress: (message) => onProgress?.(message, 'compress'),
       }),
-      sampleFrames(filePath, frameTimes(duration, framesToSend(duration)), { ffmpegPath, signal, width: 768 }),
+      sampleFrames(filePath, frameTimes(duration, options.quick ? Math.max(24, Math.round(framesToSend(duration) / 2)) : framesToSend(duration)), { ffmpegPath, signal, width: 768 }),
     ]);
     if (!spoken || spoken.length === 0) {throw new NoTranscriptError();}
     if (frames.length === 0) {throw new Error('No pictures could be read from this video. The file may be damaged.');}
 
     const whole = transcriptText(spoken, Infinity);
     const said = whole.length > TRANSCRIPT_CHARS ? transcriptText(spoken, TRANSCRIPT_CHARS) : whole;
-    if (said !== whole) {onWarning?.(TRANSCRIPT_TRIMMED);}
+    if (said !== whole) {onWarning(TRANSCRIPT_TRIMMED);}
     const input: Array<FramesInput> = [
       ...frames.flatMap((frame, i): Array<FramesInput> => [
         { type: 'text', text: `Frame ${i + 1} of ${frames.length}, at ${clock(frame.seconds)}.` },
@@ -145,7 +175,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
               input: about.input,
               response_format: { type: 'text', mime_type: 'application/json', schema: about.schema },
               store: false,
-              ...(tuned ? { generation_config: { thinking_level: CAREFUL } } : null),
+              ...(tuned ? { generation_config: { thinking_level: options.quick ? QUICK : CAREFUL } } : null),
             },
             { signal, retry_codes: SDK_RETRY_CODES }
           ),
@@ -153,31 +183,44 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
       );
     const send = sendAbout({ system: localSystemInstruction(true), input, schema: GUIDE_EXTRACTION_SCHEMA });
 
-    onProgress?.('Extracting steps, paints, model, and faction...', 'extract');
-    let standIn = false;
-    const choice = await askFirstAvailable(extractionModels(model, options.standIns), (candidate) => {
-      usedModel = candidate;
-      return withRateLimitRetry(send, {
-        signal,
-        onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
+    const kept = heldFramesAnswers.get(resumeKey);
+    const earlier = kept?.asked === asked ? kept : undefined;
+    // Said again with the guide, but for what this attempt has already said itself.
+    for (const note of earlier?.notes ?? []) {
+      if (!notes.includes(note)) {onWarning(note);}
+    }
+    let standIn = earlier?.standIn ?? false;
+    let writer = earlier?.writer ?? model;
+    let firstJson = earlier?.first;
+    if (earlier) {onProgress?.('Carrying on from the answer Gemini already gave...', earlier.final ? 'check' : 'extract');}
+    if (firstJson === undefined) {
+      onProgress?.('Extracting steps, paints, model, and faction...', 'extract');
+      const choice = await askFirstAvailable(extractionModels(model, options.standIns), (candidate) => {
+        usedModel = candidate;
+        return withRateLimitRetry(send, {
+          signal,
+          onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
+        });
       });
-    });
-    if (choice.reason === 'unavailable') {
-      onWarning?.(unavailableNote(choice.model, model, options.modelsChosenUnder));
-      onModelReplaced(choice.model);
+      if (choice.reason === 'unavailable') {
+        onWarning(unavailableNote(choice.model, model, options.modelsChosenUnder));
+        onModelReplaced(choice.model);
+      }
+      writer = choice.model;
+      if (choice.reason === 'daily-limit' || choice.reason === 'busy') {
+        standIn = true;
+        onWarning(standInNote(choice.model, model, choice.reason));
+      }
+      firstJson = choice.value.output_text?.trim();
+      if (!firstJson) {throw new Error('Gemini gave no answer for this video. Try again.');}
+      if (resumeKey) {heldFramesAnswers.put(resumeKey, { first: firstJson, writer, standIn, asked, notes: [...notes] });}
     }
-    const writer = choice.model;
-    if (choice.reason === 'daily-limit' || choice.reason === 'busy') {
-      standIn = true;
-      onWarning?.(standInNote(choice.model, model, choice.reason));
-    }
-    const firstJson = choice.value.output_text?.trim();
-    if (!firstJson) {throw new Error('Gemini gave no answer for this video. Try again.');}
+    const first = firstJson;
 
-    onProgress?.(SECOND_PASS_PROGRESS, 'check');
+    if (earlier?.final === undefined) {onProgress?.(SECOND_PASS_PROGRESS, 'check');}
     // The same frames and transcript, with the steps found so far in place of the request for a guide.
-    const rawJson = await withSecondPass(
-      firstJson,
+    const rawJson = earlier?.final ?? await withSecondPass(
+      first,
       async (text) => {
         // With a model of its own if one was chosen; whichever wrote the guide stands behind it.
         const own = options.secondLookModel;
@@ -193,22 +236,29 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
             onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
           });
         });
-        if (own && checked.reason === 'unavailable' && checked.model !== own) {onWarning?.(unavailableNote(checked.model, own, options.modelsChosenUnder));}
+        if (own && checked.reason === 'unavailable' && checked.model !== own) {onWarning(unavailableNote(checked.model, own, options.modelsChosenUnder));}
         return checked.value.output_text;
       },
-      { signal, onWarning }
+      // An overload or a rate limit will pass: the next attempt makes only this look. A day's allowance gone will not.
+      { signal, onWarning, comeBackFor: (error) => Boolean(resumeKey) && !parseRateLimit(error)?.daily && isResumableFailure(describeGeminiError(error, usedModel, whereToFixKey)) }
     );
+    if (resumeKey) {heldFramesAnswers.put(resumeKey, { first, final: rawJson, writer, standIn, asked, notes: [...notes] });}
 
     onProgress?.('Capturing finished model photos...', 'photos');
     const { finishedModelShowcase, steps } = JSON.parse(rawJson) as GeneratedGuideJson;
     const stills = await captureStills(finishedModelShowcase, steps);
-    if (stills.problem) {onWarning?.(stills.problem);}
-    onWarning?.(
+    if (stills.problem) {onWarning(stills.problem);}
+    onWarning(
       `Gemini read this from a transcript and ${frames.length} frames, not the whole video, so anything shown between frames and never said is missing. Check the paints and steps.`
     );
-    return withMaker(buildGuideFromModelJson(rawJson, source, stills.images), standIn ? 'backup' : 'main');
+    const guide = withMaker(buildGuideFromModelJson(rawJson, source, stills.images), standIn ? 'backup' : 'main');
+    heldFramesAnswers.take(resumeKey);
+    return guide;
   } catch (error) {
     if (error instanceof NoTranscriptError) {throw error;}
-    throw describeGeminiError(error, usedModel, whereToFixKey);
+    const described = describeGeminiError(error, usedModel, whereToFixKey);
+    // Kept only for a failure that will pass, or the app being closed: an answer no guide can be made from is not tried again.
+    if (!signal?.aborted && !isResumableFailure(described)) {heldFramesAnswers.take(resumeKey);}
+    throw described;
   }
 }

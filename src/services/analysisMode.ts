@@ -1,6 +1,7 @@
 // Lightweight settings + server detection. Kept separate from browserAnalysis.ts
 // so the Gemini SDK is only downloaded when a video is actually analysed in the browser.
 import { DEFAULT_GEMINI_MODEL } from './guideExtraction';
+import { isModelId, modelList } from './geminiModels';
 
 const GEMINI_KEY_STORAGE = 'brushwork_codex_gemini_api_key';
 const GEMINI_MODEL_STORAGE = 'brushwork_codex_gemini_model';
@@ -44,7 +45,6 @@ export function saveGeminiSettings(apiKey: string, model: string): void {
 
 const STAND_INS_STORAGE = 'brushwork_codex_gemini_stand_ins';
 const SECOND_LOOK_STORAGE = 'brushwork_codex_gemini_second_look';
-const MODEL_ID = /^[\w.-]{1,80}$/;
 
 /** Which models do what, as chosen on this device. Anything not chosen is left out, and is then as the app has always done it. */
 export interface StoredModelPlan {
@@ -63,9 +63,9 @@ export function getStoredModelPlan(): StoredModelPlan {
     const standIns = window.localStorage.getItem(STAND_INS_STORAGE);
     const secondLook = window.localStorage.getItem(SECOND_LOOK_STORAGE) ?? '';
     return {
-      writer: MODEL_ID.test(writer) ? writer : undefined,
-      standIns: standIns === null ? undefined : standIns.split(',').map((each) => each.trim()).filter((each) => MODEL_ID.test(each)),
-      secondLook: MODEL_ID.test(secondLook) ? secondLook : undefined,
+      writer: isModelId(writer) ? writer : undefined,
+      standIns: standIns === null ? undefined : modelList(standIns),
+      secondLook: isModelId(secondLook) ? secondLook : undefined,
     };
   } catch {
     return {};

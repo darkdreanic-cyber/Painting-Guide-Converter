@@ -214,8 +214,8 @@ export function secondPassNote(added: number, split: number): string | null {
 /**
  * Makes the second look and works it into the guide. `ask` sends the brief and the
  * steps found so far with the source, and returns the answer's text. If the second
- * look fails for any reason but being cancelled, the guide stands as first written,
- * with a note: a guide in hand is not thrown away for want of a check. When it changes
+ * look fails for any reason but being cancelled (or one the caller will come back for),
+ * the guide stands as first written, with a note: a guide in hand is not thrown away for want of a check. When it changes
  * the guide, a note says what, so the new steps can be read against the video.
  */
 export async function withSecondPass(
@@ -229,6 +229,11 @@ export async function withSecondPass(
      * where one note at the end says what all the looks did between them.
      */
     onChanged?: (added: number, split: number) => void;
+    /**
+     * Whether a failure should stop the guide being made, for whoever keeps the first answer
+     * and can come back for the second look: every video is to have one, not most.
+     */
+    comeBackFor?: (error: unknown) => boolean;
     /** How much of each step's instruction the second look is shown: less for a model that can hold less. */
     instructionChars?: number;
   } = {}
@@ -251,7 +256,7 @@ export async function withSecondPass(
     else {options.onWarning?.(note);}
     return JSON.stringify(result.guide);
   } catch (error) {
-    if (options.signal?.aborted) {throw error;}
+    if (options.signal?.aborted || options.comeBackFor?.(error)) {throw error;}
     console.warn('Second look failed:', error instanceof Error ? error.message : error);
     options.onWarning?.(SECOND_PASS_SKIPPED);
     return firstJson;
