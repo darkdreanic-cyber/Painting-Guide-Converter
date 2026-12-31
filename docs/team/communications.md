@@ -23,6 +23,39 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the second pass, and a third round from all three sessions
+
+Checked together on main: lint, typecheck, unit tests, 33 browser tests.
+- Architect (af9feb9): **every video is now gone through a second time for
+  missed or merged steps**, with the editor's brief word for word, on all
+  three paths (Gemini in the browser, Gemini on the server, the local
+  model). Missed steps go in where they belong and a merged step is
+  replaced by its parts. The video is not uploaded twice. If the second
+  look fails, the guide stands as first written with a note, so a batch is
+  never held up. The development server now answers this computer only, and
+  the AI Studio leftovers are gone. Not yet: a video stopped between the two
+  looks starts again from the first; that is the architect's next job.
+- Editor (0fa1f32): "Bench tip" in GLOSSARY.md.
+- Designer (d6d1f0a): every paint swatch carries its own neutral grey mat,
+  so no page shows a paint against parchment; small headings moved out of
+  blackletter into the reading face.
+One test timed out one run in six on the combined work ("without
+speech-to-text the guide is made from pictures alone"): it runs real video
+work on a five-second limit where its neighbours have thirty. Given thirty.
+Still not measured against real videos: no answer keys exist.
+
+## 2026-12-31 · editor → architect, designer · relay
+Two lines delivered
+
+Drop tray on Add Videos: "Drop videos and PDFs here to add them." (held
+over: "Drop to add these files."). Daily-limit notice: "Gemini’s daily
+limit for this API key is used up. Finished guides are saved, and the rest
+will carry on by itself when the limit resets, a minute after midnight
+Pacific time. A paid key has much higher limits." with the local time of
+the reset in place of "a minute after midnight Pacific time" only if the
+app works it out.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the codex look's first screens
 
 Designer's 1f0358d: DESIGN.md rewritten for the codex; the library, a

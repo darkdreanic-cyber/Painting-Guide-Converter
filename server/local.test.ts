@@ -493,7 +493,7 @@ test('a model whose frames are dear is shown fewer, and one that spills out of g
   }
 });
 
-test('without speech-to-text the guide is made from pictures alone, and says so', { skip: !hasFfmpeg }, async () => {
+test('without speech-to-text the guide is made from pictures alone, and says so', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
   const ollama = await fakeOllama({ answer: () => JSON.stringify(GUIDE) });
   const warnings: Array<string> = [];
   try {
