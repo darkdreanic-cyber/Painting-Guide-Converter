@@ -89,6 +89,17 @@ export function partCount(durationSeconds: number, partSeconds: number): number 
   return Math.min(MOST_PARTS, Math.max(1, Math.round(durationSeconds / partSeconds)));
 }
 
+/**
+ * How much room a part's answer is given, in tokens. A part of the usual length gets the
+ * usual room. A very long video is read in at most ten parts, so its parts cover longer
+ * and hold more steps: those get room in proportion, up to twice the usual. With the
+ * usual room a part of twelve minutes ran out mid-answer and its steps were lost.
+ */
+export function partAnswerTokens(partSeconds: number, usualSeconds: number, usualTokens: number): number {
+  const longer = usualSeconds > 0 ? partSeconds / usualSeconds : 1;
+  return Math.round(usualTokens * Math.min(2, Math.max(1, longer)));
+}
+
 export function partRanges(durationSeconds: number, parts: number): Array<PartRange> {
   return Array.from({ length: parts }, (_, i) => ({
     start: (i * durationSeconds) / parts,
