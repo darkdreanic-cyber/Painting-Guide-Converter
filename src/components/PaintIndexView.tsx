@@ -331,7 +331,7 @@ export function PaintIndexView({
                 type="button"
                 aria-expanded={planOpen}
                 onClick={() => setPlanOpen((open) => !open)}
-                className="px-3 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap"
+                className="min-h-11 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
               >
                 {planOpen ? 'Hide guides' : planning ? 'Change guides' : 'Choose guides'}
               </button>

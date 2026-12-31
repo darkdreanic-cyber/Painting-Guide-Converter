@@ -80,7 +80,7 @@ function RecipeCard({ recipe, onOpen, onFile }: { recipe: Recipe; onOpen: () => 
             value={recipe.subject}
             onChange={(e) => onFile(e.target.value as SubjectId)}
             aria-label={`Where ${recipe.section} of ${recipe.guide.model.name} is filed`}
-            className="min-h-9 rounded-md border border-slate-300 bg-surface px-2 text-[13px] text-slate-900"
+            className="min-h-11 rounded-md border border-slate-300 bg-surface px-2 text-base sm:text-sm text-slate-900"
           >
             {PART_IDS.map((id) => (
               <option key={id} value={id}>
