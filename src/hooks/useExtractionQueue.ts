@@ -11,8 +11,10 @@ import {
   analyzeLocalVideoOnServer,
   DriveAuthError,
   downloadDriveFile,
+  fetchDriveVideoAhead,
+  noRoomToFetchAhead,
 } from '../services/driveApi';
-import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
+import { GeminiKeyMissingError, getServerInfo, hasAnalysisServer } from '../services/analysisMode';
 import { analyzePdf } from '../services/pdfAnalysis';
 import { isWorthRetrying } from '../services/guideExtraction';
 import { nextDailyReset } from '../services/geminiModels';
@@ -105,6 +107,10 @@ interface QueueOptions {
   /** The queue ran dry. Counts cover everything finished since it last ran dry. */
   onDrained: (result: { succeeded: number; failed: number; lastGuide?: PaintingGuide; lastError?: string }) => void;
 }
+
+/** Said of a Drive video while the local app fetches it ahead of the work, and once it has. */
+const FETCHING_AHEAD = 'Fetching from Google Drive, to work on later...';
+const FETCHED_AHEAD = 'Fetched from Google Drive. Waiting its turn.';
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -547,14 +553,66 @@ export function useExtractionQueue(options: QueueOptions) {
     [commit, pump]
   );
 
+  /** Drive videos already asked for ahead of the work, by job. */
+  const aheadRef = useRef(new Set<string>());
+  const fetchingAheadRef = useRef(false);
+  /**
+   * In the local app, fetches the waiting Drive videos onto this computer now, one after
+   * another, while Drive is still connected: its pass lasts about an hour, and the work
+   * can take all night. Each video is then made into a guide from its copy. A batch that
+   * will not fit on the disk is refused before anything is fetched.
+   */
+  const fetchDriveAhead = useCallback(async () => {
+    if (fetchingAheadRef.current) {return;}
+    fetchingAheadRef.current = true;
+    try {
+      if (!(await getServerInfo()).local) {return;}
+      const waiting = () =>
+        jobsRef.current.filter(
+          (job) =>
+            job.status === 'queued' && job.kind !== 'pdf' && !aheadRef.current.has(job.id) &&
+            !runningRef.current.has(job.id) && sourcesRef.current.get(job.id)?.kind === 'drive'
+        );
+      const refusal = await noRoomToFetchAhead(waiting().reduce((sum, job) => sum + (job.sizeBytes ?? 0), 0));
+      if (refusal) {
+        for (const job of waiting()) {
+          aheadRef.current.add(job.id);
+          patchJob(job.id, { status: 'error', error: refusal, message: refusal, finishedAt: Date.now() });
+        }
+        return;
+      }
+      for (;;) {
+        const [next] = waiting();
+        if (!next) {return;}
+        aheadRef.current.add(next.id);
+        const source = sourcesRef.current.get(next.id);
+        const token = optionsRef.current.getDriveToken();
+        // Drive has gone: what is left waits, and asks for it again when its turn comes.
+        if (!token || source?.kind !== 'drive') {return;}
+        const stillWaiting = () => jobsRef.current.some((job) => job.id === next.id && job.status === 'queued') && !runningRef.current.has(next.id);
+        if (stillWaiting()) {patchJob(next.id, { message: FETCHING_AHEAD });}
+        try {
+          await fetchDriveVideoAhead({ accessToken: token, video: source.video });
+          if (stillWaiting()) {patchJob(next.id, { message: FETCHED_AHEAD });}
+        } catch (error) {
+          if (error instanceof DriveAuthError) {return;}
+          // Not fetched: it is downloaded when its turn comes, as it always was.
+          if (stillWaiting()) {patchJob(next.id, { message: 'Waiting' });}
+        }
+      }
+    } finally {
+      fetchingAheadRef.current = false;
+    }
+  }, [patchJob]);
+
   const enqueueDriveVideos = useCallback(
     (
       videos: Array<DriveFileItem>,
       fallbackFolderPath: string,
       instructorHint: string,
       { includeExisting = false, repairGlare = false, quickScan = false, redoBackups = true }: EnqueueOptions = {}
-    ) =>
-      enqueue(
+    ) => {
+      const result = enqueue(
         videos.map((video) => ({
           job: {
             kind: isPdfFile({ type: video.mimeType, name: video.name }) ? ('pdf' as const) : undefined,
@@ -567,8 +625,11 @@ export function useExtractionQueue(options: QueueOptions) {
         })),
         includeExisting,
         redoBackups
-      ),
-    [enqueue]
+      );
+      if (result.added > 0) {void fetchDriveAhead();}
+      return result;
+    },
+    [enqueue, fetchDriveAhead]
   );
 
   const enqueueLocalFiles = useCallback(

@@ -26,6 +26,12 @@ interface MakeGuidesBarProps {
   /** The model on this computer that stands in when Gemini's daily limit runs out, if any. */
   localModel?: LocalModelInfo | null;
   instructor: string;
+  /**
+   * What to say of the Drive videos selected, if any are: 'fetched-first' in the local
+   * app, which fetches them now and works from the copies; 'an-hour' on the site, where
+   * Drive's pass runs out after about an hour.
+   */
+  driveNotice?: 'fetched-first' | 'an-hour' | null;
   /** How many of the selected are in Google Drive while Drive is not connected. */
   driveBlockedCount: number;
   /** How many folders the selected videos and PDFs come from. */
@@ -57,6 +63,7 @@ export function MakeGuidesBar({
   quickScan,
   startAt,
   onStartAtChange,
+  driveNotice,
   localModel,
   instructor,
   driveBlockedCount,
@@ -155,6 +162,13 @@ export function MakeGuidesBar({
             {startAt ? 'The queue waits until then, with this page left open: for running overnight.' : 'Leave empty to start at once.'}
           </span>
         </label>
+        {driveNotice && (
+          <p className="mb-3 text-sm text-slate-600" data-drive-notice>
+            {driveNotice === 'fetched-first'
+              ? 'Videos in Google Drive are fetched to this computer now and made into guides from the copies, so the work can carry on after Drive disconnects.'
+              : 'Google Drive stays connected for about an hour. A longer batch of Drive videos stops then, and waits for you to connect it again.'}
+          </p>
+        )}
         {pdfCount < selectedCount && (
           <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
             <input
