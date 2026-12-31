@@ -189,8 +189,9 @@ test('queue summary counts states and estimates time from finished jobs', () => 
 
 test('stages follow the source, and the bar keeps its parts when some are skipped', () => {
   const stages = plannedStages({ fromDrive: true, onServer: true });
-  assert.deepEqual(stages, ['fetch', 'compress', 'upload', 'process', 'extract', 'photos']);
-  assert.deepEqual(plannedStages({ fromDrive: false, onServer: false }), ['upload', 'process', 'extract', 'photos']);
+  assert.deepEqual(stages, ['fetch', 'compress', 'upload', 'process', 'extract', 'check', 'photos']);
+  assert.deepEqual(plannedStages({ fromDrive: false, onServer: false }), ['upload', 'process', 'extract', 'check', 'photos']);
+  assert.equal(plannedStages({ fromDrive: false, onServer: true, kind: 'pdf' }).includes('check'), false, 'a PDF is read once');
   assert.equal(plannedStages({ fromDrive: true, onServer: false }).includes('compress'), false);
 
   // A small video goes inline, so it is never uploaded: those parts stay, and show as passed.

@@ -253,7 +253,7 @@ export type ExtractionJobStatus =
   | 'cancelled';
 
 /** What is being done to a video, in the order it happens. Not every video needs every stage. */
-export type ExtractionStage = 'fetch' | 'compress' | 'upload' | 'process' | 'extract' | 'photos';
+export type ExtractionStage = 'fetch' | 'compress' | 'upload' | 'process' | 'extract' | 'check' | 'photos';
 
 /** What is reading the video or PDF: Gemini, or the model on this computer standing in for it. */
 export type ExtractionReader = 'gemini' | 'local';

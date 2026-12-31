@@ -519,7 +519,8 @@ test('without speech-to-text the guide is made from pictures alone, and says so'
         throw new Error('whisper crashed');
       },
     });
-    assert.equal(ollama.chats.length, 2);
+    // Each guide is asked for, then gone through once more for steps missed or merged.
+    assert.equal(ollama.chats.length, 4);
   } finally {
     await ollama.close();
   }
@@ -796,7 +797,8 @@ test('a longer video is read part by part, each written in full, then what was p
     assert.equal((asked[1] as Array<object>).length, 3, 'every step goes to be photographed');
 
     // Three parts (the second asked for twice), a look for the finished model, and one last request.
-    assert.equal(ollama.chats.length, 6);
+    // Three parts, the finished model, what was painted, then the three parts gone through again.
+    assert.equal(ollama.chats.length, 9);
     const times = (chat: ChatBody) =>
       chat.messages.flatMap((m) => (m.images ? [/at (\d+):(\d+)\.$/.exec(m.content)] : [])).map((at) => Number(at?.[1]) * 60 + Number(at?.[2]));
     const first = times(ollama.chats[0]);
@@ -817,6 +819,13 @@ test('a longer video is read part by part, each written in full, then what was p
     // The last request sees the whole transcript and what the parts found.
     assert.match(text(ollama.chats[5]), /The steps have been written down already: Basecoat; Shade; Highlight\./);
     assert.match(text(ollama.chats[5]), /Start with the basecoat[^]*Finally the highlight/);
+    // The second look: the same parts again, each with the steps found so far and only its own stretch.
+    assert.match(text(ollama.chats[6]), /One paint on one area is one step/);
+    assert.match(text(ollama.chats[6]), /Every time you give must be one of the times you were shown\./);
+    assert.match(text(ollama.chats[6]), /The guide written from this tutorial has 3 steps/);
+    assert.match(text(ollama.chats[6]), /You are shown the video from 0:00 to 3:20 only/);
+    assert.match(text(ollama.chats[8]), /Finally the highlight/);
+    assert.doesNotMatch(text(ollama.chats[8]), /Start with the basecoat/);
     assert.deepEqual(progress.filter((m) => /^Reading part|^Working out|^Looking for/.test(m) && !/words so far/.test(m)), [
       'Reading part 1 of 3 on this computer with big-vl:24b...',
       'Reading part 2 of 3 on this computer with big-vl:24b...',
@@ -858,7 +867,7 @@ test('a part that cannot be read is left out with a note, and asking to be quick
     process.env.LOCAL_MODEL_DETAIL = 'quick';
     const before = ollama.chats.length;
     await run();
-    assert.equal(ollama.chats.length - before, 1, 'one request for the whole video');
+    assert.equal(ollama.chats.length - before, 2, 'one request for the whole video, and one to go through it again');
   } finally {
     delete process.env.LOCAL_MODEL_DETAIL;
     await ollama.close();

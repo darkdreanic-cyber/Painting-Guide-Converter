@@ -15,10 +15,9 @@ import { safeHeaders, serveApp, serveAppPages } from './server/staticApp.ts';
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
-  if (IS_LOCAL_APP) {
-    // Before anything else: nothing below answers another site, or a name that is not this computer's.
-    app.use(localAppGuard(), safeHeaders);
-  }
+  // The server holds the Gemini key, however it is started: nothing below answers another
+  // site, or a name that is not this computer's.
+  app.use(localAppGuard(), safeHeaders);
 
   // Each kind of work has its routes in a file of its own, under server/routes.
   workbenchRoutes(app);
@@ -43,8 +42,10 @@ async function startServer() {
 
   app.use(lastResort);
 
-  // The local app holds your Gemini key, so it only listens on this machine.
-  httpServer.listen(PORT, IS_LOCAL_APP ? '127.0.0.1' : '0.0.0.0', () => {
+  // The server holds your Gemini key, so it only listens on this machine: the local app
+  // and `bun run dev` alike. (It once listened on every address, for a way of hosting
+  // the app that is no longer used.) A tablet reaches a guide through server/share.ts.
+  httpServer.listen(PORT, '127.0.0.1', () => {
     const url = `http://localhost:${PORT}`;
     console.log(`Brushwork Codex server listening on ${url}`);
     if (IS_LOCAL_APP) {

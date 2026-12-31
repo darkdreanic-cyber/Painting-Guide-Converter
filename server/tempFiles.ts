@@ -35,7 +35,7 @@ export function isOwnTempFile(file: unknown): file is string {
 export class TooLargeError extends Error {
   readonly status = 413;
   constructor(readonly limitBytes: number) {
-    super(`That file is larger than the app takes (${Math.round(limitBytes / 1024 ** 3)} GB at most).`);
+    super(`That file is larger than the app will take (${Math.round(limitBytes / 1024 ** 3)} GB at most).`);
     this.name = 'TooLargeError';
   }
 }
