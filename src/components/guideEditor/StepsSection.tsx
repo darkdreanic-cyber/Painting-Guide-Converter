@@ -101,7 +101,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   onChange={(e) =>
                     updateStep(idx, { section: e.target.value })
                   }
-                  placeholder="Armor, Metallics, Skin..."
+                  placeholder="Armour, Metallics, Skin..."
                   className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
@@ -157,7 +157,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                 onChange={(e) =>
                   updateStep(idx, { instruction: e.target.value })
                 }
-                placeholder="Describe how and where the instructor applies the paint..."
+                placeholder="What to do, where, and what it should look like when right..."
                 className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
               />
             </div>

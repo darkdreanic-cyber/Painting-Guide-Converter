@@ -215,7 +215,7 @@ export function PaintIndexView({
               htmlFor="paint-index-owned"
               className="block text-xs font-medium text-slate-600 mb-1"
             >
-              My Collection
+              My paints
             </label>
             <select
               id="paint-index-owned"
@@ -281,7 +281,7 @@ export function PaintIndexView({
           </ul>
         )}
         {shelfSearch.trim() !== '' && shelfFound.length === 0 && (
-          <p role="status" className="mt-2 text-sm text-slate-600">No paint in the catalogue has all of those words.</p>
+          <p role="status" className="mt-2 text-sm text-slate-600">No paint in the paint library has all of those words.</p>
         )}
       </section>
 

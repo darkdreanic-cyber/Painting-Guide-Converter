@@ -483,7 +483,7 @@ export function GuideLibraryView({
               className="relative after:absolute after:-inset-y-1.5 after:-inset-x-1 inline-flex items-center gap-1.5 min-h-8 px-1 font-medium text-link hover:text-link-strong transition-colors"
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
-              Reset filters
+              Reset Filters
             </button>
           )}
         </div>

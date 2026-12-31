@@ -47,7 +47,7 @@ export function DriveCard({
   if (!isConnected) {
     status = rootFolder
       ? `Not connected. The saved list from “${rootFolder.name}” is shown.`
-      : 'Connect Drive, then choose the folder where you keep your painting videos and PDF guides.';
+      : 'Connect Google Drive, then choose the folder where you keep your painting videos and PDF guides.';
   } else if (isChecking) {
     status = 'Checking Google Drive…';
   } else if (needsPermission) {

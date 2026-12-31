@@ -156,9 +156,9 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **Consistent guides.** Gemini is told what is already in your library, so
   instructors, factions, models and paints are spelled the way your other
   guides spell them. Paints it names are checked against a built-in catalogue
-  of about 200 Citadel paints for range, finish and swatch (swatches are
-  approximate), duplicates are merged, and every paint a step uses appears in
-  the paint list.
+  of some three thousand paints from eighteen ranges for range, finish and
+  swatch (swatches are approximate), duplicates are merged, and every paint a
+  step uses appears in the paint list.
 - **Best photo wins.** Gemini suggests up to six moments and scores every
   candidate frame as a reference photo. The best becomes the cover, one of
   each view comes before any repeat, and up to four are kept.
@@ -295,7 +295,7 @@ paste `firestore.rules` → Publish.
 | `src/services/guideExtraction.ts` | Prompt, schema and guide building shared by server and browser |
 | `src/services/browserAnalysis.ts` | In-browser Gemini path for static hosting |
 | `src/hooks/useExtractionQueue.ts` | The job queue (cancel, retry, pause/resume) |
-| `src/hooks/useGuideLibrary.ts` | Library state, local persistence, cloud sync |
+| `src/library/useGuideLibrary.ts` | Library state, local persistence, cloud sync |
 | `src/components/` | Views; `guideEditor/` holds the editor's sections, `addVideos/` the Add Videos page's |
 | `src/utils/` | Pure helpers, with tests alongside |
 

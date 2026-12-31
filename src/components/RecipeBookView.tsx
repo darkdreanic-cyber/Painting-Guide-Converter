@@ -142,7 +142,7 @@ export function RecipeBookView({ guides, onOpenStep, onSaveGuide, finding, onFin
   if (mode === 'find') {
     return (
       <div className="space-y-5">
-        <h1 className="sr-only">Recipe book</h1>
+        <h1 className="sr-only">Recipe Book</h1>
         {modes}
         {findStep}
       </div>
@@ -152,7 +152,7 @@ export function RecipeBookView({ guides, onOpenStep, onSaveGuide, finding, onFin
   if (mode === 'technique') {
     return (
       <div className="space-y-5">
-        <h1 className="sr-only">Recipe book</h1>
+        <h1 className="sr-only">Recipe Book</h1>
         {modes}
         <TechniquePages guides={guides} onOpenStep={onOpenStep} />
       </div>
@@ -163,7 +163,7 @@ export function RecipeBookView({ guides, onOpenStep, onSaveGuide, finding, onFin
     <div className="space-y-5">
       {modes}
       <div>
-        <h1 className="sr-only">Recipe book</h1>
+        <h1 className="sr-only">Recipe Book</h1>
         <p className="text-sm text-slate-700">
           {book.length} {book.length === 1 ? 'recipe' : 'recipes'} from {guides.length} {guides.length === 1 ? 'guide' : 'guides'},
           grouped by what is being painted.

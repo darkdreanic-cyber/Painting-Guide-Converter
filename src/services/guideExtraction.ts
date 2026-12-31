@@ -160,7 +160,7 @@ export const GUIDE_EXTRACTION_SCHEMA = {
           areaApplied: {
             type: 'string',
             description:
-              'Part of the miniature where this paint is applied (e.g. Armor panels, Gold trim, Recesses).',
+              'Part of the miniature where this paint is applied (e.g. Armour panels, Gold trim, Recesses).',
           },
           alternatives: {
             type: 'array',
@@ -188,7 +188,7 @@ export const GUIDE_EXTRACTION_SCHEMA = {
           section: {
             type: 'string',
             description:
-              'Stage or area (e.g. Priming, Armor, Trim & Metallics, Skin, Lenses, Weathering, Basing).',
+              'Stage or area (e.g. Priming, Armour, Trim & Metallics, Skin, Lenses, Weathering, Basing).',
           },
           variation: {
             type: 'string',
@@ -217,7 +217,7 @@ export const GUIDE_EXTRACTION_SCHEMA = {
           instruction: {
             type: 'string',
             description:
-              'Actionable step instruction detailing where and how the instructor applies the paint.',
+              'What to do, where, how much, and what it should look like when right, written as a direction to the painter.',
           },
           paintsUsed: {
             type: 'array',

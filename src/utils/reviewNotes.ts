@@ -80,7 +80,7 @@ export function reviewPoints(guide: PaintingGuide): Array<string> {
   const mismatched = paintMismatches(guide).map((each) => each.paint.name);
   if (mismatched.length > 0) {
     points.push(
-      `${list(mismatched)}: ${mismatched.length === 1 ? 'does' : 'do'} not match the paint library. See “Did you mean” in the paint list.`
+      `${list(mismatched)}: ${mismatched.length === 1 ? 'does' : 'do'} not match the paint library. See the suggestions under Paint Colours.`
     );
   }
   const unlisted = Array.from(
