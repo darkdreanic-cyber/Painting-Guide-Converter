@@ -43,8 +43,9 @@ a session is doing. Find the sessions by title with `list_sessions`.
 - **Look:** a grim codex. The page is calm and plain: an even grey-cream
   ledger page, never busy, dark or warm-and-storybook, with no ornament on
   anything that is read and no filigree round instructions. The richness
-  lives in the binding: thick, very dark burgundy leather, tooled and
-  ornamented in bright gilt. Two known edges: vines and berries on the page
+  lives in the binding: thick, very dark burgundy leather with bright
+  gilt, ornamented with restraint (corner pieces and a ruled line, not a
+  running pattern). Two known edges: vines and berries on the page
   were "too high fantasy"; taking the gold and burgundy off the cover was
   "too drab". Each guide is a book plate. Blackletter sets only the app's
   name and step numbers. At the bench, seeing more of the guide beats
