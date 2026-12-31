@@ -7,7 +7,7 @@ import { connectFirestoreEmulator, deleteField, doc, getFirestore, serverTimesta
 import { afterAll, expect, test } from 'bun:test';
 import { cleanGuide } from './cleanGuide';
 import { toCloudForm } from './cloudForm';
-import { createFirestoreCloud, inTime, inTurns } from './firestoreCloud';
+import { createFirestoreCloud, inTime, inTurns, photosMark } from './firestoreCloud';
 import { createGuideLibrary } from './guideLibrary';
 import { MemoryDevice } from './memoryStores';
 import type { CloudError } from './ports';
@@ -345,4 +345,53 @@ test('work is done a few at a time, and stops being started once one piece fails
     })
   ).rejects.toThrow('no');
   expect(started.length).toBeLessThan(6);
+});
+
+test('the mark of a guide\'s photos changes with the photos, their order and their captions, and with nothing else', () => {
+  const photos = guide('g', { finishedImages: [photo('one'), photo('two')] }).finishedImages;
+  const copy = () => photos.map((each) => ({ ...each }));
+  expect(photosMark(copy())).toBe(photosMark(photos));
+  expect(photosMark([photos[1], photos[0]])).not.toBe(photosMark(photos));
+  expect(photosMark([photos[0]])).not.toBe(photosMark(photos));
+  expect(photosMark([{ ...photos[0], caption: 'front' }, photos[1]])).not.toBe(photosMark(photos));
+  const long = { ...photos[0], dataUrl: `data:image/jpeg;base64,${'A'.repeat(40_000)}` };
+  expect(photosMark([{ ...long, dataUrl: `${long.dataUrl.slice(0, -1)}B` }])).not.toBe(photosMark([long]));
+  expect(photosMark([{ ...long, dataUrl: `${long.dataUrl}A` }])).not.toBe(photosMark([long]));
+});
+
+emulated('a guide sent again with the same photos keeps them, and a changed photo still travels', async () => {
+  const ann = uid('ann');
+  const id = uid('guide');
+  const laptop = await open(ann);
+  laptop.save(guide(id, { finishedImages: [photo('one'), photo('two')] }));
+  await laptop.sync();
+
+  // Only the words change: the photos are not asked about, and are still there.
+  laptop.save({ ...laptop.getState().guides[0], title: 'retitled' });
+  await laptop.sync();
+  expect(laptop.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+  const phone = await open(ann);
+  expect(phone.getState().guides[0].title).toBe('retitled');
+  expect(phone.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['one', 'two']);
+
+  // The phone has only fetched it, and that is enough for it to know the photos too.
+  phone.save({ ...phone.getState().guides[0], title: 'from the phone' });
+  await phone.sync();
+  expect(phone.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+
+  // The laptop's copy is now behind: its edit is not sent over the phone's.
+  const cloud = cloudFor(ann);
+  const [ref] = await cloud.list(ann);
+  const stale = '2020-01-01T00:00:00.000Z';
+  expect(await kindOf(cloud.save(ann, toCloudForm(await ref.load()).guide, stale))).toBe('conflict');
+
+  // A photo taken away and one added: both reach the other device.
+  await laptop.sync();
+  const [now] = laptop.getState().guides;
+  laptop.save({ ...now, finishedImages: [now.finishedImages[1], { ...photo('three'), source: 'uploaded' as const }] });
+  await laptop.sync();
+  expect(laptop.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+  await phone.sync();
+  expect(phone.getState().guides[0].title).toBe('from the phone');
+  expect(phone.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['two', 'three']);
 });

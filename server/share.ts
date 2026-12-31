@@ -6,12 +6,14 @@ import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import os from 'node:os';
 import express from 'express';
+import { safeHeaders, serveApp } from './staticApp.ts';
 
 /** A shared guide is forgotten after this long. */
 const SHARE_LASTS_MS = 12 * 3_600_000;
 const MOST_SHARES = 20;
 
-const shares = new Map<string, { guide: object; at: number }>();
+/** Each guide is kept as the text it is sent as: written out once, however often the tablet asks. */
+const shares = new Map<string, { body: string; at: number }>();
 let server: http.Server | null = null;
 let port = 0;
 
@@ -25,26 +27,35 @@ export function lanAddresses(interfaces = os.networkInterfaces()): Array<string>
 
 /** The guide shared under a name, if it is still kept. */
 export function sharedGuide(token: string, now = Date.now()): object | null {
+  const body = sharedBody(token, now);
+  return body === null ? null : (JSON.parse(body) as object);
+}
+
+function sharedBody(token: string, now = Date.now()): string | null {
   const share = shares.get(token);
   if (!share || now - share.at > SHARE_LASTS_MS) {
     shares.delete(token);
     return null;
   }
-  return share.guide;
+  return share.body;
 }
 
 function startServer(distDir: string, wanted: number): Promise<number> {
   const app = express();
+  app.disable('x-powered-by');
+  app.use(safeHeaders);
   app.get('/api/shared/:token', (req, res) => {
-    const guide = sharedGuide(req.params.token);
-    if (guide) {res.json({ guide });}
+    const body = sharedBody(req.params.token);
+    // The address is the only key to a shared guide: it is not to be kept by anything in between.
+    res.setHeader('Cache-Control', 'no-store');
+    if (body !== null) {res.type('json').send(`{"guide":${body}}`);}
     else {res.status(404).json({ error: 'This guide is no longer shared. Share it again from the computer.' });}
   });
   // Nothing else of the app's own is here: no key, no models, no library.
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not available here.' });
   });
-  app.use(express.static(distDir));
+  serveApp(app, distDir);
   return new Promise((resolve, reject) => {
     const listening = http.createServer(app);
     listening.once('error', reject);
@@ -74,7 +85,7 @@ export async function shareGuide(guide: object, distDir: string, wantedPort: num
     shares.delete(token);
   }
   const token = randomBytes(18).toString('base64url');
-  shares.set(token, { guide, at: Date.now() });
+  shares.set(token, { body: JSON.stringify(guide), at: Date.now() });
   return { token, urls: lanAddresses().map((address) => `http://${address}:${port}/#/shared/${token}`) };
 }
 

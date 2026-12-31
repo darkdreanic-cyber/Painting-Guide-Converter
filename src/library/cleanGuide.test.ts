@@ -33,3 +33,13 @@ test('a guide without a title is kept only if it has something in it', () => {
     expect(cleanGuide(junk)).toBeNull();
   }
 });
+
+const kept = (dataUrl: string) => cleanGuide({ title: 'g', finishedImages: [{ id: 'a', dataUrl }] })?.finishedImages.map((photo) => photo.dataUrl);
+
+test('a photo is kept as its own data, and never as an address to fetch', () => {
+  expect(kept('data:image/jpeg;base64,/9j/4AAQ')).toEqual(['data:image/jpeg;base64,/9j/4AAQ']);
+  for (const address of ['https://elsewhere.example/pixel.gif', '//elsewhere.example/p.gif', String.raw`\\elsewhere.example\p.gif`, 'javascript:alert(1)', 'blob:https://x/1', ' HTTPS://elsewhere.example', 'x-custom://elsewhere.example']) {
+    // A photo with nothing left to show is left out of the guide.
+    expect(kept(address)).toEqual([]);
+  }
+});
