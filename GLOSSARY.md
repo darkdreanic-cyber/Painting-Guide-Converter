@@ -19,3 +19,7 @@ _Avoid_: Import, load from Drive, merge, roll back
 **Unsynced guide**:
 A guide whose latest edit or deletion exists only on the device where it was made.
 _Avoid_: Local-only guide, dirty guide, pending guide
+
+**Bench tip**:
+A standing reminder for a technique, in the app's own words, shown beside any step that uses it and never mixed with what the instructor said.
+_Avoid_: Stock phrase, standing tip, hint, instructor tip
