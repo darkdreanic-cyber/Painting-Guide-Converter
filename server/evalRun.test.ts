@@ -159,3 +159,22 @@ test('a run can name the model that writes the guide and the one that makes the 
     });
   }
 });
+
+test('an answer key is kept under its guide\'s title where the scoring reads them, and a later one replaces it', async () => {
+  const { caseFileName, saveCase } = await import('./evalRun.ts');
+  const kept = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork-keys-'));
+  assert.equal(caseFileName('Primaris Captain: blue & gold!'), 'primaris-captain-blue-gold.case.json');
+  assert.equal(caseFileName('../../etc/passwd'), 'etc-passwd.case.json');
+  assert.equal(caseFileName(''), 'guide.case.json');
+
+  assert.deepEqual(saveCase('Captain', { video: 'captain.mp4', expected: EXPECTED, extra: 'left out' }, kept), { file: 'captain.case.json', count: 1 });
+  assert.deepEqual(saveCase('Sergeant', { video: 'sergeant.mp4', expected: EXPECTED }, kept).count, 2);
+  // Put right again: the same guide's key is replaced, not added to.
+  assert.deepEqual(saveCase('Captain', { video: 'captain v2.mp4', expected: EXPECTED }, kept).count, 2);
+  assert.deepEqual(readCases(kept).map((each) => [each.name, each.video]), [['captain', 'captain v2.mp4'], ['sergeant', 'sergeant.mp4']]);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(kept, 'captain.case.json'), 'utf8')) as object), ['video', 'expected']);
+
+  for (const notAKey of [null, {}, { video: 'x.mp4' }, { video: '', expected: EXPECTED }, { video: 5, expected: EXPECTED }, 'text']) {
+    assert.throws(() => saveCase('Bad', notAKey, kept), /not an answer key/);
+  }
+});
