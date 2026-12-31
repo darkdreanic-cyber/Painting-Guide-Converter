@@ -23,6 +23,51 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+The cause of the lost photos, proved and confirmed, and the whole fix merged
+
+Architect's 9d9a7e9, with 807b7e1 and e7fb10c. Checked on main: lint,
+typecheck, 397 unit tests, 41 browser tests, Firestore emulator tests
+under the current rules (66 pass) and the first-published ones (55 pass).
+
+The cause, one device and no other:
+1. Firebase's own client does not hand a write refused for the cloud's
+   limit back to the app as a failure. It keeps it in the open tab's
+   memory and retries it for as long as the tab stays open (confirmed in
+   the SDK's source).
+2. At the reset, midnight Pacific, the hours-old writes went through with
+   midnight's time. One was the first save of a new guide, without photos.
+3. The app found that copy in the cloud, later than its own and without
+   photos. Its check for "my own upload was cut off" demanded identical
+   words; the owner had since checked the guide, so the words differed,
+   and the app took its own stale write as a newer edit from elsewhere,
+   dropping every photo and undoing the check.
+A test replays this and loses both photos and the check on the old code.
+**Confirmed by the owner:** the affected guides show as not checked again.
+The architect's stated limit: proved able to do this and fitting every
+fact, not proved to be the only thing that happened.
+
+Ruled out: "Delete all" followed by making the guides again (a guide's id
+is random, so a waiting deletion cannot land on a new guide); the phone
+(an empty signed-in device only reads).
+
+The fix is five guards: never drop a held photo because the cloud lacks
+it; delete a cloud photo only when the owner removed it on that device;
+never delete a photo to rewrite it; a device's own late first save never
+wins over what it holds; and every write fails at once when refused, so
+nothing waits in Firebase's client to land later.
+
+Also in it: the queue stops after about an hour of Gemini refusing (it
+had retried every fifteen minutes all night because the refusal was not
+recognised as the daily limit, which is also why the local model was
+never asked).
+
+Recovery, next from the architect: re-attach photos from the Drive folder
+(with the setting on it holds finished photos, the owner's own, and the
+step sheets); retake missing step photos from the videos; a list of
+damaged guides. Other corrections made before checking were rolled back
+with the check and cannot be recovered.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged the fix that stops a sync costing a device its photos
 
 Architect's 807b7e1 and e7fb10c. Checked on main: lint, typecheck, 396
