@@ -23,6 +23,39 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · owner → orchestrator · owner
+Photos are to leave Firestore; plan it after the fix and the recovery
+
+The owner asked whether to leave Firebase for Google Drive. The
+orchestrator's advice: yes, in steps and not today, because the fault that
+lost the photos is in the app's own merge rules and must be fixed wherever
+the data lives. The owner approved step 2: "Yes, plan step 2 after the fix
+and recovery." That is a plan, as an ADR revising 0001, for moving photos
+out of Firestore so that Drive is their only cloud home and nothing but
+the owner's own removal deletes one. Moving the guide text to Drive as
+well is leaned towards and left for a later decision.
+
+Also learned: the owner has only ever used the local app on one computer,
+and no other device has synced successfully. So the loss happened on one
+device, and there is no other copy to recover from. The Drive photos
+setting was on. The owner has no earlier backup file and was asked to
+download one now.
+
+## 2027-01-01 · architect → orchestrator · report
+The cause of the lost photos, as far as it is proved
+
+Two failing tests on main. The root: a device taking the cloud's copy of a
+guide drops every local photo that copy lacks, and a save deletes every
+cloud photo the saving copy lacks; so the copy with fewer photos and the
+newer edit deletes photos everywhere. Two routes proved need a second
+device and so are not what happened to the owner, though they are real. A
+third, made possible by yesterday's change that skips looking at photos
+when they are believed unchanged, has a save deleting photo documents
+while writes are refused; it is being proved for one device. The fix in
+hand: never drop a held photo because the cloud lacks it; delete a cloud
+photo only when the owner removed it on that device; never delete a photo
+document in order to rewrite it.
+
+## 2027-01-01 · owner → orchestrator · owner
 Guides lost their pictures overnight
 
 The owner left the local app running overnight and "several of the guides
