@@ -133,3 +133,38 @@ test('a long transcript is sent whole, and one too long even for that is said to
   assert.ok(endless.text.length < TRANSCRIPT_CHARS + 2000);
   assert.ok(endless.warnings.includes(TRANSCRIPT_TRIMMED), 'cut, and said so');
 });
+
+test('the frames are gone through a second time, by the model chosen for it or else by the writer', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
+  const lenses = { title: 'Lenses', section: 'Lenses', instruction: 'Dot the lenses with Mephiston Red.', paintsUsed: ['Mephiston Red'], timestamp: '0:25', photoTimestamp: '0:26' };
+  const make = async (missing: Array<string>) => {
+    resetModelState();
+    const asked: Array<string> = [];
+    const warnings: Array<string> = [];
+    const guide = await extractGuideFromFramesWithGemini({
+      ai: { interactions: { create: async (request) => {
+        const secondLook = request.system_instruction.startsWith('You are checking');
+        asked.push(`${secondLook ? 'check' : 'write'} ${request.model}`);
+        if (missing.includes(request.model)) {throw new Error(`models/${request.model} is not found`);}
+        return { output_text: JSON.stringify(secondLook ? { missed: [{ after: 1, step: lenses }], merged: [], newPaints: [] } : GUIDE) };
+      } } },
+      model: 'm', standIns: [], secondLookModel: 'checker', modelsChosenUnder: 'Gemini models',
+      onModelReplaced: () => {}, whereToFixKey: '', filePath: clip,
+      source: { fileName: 'twice.mp4', mimeType: 'video/mp4', fileSize: 1 },
+      captureStills: async () => ({ images: [] }),
+      transcribe: async () => [{ seconds: 11, text: 'Basecoat with Macragge Blue.' }],
+      onWarning: (message) => warnings.push(message),
+    });
+    return { asked, warnings, guide };
+  };
+
+  const chosen = await make([]);
+  assert.deepEqual(chosen.asked, ['write m', 'check checker']);
+  assert.deepEqual(chosen.guide.steps.map((step) => step.title), ['Basecoat', 'Lenses'], 'what the second look found is in the guide');
+  assert.ok(chosen.warnings.includes('A second look added 1 step: read them against the video.'));
+
+  // The model chosen for the second look is not there: the writer makes it, and a note says why.
+  const fallen = await make(['checker']);
+  assert.deepEqual(fallen.asked, ['write m', 'check checker', 'check m']);
+  assert.equal(fallen.guide.steps.length, 2);
+  assert.ok(fallen.warnings.some((note) => /“checker” is not a model this API key can use, so “m” did the work\. Choose another under Gemini models/.test(note)));
+});

@@ -67,6 +67,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
     setOpenStep(draft.steps.length);
   };
 
+  const [moved, setMoved] = useState('');
   const removeStepRow = (idx: number) => {
     setDraft((prev) => ({
       ...prev,
@@ -80,6 +81,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
   /** Moves a step one place up or down. The step that was open stays open, wherever it now stands. */
   const moveStep = (from: number, to: number) => {
     if (to < 0 || to >= draft.steps.length) {return;}
+    setMoved(`Step ${from + 1} is now step ${to + 1}.`);
     setDraft((prev) => ({ ...prev, steps: withStepMoved(prev.steps, from, to) }));
     setOpenStep((open) => (open === from ? to : open === to ? from : open));
     // What was noted of the cursor belongs to the steps as they stood.
@@ -88,6 +90,8 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
   const moveButton = 'flex size-11 shrink-0 items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link';
   return (
     <section className="space-y-4">
+      {/* For a screen reader: where the step just moved has gone. */}
+      <p role="status" aria-live="polite" className="sr-only" data-step-moved>{moved}</p>
       <div className="flex items-center justify-between pb-2 border-b border-slate-200">
         <h3 className="text-sm font-semibold text-slate-900">
           03. Steps *
