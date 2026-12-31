@@ -51,7 +51,7 @@ function sinceLast(now: number | null | undefined, before: number | null | undef
   return by === 0 ? 'The same as last time.' : `${by > 0 ? 'Up' : 'Down'} ${Math.abs(by)} since last time.`;
 }
 
-/** "86 out of 100. 2 steps missing, 1 merged, 1 paint missed.", or why there is no score. */
+/** "86 out of 100. 2 steps missing, 1 merged, 1 paint missing.", or why there is no score. */
 function verdict(result: CaseResult): string {
   if (!result.score) {return result.problem ?? 'No guide was made.';}
   const { paints, steps } = result.score;
@@ -60,11 +60,11 @@ function verdict(result: CaseResult): string {
   const found = [
     missing > 0 ? `${count(missing, 'step')} missing` : '',
     merged > 0 ? `${merged} merged` : '',
-    paints.missed.length > 0 ? `${count(paints.missed.length, 'paint')} missed` : '',
+    paints.missed.length > 0 ? `${count(paints.missed.length, 'paint')} missing` : '',
   ].filter(Boolean);
   const wrong = missing + merged === 0 && found.length === 0 ? 'No steps missing or merged.' : `${found.join(', ')}.`;
   // With steps all there but a paint missed, both are worth saying.
-  const said = missing + merged === 0 && found.length > 0 ? `No steps missing or merged, ${found.join(', ')}.` : wrong;
+  const said = missing + merged === 0 && found.length > 0 ? `No steps missing or merged; ${found.join(', ')}.` : wrong;
   return `${Math.round(result.score.overall)} out of 100. ${said}`;
 }
 
@@ -76,12 +76,12 @@ function details(result: CaseResult): Array<string> {
   const missing = steps.missed.filter((title) => !merged.includes(title));
   const wrong = (['model', 'faction', 'instructor'] as const).filter((name) => !names[name]);
   return [
-    missing.length > 0 ? `Missing: ${missing.join('; ')}` : '',
-    merged.length > 0 ? `Merged into another step: ${merged.join('; ')}` : '',
+    missing.length > 0 ? `Steps missing: ${missing.join('; ')}` : '',
+    merged.length > 0 ? `Steps merged into another: ${merged.join('; ')}` : '',
     steps.repeated > 0 ? `${count(steps.repeated, 'step')} told twice` : '',
-    paints.missed.length > 0 ? `Paints missed: ${paints.missed.join(', ')}` : '',
-    paints.extra.length > 0 ? `Paints that are not there: ${paints.extra.join(', ')}` : '',
-    wrong.length > 0 ? `Wrong: ${wrong.join(', ')}` : '',
+    paints.missed.length > 0 ? `Paints missing: ${paints.missed.join(', ')}` : '',
+    paints.extra.length > 0 ? `Paints that should not be there: ${paints.extra.join(', ')}` : '',
+    wrong.length > 0 ? `Names wrong: ${wrong.join(', ')}` : '',
   ].filter(Boolean);
 }
 
@@ -102,7 +102,7 @@ export function AccuracyView() {
       setState(found);
       setFolder((was) => was || found.videosFolder);
     } catch {
-      setProblem('The app on this computer could not be asked for its answer keys.');
+      setProblem('The answer keys could not be read. Check that the app is still running on this computer.');
     }
   }, []);
   useEffect(() => {
@@ -146,7 +146,7 @@ export function AccuracyView() {
         body: JSON.stringify({ models: chosen }),
       });
       if (!res.ok || !res.body) {
-        throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'The scoring could not be started.');
+        throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'The scoring could not be started. Try again.');
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -311,7 +311,7 @@ export function AccuracyView() {
           })}
           {showing.runs.length > 1 && (
             <p className="mt-3 max-w-[70ch] text-[13px] text-slate-600">
-              A point or two between models is within what one run varies by: look at the steps and paints missed.
+              A point or two between models is no more than one run varies by, so read the missing steps and paints before choosing.
             </p>
           )}
         </section>
@@ -320,7 +320,7 @@ export function AccuracyView() {
       <Presence show={asking}>
         <ConfirmDialog
           title="Score the app?"
-          description={`This makes ${count(toMake, 'guide')} again: ${count(requests, 'request')} on your key, and about as long as making them the first time.`}
+          description={`This makes about ${count(requests, 'request')} on your Gemini key. The key is a paid one, so they cost money. It takes about as long as making ${count(toMake, 'guide')}, and nothing in your library is changed.`}
           confirmLabel="Start"
           cancelLabel="Not now"
           onConfirm={() => void score()}

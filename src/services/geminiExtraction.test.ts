@@ -422,6 +422,75 @@ test('an answer that cannot be made into a guide is not kept', async () => {
   assert.ok(gemini.calls.includes('ask'), 'asked afresh, not held to the bad answer');
 });
 
+test('an answer kept from one model is not handed to an attempt that asks another', async () => {
+  const gemini = countingGemini();
+  gemini.state.failSecondLook = true;
+  const stopped = new AbortController();
+  gemini.state.beforeFailing = () => stopped.abort();
+  await assert.rejects(run(gemini.ai, { resumeKey: 'local:compared', keepOnCancel: true, signal: stopped.signal, model: 'model-a' }));
+
+  // The same video, scored under another model: its guide must be that model's own.
+  gemini.state.failSecondLook = false;
+  gemini.calls.length = 0;
+  await run(gemini.ai, { resumeKey: 'local:compared', keepOnCancel: true, model: 'model-b' });
+  assert.ok(gemini.calls.includes('ask'), 'the guide is written afresh');
+});
+
+test('what was said of a guide is said again when it is carried on from its answer', async () => {
+  const gemini = countingGemini();
+  const lenses = { stepNumber: 0, section: 'Lenses', title: 'Lenses', timestamp: '6:15', photoTimestamp: '6:15', instruction: 'Dot the lenses with Mephiston Red.', paintsUsed: ['Mephiston Red'] };
+  const ai: GeminiClient = {
+    ...gemini.ai,
+    interactions: {
+      create: async (request) => ({
+        output_text: request.system_instruction.startsWith('You are checking')
+          ? JSON.stringify({ missed: [{ after: 0, step: lenses }], merged: [], newPaints: [] })
+          : '{"title":"Blue Marine","steps":[],"paints":[]}',
+      }),
+    },
+  };
+  let photosFail = true;
+  const attempt = async () => {
+    const notes: Array<string> = [];
+    const made = run(ai, {
+      resumeKey: 'drive:noted',
+      onWarning: (note) => notes.push(note),
+      captureStills: async () => {
+        if (photosFail) {throw new Error('Gemini is temporarily unavailable (503).');}
+        return { images: [] };
+      },
+    });
+    return { notes, guide: await made.catch(() => null) };
+  };
+  const first = await attempt();
+  assert.equal(first.guide, null);
+  assert.deepEqual(first.notes, ['A second look added 1 step: read them against the video.']);
+
+  photosFail = false;
+  const second = await attempt();
+  assert.equal(second.guide?.steps.length, 1);
+  assert.deepEqual(second.notes, first.notes, 'the guide still says a step was added');
+});
+
+test('cancelling for good clears away an upload an earlier attempt left', async () => {
+  const gemini = countingGemini();
+  let photosFail = true;
+  const options = {
+    resumeKey: 'local:dropped',
+    captureStills: async () => {
+      if (photosFail) {throw new Error('Gemini is temporarily unavailable (503).');}
+      return { images: [] };
+    },
+  };
+  await assert.rejects(run(gemini.ai, options), /503/);
+  // Cancelled in the browser before anything is sent: nothing of the video is kept.
+  await assert.rejects(run(gemini.ai, { ...options, signal: AbortSignal.abort() }));
+  photosFail = false;
+  gemini.calls.length = 0;
+  await run(gemini.ai, options);
+  assert.deepEqual(gemini.calls, ['upload', 'ask', 'check', 'delete']);
+});
+
 /** A stand-in that records which model was asked for which look, and can lack some models. */
 function namedGemini(missing: Array<string> = []) {
   resetHeldUploads();
