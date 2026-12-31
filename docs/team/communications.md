@@ -22,6 +22,80 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · orchestrator → owner · decision
+The closing merge: the cloud limit fix, and everything that was waiting
+
+Checked together on main: lint, typecheck, 391 unit tests, 41 browser
+tests, and the Firestore emulator tests under the current rules (59 pass)
+and the first-published ones (50 pass). `firestore.rules` untouched.
+
+The cloud limit, as the architect found it from the code. **Not known,
+because no session can see the owner's Firebase console:** which limit was
+hit. The app says "daily limit" for any refusal of that kind, and it may
+equally be the free plan's 1 GiB of storage (each photo is a document of
+up to 450 KB). If it is storage, tomorrow changes nothing. Firebase
+console, Firestore, Usage settles it in one look.
+- Nothing merged tonight raised the cost, and there was no loop. Three
+  real spenders, all older: every return to the tab after a minute away
+  read every guide; every reload forgot which photos the cloud had, so the
+  next save of each guide read all its photos back; and once the limit was
+  hit, every waiting guide was still sent to be refused, on every save and
+  every return, in each tab. Tonight's many deploys added a full read of
+  the library for each reload.
+- Fixed (b721eb3): once refused, the cloud is left alone until five
+  minutes past midnight Pacific and then tried once, with "Tap to try
+  again" still working at once; a return to the tab looks after fifteen
+  minutes away, not one; the photo marks are kept on the device through a
+  reload. The notice says nothing is lost and when it will be tried again.
+- The real cure needs the owner: one document for each account listing
+  its guides, so a look costs one read where it costs one per guide. That
+  is a change to `firestore.rules`. If the limit is storage, the cure is
+  photos out of Firestore or the paid plan.
+
+Also merged, finished before the hold:
+- Architect (e77bdbe): the second look come back for twice before the
+  guide is kept as first written; a warning when a step is moved in a
+  part-painted guide; "All 14 steps done." after finishing.
+- Editor (6a465c5, 592d927): "Not checked" on the library card; the README
+  as the owner's manual.
+- Designer (7268a4b): six paints abreast at the bench; stage labels wrap;
+  "Check guide" a button.
+
+## 2026-12-31 · orchestrator → owner · meeting
+Where the day ends, and what waits
+
+All three sessions are stopped and archived at the owner's word; each
+branch is pushed and merged. The weekly meeting stands for Saturday.
+
+For the owner to do:
+1. Firebase console, Firestore, Usage: is it reads, writes or storage?
+2. Save three to five answer keys in the local app and run Accuracy.
+3. App Check: the five steps in the README, reading the price first.
+4. Restrict the Firebase web key in the Cloud console.
+5. Try a Drive batch, the model choice with a real key, and motion on the
+   tablet: none has met the real thing.
+
+For the owner to decide (weekly meeting):
+- One document per account listing its guides (a rules change), to cut
+  the reads of every sync.
+- Whether each step should remember its own tick, and whether a guide
+  made again should keep its place.
+- Whether the Backups page's folded "Advanced" section is ever opened.
+- Videos at a time, once the model choice has been tried.
+
+Left undone when work stopped:
+- Architect: a fault found by the designer, the bench numbering steps two
+  ways when a part is painted two ways (the leaf says 07, the lit chip 8);
+  the editor's words in the move warning and the same warning on adding or
+  removing a step; carrying a place across a guide made again; two README
+  facts to confirm; a debounce on bench ticks (each is a write and two
+  reads); the audit's test gaps; pinning the workflow actions.
+- Editor: the daily-limit notice in its own words (the architect's
+  placeholder is on main); the README's sentence on the cloud's limit.
+- Designer: styling the Accuracy page's caveat line; three proposals not
+  started (Read aloud and Timer into the bench's head; an example plate on
+  the empty library; Add Videos' explaining sentence moved to its head).
+
 ## 2026-12-31 · owner → orchestrator · owner
 Hold them all after the cloud limit fix
 
