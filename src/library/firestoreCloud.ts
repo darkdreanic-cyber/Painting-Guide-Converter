@@ -263,14 +263,18 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
     return at !== undefined && at.revision === revision && at.mark === shortMark(photosMark(guide.finishedImages));
   };
 
-  async function savePhotos(accountId: string, guide: PaintingGuide) {
+  /** Adds the photos the cloud lacks. Returns whether the cloud holds photos this guide does not. */
+  async function savePhotos(accountId: string, guide: PaintingGuide, removed: Array<string>): Promise<boolean> {
     const existing = new Map(
       (await photosOf(accountId, guide.id)).docs.map((d) => [d.id, d])
     );
     // Several at a time: a guide can have thirty, and one after another they take most of a minute.
     await inTurns(guide.finishedImages.map((img, sortOrder) => ({ img, sortOrder, old: existing.get(img.id) })), PHOTOS_AT_ONCE, async ({ img, sortOrder, old }) => {
       const ref = doc(db, GUIDES, guide.id, 'images', img.id);
-      if (old && old.data().dataUrl === img.dataUrl) {
+      // A photo already there is left as it is, whatever size this device holds it at. It
+      // used to be deleted and written again when the two differed (a preview here, the
+      // full size there), and a refusal between the two left the cloud without it.
+      if (old) {
         const data = old.data();
         const changed =
           data.caption !== img.caption ||
@@ -289,7 +293,6 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
         }
         return;
       }
-      if (old) {await inTime(deleteDoc(ref));}
       await inTime(
         setDoc(ref, {
           ...withoutUndefined({ ...img, id: undefined }),
@@ -301,7 +304,12 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
       );
     });
     const kept = new Set(guide.finishedImages.map((img) => img.id));
-    await inTurns([...existing.values()].filter((photo) => !kept.has(photo.id)), PHOTOS_AT_ONCE, (gone) => inTime(deleteDoc(gone.ref)));
+    const others = [...existing.values()].filter((photo) => !kept.has(photo.id));
+    // Only what the owner took off the guide is deleted. Anything else the cloud has and
+    // this copy lacks is a photo this device never fetched, and stays.
+    const taken = new Set(removed);
+    await inTurns(others.filter((photo) => taken.has(photo.id)), PHOTOS_AT_ONCE, (gone) => inTime(deleteDoc(gone.ref)));
+    return others.some((photo) => !taken.has(photo.id));
   }
 
   async function load(accountId: string, snap: QueryDocumentSnapshot): Promise<PaintingGuide> {
@@ -378,16 +386,17 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
         return revisionOf(guide.id);
       }),
 
-    save: (accountId, guide, expected) =>
+    save: (accountId, guide, expected, removedPhotos = []) =>
       translated(async () => {
+        let morePhotos = false;
         // With the photos as the cloud already has them, the guide alone is sent; the
         // transaction below still refuses if another device got there first.
-        if (!photosUnchanged(guide, expected)) {
+        if (removedPhotos.length > 0 || !photosUnchanged(guide, expected)) {
           await checkRevision(guide.id, expected);
           // Whatever happens next, the photos in the cloud are no longer known to be the old ones.
           photosAt.delete(guide.id);
           // Photos first: the guide's new revision then tells other devices everything is there.
-          await savePhotos(accountId, guide);
+          morePhotos = await savePhotos(accountId, guide, removedPhotos);
         }
         await withOlderRules(guide, () =>
           inTime(
@@ -404,8 +413,9 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
           )
         );
         const revision = await revisionOf(guide.id);
-        photosAt.set(guide.id, { revision, mark: photosMark(guide.finishedImages) });
-        return revision;
+        // Not when the cloud holds more: this device is about to fetch them, and until then its own list is not the cloud's.
+        if (!morePhotos) {photosAt.set(guide.id, { revision, mark: photosMark(guide.finishedImages) });}
+        return { revision, morePhotos };
       }),
 
     remove: (accountId, guideId, expected) =>

@@ -347,12 +347,20 @@ class Session {
       updatedAt: now,
     });
     if (!cleaned) {throw new Error('A guide needs a title before it can be saved.');}
+    // Photos the guide had and no longer has were taken off here, by the owner: only
+    // those are ever deleted from the cloud.
+    const still = new Set(cleaned.finishedImages.map((image) => image.id));
+    const removedPhotos = [
+      ...(before?.removedPhotos ?? []),
+      ...(before?.guide?.finishedImages ?? []).map((image) => image.id),
+    ].filter((id, i, all) => !still.has(id) && all.indexOf(id) === i);
     this.change([
       {
         id: cleaned.id,
         guide: cleaned,
         unsynced: true,
         revision: before?.revision ?? null,
+        ...(removedPhotos.length > 0 ? { removedPhotos } : null),
       },
     ]);
     void this.requestPass(false);
@@ -644,17 +652,24 @@ class Session {
     // The cloud may hold a cut-down copy of what is already here; keep the fuller one.
     const local = replacing?.guide;
     const localForm = local && this.cloudFormOf(local).guide;
-    const merged = () =>
-      local && localForm ? withLocalExtras(guide, local, localForm) : guide;
     const same = localForm && sameContent(localForm, guide);
+    const taken = same || !local ? (local ?? guide) : withLocalExtras(guide, local);
+    // Photos held here that the cloud's copy lacks are never dropped for that. They go
+    // back up, so that every device has them again.
+    await this.shrinkPhotos(taken);
+    if (!this.active) {return;}
+    if (this.records.get(ref.id) !== replacing) {throw new CloudError('conflict');}
+    const inCloud = new Set(guide.finishedImages.map((image) => image.id));
+    const toSend = !same && this.cloudFormOf(taken).guide.finishedImages.some((image) => !inCloud.has(image.id));
     this.change([
       {
         id: ref.id,
-        guide: same ? local : merged(),
-        unsynced: false,
+        guide: taken,
+        unsynced: toSend,
         revision: ref.revision,
       },
     ]);
+    if (toSend) {this.wantPass = true;}
   }
 
   private async upload(record: GuideRecord, expected: string | null) {
@@ -663,7 +678,13 @@ class Session {
     await this.shrinkPhotos(record.guide);
     const form = this.cloudFormOf(record.guide).guide;
     if (expected !== null) {
-      this.uploaded(record, await cloud.save(this.accountId, form, expected), true);
+      const { revision, morePhotos } = await cloud.save(this.accountId, form, expected, record.removedPhotos);
+      // The cloud holds photos this copy never had: counted as behind it, so the next look fetches them.
+      const sent = this.uploaded(record, morePhotos ? expected : revision, true);
+      if (morePhotos && sent) {
+        this.wantPass = true;
+        this.wantFullPass = true;
+      }
       return;
     }
 
@@ -702,6 +723,8 @@ class Session {
       guide: now.guide && id !== now.id ? { ...now.guide, id } : now.guide,
       unsynced: !(untouched && complete),
       revision,
+      // Taken out of the cloud with this save, when it was the whole of one.
+      removedPhotos: untouched && complete ? undefined : now.removedPhotos,
     };
     if (id !== record.id) {this.forget(record.id);}
     this.change([next]);

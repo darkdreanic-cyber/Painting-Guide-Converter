@@ -10,6 +10,12 @@ export interface GuideRecord {
   unsynced: boolean;
   /** The cloud copy's upload time when this device last matched it; null if it never has. */
   revision: string | null;
+  /**
+   * Photos the owner took off this guide on this device, not yet taken out of the cloud.
+   * Only these are ever deleted there: a photo the cloud has and this copy lacks is
+   * otherwise one this device never fetched, not one to delete.
+   */
+  removedPhotos?: Array<string>;
 }
 
 export interface CloudGuideRef {
@@ -34,10 +40,12 @@ export interface CloudStore {
    */
   create(accountId: string, guide: PaintingGuide): Promise<string>;
   /**
-   * Replaces a guide and its photos and returns the new revision. Fails with a
-   * 'conflict' when the cloud copy is not at `expected`.
+   * Replaces a guide's words, adds the photos the cloud lacks, and returns the new
+   * revision. No photo is deleted from the cloud but those named in `removedPhotos`:
+   * the ones the owner took off the guide. Fails with a 'conflict' when the cloud copy
+   * is not at `expected`.
    */
-  save(accountId: string, guide: PaintingGuide, expected: string): Promise<string>;
+  save(accountId: string, guide: PaintingGuide, expected: string, removedPhotos?: Array<string>): Promise<SaveResult>;
   /** Fails with a 'conflict' when the cloud copy is not at `expected`. */
   remove(accountId: string, guideId: string, expected: string): Promise<void>;
   /**
@@ -45,6 +53,13 @@ export interface CloudStore {
    * collections"), when its rules are older than the app. Those stay on the device.
    */
   leftOut?(): string | null;
+}
+
+/** What a save left in the cloud. */
+export interface SaveResult {
+  revision: string;
+  /** True when the cloud holds photos of this guide that the copy sent did not have. */
+  morePhotos: boolean;
 }
 
 /** `slow`: the cloud did not answer in time. */

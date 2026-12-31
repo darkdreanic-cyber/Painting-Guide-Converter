@@ -82,7 +82,9 @@ emulated('a guide and its photos travel between devices, and so do changes', asy
   expect(phone.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
   await laptop.sync();
   expect(laptop.getState().guides[0].title).toBe('edited');
-  expect(laptop.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['two']);
+  // The photo taken off on the phone is gone from the cloud, but the laptop still holds it
+  // and keeps it: an absence cannot yet be told from a removal, and it used to cost photos.
+  expect(laptop.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['two', 'one']);
 
   laptop.remove(id);
   await laptop.sync();
@@ -144,7 +146,7 @@ emulated('stale writes are reported as conflicts, and other accounts are refused
   const cloud = cloudFor(ann);
   const g = toCloudForm(guide(uid('g'))).guide;
   const first = await cloud.create(ann, g);
-  const second = await cloud.save(ann, g, first);
+  const { revision: second } = await cloud.save(ann, g, first);
   expect(second > first).toBe(true);
   expect(await kindOf(cloud.create(ann, g))).toBe('conflict');
   expect(await kindOf(cloud.save(ann, g, first))).toBe('conflict');
@@ -304,7 +306,8 @@ test.skipIf(!emulator)('a guide with thirty photos goes up, comes down elsewhere
   phone.save({ ...phone.getState().guides[0], finishedImages: [{ ...second, caption: 'recaptioned' }, ...rest, { ...second, id: 'extra', dataUrl: 'data:extra', caption: 'extra' }] });
   await phone.sync();
   await laptop.sync();
-  expect(laptop.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['p1', ...rest.map((p) => p.id), 'extra']);
+  // The one taken away on the phone stays on the laptop, which still holds it.
+  expect(laptop.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['p1', ...rest.map((p) => p.id), 'extra', 'p0']);
   expect(laptop.getState().guides[0].finishedImages[0].caption).toBe('recaptioned');
 
   // Deleted: nothing of it is left, in several requests of a few documents each.
@@ -394,7 +397,10 @@ emulated('a guide sent again with the same photos keeps them, and a changed phot
   expect(laptop.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
   await phone.sync();
   expect(phone.getState().guides[0].title).toBe('from the phone');
-  expect(phone.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['two', 'three']);
+  // The new photo arrives. The one taken away on the laptop is still held by the phone, and
+  // is kept: until a removal is recorded in the guide itself it cannot be told from a photo
+  // the cloud lost, and a photo back from the dead is better than a photo gone.
+  expect(phone.getState().guides[0].finishedImages.map((i) => i.id).sort()).toEqual(['one', 'three', 'two']);
 });
 
 emulated('what is known of a guide\'s photos outlasts a reload, so the first save afterwards does not read them all back', async () => {
@@ -405,7 +411,7 @@ emulated('what is known of a guide\'s photos outlasts a reload, so the first sav
   const memory: PhotosMemory = { load: () => kept, save: (entries) => { kept = entries; } };
   const before = createFirestoreCloud(dbFor(ann), memory);
   const sent = toCloudForm(guide(id, { finishedImages: [photo('one'), photo('two')] })).guide;
-  const first = await before.save(ann, sent, await before.create(ann, sent));
+  const { revision: first } = await before.save(ann, sent, await before.create(ann, sent));
   expect(kept.map(([guideId, at]) => [guideId, at.revision])).toEqual([[id, first]]);
   expect(JSON.stringify(kept).length).toBeLessThan(200);
 
@@ -415,7 +421,7 @@ emulated('what is known of a guide\'s photos outlasts a reload, so the first sav
 
   // The page is reloaded: a new cloud, with what was kept. Only the words change.
   const after = createFirestoreCloud(dbFor(ann), memory);
-  const second = await after.save(ann, { ...sent, title: 'retitled' }, first);
+  const { revision: second } = await after.save(ann, { ...sent, title: 'retitled' }, first);
   const [ref] = await after.list(ann);
   const there = await ref.load();
   expect(there.title).toBe('retitled');
@@ -426,4 +432,57 @@ emulated('what is known of a guide\'s photos outlasts a reload, so the first sav
   const forgetful = createFirestoreCloud(dbFor(ann));
   await forgetful.save(ann, { ...sent, title: 'retitled again' }, second);
   expect((await (await forgetful.list(ann))[0].load()).finishedImages.map((image) => image.id)).toEqual(['one', 'two']);
+});
+
+// --- Photos are never lost to a sync -------------------------------------------------
+
+emulated('a photo gone from the cloud behind a guide\'s back comes back from any device that holds it', async () => {
+  const ann = uid('ann');
+  const id = uid('guide');
+  const laptop = await open(ann);
+  laptop.save(guide(id, { finishedImages: [photo('one'), photo('two')] }));
+  await laptop.sync();
+  const phone = await open(ann);
+  expect(phone.getState().guides[0].finishedImages.map((i) => i.id)).toEqual(['one', 'two']);
+
+  // What a save refused part-way left: a photo deleted, the guide's revision unmoved.
+  await deleteDoc(doc(dbFor(ann), 'paintingGuides', id, 'images', 'one'));
+  // The laptop knows that revision's photos, so its edit goes up without a look at them,
+  // and the stripped set has a new revision.
+  laptop.save({ ...laptop.getState().guides[0], title: 'checked' });
+  await laptop.sync();
+
+  // The phone takes the newer words. It used to drop its photo with them.
+  await phone.sync();
+  expect(phone.getState().guides[0].title).toBe('checked');
+  expect(phone.getState().guides[0].finishedImages.map((i) => i.id).sort()).toEqual(['one', 'two']);
+  // And sends it back, so the cloud and the laptop are whole again.
+  await phone.sync();
+  expect(phone.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+  await laptop.sync();
+  expect(laptop.getState().guides[0].finishedImages.map((i) => i.id).sort()).toEqual(['one', 'two']);
+  const cloud = cloudFor(ann);
+  expect((await (await cloud.list(ann))[0].load()).finishedImages.map((i) => i.id).sort()).toEqual(['one', 'two']);
+});
+
+emulated('a save deletes only the photos the owner took off the guide, and never rewrites one that is there', async () => {
+  const ann = uid('ann');
+  const id = uid('guide');
+  const cloud = cloudFor(ann);
+  const whole = toCloudForm(guide(id, { finishedImages: [photo('one'), photo('two'), photo('three')] })).guide;
+  const first = (await cloud.save(ann, whole, await cloud.create(ann, whole))).revision;
+
+  // A device that only ever had one of them, and holds it at another size, saves its words.
+  const partial = createFirestoreCloud(dbFor(ann));
+  const fewer = { ...whole, title: 'from the other device', finishedImages: [{ ...whole.finishedImages[0], dataUrl: 'data:smaller' }] };
+  const second = await partial.save(ann, fewer, first);
+  expect(second.morePhotos).toBe(true);
+  const after = await (await cloud.list(ann))[0].load();
+  expect(after.title).toBe('from the other device');
+  expect(after.finishedImages.map((i) => [i.id, i.dataUrl])).toEqual([['one', 'data:one'], ['two', 'data:two'], ['three', 'data:three']]);
+
+  // The owner takes one off: that one goes, by name.
+  const third = await partial.save(ann, fewer, second.revision, ['two']);
+  expect(third.morePhotos).toBe(true);
+  expect((await (await cloud.list(ann))[0].load()).finishedImages.map((i) => i.id)).toEqual(['one', 'three']);
 });
