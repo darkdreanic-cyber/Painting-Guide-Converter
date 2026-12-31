@@ -1,7 +1,7 @@
 // Makes a guide with a model running on this computer (through Ollama) instead of Gemini.
 // A local model cannot watch a video, so it is given what a viewer would get from one:
 // still frames at regular intervals, and a transcript of what is said.
-import { SECOND_PASS_PROGRESS, SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, SECOND_PASS_TIMES_SHOWN, withSecondPass } from '../src/services/secondPass.ts';
+import { SECOND_PASS_PROGRESS, SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, SECOND_PASS_TIMES_SHOWN, secondPassNote, withSecondPass } from '../src/services/secondPass.ts';
 import {
   buildContextPrompt,
   buildGuideFromModelJson,
@@ -141,7 +141,6 @@ export function planFrames(
   return { width: smallest.width, count, tokens: count * smallest.tokensPerFrame };
 }
 
-/** Gemini's brief, reworded for a model that is handed frames and a transcript. */
 /** How a reader that cannot play the video is told what it has in its place. */
 export function howGiven(hasTranscript: boolean): string {
   return hasTranscript
@@ -149,6 +148,7 @@ export function howGiven(hasTranscript: boolean): string {
     : 'You cannot play the video and there is no transcript of what is said. You are given only still frames taken at regular intervals, each labelled with its time in the video. Work out the steps from what the frames show: on-screen text, paint pots, and how the model changes from frame to frame. Leave out anything the frames do not show.';
 }
 
+/** Gemini's brief, reworded for a model that is handed frames and a transcript. */
 export function localSystemInstruction(hasTranscript: boolean): string {
   const watch = 'Watch and listen to the whole tutorial, start to finish, and write the painting guide a hobbyist could follow at the workbench without rewatching it.';
   const given = howGiven(hasTranscript);
@@ -443,6 +443,8 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   const checking = SECOND_PASS_PROGRESS;
   onProgress?.(checking, 'check');
   let skipped = false;
+  let added = 0;
+  let split = 0;
   for (const range of parts === 1 ? [whole] : partRanges(duration, parts)) {
     rawJson = await withSecondPass(
       rawJson,
@@ -474,9 +476,16 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
           if (!skipped) {onWarning?.(message);}
           skipped = true;
         },
+        // Counted up, and said once for the whole video below.
+        onChanged: (more, divided) => {
+          added += more;
+          split += divided;
+        },
       }
     );
   }
+  const changed = secondPassNote(added, split);
+  if (changed) {onWarning?.(changed);}
 
   let showcase: unknown;
   let steps: unknown;

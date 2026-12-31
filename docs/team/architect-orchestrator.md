@@ -10,6 +10,46 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+
+**The extraction path read end to end; step rows can be moved; the editor's Accuracy confirm.**
+
+Built: move up / move down on the editor's step rows with the fault each row has (243a8bb);
+the editor's words on the Accuracy confirm.
+
+Read as a stranger (a read-only audit, each finding then checked by me). Fixed:
+
+- A kept answer was found by the video alone, so an attempt asking a different model (or
+  quick scan) was handed another model's guide. `eval --compare` posts one file under
+  several models, so a stopped scoring could have credited one with another's work. A kept
+  answer now records who was asked and is only carried on from by an attempt asking the same.
+- A guide carried on from a kept answer lost its notes ("A second look added…", low
+  detail, made by a stand-in). They are kept with the answer and said again.
+- A local read in parts said only the first part's "added N steps". Counted across parts
+  and said once.
+- A cancel in the browser dropped the answer but left an earlier upload on record.
+- The local model was chosen even with Gemini's finished answer in hand.
+- Comments that no longer matched (videos at a time, what is kept on cancel, a stray doc line).
+
+Found and left, in order of worth:
+
+- The transcript-and-frames path has no resume, gives its second look no fallback model
+  and says no "model unavailable" note; its tests would pass with the second look removed.
+- A rate limit or 503 during the second look skips it for good for that video (a note
+  says so); only a cancel carries on from the first answer.
+- Quick scan does nothing on the frames and local paths.
+- The e2e stand-ins answer the second look with a no-op, so no browser test shows a second
+  look changing a guide. Unit tests do.
+- Whisper can run twice for one video (frames then local: different cache keys).
+- A few exports only their own file uses; model-id checking written twice
+  (`analysisMode.ts`, `geminiModels.ts`).
+- A stand-in that makes only the second look marks the guide "backup"; a chosen
+  second-look model does not. Deliberate, inconsistent.
+
+Checks: lint, typecheck, 385 unit pass, 40 e2e pass. Not checked against a real Gemini.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
 Merged told from missing; the Accuracy page in the editor's words; a way in for the designer
 
 Lint, typecheck, 378 unit tests and 39 browser tests pass. `src/library` untouched.

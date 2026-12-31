@@ -161,3 +161,12 @@ test('what the second look changed is said in a line, leaving out the half that 
   assert.equal(secondPassNote(0, 2), 'A second look split 2: read them against the video.');
   assert.equal(secondPassNote(0, 0), null);
 });
+
+test('a look at one part of a video can hand over its count in place of its note', async () => {
+  const notes: Array<string> = [];
+  const counted: Array<[number, number]> = [];
+  const review = JSON.stringify({ missed: [{ after: 3, step: step('6:15', 'Lenses', ['Mephiston Red'], 'Lenses') }], merged: [], newPaints: [] });
+  await withSecondPass(JSON.stringify(FIRST), async () => review, { onWarning: (note) => notes.push(note), onChanged: (added, split) => counted.push([added, split]) });
+  assert.deepEqual(counted, [[1, 0]]);
+  assert.deepEqual(notes, [], 'whoever counts says it once for the whole video');
+});

@@ -132,7 +132,7 @@ export interface GeminiExtractionOptions extends AnalysisCallbacks {
   /** What the button where models are chosen is called here: "Gemini API key" on the site, "Gemini models" in the local app. */
   modelsChosenUnder?: string;
   /**
-   * Also keep the upload when the attempt is cancelled. For the server, where a
+   * Also keep the upload and the answers when the attempt is cancelled. For the server, where a
    * cancelled request may only mean that the browser was closed mid-video.
    */
   keepOnCancel?: boolean;
@@ -166,13 +166,17 @@ export interface HeldAnswer {
   final?: string;
   /** Whether a lighter model than the one asked for wrote it. */
   standIn: boolean;
+  /** Which models were asked, and how closely: an answer is only carried on from by an attempt that asks the same. */
+  asked?: string;
+  /** What was said of the guide while it was written, to be said again of the guide carried on from it. */
+  notes?: Array<string>;
 }
 
 /**
  * Answers in hand, by resume key. An answer is what the allowance is spent on, so it is
  * recorded the moment it arrives and removed only when its guide is made. A video stopped
- * after Gemini has answered (the app closed, the photos failing, the connection going
- * between the two looks) is then carried on from the answer, not asked for again.
+ * after Gemini has answered (the app closed, the photos failing, a cancel between the
+ * two looks) is then carried on from the answer, not asked for again.
  */
 const heldAnswers = new HeldWork<HeldAnswer>(UPLOAD_HOLD_MS, 8);
 
@@ -185,7 +189,9 @@ export function persistHeldAnswers(storage: HeldStorage<HeldAnswer>): void {
 export function isHeldAnswer(value: unknown): value is HeldAnswer {
   const answer = value as Partial<HeldAnswer> | null;
   return typeof answer?.first === 'string' && typeof answer.standIn === 'boolean' &&
-    (answer.final === undefined || typeof answer.final === 'string');
+    (answer.final === undefined || typeof answer.final === 'string') &&
+    (answer.asked === undefined || typeof answer.asked === 'string') &&
+    (answer.notes === undefined || (Array.isArray(answer.notes) && answer.notes.every((note) => typeof note === 'string')));
 }
 
 /** True when an earlier attempt got as far as the finished answer, so the video need not be sent at all. */
@@ -224,7 +230,7 @@ export async function extractGuideWithGemini({
   video,
   captureStills,
   onProgress,
-  onWarning,
+  onWarning: say,
   signal,
   lowDetail: startLowDetail = false,
   pollIntervalMs = 1000,
@@ -237,6 +243,14 @@ export async function extractGuideWithGemini({
   let uploadedName: string | undefined;
   let usedModel = model;
   let madeByStandIn = false;
+  // Who is asked and how closely they watch: what an answer kept from this attempt is good for.
+  const asked = JSON.stringify([model, standIns ?? null, secondLookModel ?? null, startLowDetail]);
+  // Everything said of the guide as it is written, kept with its answer.
+  const notes: Array<string> = [];
+  const onWarning = (message: string) => {
+    notes.push(message);
+    say?.(message);
+  };
   const discardUpload = (name: string) => {
     // Gemini expires uploads by itself, so a failed cleanup is harmless.
     ai.files.delete({ name }).catch(() => {});
@@ -339,7 +353,7 @@ export async function extractGuideWithGemini({
         // detail, which costs about a third as much.
         if (!lowDetail && parseRateLimit(error)?.tokens) {
           lowDetail = true;
-          onWarning?.(
+          onWarning(
             'Watched at low detail to fit this API key’s rate limit. Small text, such as paint pot labels, may have been missed.'
           );
         }
@@ -363,17 +377,17 @@ export async function extractGuideWithGemini({
     });
     if (own) {
       // Its own model not being there is worth a word; which model checked the steps is otherwise nobody's concern.
-      if (choice.reason === 'unavailable' && choice.model !== own) {onWarning?.(unavailableNote(choice.model, own, modelsChosenUnder));}
+      if (choice.reason === 'unavailable' && choice.model !== own) {onWarning(unavailableNote(choice.model, own, modelsChosenUnder));}
       return choice.value;
     }
     if (choice.reason === 'unavailable') {
-      if (!about.secondLook) {onWarning?.(unavailableNote(choice.model, preferred, modelsChosenUnder));}
+      if (!about.secondLook) {onWarning(unavailableNote(choice.model, preferred, modelsChosenUnder));}
       onModelReplaced(choice.model);
       preferred = choice.model;
     }
     if (choice.reason === 'daily-limit' || choice.reason === 'busy') {
       // Said once, though both looks at the video may have fallen to the stand-in.
-      if (!madeByStandIn) {onWarning?.(standInNote(choice.model, model, choice.reason));}
+      if (!madeByStandIn) {onWarning(standInNote(choice.model, model, choice.reason));}
       madeByStandIn = true;
     }
     return choice.value;
@@ -382,9 +396,13 @@ export async function extractGuideWithGemini({
   try {
     throwIfCancelled(signal);
     // What an earlier attempt at this video was already told, if it got that far.
-    const earlier = heldAnswers.get(resumeKey);
+    // Only if it asked the same models the same way: another model's answer is not this one's.
+    const kept = heldAnswers.get(resumeKey);
+    const earlier = kept && (kept.asked ?? asked) === asked ? kept : undefined;
     if (earlier) {
       madeByStandIn = earlier.standIn;
+      // Said again: the notes belong to the guide, not to the attempt that first heard them.
+      for (const note of earlier.notes ?? []) {onWarning(note);}
       onProgress?.(CARRYING_ON_FROM_ANSWER, earlier.final ? 'check' : 'extract');
     }
     let rawJson = earlier?.final;
@@ -402,7 +420,7 @@ export async function extractGuideWithGemini({
         firstJson = answer.output_text?.trim();
         if (!firstJson) {throw new Error('Gemini gave no answer for this video. Try again.');}
         // On record from now: whatever stops this attempt, the next need not ask again.
-        if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, standIn: madeByStandIn });}
+        if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, standIn: madeByStandIn, asked, notes: [...notes] });}
       }
 
       throwIfCancelled(signal);
@@ -412,14 +430,14 @@ export async function extractGuideWithGemini({
         async (text) => (await askGemini(videoInput, { system: SECOND_PASS_SYSTEM, text, schema: SECOND_PASS_SCHEMA, secondLook: true })).output_text,
         { signal, onWarning }
       );
-      if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, final: rawJson, standIn: madeByStandIn });}
+      if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, final: rawJson, standIn: madeByStandIn, asked, notes: [...notes] });}
     }
 
     throwIfCancelled(signal);
     onProgress?.('Capturing finished model photos...', 'photos');
     const { finishedModelShowcase, steps } = JSON.parse(rawJson) as GeneratedGuideJson;
     const stills = await captureStills(finishedModelShowcase, steps);
-    if (stills.problem) {onWarning?.(stills.problem);}
+    if (stills.problem) {onWarning(stills.problem);}
     // Marked, so it can be found and made again when the main model is back.
     const guide = withMaker(buildGuideFromModelJson(rawJson, source, stills.images), madeByStandIn ? 'backup' : 'main');
     // The guide is made, so the answer has done its work: unless whoever asked has gone,
@@ -439,7 +457,12 @@ export async function extractGuideWithGemini({
     const keep = signal?.aborted ? keepOnCancel : isResumableFailure(described);
     if (resumeKey && keep) {uploadedName = undefined;}
     // Failed for good: an answer that could not be made into a guide must not be tried again.
-    if (!keep) {heldAnswers.take(resumeKey);}
+    if (!keep) {
+      heldAnswers.take(resumeKey);
+      // And an upload left by an earlier attempt, which this one never came to use.
+      const leftOver = uploadedName ? undefined : heldUploads.take(resumeKey);
+      if (leftOver) {discardUpload(leftOver);}
+    }
     throw described;
   } finally {
     if (uploadedName) {

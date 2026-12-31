@@ -224,6 +224,11 @@ export async function withSecondPass(
   options: {
     signal?: AbortSignal;
     onWarning?: (message: string) => void;
+    /**
+     * Told what this look changed, in place of the note: for a video looked at in parts,
+     * where one note at the end says what all the looks did between them.
+     */
+    onChanged?: (added: number, split: number) => void;
     /** How much of each step's instruction the second look is shown: less for a model that can hold less. */
     instructionChars?: number;
   } = {}
@@ -242,7 +247,8 @@ export async function withSecondPass(
     const result = applySecondPass(first, JSON.parse(answer));
     const note = secondPassNote(result.added, result.split);
     if (!note) {return firstJson;}
-    options.onWarning?.(note);
+    if (options.onChanged) {options.onChanged(result.added, result.split);}
+    else {options.onWarning?.(note);}
     return JSON.stringify(result.guide);
   } catch (error) {
     if (options.signal?.aborted) {throw error;}
