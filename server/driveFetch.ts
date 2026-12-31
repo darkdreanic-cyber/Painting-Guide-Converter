@@ -80,8 +80,18 @@ export async function freeRoom(folder = os.tmpdir()): Promise<number | null> {
 
 const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0);
 
-/** Why videos of this size cannot be fetched ahead, or null when they fit (or the room cannot be told). */
-export function noRoomFor(bytes: number, free: number | null): string | null {
+/**
+ * Why videos of this size cannot be fetched ahead, or null when they fit (or the room
+ * cannot be told). `count` is how many there are, and `unsized` whether the size of
+ * some is not known, so that `bytes` is less than they will take. The editor's words.
+ */
+export function noRoomFor(bytes: number, free: number | null, about: { count?: number; unsized?: boolean } = {}): string | null {
   if (free === null || bytes + ROOM_TO_SPARE_BYTES <= free) {return null;}
-  return `These Drive videos need about ${gb(bytes)} GB on this computer and ${gb(free)} GB is free. Free some space, or make guides from fewer videos at a time.`;
+  const count = Math.max(1, Math.round(about.count ?? 1));
+  const these = count === 1 ? 'this video' : `these ${count} videos`;
+  if (about.unsized) {
+    return `This computer has ${gb(free)} GB free, which may not hold ${these}. Free some space, or choose fewer videos.`;
+  }
+  const need = count === 1 ? 'This video needs' : `These ${count} videos need`;
+  return `${need} about ${gb(bytes)} GB and this computer has ${gb(free)} GB free. Free some space, or choose fewer videos.`;
 }

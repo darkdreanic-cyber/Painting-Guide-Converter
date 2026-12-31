@@ -368,7 +368,8 @@ test('a dropped connection is worth another try, however the browser words it', 
     'Load failed',
     'fetch failed',
     'terminated',
-    'The connection to the app closed before the guide was finished.',
+    // As Bun words a dropped connection. The app's own word for it is told by its flag, not here.
+    'The socket connection was closed unexpectedly.',
     'read ECONNRESET',
     '503 Service Unavailable',
   ]) {

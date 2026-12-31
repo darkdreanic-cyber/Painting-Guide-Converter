@@ -109,8 +109,8 @@ interface QueueOptions {
 }
 
 /** Said of a Drive video while the local app fetches it ahead of the work, and once it has. */
-const FETCHING_AHEAD = 'Fetching from Google Drive, to work on later...';
-const FETCHED_AHEAD = 'Fetched from Google Drive. Waiting its turn.';
+const fetchingAhead = (place: number, of: number) =>
+  of === 1 ? 'Fetching the video from Google Drive...' : `Fetching ${place} of ${of} from Google Drive...`;
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -553,6 +553,8 @@ export function useExtractionQueue(options: QueueOptions) {
     [commit, pump]
   );
 
+  /** How many of the Drive videos being fetched ahead are on this computer, of how many. Null when none were. */
+  const [fetchedAhead, setFetchedAhead] = useState<{ done: number; of: number } | null>(null);
   /** Drive videos already asked for ahead of the work, by job. */
   const aheadRef = useRef(new Set<string>());
   const fetchingAheadRef = useRef(false);
@@ -573,7 +575,12 @@ export function useExtractionQueue(options: QueueOptions) {
             job.status === 'queued' && job.kind !== 'pdf' && !aheadRef.current.has(job.id) &&
             !runningRef.current.has(job.id) && sourcesRef.current.get(job.id)?.kind === 'drive'
         );
-      const refusal = await noRoomToFetchAhead(waiting().reduce((sum, job) => sum + (job.sizeBytes ?? 0), 0));
+      const batch = waiting();
+      const refusal = await noRoomToFetchAhead(
+        batch.reduce((sum, job) => sum + (job.sizeBytes ?? 0), 0),
+        batch.length,
+        batch.some((job) => !job.sizeBytes)
+      );
       if (refusal) {
         for (const job of waiting()) {
           aheadRef.current.add(job.id);
@@ -581,19 +588,25 @@ export function useExtractionQueue(options: QueueOptions) {
         }
         return;
       }
+      let place = 0;
       for (;;) {
         const [next] = waiting();
         if (!next) {return;}
         aheadRef.current.add(next.id);
+        place += 1;
+        // More may have been added since it began.
+        const of = place + waiting().length;
+        setFetchedAhead({ done: place - 1, of });
         const source = sourcesRef.current.get(next.id);
         const token = optionsRef.current.getDriveToken();
         // Drive has gone: what is left waits, and asks for it again when its turn comes.
         if (!token || source?.kind !== 'drive') {return;}
         const stillWaiting = () => jobsRef.current.some((job) => job.id === next.id && job.status === 'queued') && !runningRef.current.has(next.id);
-        if (stillWaiting()) {patchJob(next.id, { message: FETCHING_AHEAD });}
+        if (stillWaiting()) {patchJob(next.id, { message: fetchingAhead(place, of) });}
         try {
           await fetchDriveVideoAhead({ accessToken: token, video: source.video });
-          if (stillWaiting()) {patchJob(next.id, { message: FETCHED_AHEAD });}
+          if (stillWaiting()) {patchJob(next.id, { message: 'Waiting' });}
+          setFetchedAhead({ done: place, of });
         } catch (error) {
           if (error instanceof DriveAuthError) {return;}
           // Not fetched: it is downloaded when its turn comes, as it always was.
@@ -875,6 +888,7 @@ export function useExtractionQueue(options: QueueOptions) {
     clearFinished,
     resume,
     leftOver,
+    fetchedAhead,
     carryOn,
     discardLeftOver,
   };

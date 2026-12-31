@@ -680,9 +680,9 @@ function formatDurationMillisSimple(ms: string): string {
  * Why a batch of Drive videos of this size cannot be fetched to this computer ahead of
  * the work, in words, or null when it fits or the app cannot say.
  */
-export async function noRoomToFetchAhead(bytes: number): Promise<string | null> {
+export async function noRoomToFetchAhead(bytes: number, count: number, unsized: boolean): Promise<string | null> {
   try {
-    const res = await fetch(`/api/disk-room?bytes=${Math.max(0, Math.round(bytes))}`);
+    const res = await fetch(`/api/disk-room?bytes=${Math.max(0, Math.round(bytes))}&count=${count}${unsized ? '&unsized=1' : ''}`);
     const data = (await res.json()) as { refusal?: unknown };
     return typeof data.refusal === 'string' && data.refusal ? data.refusal : null;
   } catch {

@@ -30,7 +30,8 @@ export function videoRoutes(app: Express): void {
     const freeBytes = await freeRoom();
     const wanted = Number(req.query.bytes);
     // With a size, why it will not fit, in words: said here so they are written in one place.
-    res.json({ freeBytes, refusal: wanted > 0 ? noRoomFor(wanted, freeBytes) : null });
+    const about = { count: Number(req.query.count) || 1, unsized: req.query.unsized === '1' };
+    res.json({ freeBytes, refusal: wanted > 0 ? noRoomFor(wanted, freeBytes, about) : null });
   }));
 
   // Fetches a Drive video onto this computer now, to be made into a guide later: Drive's

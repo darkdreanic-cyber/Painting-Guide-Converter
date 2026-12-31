@@ -162,11 +162,12 @@ export function MakeGuidesBar({
             {startAt ? 'The queue waits until then, with this page left open: for running overnight.' : 'Leave empty to start at once.'}
           </span>
         </label>
-        {driveNotice && (
+        {/* In the local app there is something to say only once a time is set. */}
+        {driveNotice && (driveNotice === 'an-hour' || startAt) && (
           <p className="mb-3 text-sm text-slate-600" data-drive-notice>
             {driveNotice === 'fetched-first'
-              ? 'Videos in Google Drive are fetched to this computer now and made into guides from the copies, so the work can carry on after Drive disconnects.'
-              : 'Google Drive stays connected for about an hour. A longer batch of Drive videos stops then, and waits for you to connect it again.'}
+              ? 'Drive videos are fetched now and made into guides at the time you set.'
+              : 'Google signs this page out of Drive after an hour. A longer batch stops then and waits: tap Connect Google Drive and it carries on where it stopped.'}
           </p>
         )}
         {pdfCount < selectedCount && (
