@@ -44,7 +44,8 @@ a session is doing. Find the sessions by title with `list_sessions`.
   book: aged paper, dark ink, heavy headings, decorated borders, drop
   capitals, wax seals for status. Each guide is a book plate (the model's
   photo in an inked frame with a lettered caption); brass survives as gilt.
-  The page sits in a thick binding of very dark burgundy leather. Ornate,
+  The page sits in a thick binding of very dark burgundy leather; the
+  parchment behind the leaves is calm and light, never busy or dark. Ornate,
   but blackletter sets only the app's name and step numbers; everything
   else, guide names and step titles included, is the plain reading face. This replaces the grey display table and its plinths. Body text must stay
   easy to read at the bench. DESIGN.md holds the detail once rewritten.
