@@ -9,9 +9,38 @@ export const GEMINI_LITE_MODEL = 'gemini-flash-lite-latest';
 
 const unique = (models: Array<string>) => Array.from(new Set(models.filter(Boolean)));
 
-/** For reading a video or PDF: the configured model first, lighter ones only when it cannot answer. */
-export function extractionModels(configured: string): Array<string> {
-  return unique([configured, GEMINI_FALLBACK_MODEL, GEMINI_LITE_MODEL]);
+/** A model's id as Gemini takes it: letters, digits, dots and dashes. Anything else is not one. */
+export const isModelId = (value: unknown): value is string => typeof value === 'string' && /^[\w.-]{1,80}$/.test(value);
+
+/** Model ids out of a list written with commas ("gemini-a, gemini-b"), leaving out anything that is not one. */
+export function modelList(written: string | null | undefined): Array<string> {
+  return unique((written ?? '').split(',').map((each) => each.trim()).filter(isModelId));
+}
+
+/**
+ * Which models do what, as the owner has chosen. Anything left out is as the app has
+ * always done it.
+ */
+export interface ModelPlan {
+  /** Writes the guide. */
+  writer?: string;
+  /** Stand in, in this order, when the writer cannot answer. Empty means none do. */
+  standIns?: Array<string>;
+  /** Makes the second look for missed or merged steps. The writer does when none is named. */
+  secondLook?: string;
+}
+
+/**
+ * For reading a video or PDF: the configured model first, then those that stand in when
+ * it cannot answer. Left unsaid, the stand-ins are the two lighter models.
+ */
+export function extractionModels(configured: string, standIns?: Array<string>): Array<string> {
+  return unique([configured, ...(standIns ?? [GEMINI_FALLBACK_MODEL, GEMINI_LITE_MODEL])]);
+}
+
+/** Said when a model that was chosen is not one this key can call, and another did the work. */
+export function unavailableNote(used: string, wanted: string): string {
+  return `${wanted} is not a model this API key can use, so ${used} did the work. Choose another under Gemini API key.`;
 }
 
 /**

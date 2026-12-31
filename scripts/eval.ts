@@ -5,9 +5,18 @@
 //   2. Put answer keys in eval/cases ("Save as answer key" on a reviewed guide makes one).
 //   3. Say where the videos are: EVAL_VIDEOS="D:/Painting videos" (several, separated as PATH is).
 //   4. bun run eval
+//
+// To measure a model, or several side by side, without changing the app's settings:
+//   bun run eval -- --model gemini-helium
+//   bun run eval -- --compare gemini-helium,gemini-flash-latest
+//   bun run eval -- --compare gemini-helium,gemini-flash-latest --second-look gemini-flash-lite-latest
+// --model and --compare name the model that writes the guide, with nothing standing in
+// for it, so a score is that model's own. --second-look names the model that makes the
+// second look for missed or merged steps; left out, the writer makes it. Model ids are
+// listed at /api/gemini-models while the app is running.
 import fs from 'node:fs';
 import path from 'node:path';
-import { findVideo, readCases, report, runCase } from '../server/evalRun.ts';
+import { compareReport, findVideo, readCases, report, runCase } from '../server/evalRun.ts';
 import type { CaseResult } from '../server/evalRun.ts';
 
 const arg = (name: string) => {
@@ -31,18 +40,39 @@ if (!(await fetch(`${appUrl}/api/health`).then((res) => res.ok, () => false))) {
   process.exit(1);
 }
 
-const results: Array<CaseResult> = [];
-for (const each of cases) {
-  const video = findVideo(each.video, folders);
-  if (!video) {
-    results.push({ name: each.name, problem: `the video "${each.video}" was not found. Set EVAL_VIDEOS to the folder it is in.` });
-    continue;
+const secondLook = arg('second-look');
+const writers: Array<string | undefined> = (arg('compare') ?? arg('model') ?? '').split(',').map((each) => each.trim()).filter(Boolean);
+// With no model named, one run with the app as it is set up.
+if (writers.length === 0) {writers.push(undefined);}
+
+const runs: Array<{ label: string; results: Array<CaseResult> }> = [];
+for (const writer of writers) {
+  const label = writer ?? 'as set up';
+  if (writers.length > 1) {console.log(`\n${label}${secondLook ? `, second look by ${secondLook}` : ''}`);}
+  const made: Array<CaseResult> = [];
+  for (const each of cases) {
+    const video = findVideo(each.video, folders);
+    if (!video) {
+      made.push({ name: each.name, problem: `the video "${each.video}" was not found. Set EVAL_VIDEOS to the folder it is in.` });
+      continue;
+    }
+    process.stdout.write(`${each.name}: `);
+    const result = await runCase(appUrl, video, each, () => process.stdout.write('.'), { writer, secondLook });
+    console.log(result.score ? ` ${result.score.overall.toFixed(1)}` : ` ${result.problem ?? ''}`);
+    made.push(result);
   }
-  process.stdout.write(`${each.name}: `);
-  const result = await runCase(appUrl, video, each, () => process.stdout.write('.'));
-  console.log(result.score ? ` ${result.score.overall.toFixed(1)}` : ` ${result.problem ?? ''}`);
-  results.push(result);
+  runs.push({ label, results: made });
 }
+
+if (runs.length > 1) {
+  // Each model's own report first, for what it missed; then all of them side by side.
+  for (const run of runs) {console.log(`\n${run.label}\n${report(run.results)}`);}
+  console.log(`\n${compareReport(runs)}`);
+  fs.mkdirSync(resultsDir, { recursive: true });
+  fs.writeFileSync(path.join(resultsDir, `compare-${new Date().toISOString().replaceAll(/[:.]/g, '-')}.txt`), compareReport(runs));
+  process.exit(0);
+}
+const [{ results }] = runs;
 
 fs.mkdirSync(resultsDir, { recursive: true });
 const last = fs.readdirSync(resultsDir).filter((file) => file.endsWith('.json')).sort().at(-1);

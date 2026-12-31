@@ -10,6 +10,7 @@ import {
   analyzeDriveVideoOnServer,
   analyzeLocalVideoOnServer,
   DriveAuthError,
+  discardDriveVideoAhead,
   downloadDriveFile,
   fetchDriveVideoAhead,
   noRoomToFetchAhead,
@@ -769,6 +770,13 @@ export function useExtractionQueue(options: QueueOptions) {
     setLeftOver([]);
   }, [leftOver]);
 
+  /** Clears the copies of Drive videos that were fetched ahead and are no longer wanted. */
+  const discardFetched = useCallback((jobs: Array<ExtractionJob>) => {
+    for (const job of jobs) {
+      if (job.fileId && aheadRef.current.has(job.id)) {discardDriveVideoAhead(job.fileId);}
+    }
+  }, []);
+
   const cancelJob = useCallback(
     (jobId: string) => {
       const running = runningRef.current.get(jobId);
@@ -779,12 +787,14 @@ export function useExtractionQueue(options: QueueOptions) {
       const job = jobsRef.current.find((j) => j.id === jobId);
       if (job?.status === 'queued') {
         patchJob(jobId, { status: 'cancelled', message: 'Cancelled.' });
+        discardFetched([job]);
       }
     },
-    [patchJob]
+    [patchJob, discardFetched]
   );
 
   const cancelAll = useCallback(() => {
+    discardFetched(jobsRef.current.filter((j) => j.status === 'queued' && !runningRef.current.has(j.id)));
     commit(
       jobsRef.current.map((j) =>
         j.status === 'queued' && !runningRef.current.has(j.id)
@@ -793,7 +803,7 @@ export function useExtractionQueue(options: QueueOptions) {
       )
     );
     for (const running of runningRef.current.values()) {running.abort();}
-  }, [commit]);
+  }, [commit, discardFetched]);
 
   const requeue = useCallback(
     (shouldRetry: (job: ExtractionJob) => boolean) => {

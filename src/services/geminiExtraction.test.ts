@@ -421,3 +421,55 @@ test('an answer that cannot be made into a guide is not kept', async () => {
   await run(gemini.ai, { resumeKey: 'drive:bad' });
   assert.ok(gemini.calls.includes('ask'), 'asked afresh, not held to the bad answer');
 });
+
+/** A stand-in that records which model was asked for which look, and can lack some models. */
+function namedGemini(missing: Array<string> = []) {
+  resetHeldUploads();
+  resetModelState();
+  const asked: Array<string> = [];
+  const ai: GeminiClient = {
+    files: { upload: async () => ({}), get: async () => ({}), delete: async () => ({}) },
+    interactions: {
+      create: async (request) => {
+        const secondLook = request.system_instruction.startsWith('You are checking');
+        asked.push(`${secondLook ? 'check' : 'write'} ${request.model}`);
+        if (missing.includes(request.model)) {throw new Error(`models/${request.model} is not found`);}
+        return { output_text: secondLook ? '{"missed":[],"merged":[],"newPaints":[]}' : '{"title":"Blue Marine","steps":[],"paints":[]}' };
+      },
+    },
+  };
+  const warnings: Array<string> = [];
+  const make = (overrides: Partial<GeminiExtractionOptions> = {}) =>
+    run(ai, { video: { mimeType: 'video/mp4', data: 'abc' }, onWarning: (note) => warnings.push(note), ...overrides });
+  return { asked, warnings, make };
+}
+
+test('the second look can be given a model of its own, and the guide is still the writer\'s', async () => {
+  const gemini = namedGemini();
+  const guide = await gemini.make({ secondLookModel: 'cheap' });
+  assert.deepEqual(gemini.asked, ['write m', 'check cheap']);
+  assert.deepEqual(guide.tags, [], 'made by the main model: a lighter one checking the steps does not make it a stand-in\'s guide');
+  assert.deepEqual(gemini.warnings, []);
+});
+
+test('a model chosen that the key cannot use falls out with a note, and the work goes on', async () => {
+  // The second look's own model is not there: whoever wrote the guide makes it.
+  const noCheap = namedGemini(['cheap']);
+  await noCheap.make({ secondLookModel: 'cheap' });
+  assert.deepEqual(noCheap.asked, ['write m', 'check cheap', 'check m']);
+  assert.deepEqual(noCheap.warnings, ['cheap is not a model this API key can use, so m did the work. Choose another under Gemini API key.']);
+
+  // The writer is not there: the first that stands in writes, and says so once.
+  const noWriter = namedGemini(['m']);
+  const replaced: Array<string> = [];
+  await noWriter.make({ standIns: ['second', 'third'], onModelReplaced: (model) => replaced.push(model) });
+  assert.deepEqual(noWriter.asked, ['write m', 'write second', 'check second']);
+  assert.deepEqual(replaced, ['second']);
+  assert.deepEqual(noWriter.warnings, ['m is not a model this API key can use, so second did the work. Choose another under Gemini API key.']);
+});
+
+test('who stands in is as chosen, and with nobody chosen nobody does', async () => {
+  const alone = namedGemini(['m']);
+  await assert.rejects(alone.make({ standIns: [] }), /is not available for this API key/);
+  assert.deepEqual(alone.asked, ['write m'], 'no other model was tried');
+});

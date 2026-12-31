@@ -1,5 +1,7 @@
 // What the app's routes share: the Gemini key and the model in use, and the model on
 // this computer with its one-at-a-time turn.
+import { isModelId, modelList } from '../src/services/geminiModels.ts';
+import type { ModelPlan } from '../src/services/geminiModels.ts';
 import { GoogleGenAI } from '@google/genai';
 import { DEFAULT_GEMINI_MODEL } from '../src/services/guideExtraction.ts';
 import { GeminiRateLimitError } from '../src/services/geminiRetry.ts';
@@ -25,6 +27,27 @@ export function createGeminiClient(): GoogleGenAI {
 export const IS_LOCAL_APP = process.argv.includes('--local');
 // Switches to the fallback once if the configured model turns out not to exist.
 export const activeGemini = { model: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL };
+
+/**
+ * Which models do what for one request: what the browser asked for, where it did, and
+ * otherwise what .env says (GEMINI_MODEL, GEMINI_STAND_INS, GEMINI_SECOND_LOOK_MODEL).
+ * `asked` is true when the writer was named for this request alone: a model that turns
+ * out not to exist is then not remembered as replaced for everyone else.
+ */
+export function modelsFor(asked: ModelPlan = {}): { writer: string; standIns?: Array<string>; secondLook?: string; asked: boolean } {
+  const standIns = asked.standIns ?? (process.env.GEMINI_STAND_INS === undefined ? undefined : modelList(process.env.GEMINI_STAND_INS));
+  const secondLook = asked.secondLook ?? (isModelId(process.env.GEMINI_SECOND_LOOK_MODEL) ? process.env.GEMINI_SECOND_LOOK_MODEL : undefined);
+  return { writer: asked.writer ?? activeGemini.model, standIns, secondLook, asked: asked.writer !== undefined };
+}
+
+/** The model plan a request carries in its headers or body, with anything that is not a model's id left out. */
+export function askedModels(from: { writer?: unknown; standIns?: unknown; secondLook?: unknown }): ModelPlan {
+  return {
+    writer: isModelId(from.writer) ? from.writer : undefined,
+    standIns: typeof from.standIns === 'string' ? modelList(from.standIns) : undefined,
+    secondLook: isModelId(from.secondLook) ? from.secondLook : undefined,
+  };
+}
 
 /**
  * When the model on this computer (through Ollama) is used instead of Gemini:

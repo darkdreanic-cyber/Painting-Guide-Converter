@@ -6,6 +6,8 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { findVideo, readCases, report, runCase } from './evalRun.ts';
+import type { CaseResult } from './evalRun.ts';
+import { scoreGuide } from '../src/utils/guideScore.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork-eval-'));
 const EXPECTED = {
@@ -104,4 +106,56 @@ test('the report says what was missed and how each score moved since the last ru
   assert.match(text, /liberator +80\.0 +new/);
   assert.match(text, /gone +no guide: the video "gone\.mp4" was not found\./);
   assert.match(text, /Average 75\.8 over 2 guides, \+11\.5 on the 1 also in the last run\./);
+});
+
+/** A result with a given score, the rest as a guide that matched its key. */
+const scored = (name: string, overall: number, seconds: number): CaseResult => ({
+  name,
+  seconds,
+  score: { ...scoreGuide(EXPECTED, EXPECTED), overall },
+});
+
+test('the same answer keys made with several models are set side by side, the best marked', async () => {
+  const { compareReport } = await import('./evalRun.ts');
+  const text = compareReport([
+    { label: 'gemini-helium', results: [scored('captain', 81.5, 120), scored('sergeant', 70, 100)] },
+    { label: 'gemini-4-neon', results: [scored('captain', 88.25, 90), { name: 'sergeant', problem: 'no guide' }] },
+  ]);
+  const lines = text.split('\n');
+  assert.match(lines[0], /^case\s+gemini-helium\s+gemini-4-neon$/);
+  assert.match(lines[1], /^captain\s+81\.5 \s+88\.3\*$/);
+  // No guide from one model: a dash, and the other is the best there is.
+  assert.match(lines[2], /^sergeant\s+70\.0\*\s+-$/);
+  assert.match(text, /average\s+75\.8 \s+88\.3\*/);
+  assert.match(text, /time\s+110s \s+90s $/m);
+  // One model alone has nothing to be best against.
+  assert.doesNotMatch(compareReport([{ label: 'as set up', results: [scored('captain', 81.5, 120)] }]), /\*/);
+});
+
+test('a run can name the model that writes the guide and the one that makes the second look', async () => {
+  const seen: Array<{ [header: string]: string | Array<string> | undefined }> = [];
+  const app = http.createServer((req, res) => {
+    seen.push(req.headers);
+    req.resume();
+    req.on('end', () => res.end(`${JSON.stringify({ guide: { ...EXPECTED, tags: [] } })}\n`));
+  });
+  await new Promise<void>((resolve) => {
+    app.listen(0, '127.0.0.1', resolve);
+  });
+  const video = path.join(dir, 'named.mp4');
+  fs.writeFileSync(video, 'video');
+  try {
+    const url = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+    const evalCase = { name: 'captain', video: 'named.mp4', expected: EXPECTED } as Parameters<typeof runCase>[2];
+    await runCase(url, video, evalCase);
+    await runCase(url, video, evalCase, undefined, { writer: 'gemini-4-neon', secondLook: 'gemini-flash-lite-latest' });
+    assert.equal(seen[0]['x-gemini-model'], undefined, 'left to the app\'s own settings');
+    assert.equal(seen[1]['x-gemini-model'], 'gemini-4-neon');
+    assert.equal(seen[1]['x-gemini-stand-ins'], '', 'nothing stands in: the score is that model\'s own');
+    assert.equal(seen[1]['x-second-look-model'], 'gemini-flash-lite-latest');
+  } finally {
+    await new Promise((resolve) => {
+      app.close(resolve);
+    });
+  }
 });

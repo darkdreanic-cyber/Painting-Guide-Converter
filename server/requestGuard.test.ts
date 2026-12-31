@@ -56,3 +56,27 @@ test('a failure that will pass is said to be so to the browser, apart from its w
   assert.deepEqual(failureBody(new Error('The video could not be read.'), 'x'), { error: 'The video could not be read.' });
   assert.deepEqual(failureBody('nothing', 'It failed.'), { error: 'It failed.' });
 });
+
+test('the models a request asks for are taken only when they are model ids, and .env fills in the rest', async () => {
+  const { askedModels, modelsFor, activeGemini } = await import('./appState.ts');
+  assert.deepEqual(askedModels({ writer: 'gemini-4-neon', standIns: 'gemini-flash-latest, bad id!, gemini-flash-lite-latest', secondLook: 'gemini-flash-lite-latest' }), {
+    writer: 'gemini-4-neon',
+    standIns: ['gemini-flash-latest', 'gemini-flash-lite-latest'],
+    secondLook: 'gemini-flash-lite-latest',
+  });
+  // Nothing asked, or nonsense: left to the app's own settings. An empty list of stand-ins is a choice: nobody stands in.
+  assert.deepEqual(askedModels({ writer: '../etc/passwd', secondLook: ['a', 'b'] }), { writer: undefined, standIns: undefined, secondLook: undefined });
+  assert.deepEqual(askedModels({ standIns: '' }).standIns, []);
+
+  assert.deepEqual(modelsFor({ writer: 'gemini-4-neon' }), { writer: 'gemini-4-neon', standIns: undefined, secondLook: undefined, asked: true });
+  assert.deepEqual(modelsFor(), { writer: activeGemini.model, standIns: undefined, secondLook: undefined, asked: false });
+  process.env.GEMINI_STAND_INS = 'one, two';
+  process.env.GEMINI_SECOND_LOOK_MODEL = 'light';
+  try {
+    assert.deepEqual(modelsFor(), { writer: activeGemini.model, standIns: ['one', 'two'], secondLook: 'light', asked: false });
+    assert.deepEqual(modelsFor({ standIns: [], secondLook: 'other' }), { writer: activeGemini.model, standIns: [], secondLook: 'other', asked: false });
+  } finally {
+    delete process.env.GEMINI_STAND_INS;
+    delete process.env.GEMINI_SECOND_LOOK_MODEL;
+  }
+});
