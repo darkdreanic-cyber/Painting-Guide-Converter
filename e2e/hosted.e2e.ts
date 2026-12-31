@@ -1195,13 +1195,36 @@ test('in the editor each step is a row until it is opened, and a step at fault o
   await expect(rows.nth(1)).toHaveAttribute('aria-expanded', 'true');
   await expect(editor.locator('#step-title-1')).toBeFocused();
   await expect(editor.locator('#step-title-1')).toHaveAttribute('aria-invalid', 'true');
+  // Which step, on its row and above the form; and a step with no paint says so.
+  await expect(rows.nth(1).locator('[data-step-needs]')).toHaveText('Step 2 needs a title and an instruction.');
+  await expect(editor.locator('#guide-error-steps')).toHaveText('1 step needs attention: 2.');
+  await expect(rows.nth(1)).toContainText('No paint');
+  await expect(rows.nth(0).locator('[data-step-needs]')).toHaveCount(0);
+  // What pressing a row does is said to a screen reader.
+  await expect(rows.nth(0)).toContainText('Edit step 1');
+  await expect(rows.nth(1)).toContainText('Close step 2');
+
+  // A step is moved up or down from its row, by keyboard too; the open step stays open where it goes.
+  await expect(editor.getByRole('button', { name: 'Move step 1 up' })).toBeDisabled();
+  await expect(editor.getByRole('button', { name: 'Move step 3 down' })).toBeDisabled();
+  await editor.getByRole('button', { name: 'Move step 3 up' }).click();
+  await expect(rows.nth(1)).toContainText('Shade the recesses');
+  await expect(rows.nth(1)).toContainText('02');
+  await expect(rows.nth(2)).toHaveAttribute('aria-expanded', 'true');
+  await expect(rows.nth(2).locator('[data-step-needs]')).toHaveText('Step 3 needs a title and an instruction.');
+  await editor.getByRole('button', { name: 'Move step 2 up' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(rows.nth(0)).toContainText('Shade the recesses');
+  await expect(rows.nth(1)).toContainText('Basecoat the armour');
+  await editor.getByRole('button', { name: 'Move step 1 down' }).click();
+  await expect(rows.nth(0)).toContainText('Basecoat the armour');
 
   // A folded step is removed from its row, and the one that was open stays open, in its new place.
   await editor.getByRole('button', { name: 'Remove step 1' }).click();
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toHaveAttribute('aria-expanded', 'true');
-  await expect(rows.nth(1)).toContainText('Shade the recesses');
-  await editor.getByRole('button', { name: 'Remove step 1' }).click();
+  await expect(rows.nth(1)).toHaveAttribute('aria-expanded', 'true');
+  await expect(rows.nth(0)).toContainText('Shade the recesses');
+  await editor.getByRole('button', { name: 'Remove step 2' }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0)).toContainText('Shade the recesses');
 
