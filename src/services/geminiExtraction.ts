@@ -14,10 +14,11 @@ import {
   GUIDE_EXTRACTION_SCHEMA,
   SYSTEM_INSTRUCTION,
   PassingFailure,
+  isModelNotFoundError,
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
 import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
-import { askFirstAvailable, extractionModels, standInNote, unavailableNote } from './geminiModels.ts';
+import { askFirstAvailable, extractionModels, nobodyTookOverNote, standInNote, unavailableNote } from './geminiModels.ts';
 import { HeldWork, isResumableFailure } from './heldWork.ts';
 import type { HeldStorage } from './heldWork.ts';
 import { withMaker } from '../utils/guideMaker.ts';
@@ -128,6 +129,8 @@ export interface GeminiExtractionOptions extends AnalysisCallbacks {
   standIns?: Array<string>;
   /** The model that makes the second look. Whichever wrote the guide when left out. */
   secondLookModel?: string;
+  /** What the button where models are chosen is called here: "Gemini API key" on the site, "Gemini models" in the local app. */
+  modelsChosenUnder?: string;
   /**
    * Also keep the upload when the attempt is cancelled. For the server, where a
    * cancelled request may only mean that the browser was closed mid-video.
@@ -228,6 +231,7 @@ export async function extractGuideWithGemini({
   resumeKey,
   standIns,
   secondLookModel,
+  modelsChosenUnder = 'Gemini API key',
   keepOnCancel = false,
 }: GeminiExtractionOptions): Promise<PaintingGuide> {
   let uploadedName: string | undefined;
@@ -359,11 +363,11 @@ export async function extractGuideWithGemini({
     });
     if (own) {
       // Its own model not being there is worth a word; which model checked the steps is otherwise nobody's concern.
-      if (choice.reason === 'unavailable' && choice.model !== own) {onWarning?.(unavailableNote(choice.model, own));}
+      if (choice.reason === 'unavailable' && choice.model !== own) {onWarning?.(unavailableNote(choice.model, own, modelsChosenUnder));}
       return choice.value;
     }
     if (choice.reason === 'unavailable') {
-      if (!about.secondLook) {onWarning?.(unavailableNote(choice.model, preferred));}
+      if (!about.secondLook) {onWarning?.(unavailableNote(choice.model, preferred, modelsChosenUnder));}
       onModelReplaced(choice.model);
       preferred = choice.model;
     }
@@ -428,7 +432,9 @@ export async function extractGuideWithGemini({
     }
     return guide;
   } catch (error) {
-    const described = describeGeminiError(error, usedModel, whereToFixKey);
+    // The model chosen is not there and none was set to take over: said in so many words.
+    const alone = isModelNotFoundError(error) && extractionModels(preferred, standIns).length === 1;
+    const described = alone ? new Error(nobodyTookOverNote(preferred, modelsChosenUnder)) : describeGeminiError(error, usedModel, whereToFixKey);
     // Failed in a way that will pass: the upload and the answer stay on record for the next attempt.
     const keep = signal?.aborted ? keepOnCancel : isResumableFailure(described);
     if (resumeKey && keep) {uploadedName = undefined;}

@@ -90,7 +90,7 @@ export function SyncStatus({ library, onRetry }: SyncStatusProps) {
       disabled={!library.usesCloud || library.syncing}
       title={detail}
       aria-label={detail ? `${label}. ${detail}` : label}
-      className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${tone}`}
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${tone}`}
     >
       <Icon
         className={`w-4 h-4 shrink-0 ${library.syncing ? 'animate-spin' : ''}`}

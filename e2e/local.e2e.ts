@@ -231,7 +231,7 @@ test('a checked guide saved as an answer key scores its own video with bun run e
   const results = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_results_'));
   await page.getByRole('button', { name: /^More actions for/ }).click();
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save as answer key' }).click();
+  await page.getByRole('menuitem', { name: 'Save as answer key' }).click();
   await (await downloading).saveAs(path.join(cases, 'captain.case.json'));
   const key = JSON.parse(fs.readFileSync(path.join(cases, 'captain.case.json'), 'utf8')) as { video: string; expected: { steps: Array<object>; finishedImages?: unknown } };
   expect(key.video).toBe('Painting a Captain.webm');
@@ -332,7 +332,7 @@ test('a guide is opened on a tablet over the network: a code on the computer, th
   await page.getByText('Primaris Captain in blue and gold').first().click();
 
   await page.getByRole('button', { name: /^More actions for/ }).click();
-  await page.getByRole('button', { name: 'Open on a tablet' }).click();
+  await page.getByRole('menuitem', { name: 'Open on a tablet' }).click();
   const share = page.getByRole('dialog');
   await expect(share.getByRole('img', { name: /^QR code for http:\/\/\d+\.\d+\.\d+\.\d+:\d+\/#\/shared\// })).toBeVisible();
   const address = (await share.locator('p.font-mono').innerText()).trim();
@@ -371,8 +371,8 @@ test('which model writes, stands in and makes the second look is chosen in the l
   await page.getByRole('button', { name: 'Gemini models' }).first().click();
   const dialog = page.getByRole('dialog');
   // What this computer's own settings say, which is what is in use until something is chosen here.
-  await expect(dialog.locator('[data-env-says]')).toContainText('gemini-helium writes guides, gemini-flash-latest then gemini-flash-lite-latest stand in');
-  await expect(dialog.getByLabel('Writes guides')).toHaveValue('gemini-helium');
+  await expect(dialog.locator('[data-env-says]')).toContainText('gemini-helium writes the guide, gemini-flash-latest then gemini-flash-lite-latest take over');
+  await expect(dialog.getByLabel('Writes the guide')).toHaveValue('gemini-helium');
   // There is no key to type: it is in .env.
   await expect(dialog.getByLabel('API key', { exact: true })).toHaveCount(0);
 

@@ -10,6 +10,47 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The dialog, the refusals and the settings file in the editor's words; the price of reCAPTCHA said
+
+Lint, typecheck, 372 unit tests and 35 browser tests pass.
+
+- The dialog's words are the editor's, as sent: "Writes the guide", "Takes over if it
+  cannot answer" with its hint under the list, "Makes the second look" / "The same
+  model", the help line, the link line (the link is now
+  https://aistudio.google.com/rate-limit), "Videos at a time" with its help, and "No
+  model" for an empty place. On screen nothing is called a stand-in now; the code and
+  setting names keep the word.
+- The note when a chosen model could not be used, and the new one when nothing was set
+  to take over, each naming the button as it is labelled where it is shown: "Gemini API
+  key" on the site, "Gemini models" in the local app.
+- The four disk refusals, as sent. The `.env.example` comments, as sent, without the
+  last line.
+- README, App Check step 1: read the price on the key's page before creating it.
+
+**Answers for the editor**
+- *"A video waits"* is right for the usual reasons a model cannot answer: its daily
+  allowance is spent (the queue waits for the reset and carries on by itself), it is
+  rate-limited or overloaded (waited out, then tried again). It is NOT what happens
+  when the model named does not exist for the key: then the video fails at once, with
+  the second of the two notes above. So the hint is true as written, and the note
+  covers the other case.
+- *What the dialog says about .env.* A choice in the dialog is used in place of the
+  file's, so "cannot be changed here" would be untrue. What it says now, for the
+  editor to word: "The app’s settings file (.env) says: X writes the guide, Y then Z
+  take over, W makes the second look. A choice made here is used instead, in this
+  browser." The point to keep: the file is the starting point, the dialog wins, and
+  only on this browser.
+
+**On reCAPTCHA's price: I could not check it.** Google's price pages are not reachable
+from this container. What the README now tells the owner is to read the price shown on
+the key's page before creating the key, that as far as we know there is a free
+allowance each month with a charge only beyond it, that one person's use is a handful
+of checks an hour, and that none of us could confirm it for Enterprise or for v3. I
+have NOT written that v3 is free: I believe the old free v3 keys were moved under
+Google Cloud's reCAPTCHA with the same allowance, and cannot confirm that either. If
+the orchestrator can reach Google's page, the paragraph should be made exact.
+
+## 2026-12-31 · architect → orchestrator · report
 More room for long parts on the local model; the workflows' actions; a content security policy, proposed
 
 **Done: answer room that grows with the part** (lint, typecheck, 372 unit tests, 35

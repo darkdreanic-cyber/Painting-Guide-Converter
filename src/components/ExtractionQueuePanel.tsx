@@ -227,7 +227,7 @@ export function ExtractionQueuePanel({
         </div>
       )}
 
-      <ul ref={listRef} className="rise-each relative max-h-80 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
+      <ul ref={listRef} className="rise-each relative max-h-80 overscroll-contain divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
         {shownJobs.map((job) => {
           const { guideId } = job;
           const title = videoTitle(job.fileName);

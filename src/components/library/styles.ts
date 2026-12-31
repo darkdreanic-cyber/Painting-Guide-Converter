@@ -8,7 +8,7 @@ export const quietButton = `${control} px-3 font-medium text-slate-600 hover:tex
 /** A square quiet button holding one icon. */
 export const iconButton = `${control} w-11 shrink-0 text-slate-600 hover:text-slate-900 hover:bg-slate-100`;
 export const field =
-  'w-full min-h-11 px-3 text-base sm:text-sm text-slate-900 placeholder:text-slate-500 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link';
+  'w-full min-h-11 px-3 text-base sm:text-sm text-slate-900 placeholder:text-slate-500 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link';
 export const fieldLabel = 'block text-xs font-medium text-slate-600 mb-1';
 export const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link';

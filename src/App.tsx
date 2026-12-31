@@ -186,7 +186,7 @@ function NavProgress({ value, paused }: { value: number | undefined; paused: boo
 
 function FullPageSpinner({ message }: { message: string }) {
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
+    <div className="min-h-dvh flex items-center justify-center p-6">
       <div className="text-center space-y-2">
         <div className="w-8 h-8 border-2 border-link border-t-transparent rounded-full animate-spin mx-auto" />
         <p className="text-sm text-slate-600">{message}</p>
@@ -224,6 +224,14 @@ export default function App() {
     startAt.guideId && startAt.painting ? { guideId: startAt.guideId, at: 'saved' } : null
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useEffect(() => {
+    if (!mobileNavOpen) {return undefined;}
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {setMobileNavOpen(false);}
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileNavOpen]);
   const [filters, setFilters] = useState<GuideFilterQuery>({
     sortBy: 'updatedDesc',
   });
@@ -1052,7 +1060,14 @@ export default function App() {
   const breadcrumbLabel = navItems.find((item) => item.id === activeTab || item.also === activeTab)?.label || 'Guide Library';
 
   return (
-    <div className="min-h-screen text-slate-900 flex">
+    <div className="min-h-dvh text-slate-900 flex">
+      {/* For a keyboard: straight past the spine to the page. */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-md focus:bg-raised focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-slate-900 focus:outline-2 focus:outline-link"
+      >
+        Skip to the page
+      </a>
       <aside className="on-plinth margin-rule no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-[5.5rem] xl:w-60 shrink-0 bg-surface pt-2 pb-3 pr-2.5">
         <div className="h-16 px-2 xl:px-5 flex items-center lg:max-xl:justify-center">
           <button
@@ -1131,9 +1146,9 @@ export default function App() {
                 onClick={handleLogout}
                 aria-label="Sign out"
                 title="Sign out"
-                className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 press shrink-0"
+                className="flex size-11 items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 press shrink-0"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
@@ -1172,12 +1187,12 @@ export default function App() {
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
                 aria-label="Close navigation menu"
-                className="p-2 text-slate-500 hover:text-slate-900"
+                className={"flex size-11 items-center justify-center rounded-md text-slate-500 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"}
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+            <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id || activeTab === item.also;
@@ -1190,9 +1205,10 @@ export default function App() {
                       if (item.id !== 'library') {setSelectedGuideId(null);}
                       setMobileNavOpen(false);
                     }}
-                    className={`${item.startsGroup ? GROUP_LINE : ''} relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`${item.startsGroup ? GROUP_LINE : ''} relative w-full flex min-h-11 items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium ${
                       isActive
-                        ? 'bg-link/10 text-link'
+                        ? 'brass-plate bg-brass font-semibold text-plinth'
                         : 'text-slate-600 hover:bg-slate-100 active:bg-slate-200/60'
                     }`}
                   >
@@ -1218,7 +1234,7 @@ export default function App() {
                     setGeminiKeyDialogOpen(true);
                     setMobileNavOpen(false);
                   }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+                  className="w-full flex min-h-11 items-center gap-2 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
                 >
                   <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   {needsOwnGeminiKey ? 'Gemini API key' : 'Gemini models'}
@@ -1233,7 +1249,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="text-xs font-medium text-slate-700 hover:text-red-600"
+                  className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-slate-700 hover:text-red-600"
                 >
                   Sign out
                 </button>
@@ -1251,9 +1267,9 @@ export default function App() {
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-2 -ml-2 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              className={"lg:hidden -ml-2 flex size-11 items-center justify-center rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"}
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
             <span className="label-caps text-sm whitespace-nowrap">{breadcrumbLabel}</span>
           </div>
@@ -1271,7 +1287,7 @@ export default function App() {
                 onChange={(e) => setFilters((was) => ({ ...was, searchText: e.target.value }))}
                 aria-keyshortcuts="/"
                 placeholder="Search guides, models, paints"
-                className="w-full min-h-11 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
+                className="w-full min-h-11 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link"
               />
               {!filters.searchText && (
                 <kbd
@@ -1300,7 +1316,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6">
+        <main id="main" tabIndex={-1} className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 outline-none">
           <Suspense fallback={<ViewLoading />}>
           {activeTab === 'library' && selectedGuide ? (
             <GuideDetailView
@@ -1522,9 +1538,9 @@ export default function App() {
                 type="button"
                 onClick={() => setToast(null)}
                 aria-label="Dismiss notification"
-                className="-m-1 p-2 shrink-0 opacity-70 hover:opacity-100 transition-opacity"
+                className="-m-2 flex size-11 shrink-0 items-center justify-center opacity-70 hover:opacity-100 transition-opacity"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           )}

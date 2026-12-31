@@ -38,9 +38,14 @@ export function extractionModels(configured: string, standIns?: Array<string>): 
   return unique([configured, ...(standIns ?? [GEMINI_FALLBACK_MODEL, GEMINI_LITE_MODEL])]);
 }
 
-/** Said when a model that was chosen is not one this key can call, and another did the work. */
-export function unavailableNote(used: string, wanted: string): string {
-  return `${wanted} is not a model this API key can use, so ${used} did the work. Choose another under Gemini API key.`;
+/** Said when a model that was chosen is not one this key can call, and another did the work. `under` names where models are chosen: the button's label. */
+export function unavailableNote(used: string, wanted: string, under = 'Gemini API key'): string {
+  return `“${wanted}” is not a model this API key can use, so “${used}” did the work. Choose another under ${under} in the sidebar.`;
+}
+
+/** Said when a model that was chosen is not one this key can call, and none was set to take over. `under` names where models are chosen. */
+export function nobodyTookOverNote(wanted: string, under = 'Gemini API key'): string {
+  return `“${wanted}” is not a model this API key can use, and no other was set to take over. Choose another under ${under} in the sidebar.`;
 }
 
 /**

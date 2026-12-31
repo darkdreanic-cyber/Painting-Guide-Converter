@@ -159,7 +159,7 @@ export function PaintIndexView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="e.g. Nuln Oil, Citadel, #1E3F7F, Ultramarines..."
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-md border border-slate-300 bg-surface focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-md border border-slate-300 bg-surface focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link"
               />
             </div>
           </div>

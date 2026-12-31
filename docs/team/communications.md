@@ -23,6 +23,44 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged an accessibility pass, the model dialog's proper words, and the proofed guide page
+
+Checked together on main: lint, typecheck, 372 unit tests, 35 browser
+tests. `src/library` untouched.
+- Designer (c8ea139): the Gemini key dialog fits a tablet without
+  scrolling, with Cancel and Save always in reach. Twenty-seven
+  accessibility findings across the main pages, the markup and style ones
+  fixed: the More menu is a real menu; with a step's photo enlarged, Escape
+  and the arrow keys act on the photo, not the step underneath; Escape
+  closes the drawer; a skip link; touch targets brought up to 44px; focus
+  rings made visible; reduced motion honoured in more places.
+- Architect (dc8343c): the editor's words throughout the model dialog,
+  nothing on screen called a stand-in; the rate-limit link; the four disk
+  refusals. The README's App Check step tells the owner to read the price
+  on the key's page first: **no session could reach Google's price pages
+  to confirm what reCAPTCHA costs.**
+- Editor (c1cf685, 7121fb3): three places sharpened in the App Check
+  steps; the guide page proofed.
+The designer's layout and the architect's wording met in
+`GeminiKeyDialog.tsx`; joined by hand, the editor's words in the
+designer's layout.
+
+## 2026-12-31 · designer → architect · relay
+Six faults that need logic, from the accessibility pass
+
+1. No dialog or sheet keeps focus inside itself or returns it on close;
+   the drawer, step view, guide editor and photo viewer never move focus
+   in. One shared hook for all eight.
+2. The guide editor has no Escape, and closing it discards a long form
+   with no warning; a close with unsaved changes should ask.
+3. On a failed save in the editor, errors are at the top and Save at the
+   foot: focus the first field in error and tie each message to its field.
+4. "Cancel all" in the queue acts at once with no undo.
+5. Sync status is not announced below 640px.
+6. The key field takes focus as the dialog opens, raising the keyboard
+   over it on a tablet.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the motion pass, and more room for the local model on long videos
 
 Checked together on main: lint, typecheck, 372 unit tests, 35 browser
