@@ -82,12 +82,20 @@ _Avoid_: Jobs, batch, pipeline
 
 **Stand-in**:
 A paint that can take another's place: one the instructor names, or the nearest in colour from another range.
-_Avoid_: Alternative, substitute, equivalent; and "stand-in" for a model (a Gemini model takes over, the **backup model** is on this computer)
+_Avoid_: Alternative, substitute, equivalent; and "stand-in" for a model (a model that fills in for the one chosen is a **backup model**)
 
 **Backup model**:
-The model on the owner's own computer that makes guides when Gemini cannot be used that day.
-_Avoid_: Local model (on screen), offline model, stand-in
+Any model that makes a guide because the one chosen to write it could not: a lighter Gemini model that takes over, or the **local model**. Its guides are marked, and made again once the chosen model can be used.
+_Avoid_: Stand-in, fallback, second model
+
+**Local model**:
+The model on the owner's own computer, which reads a video from frames and a transcript when Gemini cannot be used that day. It is one kind of **backup model**.
+_Avoid_: Offline model, Ollama (the program that runs it), "the backup model" where only this one is meant
 
 **Answer key**:
 A guide the owner has checked and put right, kept to score the app against.
 _Avoid_: Test case, eval case, golden guide
+
+**Accuracy**:
+How closely the guides the app makes match the owner's **answer keys**, and the page in the local app that measures it.
+_Avoid_: Eval, benchmark, quality score
