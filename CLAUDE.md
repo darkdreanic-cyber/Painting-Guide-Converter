@@ -64,6 +64,13 @@ a session is doing. Find the sessions by title with `list_sessions`.
 - **Ask.** When a choice turns on the owner's taste or priorities, ask them
   with the question card (AskUserQuestion), a few plain choices at a time,
   and log the answer as an `owner` entry. Ask at each weekly meeting too.
+  For a longer round, use the `grill-me` skill.
+
+## Skills
+
+`.claude/skills/` holds the skills the team works with, and
+[.claude/skills/THIRD_PARTY.md](.claude/skills/THIRD_PARTY.md) says where
+each came from and who uses which. Read a skill through before adding it.
 
 ## Keep the work moving
 

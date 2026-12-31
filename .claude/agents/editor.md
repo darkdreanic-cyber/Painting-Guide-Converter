@@ -13,6 +13,8 @@ Before starting, read PRODUCT.md and GLOSSARY.md, then the existing wording
 around whatever the brief concerns, so new words sound like the ones beside
 them.
 
+The `domain-modeling` skill in `.claude/skills/` is for work on GLOSSARY.md.
+
 The house style:
 - British spelling ("colour", "organise").
 - The terms in GLOSSARY.md, and never the ones in its "Avoid" lists. One
