@@ -1150,7 +1150,7 @@ export default function App() {
 
       <Presence show={mobileNavOpen}>
         <div
-          className="no-print fixed inset-0 z-40 lg:hidden flex"
+          className="no-print fixed inset-0 z-50 lg:hidden flex"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation"

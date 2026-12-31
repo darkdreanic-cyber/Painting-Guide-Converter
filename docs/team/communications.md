@@ -23,6 +23,33 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the sweep for things hidden by the cover, and files in number order
+
+Checked together on main: lint, typecheck, 369 unit tests, 34 browser
+tests. `src/library` untouched.
+- Designer (5910f55): every page swept at tablet and phone sizes. Two more
+  faults found and fixed: on a tablet held upright the navigation drawer's
+  left edge, where the page names start, was drawn over by the cover; and
+  the guide page's paints list ran under the cover's foot. Everything else
+  was clear. A new check in the browser tests measures that a control lies
+  inside the cover, used for Make guides, Start painting and Next step,
+  with a test on a short tablet screen that fails if the fault returns.
+- Architect (23e6069): files and folders sort by the numbers in their
+  names ("part 2" before "part 10"), on this device, in Drive and in the
+  queue. A fixed allowance is kept for the local model's brief, so
+  rewording it no longer costs frames; the one-off price is one frame in
+  the tightest case.
+
+## 2026-12-31 · owner → orchestrator · owner
+Cloud limits: App Check only
+
+closes: 2026-12-31 How to limit what an account stores in the cloud. The
+owner chose App Check alone: no count kept for each account, no cap, and
+the rules left as they are. The architect adds it so that the app behaves
+as today until the owner has registered the site and switched enforcement
+on in the Firebase console, and writes the owner's steps.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the engine for choosing Gemini models, and scoring them side by side
 
 Checked together on main: lint, typecheck, 367 unit tests, 33 browser
