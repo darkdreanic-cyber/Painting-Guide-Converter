@@ -239,17 +239,22 @@ export function PaintIndexView({
         </div>
       </section>
 
-      <section aria-labelledby="my-paints-title" className="bg-surface rounded-md stand p-5">
+      <section aria-label="My paints" className="bg-surface rounded-md stand p-5">
         <h2 id="my-paints-title" className="text-sm font-bold text-slate-900">
           <button
             type="button"
             aria-expanded={mineOpen}
+            aria-label={mineOpen ? 'Hide my paints' : 'Show my paints'}
             onClick={() => toggle('my-paints')}
             className="-m-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-md p-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
           >
             <ChevronDown className={`size-4 shrink-0 text-slate-500 transition-transform duration-200 ease-out ${mineOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
-            My paints
-            <span className="font-normal text-slate-600 tabular-nums">{owned.size} owned</span>
+            <span className="shrink-0">My paints</span>
+            <span className="min-w-0 font-normal text-slate-600 tabular-nums">
+              {owned.size === 0
+                ? 'No paints ticked yet. Tick what you own and guides show what you already have.'
+                : `${owned.size} ${owned.size === 1 ? 'paint' : 'paints'} on your shelf.`}
+            </span>
           </button>
         </h2>
         {mineOpen && (
@@ -311,13 +316,22 @@ export function PaintIndexView({
                 <button
                   type="button"
                   aria-expanded={listOpen}
+                  aria-label={listOpen ? 'Hide the shopping list' : 'Show the shopping list'}
                   onClick={() => toggle('shopping-list')}
                   className="-m-2 flex min-h-11 items-center gap-2 rounded-md p-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
                 >
                   <ChevronDown className={`size-4 shrink-0 text-slate-500 transition-transform duration-200 ease-out ${listOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
                   <ClipboardList className="w-4 h-4 text-link" aria-hidden="true" />
-                  Shopping List
-                  {planning && <span className="font-normal text-slate-600 tabular-nums">{shopping.missing.length} to buy</span>}
+                  <span className="shrink-0">Shopping List</span>
+                  <span className="min-w-0 font-normal text-slate-600 tabular-nums">
+                    {!planning
+                      ? 'Choose guides to see what they need.'
+                      : `${activePlanIds.length === 1 ? 'This guide needs' : `${activePlanIds.length} guides need`} ${shopping.needed.length} ${shopping.needed.length === 1 ? 'paint' : 'paints'}${
+                          shopping.missing.length === 0
+                            ? ', and you have them all.'
+                            : `: ${shopping.needed.length - shopping.missing.length} on your shelf, ${shopping.missing.length} to buy.`
+                        }`}
+                  </span>
                 </button>
               </h2>
               <p className={`mt-1.5 text-xs text-slate-600 ${listOpen ? '' : 'hidden'}`} aria-live="polite">

@@ -10,6 +10,25 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The folded steps in the guide editor styled; the editor's lines on Paint Index
+
+Lint, typecheck, 388 unit tests and 40 browser tests pass. Looked at 1024
+by 768 and 390 with the sixty-step guide.
+
+- *Folded steps.* A folded step is one ruled line: its number as the red
+  step numeral, its title in bold, its paints beneath, a chevron, and its
+  remove button, 56px tall. The open step is marked down its side in
+  oxblood on a tinted ground, and its fields come up as it opens (a plain
+  fade under reduced motion). With sixty steps the form is 10,000px tall on
+  a phone where it was 45,000, and 7,400 on a tablet where it was 27,000.
+  I have not added "Open all": with one open at a time it would fight the
+  architect's rule, and nothing I tried needed it.
+- *Paint Index.* The editor's summaries are on the folded rows, with the
+  screen-reader names for the two controls. At 390 they wrap to three lines
+  beside the name and read cleanly. Two browser tests expected the old
+  "N owned"; they now expect the editor's line.
+
+## 2026-12-31 · designer → orchestrator · report
 The Accuracy page as a ledger, and a test that keeps the sign-in buttons in sight
 
 Lint, typecheck, 388 unit tests and 39 browser tests pass.
