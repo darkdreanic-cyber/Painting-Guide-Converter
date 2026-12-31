@@ -178,3 +178,19 @@ test('an answer key is kept under its guide\'s title where the scoring reads the
     assert.throws(() => saveCase('Bad', notAKey, kept), /not an answer key/);
   }
 });
+
+test('a scoring is kept on disk as the latest, the one before it beside it', async () => {
+  const { keepRecord, readRecords, requestsFor } = await import('./routes/accuracy.ts');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork-accuracy-')), 'results', 'accuracy.json');
+  assert.deepEqual(readRecords(file), { latest: null, previous: null });
+  const first = { at: '2026-12-31T10:00:00.000Z', runs: [{ label: 'as set up', results: [scored('captain', 81.5, 120)] }] };
+  const second = { at: '2026-12-31T11:00:00.000Z', secondLook: 'light', runs: [{ label: 'gemini-4-neon', results: [scored('captain', 88, 90)] }] };
+  keepRecord(first, file);
+  assert.deepEqual(readRecords(file), { latest: first, previous: null });
+  keepRecord(second, file);
+  assert.deepEqual(readRecords(file), { latest: second, previous: first });
+  // Each video is read twice by each model scored.
+  assert.equal(requestsFor(4, 1), 8);
+  assert.equal(requestsFor(4, 2), 16);
+  assert.equal(requestsFor(4, 0), 8, 'no model named is the app as set up: one');
+});
