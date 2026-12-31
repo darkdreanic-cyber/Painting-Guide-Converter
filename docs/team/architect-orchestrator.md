@@ -10,6 +10,46 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The six faults from the designer's accessibility pass
+
+Lint, typecheck, 373 unit tests and 37 browser tests pass (two new, which try these in
+a real browser by keyboard). Not tried with a screen reader or on a tablet: neither is
+to be had here.
+
+2. *The editor loses a long form without a word.* It now closes on Escape, and when
+   anything has been changed, closing by Escape, the cross or Cancel asks first: "Close
+   without saving?", with "Keep editing" and "Close and lose them". Nothing changed,
+   it closes at once as before.
+1. *Focus.* One keeper for every dialog, sheet and drawer (`src/hooks/useDialogFocus.ts`,
+   called once in App): anything with `role="dialog"` has focus moved into it as it
+   opens, kept inside it by Tab and Shift+Tab, and given back to what opened it as it
+   closes. It needs nothing added to a dialog, so the eleven there are, and any new
+   one, are covered without touching their markup. Focus goes to the dialog itself, so
+   its name is read, unless something inside is marked `data-autofocus`.
+3. *A save that is refused.* The first field at fault is scrolled into view and given
+   focus, and each field at fault is marked invalid and tied to its message in the list
+   at the top (for paints and steps, the first one left without what it needs).
+4. *"Cancel all".* I chose a question, not an undo: with more than one video in hand it
+   asks "Cancel all 3 videos?" first. A video being worked on cannot be un-stopped, so
+   an undo could only have put back the ones still waiting and would have promised more
+   than it did. With one video it acts at once.
+6. *The key field* no longer takes focus as its dialog opens; the dialog does.
+5. *Sync status* is read out at every width: below 640px the words were hidden from
+   screen readers along with the eye, and are now hidden from the eye alone.
+
+Files of the designer's that I touched, and how far: `ExtractionQueuePanel.tsx` (the
+Cancel all button's press, and the question at the foot of the panel);
+`GuideEditorModal.tsx` (the three close buttons' press, ids on the error list's items,
+the question at the foot); `SyncStatus.tsx` (one class on the status text);
+`GeminiKeyDialog.tsx` (autoFocus removed). No layout or styling changed.
+
+Words for the editor, all placeholders: "Close without saving?" / "The changes you have
+made to this guide have not been saved, and closing now loses them." / "Close and lose
+them" / "Keep editing"; "Cancel all 3 videos?" / "The videos still waiting are taken out
+of the queue, and the ones being worked on are stopped. Guides already made are kept."
+/ "Cancel them all" / "Keep going".
+
+## 2026-12-31 · architect → orchestrator · report
 Saving an answer key in one press; and a proposal for scores in the app
 
 **What stood in the owner's way.** To score the app today the owner must: open a checked
