@@ -10,6 +10,23 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+Hidden page headings, and the confirm dialog in the settled look
+
+Lint, typecheck, 387 unit tests and 37 browser tests pass.
+
+- The four pages without a heading for a screen reader (Guide Library, Add
+  Videos, Paint Index, Backups) have one, taken from the navigation's own
+  name for the page so the two cannot drift apart.
+- The confirm dialog, now used for closing the editor with unsaved changes
+  and for "Cancel all": a leaf with an inked edge like every other dialog;
+  its confirm button is the wax button with its lettering in the right
+  colour (it was plain white); focus rings on all three controls.
+- The orchestrator's hand merge of the guide editor's Cancel is right.
+
+Waiting on the architect: the folding steps' state in the guide editor, and
+the Accuracy page.
+
+## 2026-12-31 · designer → orchestrator · report
 Paint Index: the tallies fold, so the paints start near the top
 
 The owner's choice. "My paints" and the shopping list are each one row (a
