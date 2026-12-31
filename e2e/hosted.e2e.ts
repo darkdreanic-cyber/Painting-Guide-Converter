@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { FIXTURES, SMALL_VIDEO } from './globalSetup';
+import { FIXTURES, LARGE_VIDEO, SMALL_VIDEO } from './globalSetup';
 import {
   answer,
   chooseFolderWith,
@@ -1053,4 +1053,96 @@ test('two guides for the same model are set side by side, paint by paint and par
   await gold.getByRole('button', { name: 'Open at step 2' }).last().click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Gold details' })).toBeVisible();
   await expect(page.getByRole('dialog')).toContainText('Captain, for display');
+});
+
+test('a dialog keeps the keyboard inside it and gives it back; the editor asks before losing changes, and shows where a save went wrong', async ({ page }, testInfo) => {
+  await fakeGeminiInBrowser(page);
+  await openHostedSite(page, portsFor(testInfo).site);
+  const focusedIn = (selector: string) => page.evaluate((within) => Boolean(document.activeElement?.closest(within)), selector);
+
+  // Opening: focus goes into the dialog, on the dialog itself and not on its first field.
+  const newGuide = page.getByRole('button', { name: 'New Guide' });
+  await newGuide.click();
+  const editor = page.getByRole('dialog', { name: 'Create Painting Guide' });
+  await expect(editor).toBeVisible();
+  await expect.poll(() => focusedIn('[role="dialog"]')).toBe(true);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).toBe('dialog');
+
+  // Tab goes round inside it: back from the first stop is the last, and on from the last is the first.
+  await page.keyboard.press('Shift+Tab');
+  await expect(editor.getByRole('button', { name: 'Save Guide' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(editor.getByRole('button', { name: 'Close guide editor' })).toBeFocused();
+  expect(await focusedIn('[role="dialog"]')).toBe(true);
+
+  // Nothing changed: Escape closes it, and focus goes back to the button that opened it.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(newGuide).toBeFocused();
+
+  // Something changed: closing asks first, and "Keep editing" loses nothing.
+  await newGuide.click();
+  await editor.getByLabel(/^Guide Title/).fill('Half a guide');
+  await page.keyboard.press('Escape');
+  const asking = page.getByRole('dialog', { name: 'Close without saving?' });
+  await expect(asking).toBeVisible();
+  // Escape again answers the question, not the editor behind it.
+  await page.keyboard.press('Escape');
+  await expect(asking).toHaveCount(0);
+  await expect(editor.getByLabel(/^Guide Title/)).toHaveValue('Half a guide');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(asking).toBeVisible();
+  await asking.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(editor.getByLabel(/^Guide Title/)).toHaveValue('Half a guide');
+
+  // A save that is refused: the first field at fault has the focus and is tied to its message.
+  await editor.getByRole('button', { name: 'Save Guide' }).click();
+  const instructor = editor.locator('#guide-instructor-input');
+  await expect(instructor).toBeFocused();
+  await expect(instructor).toHaveAttribute('aria-invalid', 'true');
+  await expect(instructor).toHaveAttribute('aria-describedby', 'guide-error-instructor');
+  await expect(editor.locator('#guide-error-instructor')).toHaveText('Instructor name is required.');
+  // The title was given, so it is not marked.
+  await expect(editor.locator('#guide-title-input')).not.toHaveAttribute('aria-invalid', 'true');
+
+  // Closing for good, having been asked.
+  await editor.getByRole('button', { name: 'Close guide editor' }).click();
+  await asking.getByRole('button', { name: 'Close and lose them' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // The key dialog opens without putting the cursor in the key field, which on a tablet raises the keyboard over it.
+  await page.getByRole('button', { name: 'Gemini API key' }).first().click();
+  const keyDialog = page.getByRole('dialog');
+  await expect(keyDialog.getByLabel('API key', { exact: true })).toBeVisible();
+  await expect.poll(() => focusedIn('[role="dialog"]')).toBe(true);
+  await expect(keyDialog.getByLabel('API key', { exact: true })).not.toBeFocused();
+});
+
+test('cancelling every video in a batch asks first when there is more than one', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles([SMALL_VIDEO, LARGE_VIDEO]);
+  // Held for a time of day, so both are still waiting.
+  const earlier = await page.evaluate(() => {
+    const at = new Date(Date.now() - 2 * 60_000);
+    return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  });
+  await page.getByText('Options', { exact: false }).first().click();
+  await page.getByLabel('Time to start making guides').fill(earlier);
+  await page.getByRole('button', { name: /^Make/ }).click();
+  await expect(jobRows(page)).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Cancel all' }).click();
+  const asking = page.getByRole('dialog', { name: 'Cancel all 2 videos?' });
+  await expect(asking).toBeVisible();
+  // Thought better of: both are still in the queue.
+  await asking.getByRole('button', { name: 'Keep going' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText(/^Waiting until .* to start\. Leave this page open\.$/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Cancel all' }).click();
+  await asking.getByRole('button', { name: 'Cancel them all' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Cancelled.').first()).toBeVisible();
+  expect(gemini.asked).toHaveLength(0);
 });
