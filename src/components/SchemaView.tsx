@@ -203,7 +203,7 @@ export function SchemaView({
                   </button>
                 </>
               ) : !canUseDrive ? (
-                <p className="text-sm text-slate-700">Connect Google Drive, in the sidebar, to copy photos there.</p>
+                <p className="text-sm text-slate-700">Connect Google Drive, in Add Videos, to copy photos there.</p>
               ) : drivePhotos.toCopy > 0 ? (
                 <button type="button" onClick={drivePhotos.onCopy} className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
                   <CloudUpload className="size-4" aria-hidden="true" />

@@ -121,7 +121,7 @@ function loadGooglePickerApi(): Promise<void> {
           resolve();
         } else {
           pickerLoadPromise = null;
-          reject(new Error('Google Picker module did not initialize.'));
+          reject(new Error('Google Picker module did not initialise.'));
         }
       });
     };

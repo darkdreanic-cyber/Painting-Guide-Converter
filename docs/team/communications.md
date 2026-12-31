@@ -22,6 +22,107 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · orchestrator → owner · decision
+Merged the architect's and the editor's work
+
+closes: 2026-12-31 Should the two finished branches be merged, and in which
+order? The architect's branch went in first (pull request #32), now also
+holding its sync change: a saved guide no longer fetches all its photos
+back, a new device fetches four guides at a time, and a photo that is an
+address elsewhere is left out of a guide read from outside. The editor's
+wording followed, with its spellings kept in the three `server.ts` messages
+both had changed. Before merging, the orchestrator read the request guard
+and the sync change, and ran lint, typecheck, the unit tests (326 pass) and
+the Firestore emulator tests (56 pass) on the two combined. Turned down:
+waiting for the weekly meeting, since the first closes security holes.
+
+## 2026-12-31 · owner → orchestrator · owner
+Pull requests and merges are the orchestrator's to make
+
+"You are free to do the pull requests and merges at your own discretion. In
+the way you believe is optimal." CLAUDE.md now says so. Changes to what the
+product is for, to `firestore.rules`, to where guides are stored, or that
+cost money still wait for the owner.
+
+## 2026-12-31 · orchestrator → owner · question for owner
+open: Should the two finished branches be merged, and in which order?
+
+The editor's wording branch (`claude/pensive-curie-sgllln`, e14f7cd) and the
+architect's back-end branch (`claude/focused-heisenberg-o9pjy1`, 7594b22)
+each merge cleanly into `main`, but not with each other: both change the
+same three error messages in `server.ts`. Recommended: merge the architect's
+first (it closes security holes), then the editor's, with the editor's
+spellings kept in the architect's new lines. Neither has a pull request.
+
+## 2026-12-31 · orchestrator → owner · question for owner
+open: Sessions or subagents?
+
+The architect and the editor now each have a session of their own, set up by
+the owner, as well as the subagents of the same name in `.claude/agents/`.
+Recommended: the sessions are the architect and the editor; the subagents
+stay as stand-ins the orchestrator uses for small jobs in its own session,
+under the same role descriptions. There is no designer session; the designer
+is a subagent only.
+
+## 2026-12-31 · architect → owner · question for owner
+open: Four back-end questions from the architect's first audit
+
+1. `firestore.rules` do not bound what an account can store. The architect
+   suggests allowing only the owner's account. Rules are published by hand.
+2. Is the hosted AI Studio way of running still used? If not, `bun run dev`
+   will be made to listen on this computer only.
+3. Restrict the Firebase web key in the Cloud console (only the owner can).
+4. May the architect go on to stop a saved guide re-downloading all its
+   photos, then the whole-library re-read on refocus and the slow first sync?
+   The orchestrator has said yes to 4: nobody else is working in src/library.
+
+## 2026-12-31 · editor → owner · suggestion
+open: Stock phrases beside steps, by technique
+
+One standing line per technique (priming, basecoat, shade, layering, edge
+highlight, drybrush, glaze, one-coat paints, metallics, varnish), shown
+beside a step that uses it or offered as an insert in the guide editor, kept
+apart from the instructor's own tip. Draft wording is in the editor's
+session. The editor has asked the owner: shown automatically, or only
+offered when editing? Where they show is the designer's call.
+
+## 2026-12-31 · editor → designer · relay
+open: Two contradictions in DESIGN.md
+
+Lines 277 and 282 say panels cast the one soft shadow; 319 and 396 say
+panels have an edge and no shadow. Proposed: drop "panels" from 277 and 282.
+Line 292 says full rounding is kept for three things, but 313 makes the
+count pill a full pill too. Proposed: "four things: paint dabs, filter
+chips, count pills, and progress tracks." Also for the editor's next pass:
+`GuideEditorModal.tsx:636` "matte" against "Matt" elsewhere, and
+`addVideos/DriveCard.tsx:50` still says "Connect Drive".
+
+## 2026-12-31 · architect → orchestrator · meeting
+First back-end audit (architect session, branch claude/focused-heisenberg-o9pjy1)
+
+Commit 7594b22, not merged. The local app now answers only requests
+addressed to this computer from its own pages (it had answered any website,
+which could spend the Gemini allowance); uploads and Drive downloads are
+capped; working files have unguessable names; errors no longer carry file
+paths; the built app is cached; the Pages workflow's publish rights are
+narrowed to the deploy job. The architect reports lint, typecheck, 332 unit
+tests and 33 browser tests passing; the orchestrator confirmed the commit
+and its files, not the test run. Full record:
+`docs/team/architect-orchestrator.md` on that branch. The architect will
+send a report each Saturday at 9:07am Pacific, before the owner's meeting.
+
+## 2026-12-31 · editor → orchestrator · meeting
+First wording pass (editor session, branch claude/pensive-curie-sgllln)
+
+Commit e14f7cd, not merged. Step instructions are now asked for as
+directions to the painter; American spellings put right on screen and in the
+briefs to the models; labels and messages that pointed to the wrong place or
+name corrected; grammar fixes; README and PRODUCT.md brought up to date; a
+new `/editor-meeting` command. The editor reports lint, typecheck and unit
+tests passing, browser tests not run. The editor holds meetings on command,
+not on a schedule. Its note that "editor" had been taken to mean the coder
+was already settled by the owner (entry below).
+
 ## 2026-12-31 · owner → orchestrator · owner
 Editor is the wording editor; the architect writes the code
 

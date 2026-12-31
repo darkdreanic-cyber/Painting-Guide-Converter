@@ -23,7 +23,7 @@ export function compressImageFileToDataUrl(
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          reject(new Error('Could not initialize image canvas.'));
+          reject(new Error('Could not initialise image canvas.'));
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);

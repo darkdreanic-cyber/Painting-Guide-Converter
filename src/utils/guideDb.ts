@@ -605,7 +605,7 @@ export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
     {
       tableName: 'painting_guides',
       displayName: 'Painting Guides',
-      description: 'Core catalog entity storing each extracted video tutorial with model, faction, instructor, and preparation metadata.',
+      description: 'Core catalogue entity storing each extracted video tutorial with model, faction, instructor, and preparation metadata.',
       primaryKey: 'id',
       fields: [
         { name: 'id', type: 'string (UUID)', required: true, indexed: true, description: 'Unique guide identifier.' },
@@ -616,7 +616,7 @@ export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
         { name: 'model.scale', type: 'string', required: true, indexed: false, description: 'Miniature scale (28mm, 32mm, 54mm, 75mm).' },
         { name: 'model.gameSystem', type: 'string', required: true, indexed: true, description: 'Tabletop setting or publisher line.' },
         { name: 'faction.name', type: 'string', required: true, indexed: true, description: 'Primary army, chapter, guild, or warband.' },
-        { name: 'faction.subfaction', type: 'string', required: false, indexed: true, description: 'Company, sept, regiment, or color variant.' },
+        { name: 'faction.subfaction', type: 'string', required: false, indexed: true, description: 'Company, sept, regiment, or colour variant.' },
         { name: 'faction.colorSchemeSummary', type: 'string', required: false, indexed: false, description: 'Summary of primary palette and contrast.' },
         { name: 'metadata.difficulty', type: 'enum', required: true, indexed: true, description: 'Beginner | Intermediate | Advanced | Display.' },
         { name: 'metadata.primer', type: 'string', required: true, indexed: false, description: 'Undercoat or zenithal priming recipe.' },
@@ -631,7 +631,7 @@ export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
     {
       tableName: 'guide_paints',
       displayName: 'Paint Colours',
-      description: 'Normalized paint colour records linked to each guide, enabling exact search by paint name, manufacturer, finish, or colour family.',
+      description: 'Normalised paint colour records linked to each guide, enabling exact search by paint name, manufacturer, finish, or colour family.',
       primaryKey: 'id',
       foreignKey: 'guideId -> painting_guides.id',
       fields: [
@@ -653,7 +653,7 @@ export function getDatabaseSchemaSpec(): Array<SchemaEntitySpec> {
       foreignKey: 'guideId -> painting_guides.id',
       fields: [
         { name: 'stepNumber', type: 'integer', required: true, indexed: true, description: 'Sequential execution order (1..N).' },
-        { name: 'section', type: 'string', required: true, indexed: false, description: 'Surface group (Armor, Metallics, Skin, Lenses, Basing).' },
+        { name: 'section', type: 'string', required: true, indexed: false, description: 'Surface group (Armour, Metallics, Skin, Lenses, Basing).' },
         { name: 'title', type: 'string', required: true, indexed: false, description: 'Concise step headline.' },
         { name: 'timestamp', type: 'string (MM:SS)', required: false, indexed: false, description: 'Video timecode where the step begins.' },
         { name: 'instruction', type: 'string', required: true, indexed: false, description: 'Detailed brush/airbrush execution instructions.' },

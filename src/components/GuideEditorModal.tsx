@@ -211,7 +211,7 @@ export function GuideEditorModal({
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, title: e.target.value }))
                   }
-                  placeholder="e.g. Ultramarines 2nd Company Intercessor Armor"
+                  placeholder="e.g. Ultramarines 2nd Company Intercessor Armour"
                   className={`w-full px-3 py-2 text-sm rounded-md border bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link ${
                     errors.title ? 'border-red-400' : 'border-slate-300'
                   }`}
@@ -463,7 +463,7 @@ export function GuideEditorModal({
                       },
                     }))
                   }
-                  placeholder="e.g. Deep cobalt armor with antique gold trim and bone purity seals"
+                  placeholder="e.g. Deep cobalt armour with antique gold trim and bone purity seals"
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900"
                 />
               </div>
@@ -609,7 +609,7 @@ export function GuideEditorModal({
                   id="guide-tags-input"
                   value={draft.tags}
                   onChange={(tags) => setDraft((p) => ({ ...p, tags }))}
-                  placeholder="power-armor, tabletop-ready, grimdark"
+                  placeholder="power-armour, tabletop-ready, grimdark"
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
@@ -633,7 +633,7 @@ export function GuideEditorModal({
                       },
                     }))
                   }
-                  placeholder="Sub-assembly guidance, decals, matte varnish finish..."
+                  placeholder="Sub-assembly guidance, decals, matt varnish finish..."
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
