@@ -15,47 +15,54 @@ const STEP_SCHEMA = GUIDE_EXTRACTION_SCHEMA.properties.steps.items;
 export const SECOND_PASS_SCHEMA = {
   type: 'object',
   properties: {
-    missingSteps: {
+    missed: {
       type: 'array',
-      description: 'Steps shown or described in the source that are not in the list given. Empty when none is missing.',
-      items: STEP_SCHEMA,
-    },
-    splitSteps: {
-      type: 'array',
-      description: 'Steps in the list given that hold more than one step. Empty when every step is one paint on one area.',
+      description: 'Steps the tutorial shows or says that no step of the guide covers. Empty when nothing was missed.',
       items: {
         type: 'object',
         properties: {
-          stepNumber: { type: 'integer', description: 'The number of the step in the list given.' },
-          into: {
+          after: { type: 'integer', description: 'The number of the existing step this one comes after; 0 for before the first.' },
+          step: STEP_SCHEMA,
+        },
+        required: ['after', 'step'],
+      },
+    },
+    merged: {
+      type: 'array',
+      description: 'Steps of the guide that cover more than one paint, or more than one part of the model. Empty when none does.',
+      items: {
+        type: 'object',
+        properties: {
+          stepNumber: { type: 'integer', description: 'The number of the merged step.' },
+          steps: {
             type: 'array',
-            description: 'The steps it should be, in order: two or more, each one paint on one area, each written in full with its own timestamp.',
+            description: 'The steps that replace it, in order: two or more, each one paint on one area, each written in full.',
             items: STEP_SCHEMA,
           },
         },
-        required: ['stepNumber', 'into'],
+        required: ['stepNumber', 'steps'],
       },
     },
     newPaints: {
       type: 'array',
-      description: 'Paints used in the steps above that are not in the paint list given.',
+      description: 'Any paint used in the steps above that is not in the paint list given. Usually empty.',
       items: GUIDE_EXTRACTION_SCHEMA.properties.paints.items,
     },
   },
-  required: ['missingSteps', 'splitSteps', 'newPaints'],
+  required: ['missed', 'merged', 'newPaints'],
 } as const;
 
-export const SECOND_PASS_SYSTEM = `You are checking a miniature painting guide against the tutorial it was written from. The guide's steps are listed for you. Go through the whole tutorial again, from start to finish, and report only what the list gets wrong in these two ways.
+/** The second look's brief. The editor's words: change them there, not here. */
+export const SECOND_PASS_SYSTEM = `You are checking a painting guide against the tutorial it was made from. You are given the tutorial again and the guide's steps as first written, numbered, each with its time.
+Go through the tutorial from start to finish and find only these two faults:
+MISSED: paint goes on the model or its base and no step covers it. A second coat, a wait for paint to dry and the tidying of a mistake count, when the tutorial shows or says them.
+MERGED: one step covers more than one paint, or more than one part of the model. One paint on one area is one step; a different paint (or mix), or a different part of the model, is a new step.
+For each fault, give the steps that should be there, written in full: title and instruction as directions starting with the verb, the paint names spelled exactly as in the paint list, the section, the part, the time it starts and the time to photograph it. For a missed step, say which existing step it comes after (0 for before the first). For a merged step, give its number and the steps that replace it, in order.
+Do not rewrite a step that is right. Do not reorder steps that are in the order done. Do not add a step for anything the tutorial does not show or say. Do not split a step that uses one paint on one area, however long it is.
+If nothing was missed or merged, return empty lists. Return strictly valid JSON matching the schema.`;
 
-A STEP IS ONE PAINT ON ONE AREA. A different paint, or a different part of the model, is a new step. A mix of paints applied together counts as one paint.
-
-1. MISSING STEPS. Anything the painter does to the model that no step in the list covers: a coat, a wash, a glaze, a highlight, a correction, a varnish, a basing step. Easy to miss: a quick second highlight, tidying up with the base colour, a small detail (eyes, lenses, gems, pouches, purity seals), and anything done near the start or the end. Write each one out in full, as a step of the guide, with the time it starts.
-
-2. MERGED STEPS. A step in the list that uses two or more paints one after another, or covers two or more areas. Give its number and the steps it should be, each written in full with its own time. Do not split a step only to reword it.
-
-Do not repeat a step that is already in the list. Do not report differences of wording. If the list is complete and every step is one paint on one area, return empty lists: most of the time only a few things, or nothing, will need changing.
-
-Any paint used in what you add that is not in the paint list given goes in newPaints.`;
+/** Added to the brief for a reader that is shown frames, not the video, so its times are ones it saw. */
+export const SECOND_PASS_TIMES_SHOWN = 'Every time you give must be one of the times you were shown.';
 
 const oneLine = (text: unknown, max: number) => String(text ?? '').replaceAll(/\s+/g, ' ').trim().slice(0, max);
 
@@ -70,7 +77,7 @@ export function secondPassPrompt(first: GeneratedGuideJson, instructionChars = 4
     `The guide written from this tutorial has ${steps.length} ${steps.length === 1 ? 'step' : 'steps'}:`,
     steps.join('\n') || '(none)',
     `Its paints: ${paints.join(', ') || '(none)'}.`,
-    'Go through the tutorial again and report the steps that are missing and the steps that should be more than one.',
+    'Go through the tutorial again and report what was missed and what was merged.',
   ].join('\n\n');
 }
 
@@ -125,49 +132,57 @@ export interface SecondPassResult {
 export function applySecondPass(first: GeneratedGuideJson, review: unknown): SecondPassResult {
   const original = Array.isArray(first.steps) ? first.steps : [];
   const answer = (review && typeof review === 'object' ? review : {}) as {
-    missingSteps?: unknown;
-    splitSteps?: unknown;
+    missed?: unknown;
+    merged?: unknown;
     newPaints?: unknown;
   };
 
-  // Splits first, by the numbers the list was given with.
-  const replacements = new Map<number, Array<DraftStep>>();
-  for (const entry of Array.isArray(answer.splitSteps) ? answer.splitSteps : []) {
-    const { stepNumber, into } = (entry ?? {}) as { stepNumber?: unknown; into?: unknown };
+  // Each of the guide's steps, with what takes its place and what follows it. Worked out
+  // against the numbers the list was given with, then laid out in one go.
+  const slots = original.map((step) => ({ steps: [step], split: false }));
+  const before: Array<DraftStep> = [];
+  const following = new Map<number, Array<DraftStep>>();
+
+  for (const entry of Array.isArray(answer.merged) ? answer.merged : []) {
+    const { stepNumber, steps: into } = (entry ?? {}) as { stepNumber?: unknown; steps?: unknown };
     const index = Number(stepNumber) - 1;
-    const whole = original[index];
+    const slot = slots[index];
     const parts = (Array.isArray(into) ? into : []).flatMap((part) => usable(part) ?? []);
-    if (!Number.isInteger(index) || !whole || parts.length < 2 || replacements.has(index)) {continue;}
-    replacements.set(
-      index,
-      parts
-        // A part keeps what the whole step said of where it is and when, unless it says otherwise.
-        .map((part) => ({
-          ...part,
-          section: oneLine(part.section, 80) ? part.section : whole.section,
-          part: part.part ?? whole.part,
-          variation: part.variation ?? whole.variation,
-          timestamp: startOf(part) === null ? whole.timestamp : part.timestamp,
-        }))
-        .map((part, order) => ({ part, order }))
-        .sort((a, b) => (startOf(a.part) ?? 0) - (startOf(b.part) ?? 0) || a.order - b.order)
-        .map(({ part }) => part)
-    );
+    if (!Number.isInteger(index) || !slot || slot.split || parts.length < 2) {continue;}
+    const [whole] = slot.steps;
+    slot.split = true;
+    // A part keeps what the whole step said of where it is and when, unless it says otherwise.
+    slot.steps = parts.map((part) => ({
+      ...part,
+      section: oneLine(part.section, 80) ? part.section : whole.section,
+      part: part.part ?? whole.part,
+      variation: part.variation ?? whole.variation,
+      timestamp: startOf(part) === null ? whole.timestamp : part.timestamp,
+    }));
   }
-  const steps = original.flatMap((step, i) => replacements.get(i) ?? [step]);
 
-  // Then what was missing, each where it falls. A second look that sends the whole guide
-  // back as "missing" adds nothing: those steps are already there.
+  // Then what was missed. A second look that sends the whole guide back as "missed" adds
+  // nothing: those steps are already there.
+  const laidOut = () => [...before, ...slots.flatMap((slot, i) => [...slot.steps, ...(following.get(i) ?? [])])];
+  const unplaced: Array<DraftStep> = [];
   let added = 0;
-  const missing = (Array.isArray(answer.missingSteps) ? answer.missingSteps : []).flatMap((step) => usable(step) ?? []);
-  for (const step of missing) {
-    if (alreadyThere(step, steps)) {continue;}
-    placeByTime(steps, step);
+  for (const entry of Array.isArray(answer.missed) ? answer.missed : []) {
+    const { after, step: given } = (entry ?? {}) as { after?: unknown; step?: unknown };
+    const step = usable(given);
+    if (!step || alreadyThere(step, [...laidOut(), ...unplaced])) {continue;}
     added += 1;
+    const index = Number(after) - 1;
+    if (after !== undefined && after !== null && Number.isInteger(index) && index === -1) {before.push(step);}
+    else if (Number.isInteger(index) && slots[index]) {following.set(index, [...(following.get(index) ?? []), step]);}
+    // No place given, or no such step: where it falls by its time.
+    else {unplaced.push(step);}
   }
+  const steps = laidOut();
+  for (const step of unplaced) {placeByTime(steps, step);}
 
+  const split = slots.filter((slot) => slot.split).length;
   const paints: Array<DraftPaint> = Array.isArray(first.paints) ? [...first.paints] : [];
-  if (added > 0 || replacements.size > 0) {
+  if (added > 0 || split > 0) {
     for (const paint of Array.isArray(answer.newPaints) ? answer.newPaints : []) {
       const name = oneLine((paint as DraftPaint | null)?.name, 80);
       if (name && !paints.some((have) => sameText(have.name, name))) {paints.push(paint as DraftPaint);}
@@ -177,19 +192,31 @@ export function applySecondPass(first: GeneratedGuideJson, review: unknown): Sec
   return {
     guide: { ...first, paints, steps: steps.map((step, i) => ({ ...step, stepNumber: i + 1 })) },
     added,
-    split: replacements.size,
+    split,
   };
 }
 
-/** Said when the second look could not be made, and the guide stands as first written. */
-export const SECOND_PASS_SKIPPED =
-  'The second look for missed or merged steps could not be made, so this guide has been through once. Check its steps against the video.';
+/** While the second look runs. */
+export const SECOND_PASS_PROGRESS = 'Checking for missed or merged steps...';
+
+/** Said when the second look did not finish, and the guide stands as first written. */
+export const SECOND_PASS_SKIPPED = 'The second look for missed steps did not finish; the guide is as first written.';
+
+/** What the second look changed, for whoever reads the guide over. Null when it changed nothing. */
+export function secondPassNote(added: number, split: number): string | null {
+  const did = [
+    added > 0 ? `added ${added} ${added === 1 ? 'step' : 'steps'}` : '',
+    split > 0 ? `split ${split}` : '',
+  ].filter(Boolean);
+  return did.length > 0 ? `A second look ${did.join(' and ')}: read them against the video.` : null;
+}
 
 /**
  * Makes the second look and works it into the guide. `ask` sends the brief and the
  * steps found so far with the source, and returns the answer's text. If the second
  * look fails for any reason but being cancelled, the guide stands as first written,
- * with a note: a guide in hand is not thrown away for want of a check.
+ * with a note: a guide in hand is not thrown away for want of a check. When it changes
+ * the guide, a note says what, so the new steps can be read against the video.
  */
 export async function withSecondPass(
   firstJson: string,
@@ -213,7 +240,10 @@ export async function withSecondPass(
     const answer = (await ask(secondPassPrompt(first, options.instructionChars)))?.trim();
     if (!answer) {throw new Error('The second look came back empty.');}
     const result = applySecondPass(first, JSON.parse(answer));
-    return result.added > 0 || result.split > 0 ? JSON.stringify(result.guide) : firstJson;
+    const note = secondPassNote(result.added, result.split);
+    if (!note) {return firstJson;}
+    options.onWarning?.(note);
+    return JSON.stringify(result.guide);
   } catch (error) {
     if (options.signal?.aborted) {throw error;}
     console.warn('Second look failed:', error instanceof Error ? error.message : error);

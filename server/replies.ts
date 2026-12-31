@@ -125,7 +125,7 @@ export const lastResort: ErrorRequestHandler = (error: unknown, _req, res, next)
         ? 'That is too large to send to the app.'
         : status < 500
           ? 'The app could not read that request.'
-          : 'Something went wrong in the app. Details are in the app terminal.',
+          : 'Something went wrong in the app. Details are in the app’s terminal window.',
   });
 };
 

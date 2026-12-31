@@ -2,7 +2,7 @@
 // on this computer and a few dozen frames. That is a small fraction of the data, so it
 // is far less likely to hit a per-minute limit or an overloaded model, and Gemini still
 // does the reading. It sees less than it would watching the video.
-import { SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, withSecondPass } from '../src/services/secondPass.ts';
+import { SECOND_PASS_PROGRESS, SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, SECOND_PASS_TIMES_SHOWN, withSecondPass } from '../src/services/secondPass.ts';
 import {
   buildContextPrompt,
   buildGuideFromModelJson,
@@ -17,7 +17,7 @@ import { CAREFUL, withTuning } from '../src/services/geminiTuning.ts';
 import type { GenerationTuning } from '../src/services/geminiTuning.ts';
 import type { PaintingGuide } from '../src/types/paintingGuide.ts';
 import { withMaker } from '../src/utils/guideMaker.ts';
-import { frameTimes, localSystemInstruction } from './localExtraction.ts';
+import { frameTimes, howGiven, localSystemInstruction } from './localExtraction.ts';
 import { transcribeVideo, transcriptText } from './transcript.ts';
 import { getVideoDurationSeconds, sampleFrames } from './videoFrames.ts';
 
@@ -142,13 +142,13 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
     const firstJson = choice.value.output_text?.trim();
     if (!firstJson) {throw new Error('Gemini returned an empty response for this video.');}
 
-    onProgress?.('Going through the transcript and frames again for steps missed or merged...', 'check');
+    onProgress?.(SECOND_PASS_PROGRESS, 'check');
     // The same frames and transcript, with the steps found so far in place of the request for a guide.
     const rawJson = await withSecondPass(
       firstJson,
       async (text) => {
         const again = sendAbout({
-          system: `${SECOND_PASS_SYSTEM}\n\nThe tutorial is given to you as its transcript, with times, and frames taken from it.`,
+          system: `${SECOND_PASS_SYSTEM}\n${howGiven(true)}\n${SECOND_PASS_TIMES_SHOWN}`,
           input: [...input.slice(0, -1), { type: 'text', text: [`The video is ${clock(duration)} long.`, `Transcript:\n${transcriptText(spoken, 60_000)}`, text].join('\n\n') }],
           schema: SECOND_PASS_SCHEMA,
         });

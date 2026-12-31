@@ -1,6 +1,6 @@
 // The Gemini side of video analysis, shared between the Express server (server.ts) and
 // the in-browser analyzer (browserAnalysis.ts). Must stay free of Node-only and DOM-only APIs.
-import { SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, withSecondPass } from './secondPass.ts';
+import { SECOND_PASS_PROGRESS, SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, withSecondPass } from './secondPass.ts';
 import type {
   FinishedModelImage,
   ExtractionReader,
@@ -335,7 +335,7 @@ export async function extractGuideWithGemini({
     if (!firstJson) {throw new Error('Gemini returned an empty response for this video.');}
 
     throwIfCancelled(signal);
-    onProgress?.('Going through the video again for steps missed or merged...', 'check');
+    onProgress?.(SECOND_PASS_PROGRESS, 'check');
     const rawJson = await withSecondPass(
       firstJson,
       async (text) => (await askGemini(videoInput, { system: SECOND_PASS_SYSTEM, text, schema: SECOND_PASS_SCHEMA })).output_text,

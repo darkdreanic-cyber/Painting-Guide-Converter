@@ -820,7 +820,8 @@ test('a longer video is read part by part, each written in full, then what was p
     assert.match(text(ollama.chats[5]), /The steps have been written down already: Basecoat; Shade; Highlight\./);
     assert.match(text(ollama.chats[5]), /Start with the basecoat[^]*Finally the highlight/);
     // The second look: the same parts again, each with the steps found so far and only its own stretch.
-    assert.match(text(ollama.chats[6]), /A STEP IS ONE PAINT ON ONE AREA/);
+    assert.match(text(ollama.chats[6]), /One paint on one area is one step/);
+    assert.match(text(ollama.chats[6]), /Every time you give must be one of the times you were shown\./);
     assert.match(text(ollama.chats[6]), /The guide written from this tutorial has 3 steps/);
     assert.match(text(ollama.chats[6]), /You are shown the video from 0:00 to 3:20 only/);
     assert.match(text(ollama.chats[8]), /Finally the highlight/);

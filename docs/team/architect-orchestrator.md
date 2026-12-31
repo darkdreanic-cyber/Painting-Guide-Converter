@@ -10,6 +10,37 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The second look, in the editor's words
+
+The orchestrator's message with the editor's brief crossed with the second pass as
+first built. Reworked to it: the brief is the editor's, word for word
+(`SECOND_PASS_SYSTEM`); the answer is `missed` (each with the step it comes after, 0
+for before the first) and `merged` (a step's number and the steps that replace it);
+a missed step goes after the step named, and by its time only when none is. Readers
+shown frames are also told how the tutorial is given to them, in the first brief's own
+sentence, and "Every time you give must be one of the times you were shown."
+
+On screen, as the editor wrote them: "Checking for missed or merged steps..." while it
+runs; "A second look added 3 steps and split 1: read them against the video." when it
+changed something (singular "added 1 step", the half that is nothing left out);
+nothing when it found nothing; "The second look for missed steps did not finish; the
+guide is as first written." when it failed. The stage in the bar is still "Check
+steps", which the editor has not seen.
+
+On cost: the second request uses the same upload (or the same inline video) as the
+first; nothing is uploaded twice, and the tests check it. `open` Resumable in part: a
+second look that fails does not fail the video, so nothing is repeated; but a video
+stopped between the two looks starts again from the first, as a video stopped after
+the first always has. Keeping the first answer between attempts is the next piece.
+
+Also the editor's two changes: "That file is larger than the app will take (32 GB at
+most)." and "Details are in the app’s terminal window." The same "app terminal"
+stands in a message that is not mine (`server/videoFrames.ts`, no finished-model
+photos), left for the editor to say.
+
+Lint, typecheck, 339 unit tests and 33 browser tests pass.
+
+## 2026-12-31 · architect → orchestrator · report
 The server answers this computer only, however it is started
 
 With the owner's word that the hosted (AI Studio) way of running is no longer used:
