@@ -18,7 +18,12 @@ export interface GuideScore {
   /** 0 to 100: paints 35, steps 35, the paints within steps 10, names 15, times 5. */
   overall: number;
   paints: { precision: number; recall: number; f1: number; missed: Array<string>; extra: Array<string>; wrongMaker: Array<string> };
-  steps: { precision: number; recall: number; f1: number; expected: number; made: number; matched: number; missed: Array<string>; repeated: number };
+  /**
+   * `missed`: every expected step that nothing was made for. `merged`: those of them
+   * that were not left out but folded into another step (see mergedInto); the rest of
+   * `missed` is missing outright.
+   */
+  steps: { precision: number; recall: number; f1: number; expected: number; made: number; matched: number; missed: Array<string>; merged: Array<string>; repeated: number };
   /** Among matched steps: how far their paints agree, 0 to 1. */
   stepPaints: number;
   /** Among matched steps with a time in both: the share within twenty seconds. Null when none can be compared. */
@@ -99,6 +104,21 @@ function pairSteps(expected: Array<Step>, made: Array<Step>): Array<[number, num
   return pairs;
 }
 
+/**
+ * Whether an expected step that nothing was made for was folded into a step made for
+ * another: the owner's "merged", as against "missing". Told by the paints, which is what
+ * a merge carries over: the made step uses every paint this one does, and more besides,
+ * and (where both are timed) is within three minutes of it. A step with no paints
+ * cannot be told this way, and counts as missing.
+ */
+function mergedInto(lost: Step, made: Step): boolean {
+  const mine = new Set((lost.paintsUsed ?? []).map((name) => paintId(name)));
+  const theirs = new Set((made.paintsUsed ?? []).map((name) => paintId(name)));
+  if (mine.size === 0 || theirs.size <= mine.size || ![...mine].every((id) => theirs.has(id))) {return false;}
+  const [at, madeAt] = [parseTimestampToSeconds(lost.timestamp), parseTimestampToSeconds(made.timestamp)];
+  return at === null || madeAt === null || Math.abs(at - madeAt) <= 180;
+}
+
 const share = (part: number, whole: number) => (whole === 0 ? 1 : part / whole);
 
 /** How well a guide that was made agrees with the answer key for its video. */
@@ -161,6 +181,10 @@ export function scoreGuide(expected: ScoredGuide, made: ScoredGuide): GuideScore
       made: gotSteps.length,
       matched: pairs.length,
       missed: wantSteps.flatMap((step, i) => (pairs.some(([want]) => want === i) ? [] : [step.title])),
+      // Folded into a step that was made for another expected step.
+      merged: wantSteps.flatMap((step, i) =>
+        !pairs.some(([want]) => want === i) && pairs.some(([, got]) => mergedInto(step, gotSteps[got])) ? [step.title] : []
+      ),
       repeated,
     },
     stepPaints,

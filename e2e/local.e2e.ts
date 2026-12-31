@@ -414,8 +414,8 @@ test('the app is scored against an answer key from its own Accuracy page, and th
   // Nothing to score yet.
   await page.getByRole('button', { name: /Accuracy/ }).first().click();
   const accuracy = page.locator('[data-accuracy]');
-  await expect(accuracy).toContainText('None yet.');
-  await expect(accuracy.getByRole('button', { name: 'Score the app against them' })).toBeDisabled();
+  await expect(accuracy).toContainText('No answer keys yet.');
+  await expect(accuracy.getByRole('button', { name: 'Score the app' })).toBeDisabled();
 
   // A guide is made, and as it stands saved as the answer key for its video.
   await page.getByRole('button', { name: /Add Videos/ }).first().click();
@@ -429,36 +429,34 @@ test('the app is scored against an answer key from its own Accuracy page, and th
 
   // Listed, but its video cannot be found until the folder is named.
   await page.getByRole('button', { name: /Accuracy/ }).first().click();
-  await expect(accuracy).toContainText('primaris-captain-in-blue-and-gold');
-  await expect(accuracy).toContainText('video not found in the folder below');
-  await accuracy.getByLabel('Folder the videos are in').fill('/no/such/folder');
+  await expect(accuracy).toContainText('Primaris Captain in blue and gold');
+  await expect(accuracy).toContainText('Painting a Captain.webm was not found. Say where your videos are, below.');
+  await accuracy.getByLabel('Folder your videos are in').fill('/no/such/folder');
   await accuracy.getByRole('button', { name: 'Use this folder' }).click();
   await expect(accuracy.getByRole('alert')).toContainText('There is no folder at /no/such/folder');
-  await accuracy.getByLabel('Folder the videos are in').fill(FIXTURES);
+  await accuracy.getByLabel('Folder your videos are in').fill(FIXTURES);
   await accuracy.getByRole('button', { name: 'Use this folder' }).click();
-  await expect(accuracy).not.toContainText('video not found');
-  await expect(accuracy).toContainText('This reads 1 video twice: about 2 requests on your Gemini key.');
+  await expect(accuracy).not.toContainText('was not found');
 
   // Scoring asks first, saying what it will spend, and then shows the score.
   const before = gemini.asked.filter((ask) => ask.kind === 'guide').length;
-  await accuracy.getByRole('button', { name: 'Score the app against them' }).click();
-  const asking = page.getByRole('dialog', { name: 'Score the app now?' });
-  await expect(asking).toContainText('about 2 requests on your Gemini key');
-  await asking.getByRole('button', { name: 'Score them' }).click();
-  const results = accuracy.getByRole('table');
+  await accuracy.getByRole('button', { name: 'Score the app' }).click();
+  const asking = page.getByRole('dialog', { name: 'Score the app?' });
+  await expect(asking).toContainText('This makes 1 guide again: 2 requests on your key, and about as long as making them the first time.');
+  await asking.getByRole('button', { name: 'Start' }).click();
+  const results = accuracy.locator('[data-accuracy-results]');
   await expect(accuracy.getByRole('heading', { name: 'The last scoring' })).toBeVisible({ timeout: 90_000 });
-  await expect(results.getByRole('row', { name: /primaris-captain-in-blue-and-gold/ })).toContainText('100.0');
-  await expect(results.getByRole('row', { name: /Average/ })).toContainText('100.0');
+  await expect(results).toContainText('Primaris Captain in blue and gold: 100 out of 100. No steps missing or merged.');
+  await expect(results).toContainText('Average: 100 out of 100.');
   expect(gemini.asked.filter((ask) => ask.kind === 'guide').length - before).toBe(2);
 
   // The app does worse next time: the fall is shown, with what went missing; and it is still there after a reload.
   gemini.respond = (ask) => (ask.kind === 'guide' ? answer({ ...GUIDE, steps: [GUIDE.steps[0]], faction: { name: 'Unknown' } }) : agreeableGemini()(ask));
-  await accuracy.getByRole('button', { name: 'Score the app against them' }).click();
-  await asking.getByRole('button', { name: 'Score them' }).click();
-  const row = results.getByRole('row', { name: /primaris-captain-in-blue-and-gold/ });
-  await expect(row).toContainText(/\(-\d+\.\d\)/, { timeout: 90_000 });
-  await expect(row).toContainText('Steps missed: Shade');
-  await expect(row).toContainText('Wrong: faction');
+  await accuracy.getByRole('button', { name: 'Score the app' }).click();
+  await asking.getByRole('button', { name: 'Start' }).click();
+  await expect(results).toContainText(/out of 100\. 1 step missing, 1 paint missed\. Down \d+ since last time\./, { timeout: 90_000 });
+  await expect(results).toContainText('Missing: Shade');
+  await expect(results).toContainText('Wrong: faction');
   await page.reload();
-  await expect(page.locator('[data-accuracy]').getByRole('row', { name: /primaris-captain-in-blue-and-gold/ })).toContainText('Steps missed: Shade');
+  await expect(page.locator('[data-accuracy-results]')).toContainText('Missing: Shade');
 });

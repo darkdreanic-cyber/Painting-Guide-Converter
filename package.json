@@ -15,6 +15,7 @@
     "test": "bun test",
     "local-model": "tsx server/localCheck.ts",
     "eval": "tsx scripts/eval.ts",
+    "screens": "tsx scripts/screens.ts",
     "test:e2e": "vite build && playwright test"
   },
   "dependencies": {
