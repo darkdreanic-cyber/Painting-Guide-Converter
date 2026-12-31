@@ -981,6 +981,37 @@
   border-radius: 2px;
 }
 
+/*
+ * Where files are dropped on Add Videos: a blank leaf, outlined in broken ink. Held over,
+ * it lifts off the page and turns to gilt.
+ */
+.drop-tray {
+  color: var(--color-slate-600);
+  border: 2px dashed color-mix(in srgb, var(--color-plinth) 45%, transparent);
+  background-color: color-mix(in srgb, var(--color-surface) 45%, transparent);
+  transition:
+    translate 260ms var(--ease-out),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 260ms var(--ease-out);
+}
+
+.drop-tray[data-over] {
+  translate: 0 -4px;
+  color: var(--color-slate-900);
+  border-color: var(--color-brass-deep);
+  border-style: solid;
+  background-color: var(--color-blue-50);
+  box-shadow: 0 14px 26px -12px rgb(60 40 10 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-tray {
+    translate: none !important;
+  }
+}
+
 /* The number of the step in hand, lettered large in red. */
 .step-numeral {
   font-family: var(--font-display);
@@ -996,6 +1027,21 @@
   backdrop-filter: blur(14px);
   border-bottom: 1px solid color-mix(in srgb, var(--color-plinth) 30%, transparent);
   box-shadow: 0 3px 0 -2px color-mix(in srgb, var(--color-brass-deep) 55%, transparent);
+}
+
+/* The header sits clear of the rim that runs along the top of the screen. */
+@media screen {
+  .header-glass {
+    height: calc(4rem + 7px);
+    padding-top: 7px;
+  }
+
+  @media (min-width: 640px) {
+    .header-glass {
+      height: 4.75rem;
+      padding-top: 0.75rem;
+    }
+  }
 }
 
 @supports not (backdrop-filter: blur(1px)) {
