@@ -385,8 +385,9 @@ export async function openLocalApp(page: Page, app: LocalApp): Promise<void> {
  * answers a click while nobody can see it. A control inside a dialog or the step view
  * is above the cover; any other must lie between the header and the cover's inner edge.
  */
-export async function expectClearOfCover(control: Locator): Promise<void> {
-  await control.scrollIntoViewIfNeeded();
+export async function expectClearOfCover(control: Locator, { scroll = true }: { scroll?: boolean } = {}): Promise<void> {
+  // Scrolled into view first, unless the question is whether it is in view as the page opens.
+  if (scroll) {await control.scrollIntoViewIfNeeded();}
   const hidden = await control.evaluate((el) => {
     for (let up: Element | null = el; up; up = up.parentElement) {
       const style = getComputedStyle(up);

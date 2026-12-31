@@ -84,7 +84,7 @@ test('a case is sent to the app as a video, and the guide it returns is scored',
 const score = (overall: number, missed: Array<string> = []) => ({
   overall,
   paints: { precision: 1, recall: 0.5, f1: 0.67, missed, extra: [], wrongMaker: [] },
-  steps: { precision: 1, recall: 1, f1: 1, expected: 4, made: 4, matched: 4, missed: [], repeated: 1 },
+  steps: { precision: 1, recall: 1, f1: 1, expected: 4, made: 4, matched: 4, missed: [], merged: [], repeated: 1 },
   stepPaints: 0.9,
   times: null,
   names: { model: true, faction: false, instructor: true, score: 2 / 3 },

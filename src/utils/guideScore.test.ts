@@ -65,3 +65,30 @@ test('an answer key is the scored parts of a guide and the name of its video', (
   assert.deepEqual(Object.keys(key.expected), ['title', 'instructor', 'model', 'faction', 'paints', 'steps']);
   assert.equal(scoreGuide(key.expected, KEY).overall, 100);
 });
+
+test('a step folded into another is told from one left out', () => {
+  const [basecoat, shade, edge, trim] = KEY.steps ?? [];
+  const made = scoreGuide(KEY, {
+    ...KEY,
+    steps: [
+      basecoat,
+      // The shade and the edge highlight written as one step: it reads as the shade, and carries the highlight's paint too.
+      { ...shade, instruction: `${shade.instruction} Then edge highlight.`, paintsUsed: ['Nuln Oil', 'Calgar Blue'] },
+      // The gold trim is simply not there.
+    ],
+  });
+  assert.deepEqual(made.steps.missed, ['Edge highlight', 'Gold trim']);
+  assert.deepEqual(made.steps.merged, ['Edge highlight'], 'merged: its paint went into another step');
+  assert.ok(!made.steps.merged.includes('Gold trim'), 'missing: its paint is in no step that was made');
+
+  // The same paint used again much later in the video is not that step folded in.
+  const far = scoreGuide(KEY, {
+    ...KEY,
+    steps: [basecoat, { ...shade, paintsUsed: ['Nuln Oil', 'Retributor Armour'], timestamp: '2:10' }, edge],
+  });
+  assert.deepEqual(far.steps.missed, ['Gold trim']);
+  assert.deepEqual(far.steps.merged, [], 'four minutes apart: left out, not merged');
+  // Nothing missed, nothing merged.
+  assert.deepEqual(scoreGuide(KEY, KEY).steps.merged, []);
+  assert.ok(trim);
+});
