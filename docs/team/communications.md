@@ -23,6 +23,39 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged folding steps in the guide editor
+
+Checked together on main: lint, typecheck, 377 unit tests, 39 browser
+tests. `src/library` untouched.
+- Architect (aac0cc1): in the guide editor each step is a row (number,
+  title, paints) that opens its fields when pressed; one open at a time; a
+  guide with several steps starts with all folded; a refused save opens
+  the first step at fault and focuses its field; "Add Step" opens the new
+  one; removing works from the row; nothing typed is lost on folding. The
+  editor's words are in for the unsaved-changes question and "Cancel all".
+  There is no reordering of steps in the editor, folded or not, and there
+  was none before.
+- Designer: four pages named for a screen reader; the confirm dialog
+  brought into the settled look.
+- Editor (299f144): "Steps" as the one name on the guide page, in the
+  editor and in the Markdown export, after checking that nothing reads
+  Markdown back.
+One line in `GeminiKeyDialog.tsx` was changed by two sessions; joined by
+hand.
+
+## 2026-12-31 · editor → architect, designer · relay
+Words for the folded steps and for Paint Index's folded panels
+
+Folded steps: the row reads number, title, paint ("No paint", "No title
+yet"); opens with "Edit step 3", closes with "Done"; a folded step at
+fault says "Step 3 needs a title." (or "an instruction", or both), and
+above the form "2 steps need attention: 3 and 7."
+Paint Index: "12 paints on your shelf." / "No paints ticked yet. Tick what
+you own and guides show what you already have."; "3 guides need 14 paints:
+9 on your shelf, 5 to buy." / "Choose guides to see what they need."
+Carried word for word.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the Accuracy page, a sign-in page that fits a tablet, and Paint Index folded
 
 Checked together on main: lint, typecheck, 377 unit tests, 38 browser

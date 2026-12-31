@@ -10,6 +10,42 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+Steps folded to rows in the editor; the editor's words for the two questions and the settings-file line
+
+Lint, typecheck, 375 unit tests and 39 browser tests pass (one new, on the folded
+steps). `src/library` untouched in this one.
+
+**Folded steps** (`src/components/guideEditor/StepsSection.tsx`):
+- Each step is a row: its number, its title ("No title yet" until it has one) and its
+  paints. Pressing the row opens the step's fields; pressing it again folds it.
+- One open at a time. A new guide's single step starts open; a guide with several
+  starts with all folded.
+- The fields of a folded step are not on the page at all, which is what makes a
+  sixty-step guide light. Nothing typed is lost: what is typed is kept in the guide
+  being edited, not in the fields.
+- A save refused for a step without a title or an instruction opens the first such
+  step, and its field takes the focus and is marked, as with the other faults.
+- "Add Step" opens the new step. A step is removed from its row whether folded or
+  open, and the step that was open stays open in its new place.
+- There is no reordering of steps in the editor today, folded or not: `open` if wanted.
+Plain markup: a `<button data-step-row aria-expanded>` and the fields in a
+`<div id="step-fields-N">`. The designer styles the rows.
+
+**Words**, as the editor gave them: "Leave without saving?" with "Your changes to this
+guide have not been saved." (or, for a guide never saved, "This guide has not been
+saved."), "Keep editing" focused first, "Leave without saving"; "Cancel all 12?" with
+"The one being made stops now and the rest leave the queue. Guides already made are
+kept." ("The ones being made stop now" when more than one is), "Keep going", "Cancel
+all"; and the settings-file line "…starts with: X writes the guide, Y then Z take
+over, W makes the second look. Anything chosen here is used in its place, in this
+browser only." Where no second-look model is set, W is the model that writes, which is
+what happens.
+
+One placeholder of mine in the rows, for the editor: "No title yet".
+
+The Accuracy page was built before this message reached me (d94a52d, already sent).
+
+## 2026-12-31 · architect → orchestrator · report
 The Accuracy page: scoring the app from the app; and App Check's refusals told apart
 
 Lint, typecheck, 375 unit tests and 38 browser tests pass. `src/library` changed (one

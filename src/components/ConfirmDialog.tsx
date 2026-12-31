@@ -51,7 +51,7 @@ export function ConfirmDialog({
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-description"
     >
-      <div className="dialog-panel w-full max-w-md rounded-lg bg-surface border border-slate-200 shadow-lg p-6">
+      <div className="dialog-panel stand w-full max-w-md rounded-lg bg-surface p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div
@@ -83,9 +83,9 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={isBusy}
             aria-label="Close confirmation dialog"
-            className="flex size-11 items-center justify-center -mt-2 -mr-2 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 press"
+            className="flex size-11 shrink-0 items-center justify-center -mt-2 -mr-2 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -105,7 +105,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={isBusy}
-            className="min-h-11 px-4 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap shrink-0"
+            className="min-h-11 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             {cancelLabel}
           </button>
@@ -113,7 +113,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={isBusy}
-            className={`min-h-11 px-4 text-sm font-semibold text-white rounded-md press whitespace-nowrap shrink-0 disabled:opacity-60 ${
+            className={`btn-block min-h-11 px-5 text-sm font-semibold text-on-accent rounded-md whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
               destructive
                 ? 'bg-danger hover:bg-danger-strong'
                 : 'bg-accent hover:bg-accent-strong'

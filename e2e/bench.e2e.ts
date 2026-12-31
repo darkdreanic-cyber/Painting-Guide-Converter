@@ -110,9 +110,11 @@ test('a step is read aloud, a timer counts down, and a spoken "next" turns the p
   // In the editor a bench tip is put into the step's instruction, where it becomes the
   // guide's own words. The step's own technique is offered first.
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  // Steps are folded to a row each; the one to change is opened.
+  await page.locator('[data-step-row]').nth(1).click();
   const instruction = page.locator('#step-instruction-1');
   await expect(instruction).toHaveValue('Wash the recesses.');
-  const tips = page.locator('[data-bench-tips]').nth(1);
+  const tips = page.locator('[data-bench-tips]').first();
   await tips.getByText('Add a bench tip').click();
   await expect(tips.getByRole('button').first()).toContainText('Shade & wash');
   await tips.getByRole('button').first().click();

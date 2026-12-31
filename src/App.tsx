@@ -1326,6 +1326,10 @@ export default function App() {
         </header>
 
         <main id="main" tabIndex={-1} className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 outline-none">
+          {/* The name of the page, for a screen reader: these four have no heading of their own. */}
+          {!selectedGuide && ['library', 'paints', 'drive', 'schema'].includes(activeTab) && (
+            <h1 className="sr-only">{breadcrumbLabel}</h1>
+          )}
           <Suspense fallback={<ViewLoading />}>
           {activeTab === 'library' && selectedGuide ? (
             <GuideDetailView
