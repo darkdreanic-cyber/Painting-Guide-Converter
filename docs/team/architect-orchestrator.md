@@ -10,6 +10,39 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+App Check, built in and switched off
+
+The owner's choice for the cloud. Lint, typecheck, 372 unit tests and 34 browser tests
+pass. `firestore.rules` and the writes in `src/library` are untouched. NOT tried against
+the real Firebase project: nobody on the team can. What was tried: with no site key the
+app is as it was (all the tests); with a made-up key in place the built site starts App
+Check, tries to reach reCAPTCHA, cannot from here, and carries on working (two browser
+tests run that way by hand, then the settings put back).
+
+- `src/services/appCheck.ts`: starts App Check when `recaptchaSiteKey` in
+  `firebase-applet-config.json` is set, and does nothing when it is empty, as it is
+  now. reCAPTCHA Enterprise unless `"recaptchaProvider": "v3"` is added. It never
+  throws: an app that cannot prove itself still works until enforcement is switched on.
+- It is started in `src/services/googleAuth.ts` in the same breath as the Firebase app
+  itself, and everything that reaches the cloud takes the app from there, so it is
+  always before Firestore is first used. One place serves both the site and the local
+  app.
+- The way through for the local app: add `localhost` to the reCAPTCHA key's domains
+  (in the owner's steps). Failing that, a debug token: set
+  `brushwork_codex_appcheck_debug_token` to `new` in that browser's storage and
+  register what Firebase prints. The emulator and the tests do not use App Check: the
+  tests make their own Firebase apps and the emulator does not enforce it.
+- The owner's steps are in the README under "Keeping scripts out of the cloud (App
+  Check)": make the key, tell Firebase, put the key in the app, watch the proof
+  arrive, and only then enforce; and how to switch it off if syncing stops.
+
+`open`, things I could not check and the owner will meet: the exact names of the pages
+and buttons in the two consoles; whether reCAPTCHA Enterprise accepts `localhost` as a
+domain for this project (it does in general); and that the site key has to be put into
+`firebase-applet-config.json` by whoever commits code, since the site is built from
+the repository.
+
+## 2026-12-31 · architect → orchestrator · report
 The screen where the models are chosen, and videos at a time
 
 Built plainly, as agreed, in `GeminiKeyDialog.tsx`. Lint, typecheck, 369 unit tests and
