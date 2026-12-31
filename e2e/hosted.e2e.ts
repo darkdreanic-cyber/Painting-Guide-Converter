@@ -9,6 +9,7 @@ import {
   answer,
   chooseFolderWith,
   dailyLimit,
+  expectClearOfCover,
   fakeGeminiInBrowser,
   finishedRow,
   GUIDE,
@@ -28,6 +29,15 @@ test.beforeEach(async ({ page: _page }, testInfo) => {
 });
 test.afterEach(async () => {
   await stopSite();
+});
+
+test('on a short tablet screen the button that makes guides is in sight, not under the cover', async ({ page }, testInfo) => {
+  // Short enough that the bar holding the button is pinned to the foot of the screen.
+  await page.setViewportSize({ width: 1024, height: 560 });
+  await fakeGeminiInBrowser(page);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(SMALL_VIDEO);
+  await expectClearOfCover(page.getByRole('button', { name: /^Make/ }));
 });
 
 const photoRequests = (asked: Array<{ kind: string; count?: number }>) =>
@@ -195,8 +205,10 @@ test('a guide is checked, followed step by step, and its steps found by search',
   await expect(page.getByText('4 reference photos')).toBeVisible();
 
   // At the workbench: one step at a time, and the place is remembered.
+  await expectClearOfCover(page.getByRole('button', { name: 'Start painting' }));
   await page.getByRole('button', { name: 'Start painting' }).click();
   const workbench = page.getByRole('dialog');
+  await expectClearOfCover(workbench.getByRole('button', { name: 'Next step' }));
   await expect(workbench).toContainText('Step 1 of 2');
   await expect(workbench.getByRole('heading', { name: 'Basecoat' })).toBeVisible();
   await expect(workbench.getByRole('list', { name: 'Paints for this step' })).toContainText('Macragge Blue');

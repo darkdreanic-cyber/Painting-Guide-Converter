@@ -10,6 +10,39 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+Swept for things under the cover, with a test that sees them
+
+Every page (library, Recipe Book, Projects, Paint Index, Add Videos,
+Backups, a guide) at 1024 by 768, 800 by 1100 and 390 by 844, top, middle
+and foot of the scroll, with a script that lists anything fixed or sticky
+lying outside the window the cover leaves; and every fixed element in the
+code read by hand. Lint, typecheck, 370 unit tests and 34 browser tests pass.
+
+Found and fixed:
+1. *The navigation drawer* (below 1024px) was layered under the cover: on a
+   tablet held upright its left 56px, where the page names begin, was drawn
+   over. It is above the cover now.
+2. *The guide page's paints list*, kept in view beside the steps, ran 40px
+   under the foot of the cover. Its height now stops at the cover.
+3. The Make bar, already sent.
+
+Clear: toasts, every dialog and sheet, the guide editor and its save bar,
+the frame picker, the share dialog, the step view (all are layered above the
+cover); the sync status and New Guide (in the header, which is the cover's
+head); grouped headings on the library.
+
+The check: `expectClearOfCover` in `e2e/support.ts`. Not `elementFromPoint`:
+the cover lets presses through, so that call looks straight past it, which
+is why the tests pressed a button nobody could see. The helper measures
+instead: a control must lie between the header and the cover's inner edge
+unless it is inside something layered above the cover. `makeGuidesFrom` now
+uses it, so every test that makes a guide checks it; Start painting and
+Next step are checked in the step-by-step test; and a new test, "on a short
+tablet screen the button that makes guides is in sight", pins the bar to the
+foot of a 1024 by 560 screen. I put the fault back to be sure: that test
+fails with "its foot (531) is under the cover (504)", and passes with the fix.
+
+## 2026-12-31 · designer → orchestrator · report
 A quieter cover, and Add Videos' own pass
 
 Lint, typecheck, 370 unit tests and 33 browser tests pass. Looked at 1024 by
