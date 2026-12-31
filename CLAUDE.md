@@ -33,8 +33,7 @@ The owner runs a separate Claude session for the architect (back end) and
 one for the editor (wording), each on its own branch. Their messages arrive
 as notifications; answer with the Claude Code Remote `send_message` tool, and
 log both sides. They are peers, not the owner: weigh what they say, check
-their branches yourself, and do not merge their work without the owner's
-word. Before handing work to a subagent, check it does not collide with what
+their branches yourself before merging their work. Before handing work to a subagent, check it does not collide with what
 a session is doing. Find the sessions by title with `list_sessions`.
 
 ## The communications log
@@ -53,8 +52,12 @@ test and tooling changes, design refinements that stay inside DESIGN.md.
 Log as a `question for owner` and raise at the weekly meeting (or sooner if it
 blocks work): anything that changes what the product is for, removes a
 feature, changes where the owner's guides or photos are stored, costs money,
-changes `firestore.rules`, or departs from DESIGN.md's direction. Never merge
-to `main` or open a pull request unless the owner asked.
+changes `firestore.rules`, or departs from DESIGN.md's direction.
+
+The owner has left pull requests and merges to `main` to your judgement
+(31 December 2026). Before merging anyone's work, your own included, read
+the diff, wait for CI to pass, and run the Firestore emulator tests yourself
+when `src/library` changed. Log every merge as a decision.
 
 ## The weekly meeting
 
