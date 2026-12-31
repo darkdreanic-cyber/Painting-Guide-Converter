@@ -1,8 +1,9 @@
 import {
+  ChevronDown,
   Plus,
   Trash2,
 } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { CommaListInput } from '../CommaListInput';
 import { ALL_BENCH_TIPS, techniqueNamed, withTipInserted } from '../../utils/benchTips';
 import type {
@@ -20,6 +21,20 @@ function tipsFor(technique: string | undefined) {
 export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
   /** Where the cursor was left in each step's instruction, for putting a bench tip in there. */
   const cursors = useRef(new Map<number, number>());
+  /**
+   * The step whose fields are showing, by its place. The rest are folded to one row
+   * each: a guide of sixty steps was over five hundred fields, all open at once. What is
+   * typed lives in the draft, not in the fields, so folding a step loses nothing.
+   */
+  const [openStep, setOpenStep] = useState<number | null>(() => (draft.steps.length === 1 ? 0 : null));
+  // A save that was refused for want of a title or an instruction: the first step at
+  // fault opens itself, in the same pass, so that its field is there to be given focus.
+  const [errorsSeen, setErrorsSeen] = useState(errors);
+  if (errors !== errorsSeen) {
+    setErrorsSeen(errors);
+    const atFault = errors.steps ? draft.steps.findIndex((step) => !step.title.trim() || !step.instruction.trim()) : -1;
+    if (atFault !== -1) {setOpenStep(atFault);}
+  }
   const updateStep = (idx: number, patch: Partial<GuideStep>) => {
     setDraft((prev) => ({
       ...prev,
@@ -45,6 +60,8 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
         },
       ],
     }));
+    // The new step is the one to be written.
+    setOpenStep(draft.steps.length);
   };
 
   const removeStepRow = (idx: number) => {
@@ -54,6 +71,8 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
         .filter((_, i) => i !== idx)
         .map((s, newIdx) => ({ ...s, stepNumber: newIdx + 1 })),
     }));
+    // The step that was open is still the one open, wherever it now stands; if it was the one removed, none is.
+    setOpenStep((open) => (open === null || open === idx ? null : open > idx ? open - 1 : open));
   };
   return (
     <section className="space-y-4">
@@ -82,9 +101,28 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
             className="p-4 rounded-md border border-slate-200 bg-slate-50/70 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-mono font-semibold text-slate-500">
-                Step {String(idx + 1).padStart(2, '0')}
-              </span>
+              {/* The step folded to a row: its number, its title and its paints. Pressing it opens or folds the step. */}
+              <button
+                type="button"
+                aria-expanded={openStep === idx}
+                aria-controls={`step-fields-${idx}`}
+                onClick={() => setOpenStep((open) => (open === idx ? null : idx))}
+                data-step-row
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+              >
+                <span className="shrink-0 text-xs font-mono font-semibold text-slate-500">
+                  Step {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate text-sm font-medium ${step.title.trim() ? 'text-slate-900' : 'text-slate-500'}`}>
+                    {step.title.trim() || 'No title yet'}
+                  </span>
+                  {step.paintsUsed.length > 0 && (
+                    <span className="block truncate text-xs text-slate-600">{step.paintsUsed.join(', ')}</span>
+                  )}
+                </span>
+                <ChevronDown className={`size-4 shrink-0 text-slate-500 ${openStep === idx ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 onClick={() => removeStepRow(idx)}
@@ -96,6 +134,8 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
               </button>
             </div>
 
+            {openStep === idx && (
+            <div id={`step-fields-${idx}`} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-4">
                 <label
@@ -273,6 +313,8 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                 className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
               />
             </div>
+            </div>
+            )}
           </div>
         ))}
       </div>

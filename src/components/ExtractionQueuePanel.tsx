@@ -82,6 +82,7 @@ export function ExtractionQueuePanel({
   // video part-way through would have to be started again.
   const waitingCount = jobs.filter(isActiveJob).length;
   const [askingToCancel, setAskingToCancel] = useState(false);
+  const beingMade = jobs.filter((job) => job.status === 'analyzing').length;
 
   // Tick once a second while work is running so elapsed time and the estimate stay live.
   const [now, setNow] = useState(() => Date.now());
@@ -290,9 +291,9 @@ export function ExtractionQueuePanel({
       </ul>
       <Presence show={askingToCancel}>
         <ConfirmDialog
-          title={`Cancel all ${waitingCount} videos?`}
-          description="The videos still waiting are taken out of the queue, and the ones being worked on are stopped. Guides already made are kept."
-          confirmLabel="Cancel them all"
+          title={`Cancel all ${waitingCount}?`}
+          description={`${beingMade > 1 ? 'The ones being made stop now' : 'The one being made stops now'} and the rest leave the queue. Guides already made are kept.`}
+          confirmLabel="Cancel all"
           cancelLabel="Keep going"
           destructive
           onConfirm={() => {
