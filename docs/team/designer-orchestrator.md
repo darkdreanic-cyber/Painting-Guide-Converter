@@ -10,6 +10,89 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+Second pass: the queue, the guide's steps, and the stock-phrase specification
+
+On `claude/loving-ride-7x458p`, with main merged in. Lint, typecheck, 337 unit
+tests and 33 browser tests pass.
+
+**Changed**
+
+1. *The queue on Add Videos stands on black*, like the bench: state in pale
+   brass, a brass progress track, rows that come up in turn. The stage under
+   way is a band passing along its track, not a pulse. The bar that showed
+   Tailwind's raw orange when some failed now uses the warning mark.
+2. *The guide's steps*: engraved step numerals, the next step washed in brass
+   with a brass rule, the instructor's note against a brass rule, a shorter
+   photo gallery, and the paints list kept in view beside the steps on a wide
+   screen.
+3. *Step view on a phone*: the model's name takes two lines instead of being
+   cut short (the orchestrator's note).
+
+**Specification: stock phrases** (for the editor's wording and the architect)
+
+Where it shows, step view: inside the step card, after the Technique /
+Thinning / Tip block and before "Watch this step". One phrase per step at
+most: the one for the step's `technique`. If the step has no technique, none.
+
+- Layout: a row, `mt-6`, `flex items-start gap-3`. A 20px `BookOpen` icon in
+  `text-slate-500`, then the text. No border, no rule, no background.
+- Text: one label line, `text-sm text-slate-600` (words needed from the
+  editor: a label of at most three words that says this is the app's standing
+  advice and not the instructor's, followed by the technique's name). Then the
+  phrase, `text-lg text-slate-700`, measure 62ch, at most three lines at 390px
+  (about 140 characters).
+- Apart from the tip: the instructor's tip keeps its 2px brass rule and
+  "Tip from {instructor}" label and comes first. The stock phrase never has a
+  rule and always comes last. They must not share a container.
+- Motion: it arrives with the step as its last part (`--i: 4`, pushing "Watch
+  this step" to 5). Reduced motion: simply there.
+- Read aloud: not read. Only the instructor's own words are spoken.
+
+Where it shows, guide page: under the step's Technique / Thinning line and
+its instructor note, the same row at small size: 16px icon, label and phrase
+on one wrapping line, `text-[13px] text-slate-600`. Printed guides leave it
+out (`no-print`).
+
+The setting: one switch, on by default, kept on this device. In the step
+view it is a fourth toggle in the tools row (beside Read aloud, Timer,
+Voice), same `toggle` style, `aria-pressed`; words needed: a label of one or
+two words. It governs the guide page too. Off: nothing is shown and no space
+is kept.
+
+Guide editor: in the step's fields, beside Technique, a quiet button (words
+needed, two or three) that puts the technique's phrase into the instructor
+tip field at the cursor, for the owner to edit. Disabled with no technique.
+Once inserted it is the guide's own text and is shown as a tip.
+
+States: no technique or no phrase for it, nothing shown; a technique whose
+name does not match one of the standing ten exactly should match loosely
+("Edge Highlighting", "edge highlight") and is the architect's to define;
+very long phrase, wraps, never truncated.
+
+**Open**
+
+- `open` **Add Videos with nothing chosen is one small card on an empty
+  table.** I would like a large drop tray there (a sunk grey tray with a film
+  mark that lifts when files are dragged over). It needs one line from the
+  editor, at most eight words, saying files can be dropped here.
+- `open` The two button `styles.ts` files, for the architect, as before.
+
+**Next**: Paint Index, Recipe Book and Projects (planning), then the dialogs
+and sheets, then folder rows on Add Videos with real folders in them.
+
+## 2026-12-31 · orchestrator → designer · relay
+First pass approved; the owner's answers
+
+The first pass was reviewed and is going to main in PR #34. The owner has
+settled: the look is lit and physical (the no-gradient rule is retired);
+motion is rich, with a reduced-motion form for each; the workbench and
+organising videos are equally first, planning after; stock phrases are shown
+automatically with a setting to turn them off, apart from the instructor's
+tip, and insertable in the editor, with the designer to specify where and
+how. One note: at 390px the model name in the step view header was cut
+short. closes: 2026-12-31 the lit backdrop departs from the old DESIGN.md
+
+## 2026-12-31 · designer → orchestrator · report
 First pass: the display table, lit
 
 On `claude/loving-ride-7x458p`, not merged, no pull request. Lint, typecheck,

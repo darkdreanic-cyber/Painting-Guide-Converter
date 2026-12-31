@@ -140,6 +140,9 @@
     --color-amber-100: #f3d7b0;
     --color-amber-200: #e6bd84;
     --color-amber-300: #cf9a55;
+    /* The mark of a warning: a paused or part-failed bar. */
+    --color-amber-400: #b97a1f;
+    --color-amber-500: #9a5a0c;
     --color-amber-600: #7a4608;
     --color-amber-700: #653a06;
     --color-amber-800: #5a3305;
@@ -175,6 +178,7 @@
     --color-blue-100: #3a321d;
     --color-blue-200: #5a4b25;
     --color-amber-100: #4a3d26;
+    --color-amber-500: #e0a04a;
     --color-amber-900: #f3d9a4;
     --color-emerald-600: #8ad6ac;
     --color-emerald-700: #8ad6ac;
@@ -437,15 +441,27 @@
   opacity: 0;
 }
 
-/* The stage under way: alive, but calm enough to sit beside. */
+/* The stage under way: a band of bronze passing along its track, calm enough to sit beside. */
 .stage-pulse {
-  opacity: 0.6;
-  animation: stage-pulse 2s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent 0%, var(--color-link) 45%, var(--color-link) 55%, transparent 100%) 0 0 / 200% 100%;
+  animation: stage-run 1.8s linear infinite;
 }
 
-@keyframes stage-pulse {
-  50% {
-    opacity: 0.25;
+@keyframes stage-run {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* With motion turned down the band stands still, so the stage is shown half-filled instead. */
+@media (prefers-reduced-motion: reduce) {
+  .stage-pulse {
+    background: var(--color-link);
+    opacity: 0.5;
   }
 }
 
@@ -789,6 +805,12 @@
  * towards the foot, and it sits in a tighter, darker shadow than a card does.
  */
 @media screen {
+  /* The same face on a black block that is part of a card, and casts nothing of its own. */
+  .on-plinth.plinth-face {
+    background-image: linear-gradient(#1d1d1d, #111 70%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13);
+  }
+
   .on-plinth.stand {
     background-image: linear-gradient(#1d1d1d, #111 70%);
     box-shadow:
