@@ -10,6 +10,42 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The grim ledger: no filigree, a darker and plainer book, bench tips on a stamped slip
+
+After the owner's fifth look. Lint, typecheck, unit tests and 33 browser
+tests pass; looked at 1024 by 768, 1440 and 390.
+
+1. *Filigree gone.* The vine border, the cornerpieces and the illuminated
+   initial are removed from everything that is read, and the gilt rule from
+   every leaf. The leaf being read has a heavier inked edge; in the whole
+   guide the step in hand keeps its oxblood spine.
+2. *Grimmer.* Leather is soot-black with a hint of oxblood. Bright gilt is
+   now tarnished brass and lives on the leather only; the cover's corners
+   are iron with rivets. Lapis is gone: links and focus are oxblood. Reds are
+   darker; wax seals are darker. The page is a shade greyer, evenly, with no
+   added texture; leaves are paler and ruled in ink like a ledger. Colour
+   comes from the photos and the swatches.
+3. *Rules.* DESIGN.md is re-founded as "The Grim Ledger", with the owner's
+   two agreed rules (the Frame Rule, the Bench Rule) and a Grim Rule from
+   "too high fantasy". The Blackletter Rule stays written, with no check.
+   No game's trade dress: written as a rule.
+4. *Bench tips stand out.* A slip of darker paper with an oxblood rule down
+   its side and a stamped label, the line upright and larger. The
+   instructor's tip has no ground and a plain ink rule, and comes first.
+5. *The hint under the switch* has room beneath it and a ruled line where
+   the scrolling column begins, so rows no longer run up under it.
+
+## 2026-12-31 · orchestrator → designer · relay
+The owner's fifth look: remove the filigree, grimmer and darker, not high fantasy
+
+"That looks better. Remove the filigree from the instructions. make it a bit
+more grim and dark. This feels too high fantasy". Agreed rules: "at the
+bench, seeing more of the guide beats atmosphere" and "ornament frames,
+never interrupts". Not chosen: the automatic blackletter check. Bench tips:
+"Make them stand out more." One fault: the hint under the switch overlapped
+a folded row scrolling beneath.
+
+## 2026-12-31 · designer → orchestrator · report
 Bench tips styled
 
 The orchestrator's hand merge of the architect's bench tip into the
