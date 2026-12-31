@@ -305,7 +305,7 @@ PAINTS
 - Mixes: list each paint in the mix separately, and give the ratio in the step.
 
 STEPS
-- One action per step, in the order done: one paint or mix, one area, one technique.
+- One paint on one area is one step, in the order done. A different paint (or mix), or a different part of the model, starts a new step. Never join two paints, or two areas, into one step, however briefly the video shows them.
 - Leave no action out. A second coat, a wait for paint to dry and the tidying of a mistake are steps the painter must do too; give them when the video shows or says them.
 - title: the action and the area, starting with the verb ("Basecoat the armour", "Shade the recesses").
 - instruction: what to do, where, how much, and what it should look like when right. Write it as a direction to the painter, starting with the verb ("Basecoat the armour panels with..."), never as a description of the video ("The instructor applies...").
