@@ -143,9 +143,35 @@ export function photosMark(photos: PaintingGuide['finishedImages']): string {
   );
 }
 
+/** A short number for a long text: two texts that differ give, all but certainly, different numbers. */
+function shortMark(text: string): string {
+  let [h1, h2] = [3_735_928_559, 1_103_547_991];
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 2_654_435_761);
+    h2 = Math.imul(h2 ^ code, 1_597_334_677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2_246_822_507) ^ Math.imul(h2 ^ (h2 >>> 13), 3_266_489_909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2_246_822_507) ^ Math.imul(h1 ^ (h1 >>> 13), 3_266_489_909);
+  return `${text.length}.${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}`;
+}
+
+/**
+ * Where the marks of photos known to be in the cloud are kept between visits. Without it
+ * every reload forgot them, and the first save of each guide afterwards (one step ticked
+ * off at the bench) read all its photos back from the cloud to see that none had changed.
+ */
+export interface PhotosMemory {
+  load(): Array<[string, { revision: string; mark: string }]>;
+  save(entries: Array<[string, { revision: string; mark: string }]>): void;
+}
+
+/** The most guides whose photos are remembered. */
+const MOST_REMEMBERED = 2000;
+
 const hasNewer = (guide: PaintingGuide) => guide.progress !== undefined || Boolean(guide.collections?.length);
 
-export function createFirestoreCloud(db: Firestore): CloudStore {
+export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): CloudStore {
   const guideRef = (id: string) => doc(db, GUIDES, id);
   const photosOf = (accountId: string, guideId: string) =>
     inTime(
@@ -206,10 +232,35 @@ export function createFirestoreCloud(db: Firestore): CloudStore {
    * still at that revision and the photos here are the same, nothing about them needs
    * asking or sending.
    */
-  const photosAt = new Map<string, { revision: string; mark: string }>();
+  const known = new Map<string, { revision: string; mark: string }>();
+  try {
+    for (const [id, entry] of memory?.load() ?? []) {
+      if (typeof id === 'string' && typeof entry?.revision === 'string' && typeof entry.mark === 'string') {known.set(id, entry);}
+    }
+  } catch {
+    // Nothing remembered: photos are asked about once, as before.
+  }
+  const remember = () => {
+    try {
+      memory?.save([...known].slice(-MOST_REMEMBERED));
+    } catch {
+      // Not kept between visits; it still holds for this one.
+    }
+  };
+  const photosAt = {
+    set(id: string, at: { revision: string; mark: string }) {
+      // Last in, so the guides most lately touched are the ones kept when there are too many.
+      known.delete(id);
+      known.set(id, { revision: at.revision, mark: shortMark(at.mark) });
+      remember();
+    },
+    delete(id: string) {
+      if (known.delete(id)) {remember();}
+    },
+  };
   const photosUnchanged = (guide: PaintingGuide, revision: string) => {
-    const known = photosAt.get(guide.id);
-    return known !== undefined && known.revision === revision && known.mark === photosMark(guide.finishedImages);
+    const at = known.get(guide.id);
+    return at !== undefined && at.revision === revision && at.mark === shortMark(photosMark(guide.finishedImages));
   };
 
   async function savePhotos(accountId: string, guide: PaintingGuide) {
