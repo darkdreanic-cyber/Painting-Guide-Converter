@@ -982,7 +982,7 @@ export function GuideDetailView({
               {guide.metadata.basingNotes && (
                 <div>
                   <h3 className="text-xs font-semibold text-slate-500">
-                    Basing Recipe
+                    Basing Notes
                   </h3>
                   <p className="mt-1 text-sm text-slate-700 leading-relaxed">
                     {guide.metadata.basingNotes}
@@ -1007,7 +1007,7 @@ export function GuideDetailView({
           <section className="bg-surface rounded-md stand overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
-                Paint Colours
+                Paint List
               </h2>
               <span className="text-xs font-mono text-slate-500 tabular-nums">
                 {guide.paints.length} total

@@ -617,7 +617,7 @@ test('a guide is shown in the paints on your shelf, or in another maker\'s range
   // One of its three paints is owned; the black wash will do for Nuln Oil; the gold is to buy.
   await expect(page.getByLabel('How much of this guide you own')).toHaveText('On your shelf: 1 of 3 · 1 close match · 1 to buy');
 
-  const paints = page.getByRole('heading', { name: 'Paint Colours' }).locator('xpath=ancestor::section[1]');
+  const paints = page.getByRole('heading', { name: 'Paint List' }).locator('xpath=ancestor::section[1]');
   await paints.getByLabel('Show what to use from').selectOption('owned');
   await expect(paints.getByRole('listitem').filter({ hasText: 'Macragge Blue' }).first()).toContainText('On your shelf');
   await expect(paints.getByRole('listitem').filter({ hasText: 'Nuln Oil' }).first()).toContainText('Black Wash');
@@ -747,7 +747,7 @@ test('a paint that does not match the paint library is flagged, and put right wi
   await brown.getByRole('button', { name: 'Use Mournfang Brown (Citadel Colour) instead of Mournfang Brown' }).click();
   await expect(page.getByText('“Mournfang Brown” is now Mournfang Brown.')).toBeVisible();
   await expect(brown).toHaveCount(0);
-  const list = page.getByRole('heading', { name: 'Paint Colours' }).locator('xpath=ancestor::section[1]');
+  const list = page.getByRole('heading', { name: 'Paint List' }).locator('xpath=ancestor::section[1]');
   await expect(list.getByRole('listitem').filter({ hasText: 'Mournfang Brown' }).first()).toContainText('Citadel · Base');
 
   // By colour: no such paint, so the maker's nearest colours are offered; it can also be kept.

@@ -10,7 +10,7 @@ web
 
 One person: the owner, a miniature painter with a collection of tutorial videos kept mostly in folders on their own computer, with some in Google Drive. They use it in three situations:
 
-- **While painting:** following a guide step by step at the workbench.
+- **While painting:** following a guide step by step at the bench.
 - **Planning a project:** choosing a scheme and checking which paints it needs.
 - **Organising videos:** turning a backlog of tutorial videos into guides.
 
@@ -34,7 +34,8 @@ A step is one paint on one area. Steps that are missing or merged are the common
 - Guides can be exported to Drive as Markdown or JSON.
 - The main areas are Guide Library, Recipe Book, Projects, Paint Index, Add Videos, and Backups.
 - The bench is used on a tablet, by tap and by voice, by someone who reads ahead. It has two views, Whole guide and One step.
-- The app looks like an old illuminated book, a codex: parchment, dark ink and a leather binding. Wording stays plain.
+- Bench tips are the app's own standing reminders for a technique, shown beside a step and kept apart from what the instructor said.
+- The app looks like a grim, worn codex bound in dark leather. Wording stays plain.
 
 ## Capabilities and Constraints
 

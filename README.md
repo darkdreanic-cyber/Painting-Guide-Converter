@@ -40,7 +40,7 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   the model on your computer answers, at no cost to Gemini's allowance.
 - **More than one way.** When a tutorial shows a part painted two ways (light
   skin, then dark skin), the ways are kept apart: the guide shows the fork,
-  the workbench follows the way you pick, and each way is its own recipe.
+  the bench follows the way you pick, and each way is its own recipe.
 - **Paint it with what you own.** Tick your paints in the Paint Index (or have
   them read off a photo of the shelf), and each guide says how much of it you
   have. *Show what to use from* rewrites a guide in your own paints, or in any
@@ -129,7 +129,7 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   sheets of four, sharp enough to work from, so they cost a guide only a few
   of the thirty images it may keep in the cloud. Up to 60 steps get one, which
   is every step of the longest guide the cloud keeps.
-- **Hands-free at the workbench.** *Read aloud* speaks each step as you reach
+- **Hands-free at the bench.** *Read aloud* speaks each step as you reach
   it, and *Timer* counts a drying time down and chimes. In the local app, with
   whisper.cpp installed, *Voice* listens for "next", "back", "repeat", "what
   paints", "watch this step", "show the whole guide", "show one step", "timer
@@ -140,10 +140,16 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   from the folder the app remembers.
 - **Open on a tablet.** In the local app, a guide's *More* menu has *Open on a
   tablet*: it shows a QR code, and a tablet or phone on the same Wi-Fi that
-  scans it gets that guide and its workbench. Only the guide and the app's
+  scans it gets that guide and its bench. Only the guide and the app's
   pages are reachable from the network, not the app itself or your key.
 - **Projects.** Take a squad through a guide model by model, log the time, and
   put your own photos beside the tutorial's. Kept in the browser only.
+- **Bench tips.** A standing reminder for the technique a step uses ("Wipe
+  almost all the paint off first, then brush lightly across the raised
+  detail"), shown beside the step and marked *Bench tip* so it is never taken
+  for the instructor's own tip. They are the app's words; the *Bench tips*
+  switch at the bench turns them off. *Add a bench tip* in the guide editor
+  puts one into a step's instruction, where it becomes yours to edit.
 - **The bench.** "Start painting" opens a guide for following at the bench,
   in one of two views. *Whole guide* keeps the steps in view with the one you
   are on lit, and small photos that enlarge when tapped, so you can read
