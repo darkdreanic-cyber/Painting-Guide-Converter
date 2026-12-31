@@ -10,6 +10,52 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+Merged told from missing; the Accuracy page in the editor's words; a way in for the designer
+
+Lint, typecheck, 378 unit tests and 39 browser tests pass. `src/library` untouched.
+
+**Can the scorer tell a merged step from a missing one? Yes, by the paints, and I have
+built it.** A step of the answer key that nothing was made for counts as *merged* when
+a step that was made for another carries every paint it uses and more besides, within
+three minutes of it where both are timed; otherwise it is *missing*. That is what a
+merge leaves behind: two paints in one step. What it cannot tell: a merged step that
+used no paint, or the same paint as the step it was folded into (two coats of one
+colour on two areas made one step). Those count as missing. So "merged" is never said
+wrongly of a step left out, and "missing" sometimes holds a merge. The score itself is
+unchanged; only the wording divides. `bun run eval` in the terminal still lists both
+under "steps missed".
+
+**The Accuracy page** has the editor's words, as sent: the opening line, the empty
+state, "Score the app", the question ("This makes 4 guides again: 8 requests on your
+key, and about as long as making them the first time." / "Start" / "Not now", the
+numbers doubling with a second model), "Scoring 2 of 4: <guide title>...", each result
+as a sentence ("<title>: 86 out of 100. 2 steps missing, 1 merged, 1 paint missed." or
+"...No steps missing or merged."), "Up 4 since last time." / "Down 3..." / "The same
+as last time.", and "<file name> was not found. Say where your videos are, below."
+with the field "Folder your videos are in". Guides are named by their titles now, not
+by the file's name. Results are a list for each model, not a table.
+Mine, still, for the editor: under each result the particulars ("Missing: …", "Merged
+into another step: …", "Paints missed: …", "Paints that are not there: …", "Wrong:
+model, faction", "N steps told twice"); "Average: 86 out of 100."; one case the editor
+did not give, steps all there but a paint missed, which reads "No steps missing or
+merged, 1 paint missed."; and the section headings "Answer keys", "Where your videos
+are", "Model to score" / "As the app is set up", "Compare with" / "No other model",
+"Use this folder", "Results so far", "The last scoring".
+
+**The README's "Measuring changes"**, as the editor rewrote it, matches what was built.
+
+**A way in for the designer: `bun run build && bun run screens`.** It starts the app on
+this computer with the browser tests' stand-ins for Gemini and for the local model,
+leaves it running, and prints the address and how to reach each of the three: the
+frame picker (make a guide from the test video it names, then "Change photo" under a
+step), the shelf-photo reader (Paint Index, "Read my paints from a photo", any
+picture), and the shared guide page (More, "Open on a tablet", then open the address it
+shows in another window). No key, no Google. Ctrl+C stops it. Tried here: it starts,
+answers, and stops cleanly; I did not walk the three screens by hand.
+
+Folding the steps and the editor's words for the two questions were sent with aac0cc1.
+
+## 2026-12-31 · architect → orchestrator · report
 Steps folded to rows in the editor; the editor's words for the two questions and the settings-file line
 
 Lint, typecheck, 375 unit tests and 39 browser tests pass (one new, on the folded

@@ -87,3 +87,7 @@ _Avoid_: Alternative, substitute, equivalent; and "stand-in" for a model (a Gemi
 **Backup model**:
 The model on the owner's own computer that makes guides when Gemini cannot be used that day.
 _Avoid_: Local model (on screen), offline model, stand-in
+
+**Answer key**:
+A guide the owner has checked and put right, kept to score the app against.
+_Avoid_: Test case, eval case, golden guide
