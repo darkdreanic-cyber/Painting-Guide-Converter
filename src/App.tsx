@@ -1053,7 +1053,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen text-slate-900 flex">
-      <aside className="on-plinth margin-rule no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-[5.5rem] xl:w-60 shrink-0 bg-surface pt-3 pb-3 pr-2">
+      <aside className="on-plinth margin-rule no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-[5.5rem] xl:w-60 shrink-0 bg-surface pt-2 pb-3 pr-2.5">
         <div className="h-16 px-2 xl:px-5 flex items-center lg:max-xl:justify-center">
           <button
             type="button"
@@ -1245,7 +1245,7 @@ export default function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Stays put while the page scrolls underneath it. */}
-        <header className="no-print header-glass sticky top-0 z-30 h-16 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
+        <header className="on-plinth head-rule no-print sticky top-0 z-30 h-16 bg-surface px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
