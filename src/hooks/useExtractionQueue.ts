@@ -15,6 +15,7 @@ import {
 import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
 import { analyzePdf } from '../services/pdfAnalysis';
 import { isRetryableErrorMessage } from '../services/guideExtraction';
+import { nextDailyReset } from '../services/geminiModels';
 import { GeminiRateLimitError, RATE_LIMIT_NOTICE } from '../services/geminiRetry';
 import { generateId } from '../utils/guideDb';
 import { originOf, reopen } from '../utils/fileOrigins';
@@ -195,6 +196,9 @@ export function useExtractionQueue(options: QueueOptions) {
   );
 
   const pause = useCallback((reason: Exclude<QueuePauseReason, null>) => {
+    // A timer set for an earlier pause must not end this one: with two videos in hand, one
+    // could set a rate-limit timer and the other then find Drive disconnected.
+    window.clearTimeout(resumeTimerRef.current);
     pausedRef.current = reason;
     setPauseReason(reason);
   }, []);
@@ -389,6 +393,11 @@ export function useExtractionQueue(options: QueueOptions) {
             parallelRef.current = 1;
             if (error.info.daily) {
               pause('daily-limit');
+              // The allowance returns at midnight Pacific time. Carrying on by itself a
+              // minute after is what lets a batch left running overnight finish.
+              const at = nextDailyReset(Date.now()) + 60_000;
+              setResumeAt(at);
+              resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), at - Date.now());
             } else if (pausedRef.current !== 'rate-limit') {
               const strikes = rateLimitStrikesRef.current;
               rateLimitStrikesRef.current = strikes + 1;

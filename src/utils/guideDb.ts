@@ -70,12 +70,19 @@ export function generateId(prefix: string): string {
 
 /**
  * Parses "MM:SS" / "HH:MM:SS" into seconds. Tolerates what models actually
- * write: ranges ("1:20-1:35" uses the start), brackets, a trailing "s", and
- * bare seconds ("95").
+ * write: ranges ("1:20-1:35" uses the start), brackets, a trailing "s", time
+ * spelt out ("4m35s", "1h 2m"), and bare seconds ("95"). A time written as a
+ * clock is taken before any other number beside it: "Frame 12, at 4:35" is
+ * 4:35, not twelve seconds.
  */
 export function parseTimestampToSeconds(timestamp?: string): number | null {
   if (!timestamp) {return null;}
-  const match = /\d+(?::\d+){0,2}(?:\.\d+)?/.exec(timestamp);
+  const clock = /\d+(?::\d+){1,2}(?:\.\d+)?/.exec(timestamp);
+  if (!clock) {
+    const spelt = /(?:(\d+)\s*h(?:(?:ou)?rs?)?\b\s*)?(\d+)\s*m(?:in(?:ute)?s?)?(?:\b|(?=\d))\s*(?:(\d+)\s*s(?:ec(?:ond)?s?)?\b)?/i.exec(timestamp);
+    if (spelt) {return Number(spelt[1] ?? 0) * 3600 + Number(spelt[2]) * 60 + Number(spelt[3] ?? 0);}
+  }
+  const match = clock ?? /\d+(?:\.\d+)?/.exec(timestamp);
   if (!match) {return null;}
   const parts = match[0].split(':').map(Number);
   if (parts.some((n) => !Number.isFinite(n) || n < 0)) {return null;}

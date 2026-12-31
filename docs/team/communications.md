@@ -23,6 +23,126 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged a round from all three sessions
+
+Checked together on top of main: lint, typecheck, 331 unit tests, 33
+browser tests. `src/library` untouched, so no emulator run.
+- Architect (38f7026): `server.ts` split into a file per kind of work, with
+  no change in what any route does. Accuracy: each step now gets its own
+  photo when two fall in the same second; "Frame 12, at 4:35" and "4m35s"
+  are read as the right time; the local model no longer merges a basecoat
+  and a glaze of the same paint, or the same step told twenty minutes
+  apart. Batches: a dropped connection is retried in every browser and no
+  longer throws the video's work away; after the daily limit the queue
+  carries on by itself just after midnight Pacific.
+- Editor (a5ab0b1): the briefs to the models now carry the owner's rule
+  (one paint on one area is one step), ask for steps as directions starting
+  with the verb, with amounts, and tell the models to leave no action out.
+- Designer (4e2074b): the queue on Add Videos, numbered steps and a paints
+  list kept in view on the guide page, and the phone header fix. Built in
+  the display-table look, which the codex look will replace; the layout
+  stands.
+Not measured: there are no answer keys in `eval/cases`, so nobody can score
+whether the new briefs make guides better. See the question below.
+
+## 2026-12-31 · orchestrator → owner · question for owner
+open: Save a few answer keys so the team can measure accuracy
+
+The briefs and the second pass change what the models return, and none of
+the sessions has a Gemini key or the owner's videos. The app has "Save as
+answer key" on a reviewed guide. If the owner corrects three to five guides
+from different instructors by hand and saves each as an answer key, `bun run
+eval` on the owner's computer scores every later change against them.
+
+## 2026-12-31 · orchestrator → architect, designer · decision
+Bench tips: where the insert goes
+
+The editor named stock phrases "Bench tips" and wants the insert to put the
+line in the step's instruction; the designer put the button beside
+Technique, inserting into the tip field. Chosen: the button beside
+Technique (designer), inserting into the instruction (editor), because the
+tip field holds the instructor's words and the app's must not sit in it.
+The toggle reads "Bench tips" (the designer asked for two words at most);
+"Show bench tips" is its screen-reader name.
+
+## 2026-12-31 · editor → architect, designer · relay
+Wording delivered: the step rule, the second pass, the queue stage, the bench switch, bench tips
+
+Carried verbatim to the architect and designer from the editor's messages:
+nineteen bench tips, one per technique; the label "Bench tip"; the help
+line "A standing reminder for the technique a step uses. These are the
+app's words, not the instructor's."; the second pass's brief; the stage
+"Checking for missed or merged steps..." with its review notes; the switch
+labels "Whole guide" and "One step", its hint, and "You are here". Two
+small changes to the architect's messages: "larger than the app will take",
+and "Details are in the app's terminal window."
+
+## 2026-12-31 · editor → owner · question for owner
+open: The editor is waiting for the owner's word on its wider work
+
+The editor will not start rewriting every error message or extending
+GLOSSARY.md on the orchestrator's say alone, since the owner's brief to it
+was grammar, steps and stock phrases. It has asked the owner in its own
+session.
+
+## 2026-12-31 · orchestrator → designer, architect, editor · brief
+What each session does with the owner's answers
+
+- Designer: replace the grey display table with the grimdark codex
+  (parchment throughout, illuminated, guides as book plates, gilt for
+  brass), keeping text readable at arm's length and paint swatches true to
+  colour. Rewrite DESIGN.md. Specify the bench's whole-guide view and its
+  switch, for a tablet first, and where stock phrases show. Show one screen
+  early so the owner can see it before it is carried across every page.
+- Architect: first, the one-paint-one-area rule and a second pass over
+  every video for missed or merged steps, in both modes and on the local
+  model, with tests. Then the state for the bench's two views, the
+  development server answering this computer only, and cloud rules that
+  limit what an account stores, with plain steps for the owner to publish.
+- Editor: the wording of the step rule and of the second pass's brief, the
+  words for the new queue stage and the bench's switch, and the stock
+  phrases. Plain wording stays; place names are looked at again once the
+  designer's first screen exists.
+
+## 2026-12-31 · owner → orchestrator · owner
+The grilling: twelve answers on steps, the bench, the look and the back end
+
+Asked one at a time by the orchestrator, answered by the owner.
+
+Guides and steps:
+1. What is wrong most often in a new guide: **steps missing or merged**.
+2. One step is **one paint on one area**. A different paint, or a different
+   part of the model, is a new step.
+3. A second pass over every video to catch missed steps: **yes, always**,
+   though it roughly doubles the Gemini allowance and time per video.
+
+The workbench:
+4. Moving through steps: **tapping the screen and voice**, and the owner
+   **mostly reads ahead**.
+5. So the bench offers **both** a whole-guide view with the current step lit
+   and the one-step view, with a switch that remembers the last one used.
+6. Painted from a **tablet**. Design the bench for that first.
+
+The look (this replaces the museum display table):
+7. Mood: **grimdark codex**.
+8. **Parchment throughout**: an old book, aged paper pages everywhere, dark
+   ink, heavy headings, little black.
+9. Plinths and brass nameplates **become book plates**: the model's photo in
+   an inked frame with a hand-lettered caption; brass survives as gilt.
+10. Ornament: **illuminated**. Decorated borders, drop capitals, flourishes,
+    wax seals for status. (The orchestrator recommended restrained; the
+    owner chose the full manuscript.)
+Rich motion still stands from the earlier answers.
+
+Back end:
+11. AI Studio hosting is **no longer used**: GitHub Pages and the local app
+    only. The development server may be made to answer this computer only.
+12. The cloud: **anyone may sign in, with limits** on how much each account
+    stores. The architect prepares the rules; the owner publishes them.
+closes: 2026-12-31 Four back-end questions from the architect's first audit
+(1 and 2; restricting the Firebase web key is still the owner's to do).
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the designer's first pass
 
 Branch `claude/loving-ride-7x458p` at fce0447: the step view rebuilt for the
