@@ -320,7 +320,7 @@ export function AccuracyView() {
       <Presence show={asking}>
         <ConfirmDialog
           title="Score the app?"
-          description={`This makes ${count(toMake, 'guide')} again: ${count(requests, 'request')} on your key, and about as long as making them the first time.`}
+          description={`This makes about ${count(requests, 'request')} on your Gemini key. The key is a paid one, so they cost money. It takes about as long as making ${count(toMake, 'guide')}, and nothing in your library is changed.`}
           confirmLabel="Start"
           cancelLabel="Not now"
           onConfirm={() => void score()}
