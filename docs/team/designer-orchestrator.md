@@ -10,6 +10,39 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+A calm, light page and the cover of a heavy book
+
+After the owner's third look ("Background looks too distracting with the
+darker parchment background. And the binding is too thin"). Lint, typecheck,
+356 unit tests and 33 browser tests pass; looked at 1024 by 768, 1440, 390.
+
+1. *The page.* One quiet tone a shade under the vellum (#ebe0c2), grain at
+   3%, no vignette across the field; it browns only in a narrow band under
+   the cover.
+2. *The cover.* 56px from a tablet up, 64px from 1280px, 7px on a phone. The
+   header is now the cover's head (leather, pale lettering) and the rail its
+   spine, so the extra width costs no height at the top. Tooled gilt line,
+   a gilt cornerpiece at each foot, and the stack of the book's pages
+   showing between leather and parchment.
+3. *The step view.* Its head and foot bars are the cover's head and foot,
+   and the cover's sides run down between them, so the bench keeps its
+   height: Whole guide still shows the step in hand and the next at 1024 by
+   768, as the owner chose.
+4. DESIGN.md: a Calm Page Rule and a stricter Binding Rule, in the owner's
+   words.
+
+"The shelf" is left for the editor to change to "Your guides".
+
+## 2026-12-31 · orchestrator → designer · relay
+The owner's third look: a calmer page, a much thicker binding
+
+"Background looks too distracting with the darker parchment background. And
+the binding is too thin". Whole guide: two steps, large text, keep it as it
+is. Lettering drew no complaint. Binding on the order of 48 to 64px at tablet
+width and up, with tooling, corner pieces and a visible page edge. "The
+shelf" becomes "Your guides"; the editor changes the string.
+
+## 2026-12-31 · designer → orchestrator · report
 The bench against its worst case, and the owner's corrections as rules
 
 **Worst case** (break-ui), on a 1024 by 768 tablet, both views. The data, put

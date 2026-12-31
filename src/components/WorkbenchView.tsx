@@ -455,10 +455,10 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
       role="dialog"
       aria-modal="true"
       aria-label={`${guide.title}, step by step`}
-      className="table-lit fixed inset-0 z-50 flex flex-col p-(--rim)"
+      className="table-lit fixed inset-0 z-50 flex flex-col px-(--rim)"
     >
       <div aria-hidden="true" className="rim" />
-      <div className="on-plinth head-rule bg-surface">
+      <div className="on-plinth head-rule relative z-10 -mx-(--rim) bg-surface px-(--rim) pt-1 md:pt-2">
         <header className="flex items-center gap-3 px-3 py-2 sm:px-4">
           <button type="button" onClick={onClose} aria-label="Close" className={iconButton}>
             <X className="size-5" aria-hidden="true" />
@@ -626,7 +626,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
         </div>
       </div>
 
-      <footer className="on-plinth foot-rule flex gap-3 bg-surface p-3 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <footer className="on-plinth foot-rule relative z-10 -mx-(--rim) flex gap-3 bg-surface px-[calc(var(--rim)+0.75rem)] pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-4">
         <button
           type="button"
           disabled={isFirst}
