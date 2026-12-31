@@ -1,5 +1,6 @@
 // What the app asks while it is being used: what this computer can do, questions about
 // the library, a guide opened on a tablet, and commands spoken at the workbench.
+import { casesDir, readCases, saveCase } from '../evalRun.ts';
 import express from 'express';
 import path from 'node:path';
 import { describeGeminiError, isAbortError } from '../../src/services/guideExtraction.ts';
@@ -16,6 +17,24 @@ import { asyncHandler, failureBody, whenClosed } from '../replies.ts';
 import type { Express } from 'express';
 
 export function workbenchRoutes(app: Express): void {
+  // Answer keys: guides the owner has checked, kept beside the app for `bun run eval`.
+  // Saved straight from the guide's page, so there is no file to download and move.
+  app.get('/api/answer-keys', (_req, res) => {
+    res.json({ keys: readCases(casesDir()).map((each) => ({ name: each.name, video: each.video })) });
+  });
+  app.post('/api/answer-keys', express.json({ limit: '4mb' }), (req, res) => {
+    const { title, key } = (req.body ?? {}) as { title?: unknown; key?: unknown };
+    if (!IS_LOCAL_APP) {
+      res.status(400).json({ error: 'Answer keys are kept by the app running on this computer.' });
+      return;
+    }
+    try {
+      res.json(saveCase(typeof title === 'string' ? title : '', key));
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'The answer key could not be saved.' });
+    }
+  });
+
   // The models the key in .env may call, and which the app is set to use. Asked for
   // where the model is chosen; the list costs nothing.
   app.get('/api/gemini-models', asyncHandler(async (_req, res) => {

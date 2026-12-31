@@ -2,8 +2,10 @@
 // scores it against the key, and says how the scores moved since the last run.
 //
 //   1. Start the app (bun run app), set up as it is to be measured: LOCAL_MODEL, GEMINI_READS and so on.
-//   2. Put answer keys in eval/cases ("Save as answer key" on a reviewed guide makes one).
-//   3. Say where the videos are: EVAL_VIDEOS="D:/Painting videos" (several, separated as PATH is).
+//   2. Open a guide you have checked and choose "Save as answer key": in the app on this
+//      computer it goes straight into eval/cases.
+//   3. The first time, say where the videos are: bun run eval -- --videos "D:/Painting videos"
+//      (several folders, separated as PATH is). It is remembered; after that:
 //   4. bun run eval
 //
 // To measure a model, or several side by side, without changing the app's settings:
@@ -16,7 +18,7 @@
 // listed at /api/gemini-models while the app is running.
 import fs from 'node:fs';
 import path from 'node:path';
-import { compareReport, findVideo, readCases, report, runCase } from '../server/evalRun.ts';
+import { casesDir as defaultCasesDir, compareReport, findVideo, readCases, report, runCase } from '../server/evalRun.ts';
 import type { CaseResult } from '../server/evalRun.ts';
 
 const arg = (name: string) => {
@@ -24,11 +26,19 @@ const arg = (name: string) => {
   return at === -1 ? undefined : process.argv[at + 1];
 };
 
-const casesDir = path.resolve(arg('cases') ?? 'eval/cases');
+const casesDir = arg('cases') ? path.resolve(arg('cases') ?? '') : defaultCasesDir();
 const resultsDir = path.resolve(arg('results') ?? 'eval/results');
 const appUrl = (arg('app') ?? `http://127.0.0.1:${process.env.PORT || 3000}`).replace(/\/$/, '');
 const only = arg('only');
-const folders = (process.env.EVAL_VIDEOS ?? '').split(path.delimiter).filter(Boolean);
+// Where the videos are: said once with --videos (or EVAL_VIDEOS), and remembered beside
+// the answer keys for every run after.
+const videosFile = path.join(path.dirname(casesDir), 'videos.txt');
+const said = arg('videos') || process.env.EVAL_VIDEOS || '';
+if (said) {
+  fs.mkdirSync(path.dirname(videosFile), { recursive: true });
+  fs.writeFileSync(videosFile, said);
+}
+const folders = (said || (fs.existsSync(videosFile) ? fs.readFileSync(videosFile, 'utf8').trim() : '')).split(path.delimiter).filter(Boolean);
 
 const cases = readCases(casesDir).filter((each) => !only || each.name.includes(only));
 if (cases.length === 0) {
@@ -53,7 +63,7 @@ for (const writer of writers) {
   for (const each of cases) {
     const video = findVideo(each.video, folders);
     if (!video) {
-      made.push({ name: each.name, problem: `the video "${each.video}" was not found. Set EVAL_VIDEOS to the folder it is in.` });
+      made.push({ name: each.name, problem: `the video "${each.video}" was not found. Say where the videos are: bun run eval -- --videos "the folder they are in".` });
       continue;
     }
     process.stdout.write(`${each.name}: `);

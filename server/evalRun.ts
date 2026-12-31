@@ -204,3 +204,28 @@ export function compareReport(runs: Array<{ label: string; results: Array<CaseRe
   if (runs.length > 1) {lines.push('', '* marks the best on that line. A point or two between models is no more than one run varies by, so read the missed steps and paints above before choosing.');}
   return lines.join('\n');
 }
+
+/** Where answer keys are kept: eval/cases beside the app, unless EVAL_CASES_DIR says elsewhere. */
+export const casesDir = () => path.resolve(process.env.EVAL_CASES_DIR || 'eval/cases');
+
+/** A name for an answer key's file, from the guide's title: letters, digits and dashes only. */
+export function caseFileName(title: string): string {
+  const stem = title.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/(^-|-$)/g, '').slice(0, 80) || 'guide';
+  return `${stem}.case.json`;
+}
+
+/**
+ * Keeps an answer key where `bun run eval` reads them, under its guide's title. A key for
+ * the same title replaces the one before: the guide has been put right again. Returns how
+ * many keys there are now. Throws when what was sent is not an answer key.
+ */
+export function saveCase(title: string, key: unknown, dir = casesDir()): { file: string; count: number } {
+  const given = key as Partial<EvalCase> | null;
+  if (!given || typeof given.video !== 'string' || !given.video.trim() || !given.expected || typeof given.expected !== 'object') {
+    throw new Error('That is not an answer key: it needs the video’s file name and the guide.');
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  const file = caseFileName(title);
+  fs.writeFileSync(path.join(dir, file), JSON.stringify({ video: given.video, expected: given.expected }, null, 2));
+  return { file, count: readCases(dir).length };
+}
