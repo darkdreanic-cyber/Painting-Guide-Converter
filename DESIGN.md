@@ -301,15 +301,19 @@ A two-segment switch at the right of the step view's tools row, "Whole guide" an
 
 ## Motion
 
-Motion is what a book does, and it never delays a tap: every entrance plays behind a screen that is already usable. Colour changes take 150ms. Dialogs, sheets and toasts arrive on a no-overshoot spring over 600ms and leave in 150ms to 200ms.
+Motion is what a book does, and it never delays a tap or a read: every entrance plays behind a screen that is already usable, and words are legible within 150ms of a tap. Colour changes take 150ms. Dialogs, sheets and toasts arrive on a no-overshoot spring over 600ms and leave in 150ms to 200ms. Each of these has a reduced-motion form: nothing turns, slides, tilts, presses or grows; things are simply there, and fades and colour changes stay.
 
-- **A leaf is turned.** Moving between steps turns the page: the leaf swings in from its spine through 62 degrees over 620ms on the ease-out curve, from the left edge going forward and the right going back (`step-in`), and its words come up through a 3px blur 60ms apart once it is nearly flat. After a swipe the leaf has already followed the finger, and none of this plays.
-- **Plates are laid down.** On arrival the bench and then the shelf's first dozen plates come up 16px and settle square from a 1.4 degree tilt, 35ms to 45ms apart, over 560ms (`rise`, `rise-each`). Later plates are not waited for, and nothing makes an entrance while a plate is being carried.
-- **The carried plate.** Opening a guide carries the plate that was tapped across to the guide's masthead, and Back returns it to the shelf (`src/utils/carry.ts`, 460ms).
+- **The book opens.** Opening the step view, the cover's head comes down and its foot comes up over 320ms on the ease-out curve while the page fades in over 260ms (`book-open`). The step is already lying there: it does not also turn.
+- **A leaf is turned.** Moving between steps in the one-step view, the leaf swings in from its spine through 62 degrees over 440ms, from the left edge going forward and the right going back (`step-in`). Its words are on it as it turns and sharpen from a 3px blur over 260ms, starting at 110ms and 35ms apart. After a swipe the leaf has already followed the finger, and none of this plays.
+- **The step in hand rises.** In the whole guide the newly current step comes up 16px over 420ms and the column scrolls it to the head of the page.
+- **Plates are laid down.** On arrival the bench and then the first dozen plates come up 16px and settle square from a 1.4 degree tilt, 35ms to 45ms apart, over 560ms (`rise`, `rise-each`). Later plates are not waited for, and nothing makes an entrance while a plate is being carried.
+- **A seal is pressed.** A wax seal comes down from 1.7 times its size, a little askew, and sets over 380ms, after its plate has landed (`seal`).
+- **The carried plate.** Opening a guide carries the plate that was tapped across to the guide's masthead, and Back returns it to its place (`src/utils/carry.ts`, 460ms).
 - **Paints are set out.** A step's paints arrive on their tray one after another, 70ms apart; on the sign-in page they are set down one at a time on the thrown spring.
-- **Gilt catches light** once as it arrives, and again under a pointer.
+- **A photo is enlarged.** It grows from 94% as the page dims behind it, over 260ms.
+- **The queue.** Rows come up in turn; the stage under way is a band passing along its track every 1.8s (it stands half-filled under reduced motion); progress tracks ease over 500ms.
+- **The drop tray** lifts 4px and darkens while files are held over the page.
 - **The drawn tick** when a step is marked done; **folding** of folders and groups over 220ms; the **shelf rearranging** between gallery and list.
-- **Reduced motion:** nothing turns, rises, tilts or shines. Leaves and plates are simply there, the stage band stands half-filled, and fades and colour changes stay.
 
 ## Open
 

@@ -26,22 +26,7 @@ export { canPoint } from './localModel.ts';
 import { pictureSizeOfBase64 } from './imageSize.ts';
 import type { PictureSize } from './imageSize.ts';
 import type { LocalMessage, LocalModel } from './localModel.ts';
-import {
-  IDENTITY_SCHEMA,
-  joinParts,
-  linesWithin,
-  PART_SCHEMA,
-  partBrief,
-  partCount,
-  partRanges,
-  settleIdentity,
-  shortTip,
-  SHOWCASE_BRIEF,
-  SHOWCASE_SCHEMA,
-  screenText,
-  showcaseTimes,
-  withoutRepeats,
-} from './localParts.ts';
+import { IDENTITY_SCHEMA, PART_SCHEMA, SHOWCASE_BRIEF, SHOWCASE_SCHEMA, joinParts, linesWithin, partAnswerTokens, partBrief, partCount, partRanges, screenText, settleIdentity, shortTip, showcaseTimes, withoutRepeats } from './localParts.ts';
 import type { PartAnswer, PartRange } from './localParts.ts';
 import { transcribeVideo, transcriptText, VOCABULARY_VERSION } from './transcript.ts';
 import { getVideoDurationSeconds, sampleFrames } from './videoFrames.ts';
@@ -359,7 +344,8 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
           buildContextPrompt(source),
         ].filter(Boolean),
         schema: PART_SCHEMA,
-        answerTokens: PART_ANSWER_TOKENS,
+        // A longer part holds more steps, and is given the room to write them.
+        answerTokens: partAnswerTokens(range.end - range.start, partSeconds, PART_ANSWER_TOKENS),
         writing,
       };
       const readPart = async () => JSON.parse(await ask(request)) as PartAnswer;

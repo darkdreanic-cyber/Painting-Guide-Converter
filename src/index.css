@@ -883,14 +883,78 @@
 .rise-each > :nth-child(n + 12) { animation-delay: 385ms; }
 
 /* While a plate is being carried between screens, nothing else makes an entrance. */
-:root:active-view-transition :is(.rise, .rise-each > *) {
+:root:active-view-transition :is(.rise, .rise-each > *, .seal) {
   animation: none;
+}
+
+/*
+ * Opening the step view is opening the book: the cover's head comes down and its foot
+ * comes up to meet the page, which fades in between them. 320ms, and gone in 180ms.
+ */
+@keyframes cover-head-in {
+  from {
+    translate: 0 -100%;
+  }
+}
+
+@keyframes cover-foot-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.book-open {
+  animation: page-fade-in 260ms ease-out backwards;
+}
+
+.book-open > .head-rule {
+  animation: cover-head-in 320ms var(--ease-out) backwards;
+}
+
+.book-open > .foot-rule {
+  animation: cover-foot-in 320ms var(--ease-out) backwards;
+}
+
+/* A wax seal is pressed on: it comes down large and a little askew, and sets. */
+@keyframes seal-press {
+  from {
+    opacity: 0;
+    scale: 1.7;
+    rotate: 6deg;
+  }
+
+  70% {
+    opacity: 1;
+    scale: 0.94;
+  }
+}
+
+.seal {
+  animation: seal-press 380ms var(--ease-out) 420ms backwards;
+}
+
+/* A step's photo, enlarged: it grows from a little small as the page dims behind it. */
+@keyframes photo-grow {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+.photo-grow {
+  animation: photo-grow 260ms var(--ease-out) backwards;
 }
 
 /* A step is a leaf of the book: it turns over from its spine, and its words come up after it. */
 .step-in {
   transform-origin: left center;
-  animation: page-turn-forward 620ms var(--ease-out) backwards;
+  animation: page-turn-forward 440ms var(--ease-out) backwards;
 }
 
 .step-in[data-from='back'] {
@@ -899,8 +963,9 @@
 }
 
 .step-in > * {
-  animation: ink-in 420ms ease-out backwards;
-  animation-delay: calc(240ms + var(--i, 0) * 60ms);
+  /* The words are on the leaf as it turns, and sharpen as it lands: nobody waits to read. */
+  animation: ink-in 260ms ease-out backwards;
+  animation-delay: calc(110ms + var(--i, 0) * 35ms);
 }
 
 .drop {
@@ -1333,7 +1398,11 @@ input[type='search']::-webkit-search-cancel-button {
   .step-in,
   .step-in > *,
   .drop,
-  .gilt {
+  .seal,
+  .photo-grow,
+  .book-open,
+  .book-open > .head-rule,
+  .book-open > .foot-rule {
     animation: none !important;
   }
 
