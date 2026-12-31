@@ -49,3 +49,11 @@ test('a shared guide is served to the network under a long random name, and noth
     await stopSharing();
   }
 });
+
+test('the built app\'s files are kept by the browser when named after their contents, and the page is not', async () => {
+  const { cacheControlFor } = await import('./staticApp.ts');
+  assert.match(cacheControlFor(path.join('dist', 'assets', 'index-DJ3k9s_a.js')), /immutable/);
+  assert.match(cacheControlFor(String.raw`C:\app\dist\assets\index-BkX02LmQ.css`), /immutable/);
+  assert.equal(cacheControlFor(path.join('dist', 'index.html')), 'no-cache');
+  assert.equal(cacheControlFor(path.join('dist', 'src', 'assets', 'images', 'logo.png')), 'no-cache');
+});

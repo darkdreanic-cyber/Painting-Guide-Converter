@@ -1,12 +1,11 @@
 import 'dotenv/config';
 import express from 'express';
-import type { Request, RequestHandler, Response } from 'express';
+import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { GoogleGenAI } from '@google/genai';
 import {
@@ -50,6 +49,9 @@ import { askGeminiJson } from './src/services/smallAsk.ts';
 import { SHELF_MESSAGE, SHELF_SCHEMA, SHELF_SYSTEM } from './src/services/shelfPhoto.ts';
 import type { PdfPage } from './server/localPdf.ts';
 import { askLocalModel, findLocalModel } from './server/localModel.ts';
+import { localAppGuard } from './server/requestGuard.ts';
+import { safeHeaders, serveApp, serveAppPages } from './server/staticApp.ts';
+import { isOwnTempFile, maxPdfBytes, maxVideoBytes, saveStream, tempFile, TooLargeError } from './server/tempFiles.ts';
 import type { LocalModel, LocalModelStatus } from './server/localModel.ts';
 import { canHearCommands, findTranscriber, hearClip } from './server/transcript.ts';
 
@@ -218,19 +220,29 @@ function readKeptWork(): KeptWorkFile {
     return {};
   }
 }
-function keptWorkStorage<T>(section: keyof KeptWorkFile): HeldStorage<T> {
+/**
+ * `ours` says whether a kept value is one the app could have written. The file sits in
+ * the temporary folder, and what it names is later read or deleted: an entry naming
+ * anything but the app's own working files is left out.
+ */
+function keptWorkStorage<T>(section: keyof KeptWorkFile, ours: (value: unknown) => boolean = () => true): HeldStorage<T> {
   return {
     load: () => {
       const entries = readKeptWork()[section];
-      return Array.isArray(entries) ? (entries as Array<[string, { value: T; until: number }]>) : [];
+      if (!Array.isArray(entries)) {return [];}
+      return (entries as Array<unknown>).filter((entry): entry is [string, { value: T; until: number }] => {
+        if (!Array.isArray(entry) || typeof entry[0] !== 'string') {return false;}
+        const held = entry[1] as { value?: unknown; until?: unknown } | null;
+        return typeof held?.until === 'number' && ours(held.value);
+      });
     },
     save: (entries) => {
       fs.writeFileSync(KEPT_WORK_FILE, JSON.stringify({ ...readKeptWork(), [section]: entries }));
     },
   };
 }
-heldCompressed.attach(keptWorkStorage('compressed'));
-heldDownloads.attach(keptWorkStorage('downloads'));
+heldCompressed.attach(keptWorkStorage('compressed', (copy) => isOwnTempFile((copy as { path?: unknown } | null)?.path)));
+heldDownloads.attach(keptWorkStorage('downloads', isOwnTempFile));
 persistHeldUploads(keptWorkStorage('uploads'));
 
 /** The finished-model frames, and a small frame for each step, captured side by side. */
@@ -436,6 +448,28 @@ function failureBody(error: unknown, fallback: string): FailureBody {
     : { error: message };
 }
 
+/** The status and body for a failure: too large a file is the sender's to put right, the rest are ours. */
+const failureStatus = (error: unknown) => (error instanceof TooLargeError ? 413 : 500);
+
+/** A header the browser percent-encoded, cut to length. Left as sent if it was not encoded properly. */
+function headerText(req: Request, name: string, max: number): string | undefined {
+  const value = req.headers[name];
+  if (!value) {return undefined;}
+  const sent = String(value);
+  try {
+    return decodeURIComponent(sent).slice(0, max);
+  } catch {
+    return sent.slice(0, max);
+  }
+}
+
+/** Refuses a body the browser already says is too large, before any of it is read. True when refused. */
+function refusedForSize(req: Request, res: Response, limitBytes: number): boolean {
+  if (!(Number(req.headers['content-length']) > limitBytes)) {return false;}
+  res.status(413).json({ error: new TooLargeError(limitBytes).message });
+  return true;
+}
+
 /** An image sent by the browser for photo clean-up, or null if it is not one. */
 function asPhotoInput(value: unknown): PhotoInput | null {
   const photo = value as Partial<PhotoInput> | null;
@@ -453,8 +487,33 @@ function asyncHandler(
   };
 }
 
+// Anything that went wrong outside a route's own handling. Express would otherwise
+// answer with a page of HTML, and outside production with the server's own file paths.
+const lastResort: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+  const claimed = Number((error as { status?: unknown } | null)?.status);
+  const status = claimed >= 400 && claimed < 600 ? claimed : 500;
+  if (status >= 500) {console.error('Request failed:', error);}
+  res.status(status).json({
+    error:
+      status === 413
+        ? 'That is too large to send to the app.'
+        : status < 500
+          ? 'The app could not read that request.'
+          : 'Something went wrong in the app. Details are in the app terminal.',
+  });
+};
+
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+  if (IS_LOCAL_APP) {
+    // Before anything else: nothing below answers another site, or a name that is not this computer's.
+    app.use(localAppGuard(), safeHeaders);
+  }
 
   app.get('/api/health', asyncHandler(async (_req, res) => {
     // The model on this computer that stands in when Gemini cannot be used today, if any.
@@ -510,7 +569,7 @@ async function startServer() {
     const reuseDownload = earlierDownload !== undefined && fs.existsSync(earlierDownload);
     const tmpFilePath = reuseDownload
       ? earlierDownload
-      : path.join(os.tmpdir(), `brushwork_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`);
+      : tempFile('drive', '.bin');
     let finishedWithDownload = true;
 
     const report = createReporter(req, res);
@@ -551,8 +610,7 @@ async function startServer() {
           return;
         }
 
-        const nodeStream = Readable.from(driveRes.body);
-        await pipeline(nodeStream, fs.createWriteStream(tmpFilePath));
+        await saveStream(Readable.from(driveRes.body), tmpFilePath, maxVideoBytes(), report.signal);
         downloadedType = driveRes.headers.get('content-type');
         // On record from now, so an attempt cut short need not download it again.
         heldDownloads.put(resumeKey, tmpFilePath);
@@ -595,7 +653,7 @@ async function startServer() {
       if (report.signal.aborted || isAbortError(error)) {return;}
       console.error('Drive video analysis failed:', error);
       finishedWithDownload = !isResumableFailure(error);
-      report.fail(500, failureBody(error, 'Failed to analyze painting video.'));
+      report.fail(failureStatus(error), failureBody(error, 'Failed to analyze painting video.'));
     } finally {
       // Kept only while it is on record; an early refusal from Drive leaves nothing to keep.
       if (finishedWithDownload || heldDownloads.get(resumeKey) !== tmpFilePath) {
@@ -608,29 +666,19 @@ async function startServer() {
   app.post(
     '/api/analyze-uploaded-video',
     asyncHandler(async (req, res) => {
-      const rawName = String(req.headers['x-file-name'] || 'uploaded-video.mp4');
-      const fileName = decodeURIComponent(rawName).slice(0, 200);
-      const instructorHint = req.headers['x-instructor-hint']
-        ? decodeURIComponent(String(req.headers['x-instructor-hint'])).slice(0, 120)
-        : undefined;
-      const folderPath = req.headers['x-folder-path']
-        ? decodeURIComponent(String(req.headers['x-folder-path'])).slice(0, 300)
-        : undefined;
-      const libraryContext = req.headers['x-library-context']
-        ? decodeURIComponent(String(req.headers['x-library-context'])).slice(0, LIBRARY_CONTEXT_LIMIT)
-        : undefined;
+      if (refusedForSize(req, res, maxVideoBytes())) {return;}
+      const fileName = headerText(req, 'x-file-name', 200) ?? 'uploaded-video.mp4';
+      const instructorHint = headerText(req, 'x-instructor-hint', 120);
+      const folderPath = headerText(req, 'x-folder-path', 300);
+      const libraryContext = headerText(req, 'x-library-context', LIBRARY_CONTEXT_LIMIT);
       const mimeType = req.headers['content-type'] || 'video/mp4';
 
-      const tmpFilePath = path.join(
-        os.tmpdir(),
-        `brushwork_upload_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`
-      );
+      const tmpFilePath = tempFile('upload', '.bin');
 
       const report = createReporter(req, res);
       try {
         // Stream straight to disk so large videos never sit in memory.
-        await pipeline(req, fs.createWriteStream(tmpFilePath));
-        const { size } = await fs.promises.stat(tmpFilePath);
+        const size = await saveStream(req, tmpFilePath, maxVideoBytes());
         if (size === 0) {
           report.fail(400, { error: 'No video data received.' });
           return;
@@ -653,7 +701,7 @@ async function startServer() {
       } catch (error) {
         if (report.signal.aborted || isAbortError(error)) {return;}
         console.error('Uploaded video analysis failed:', error);
-        report.fail(500, failureBody(error, 'Failed to analyze uploaded video.'));
+        report.fail(failureStatus(error), failureBody(error, 'Failed to analyze uploaded video.'));
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }
@@ -728,20 +776,14 @@ async function startServer() {
   app.post(
     '/api/analyze-uploaded-pdf',
     asyncHandler(async (req, res) => {
-      const header = (name: string, max: number) => {
-        const value = req.headers[name];
-        return value ? decodeURIComponent(String(value)).slice(0, max) : undefined;
-      };
+      if (refusedForSize(req, res, maxPdfBytes())) {return;}
+      const header = (name: string, max: number) => headerText(req, name, max);
       const fileName = header('x-file-name', 200) ?? 'uploaded.pdf';
-      const tmpFilePath = path.join(
-        os.tmpdir(),
-        `brushwork_pdf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.pdf`
-      );
+      const tmpFilePath = tempFile('pdf', '.pdf');
 
       const report = createReporter(req, res);
       try {
-        await pipeline(req, fs.createWriteStream(tmpFilePath));
-        const { size } = await fs.promises.stat(tmpFilePath);
+        const size = await saveStream(req, tmpFilePath, maxPdfBytes());
         if (size === 0) {
           report.fail(400, { error: 'No PDF data received.' });
           return;
@@ -788,7 +830,7 @@ async function startServer() {
           report.send({ pdfNeedsPages: true });
           return;
         }
-        report.fail(500, failureBody(error, 'Could not scan this PDF.'));
+        report.fail(failureStatus(error), failureBody(error, 'Could not scan this PDF.'));
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }
@@ -1012,11 +1054,11 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+    serveApp(app, distDir);
+    serveAppPages(app, distDir);
   }
+
+  app.use(lastResort);
 
   // The local app holds your Gemini key, so it only listens on this machine.
   httpServer.listen(PORT, IS_LOCAL_APP ? '127.0.0.1' : '0.0.0.0', () => {
