@@ -73,11 +73,13 @@ import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDeviceFolders } from './hooks/useDeviceFolders';
 import { openDeviceFile } from './services/deviceFolders';
 import { findGuideVideo } from './services/guideVideo';
+import { retakeStepPhotos } from './services/retakeStepPhotos';
+import { guidesMissingPhotos } from './utils/missingPhotos';
 import { nextTimeOfDay } from './utils/schedule';
 import firebaseConfig from '../firebase-applet-config.json';
 import { useLatest } from './hooks/useLatest';
 import { nextDailyReset } from './services/geminiModels';
-import { copyGuidePhotosToDrive, ensurePhotoFolder, photosInDrive, photosToCopy, setDrivePhotoToken, setPhotosInDrive } from './services/drivePhotos';
+import { copyGuidePhotosToDrive, drivePhotosToPutBack, ensurePhotoFolder, listDrivePhotos, photosInDrive, photosToCopy, putBackDrivePhotos, setDrivePhotoToken, setPhotosInDrive } from './services/drivePhotos';
 import { alsoMismatchedIn, paintMismatches, withPaintFixedEverywhere, withPaintKeptEverywhere } from './paints/mismatch';
 import type { Paint } from './paints/core';
 import type { DeviceFolder } from './services/deviceFolders';
@@ -311,6 +313,11 @@ export default function App() {
   const [photoCopy, setPhotoCopy] = useState<{ done: number; of: number } | null>(null);
   const [photoCopyProblem, setPhotoCopyProblem] = useState<string | null>(null);
   const photoCopyAbort = useRef<AbortController | null>(null);
+  /** Putting lost photos back: what is being done now, what was done, and what went wrong. */
+  const [mending, setMending] = useState<string | null>(null);
+  const [mended, setMended] = useState<string | null>(null);
+  const [mendProblem, setMendProblem] = useState<string | null>(null);
+  const mendAbort = useRef<AbortController | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
     null
   );
@@ -878,6 +885,87 @@ export default function App() {
       else if (!abort.signal.aborted) {setPhotoCopyProblem(error instanceof Error ? error.message : 'The photos could not be copied to Google Drive.');}
     } finally {
       setPhotoCopy(null);
+    }
+  };
+
+  /** The guide as the library holds it now, not as it was when a long job began. */
+  const guideNow = (id: string) => library.getState().guides.find((guide) => guide.id === id);
+
+  /** Takes missing step photos again for every guide whose video is in a remembered folder. */
+  const handleRetakeStepPhotos = async () => {
+    const abort = new AbortController();
+    mendAbort.current = abort;
+    setMendProblem(null);
+    setMended(null);
+    const damaged = guidesMissingPhotos(guides).filter((each) => each.steps > 0);
+    let [taken, mendedGuides, unfound] = [0, 0, 0];
+    try {
+      for (const [i, { guide }] of damaged.entries()) {
+        if (abort.signal.aborted) {break;}
+        setMending(`Guide ${i + 1} of ${damaged.length}: ${guide.title}`);
+        const video = await findGuideVideo(guide, device.folders);
+        const now = guideNow(guide.id);
+        if (!video || !now) {
+          unfound += video ? 0 : 1;
+          continue;
+        }
+        const result = await retakeStepPhotos(now, video, { signal: abort.signal }).catch(() => null);
+        const latest = guideNow(guide.id);
+        if (!result || result.taken === 0 || !latest || latest.finishedImages !== now.finishedImages) {continue;}
+        library.save({ ...latest, finishedImages: result.images });
+        taken += result.taken;
+        mendedGuides += 1;
+      }
+      setMended(
+        `Took ${taken} step ${taken === 1 ? 'photo' : 'photos'} again in ${mendedGuides} ${mendedGuides === 1 ? 'guide' : 'guides'}.${
+          unfound > 0 ? ` ${unfound} ${unfound === 1 ? 'guide’s video was' : 'guides’ videos were'} not found in the folders this app remembers: open such a guide and choose its video there.` : ''
+        }`
+      );
+    } catch (error) {
+      setMendProblem(error instanceof Error ? error.message : 'The step photos could not be taken again.');
+    } finally {
+      setMending(null);
+    }
+  };
+
+  /** Puts back, from the Drive folder, the finished and added photos of guides that have lost photos. */
+  const handlePutBackFromDrive = async () => {
+    if (!token) {
+      handleAuthExpired();
+      return;
+    }
+    const abort = new AbortController();
+    mendAbort.current = abort;
+    setMendProblem(null);
+    setMended(null);
+    setMending('Looking in Google Drive...');
+    try {
+      const files = await listDrivePhotos(token, abort.signal);
+      const found = drivePhotosToPutBack(guidesMissingPhotos(guides).map((each) => each.guide), files);
+      let [photos, sheets, done] = [0, 0, 0];
+      for (const each of found) {
+        if (abort.signal.aborted) {break;}
+        sheets += each.sheets;
+        const now = guideNow(each.guide.id);
+        if (!now || each.photos.length === 0) {continue;}
+        setMending(`Fetching photos from Google Drive: ${each.guide.title}`);
+        const withPhotos = await putBackDrivePhotos(token, { ...each, guide: now }, { signal: abort.signal });
+        const latest = guideNow(each.guide.id);
+        if (!latest || latest.finishedImages !== now.finishedImages) {continue;}
+        library.save(withPhotos);
+        photos += withPhotos.finishedImages.length - now.finishedImages.length;
+        done += 1;
+      }
+      setMended(
+        `Put back ${photos} ${photos === 1 ? 'photo' : 'photos'} from Google Drive in ${done} ${done === 1 ? 'guide' : 'guides'}.${
+          sheets > 0 ? ` ${sheets} ${sheets === 1 ? 'sheet' : 'sheets'} of step photos in Drive ${sheets === 1 ? 'was' : 'were'} left there: take step photos again from the videos.` : ''
+        }`
+      );
+    } catch (error) {
+      if (error instanceof DriveAuthError) {handleAuthExpired();}
+      else if (!abort.signal.aborted) {setMendProblem(error instanceof Error ? error.message : 'The photos could not be fetched from Google Drive.');}
+    } finally {
+      setMending(null);
     }
   };
 
@@ -1509,6 +1597,15 @@ export default function App() {
                 },
                 onCopy: () => void handleCopyPhotosToDrive(),
                 onStop: () => photoCopyAbort.current?.abort(),
+              }}
+              mend={{
+                damaged: guidesMissingPhotos(guides),
+                working: mending,
+                done: mended,
+                problem: mendProblem,
+                onRetake: () => void handleRetakeStepPhotos(),
+                onFromDrive: () => void handlePutBackFromDrive(),
+                onStop: () => mendAbort.current?.abort(),
               }}
             />
           )}

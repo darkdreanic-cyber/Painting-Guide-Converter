@@ -1,4 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { rememberVideo } from '../services/guideVideo';
+import { retakeStepPhotos } from '../services/retakeStepPhotos';
+import { stepsMissingPhotos } from '../utils/missingPhotos';
 import { namedOnly } from '../utils/naming';
 import { madeBy } from '../utils/guideMaker';
 import { CompareGuides } from './CompareGuides';
@@ -216,6 +219,32 @@ export function GuideDetailView({
   // A frame can only be picked for a guide that came from a video.
   const isFromVideo = guide.sourceVideo.mimeType !== 'application/pdf' && !/\.pdf$/i.test(guide.sourceVideo.fileName);
   const stepsDone = guide.progress?.stepNumber ?? 0;
+  // Steps that have a time and no photo: their frames can be taken from the video again.
+  const missingStepPhotos = stepsMissingPhotos(guide).length;
+  const retakeInputRef = useRef<HTMLInputElement>(null);
+  const [retaking, setRetaking] = useState<string | null>(null);
+  const retakeFrom = async (video: File) => {
+    rememberVideo(guide.id, video);
+    setRetaking('Taking step photos...');
+    try {
+      const result = await retakeStepPhotos(guide, video, { onStep: (done, of) => setRetaking(`Taking step photos: ${done} of ${of}`) });
+      if (result.taken > 0) {
+        onSetImages(guide, result.images, `Took ${result.taken} step ${result.taken === 1 ? 'photo' : 'photos'} again from the video.${result.left > 0 ? ` ${result.left} could not be taken.` : ''}`);
+      } else {
+        onNotice?.('error', 'No step photo could be taken from that video. Is it this guide’s video?');
+      }
+    } catch (error) {
+      onNotice?.('error', error instanceof Error ? error.message : 'The step photos could not be taken.');
+    } finally {
+      setRetaking(null);
+    }
+  };
+  /** From a remembered folder if the video is in one; otherwise the owner is asked for the file. */
+  const retakeStepPhotosNow = async () => {
+    const video = (await findVideo?.(guide).catch(() => null)) ?? null;
+    if (video) {await retakeFrom(video);}
+    else {retakeInputRef.current?.click();}
+  };
   const nextStep = guide.progress ? nextStepNumber(guide) : null;
 
   // Opens at the step reached; a guide not being painted opens at the top.
@@ -812,10 +841,34 @@ export function GuideDetailView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-6">
           <section className="bg-surface rounded-md stand divide-y divide-slate-200">
-            <div className="px-6 py-4 flex items-center justify-between">
+            <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-base font-bold text-slate-900">
                 Steps
               </h2>
+              {isFromVideo && missingStepPhotos > 0 && (
+                <span className="no-print flex flex-wrap items-center gap-2" data-retake-step-photos>
+                  <input
+                    ref={retakeInputRef}
+                    type="file"
+                    accept="video/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {void retakeFrom(file);}
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                    aria-label="Choose this guide’s video"
+                  />
+                  <button
+                    type="button"
+                    disabled={retaking !== null}
+                    onClick={() => void retakeStepPhotosNow()}
+                    className="inline-flex items-center min-h-11 px-3.5 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap disabled:opacity-60"
+                  >
+                    {retaking ?? `Take ${missingStepPhotos} missing step ${missingStepPhotos === 1 ? 'photo' : 'photos'} from the video`}
+                  </button>
+                </span>
+              )}
               <div className="flex items-center gap-3">
                 <span className="text-xs text-slate-500 tabular-nums">
                   {guide.progress ? (

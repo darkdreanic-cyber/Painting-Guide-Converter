@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { CloudSyncPanel } from './CloudSyncPanel';
 import type { LibraryState } from '../library/guideLibrary';
 import { finishedPhotos } from '../utils/stepPhotos';
+import type { PhotoDamage } from '../utils/missingPhotos';
 import {
   Check,
   ChevronDown,
@@ -44,6 +45,18 @@ interface SchemaViewProps {
     onCopy: () => void;
     onStop: () => void;
   };
+  /** Putting back photos that guides have lost. */
+  mend: {
+    damaged: Array<PhotoDamage>;
+    /** What is being done now, while something is. */
+    working: string | null;
+    /** What the last mending did. */
+    done: string | null;
+    problem: string | null;
+    onRetake: () => void;
+    onFromDrive: () => void;
+    onStop: () => void;
+  };
 }
 
 export function SchemaView({
@@ -56,8 +69,11 @@ export function SchemaView({
   onRestoreFromFile,
   onDeleteAll,
   drivePhotos,
+  mend,
   cloud,
 }: SchemaViewProps) {
+  const stepsLost = mend.damaged.reduce((sum, each) => sum + each.steps, 0);
+  const withoutFinished = mend.damaged.filter((each) => each.noFinishedPhoto).length;
   const [schemaFormat, setSchemaFormat] = useState<'tables' | 'sql' | 'json'>(
     'tables'
   );
@@ -216,6 +232,49 @@ export function SchemaView({
             </div>
           )}
         </div>
+
+        {(mend.damaged.length > 0 || mend.done || mend.problem) && (
+          <div role="group" aria-labelledby="mend-photos-title" className="border-t border-slate-200 pt-4" data-mend-photos>
+            <h3 id="mend-photos-title" className="text-sm font-semibold text-slate-900">Missing photos</h3>
+            {mend.damaged.length > 0 && (
+              <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-slate-600 tabular-nums">
+                {mend.damaged.length} {mend.damaged.length === 1 ? 'guide is' : 'guides are'} missing photos: {stepsLost} step{' '}
+                {stepsLost === 1 ? 'photo' : 'photos'}, and {withoutFinished} {withoutFinished === 1 ? 'guide has' : 'guides have'} no photo of
+                the finished model. Step photos can be taken again from the videos, at each step’s time. Finished photos and photos you added
+                can be put back from Google Drive if they were copied there.
+              </p>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              {mend.working ? (
+                <>
+                  <p role="status" className="text-sm text-slate-800">{mend.working}</p>
+                  <button type="button" onClick={mend.onStop} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm text-slate-800 hover:bg-slate-50">
+                    Stop
+                  </button>
+                </>
+              ) : (
+                <>
+                  {stepsLost > 0 && (
+                    <button type="button" onClick={mend.onRetake} className="inline-flex min-h-11 items-center rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
+                      Take step photos again
+                    </button>
+                  )}
+                  {mend.damaged.length > 0 && (
+                    canUseDrive ? (
+                      <button type="button" onClick={mend.onFromDrive} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                        Put photos back from Google Drive
+                      </button>
+                    ) : (
+                      <p className="text-sm text-slate-700">Connect Google Drive, in Add Videos, to put photos back from it.</p>
+                    )
+                  )}
+                </>
+              )}
+              {mend.done && !mend.working && <p role="status" className="basis-full text-sm text-emerald-800">{mend.done}</p>}
+              {mend.problem && <p role="alert" className="basis-full text-sm text-red-700">{mend.problem}</p>}
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
