@@ -1,0 +1,1 @@
+/home/user/Painting-Guide-Converter/e2e/.fixtures

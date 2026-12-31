@@ -271,7 +271,10 @@ The owner mostly uses this page to look paints up, and chose to have the tallies
 The owner chose to have the editor's steps fold. A folded step is one ruled line at least 56px tall: its number as the red step numeral (1.5rem), its title in 600, its paints beneath, a chevron and its remove button. One step is open at a time: it is marked with a 4px oxblood rule down its left on a Wash ground, and its fields come up 6px as they appear over 220ms (a plain fade under reduced motion).
 
 ### Tables of results
-A table is ruled as a ledger: a 2px ink rule above and below, column heads in small tracked capitals, a hairline under each row, totals on a Wash row. The figure being looked for is the largest thing in its cell (1.5rem, 700, even-width numerals) and comes first; what explains it follows in body text. A change is shown with an arrow up or down beside its words, never by colour alone. Used on the Accuracy page.
+Results are ruled as a ledger: a hairline under each row and a double rule above the average. The figure being looked for stands in the margin at the row's left, the largest thing on the row (1.75rem, 700, even-width numerals) with "out of 100." small beneath it; the guide's name and what was found follow in body text, and the particulars under them in small text. A row that could not be scored carries a warning mark in the margin where the figure would be. A change is shown with an arrow up or down (or an equals sign) drawn from the two numbers, beside its words, never by colour alone. In the markup the name still comes before the figure, so the row reads aloud as a sentence. Used on the Accuracy page.
+
+### The shared guide page
+The page a tablet opens from the computer's code is bound like the rest: the cover's head with the app's name, then two leaves, the guide (place name, title, finished photo as a plate no taller than 42% of the screen, Start painting) and its paints on the grey mount. No rail, no library.
 
 ### Dialogs
 A dialog is a leaf over a dimmed page. Its foot, with its buttons, stays in reach while a long form scrolls above it. From 768px a dialog with several groups of fields lays them side by side rather than growing taller than a tablet: the Gemini key dialog fits 1024 by 768 without scrolling. Close buttons and every button in a dialog are at least 44px.

@@ -70,7 +70,7 @@ test('an overloaded Gemini is waited out in view, then the next model makes the 
   const row = jobRows(page).first();
   await expect(row).toContainText('Gemini is overloaded (503). Waiting 8s, then carrying on from here (wait 1 of 2)');
   // The bar keeps all its parts, though this small video was never uploaded.
-  await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Stage 5 of 7: Extract');
+  await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Stage 5 of 7: Write guide');
 
   expect(await finishedRow(page)).toContain('Made with gemini-flash-latest, because gemini-helium was overloaded.');
   // Three tries of the overloaded model, then one of the next, which also goes through
@@ -91,7 +91,7 @@ test('with Gemini spent for the day, the model on this computer makes the guide'
   await openLocalApp(page, app);
 
   await page.locator('input[aria-label="Videos on this device"]').setInputFiles(SMALL_VIDEO);
-  await expect(page.getByText(/Backup model ready\. If Gemini’s daily limit runs out, videos are read on this computer with qwen3-vl:8b-instruct/)).toBeVisible();
+  await expect(page.getByText(/Local model ready\. If Gemini’s daily limit runs out, videos are read on this computer with qwen3-vl:8b-instruct/)).toBeVisible();
   await page.getByRole('button', { name: /^Make/ }).click();
 
   const row = await finishedRow(page);
@@ -367,6 +367,9 @@ test('a guide is opened on a tablet over the network: a code on the computer, th
   await tablet.goto(address);
   await expect(tablet.getByRole('heading', { name: 'Primaris Captain in blue and gold' })).toBeVisible();
   await expect(tablet.getByRole('list', { name: 'Paints' })).toContainText('Macragge Blue');
+  // The page is bound like the rest: the cover has its head, and the way in is not under it.
+  await expect(tablet.getByRole('banner')).toContainText('Brushwork Codex');
+  await expectClearOfCover(tablet.getByRole('button', { name: 'Start painting' }));
   await tablet.getByRole('button', { name: 'Start painting' }).click();
   const bench = tablet.getByRole('dialog');
   await expect(bench).toContainText('Step 1 of 2');
