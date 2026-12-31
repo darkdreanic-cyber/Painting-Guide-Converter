@@ -335,12 +335,13 @@ step 4 before step 5 most of all.
    library, save a guide, on the site and on this computer. In the Firebase console's
    App Check page, on the *APIs* tab, *Cloud Firestore* shows what share of requests
    were *verified*. Wait until nearly all of them are. If *unverified* requests keep
-   coming from your own use, stop here and ask: enforcing now would lock the app out.
+   coming from your own use, stop here and ask whoever looks after the code: enforcing
+   now would lock the app out.
 5. **Switch enforcement on.** On that same *APIs* tab, choose *Cloud Firestore* and
    press *Enforce*. From then on Firestore refuses anything that is not this app.
    It can take a quarter of an hour to take hold.
 
-**If the app stops syncing afterwards** (the sync notice says the cloud refused it):
+**If the app stops syncing afterwards** (the sync notice begins "The cloud refused"):
 go back to App Check, *APIs*, *Cloud Firestore*, and press *Unenforce*. Everything works
 as before within a few minutes, and nothing is lost: guides made meanwhile are kept in
 the browser and sent when the cloud takes them again.
@@ -353,8 +354,9 @@ their own account, each made from a video, which is what was chosen.
 For whoever looks after the code: reCAPTCHA v3 can be used in place of Enterprise by
 adding `"recaptchaProvider": "v3"` beside the site key. A browser that the key does not
 cover can be given a debug token: set `brushwork_codex_appcheck_debug_token` in its
-local storage to `new`, reload, and register the token Firebase prints in the console
-under App Check, *Apps*, *Manage debug tokens*. The Firestore emulator and the tests do
+local storage to `new`, reload, and copy the token Firebase prints in the browser's
+console. Then register it in the Firebase console under App Check, *Apps*, *Manage
+debug tokens*. The Firestore emulator and the tests do
 not use App Check.
 
 ## Code map
