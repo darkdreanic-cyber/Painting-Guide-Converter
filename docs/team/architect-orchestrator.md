@@ -10,6 +10,34 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The paint list and the steps' paints made to agree
+
+Lint, typecheck, 351 unit tests and 33 browser tests pass. In
+`src/utils/guideConsistency.ts` (`reconcilePaints`), which every new guide goes through:
+
+- *The same name from two makers stays two paints.* Vallejo's Glossy Black and
+  Scale75's were made one entry, under whichever came first. A paint with no maker
+  given still joins the one that has.
+- *A maker written before a name in a step is taken off*: "Vallejo Glossy Black" in a
+  step now finds the listed Glossy Black. Only Citadel's name was taken off before.
+- *A mix written as one name is listed as the paints in it*: "Mephiston Red + Evil
+  Sunz Scarlet 1:1" becomes the two paints, and a known paint found that way joins the
+  list. Only when every part is a paint the guide or the catalogue knows; otherwise the
+  name is left exactly as written.
+
+Left alone, and `open` for the orchestrator or the owner: a paint that only a step
+names and no catalogue knows ("Mystery Mix") is still kept in the step and not added
+to the paint list. An existing test says so on purpose ("an unknown name is kept, not
+guessed at"). Adding it would make the list complete for shopping, at the price of
+entries with no maker and no colour.
+
+One limit: where two makers' paints share a name, a step that uses one still names it
+by the name alone, so the step does not say which maker's it is. Steps name paints by
+name only; saying which would need the step to carry the maker.
+
+No wording on screen added or changed.
+
+## 2026-12-31 · architect → orchestrator · report
 Bench tips: the lines, the setting, and where they show
 
 Built to the designer's specification with the editor's words and the orchestrator's
