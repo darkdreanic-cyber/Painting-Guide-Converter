@@ -604,7 +604,7 @@ test('a guide is shown in the paints on your shelf, or in another maker\'s range
   await makeGuidesFrom(page, SMALL_VIDEO);
   await finishedRow(page);
 
-  // The shelf: a paint the guide uses, ticked where it is listed, and one from another maker found in the whole catalogue.
+  // Your shelf: a paint the guide uses, ticked where it is listed, and one from another maker found in the whole catalogue.
   await page.getByRole('button', { name: /Paint Index/ }).first().click();
   await page.getByRole('checkbox', { name: 'I own Macragge Blue (Citadel)' }).check();
   const mine = page.getByRole('region', { name: 'My paints' });

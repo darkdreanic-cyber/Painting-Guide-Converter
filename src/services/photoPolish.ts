@@ -55,7 +55,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Could not decode photo.'));
+    img.onerror = () => reject(new Error('That photo could not be opened. It may be damaged, or not a picture.'));
     img.src = src;
   });
 }
@@ -115,7 +115,7 @@ async function postJson<T>(url: string, body: object, signal?: AbortSignal): Pro
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) {throw new Error(data.error || `Photo clean-up failed (${res.status}).`);}
+  if (!res.ok) {throw new Error(data.error || `The photo could not be cleaned up (${res.status}). Try again.`);}
   return data;
 }
 

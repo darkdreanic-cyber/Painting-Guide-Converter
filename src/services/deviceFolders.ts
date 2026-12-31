@@ -35,7 +35,7 @@ function openDb(): Promise<IDBDatabase> {
       request.result.createObjectStore(STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('Could not open storage.'));
+    request.onerror = () => reject(request.error ?? new Error('This browser would not open its storage. Close other tabs of the app and reload the page.'));
   });
 }
 
@@ -45,7 +45,7 @@ async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectSto
     return await new Promise<T>((resolve, reject) => {
       const request = work(db.transaction(STORE, mode).objectStore(STORE));
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error('Storage failed.'));
+      request.onerror = () => reject(request.error ?? new Error('This browser could not save that. Reload the page and try again.'));
     });
   } finally {
     db.close();

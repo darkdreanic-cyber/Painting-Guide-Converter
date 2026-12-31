@@ -11,7 +11,7 @@ test('work is kept only for failures that are likely to pass', () => {
   assert.ok(isResumableFailure(new Error('Gemini is temporarily unavailable (503). Try again shortly.')));
   assert.ok(isResumableFailure(new TypeError('Failed to fetch')));
   assert.ok(!isResumableFailure(new Error('Gemini rejected the API key.')));
-  assert.ok(!isResumableFailure(new Error('Gemini returned an empty response for this video.')));
+  assert.ok(!isResumableFailure(new Error('Gemini gave no answer for this video. Try again.')));
   assert.ok(!isResumableFailure(Object.assign(new Error('Cancelled.'), { name: 'AbortError' })));
   assert.ok(!isResumableFailure('503'), 'only real errors');
 });

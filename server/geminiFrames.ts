@@ -52,10 +52,28 @@ export class NoTranscriptError extends Error {
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-/** One frame for about every ten seconds, within what is worth sending. */
+/**
+ * How many frames Gemini is sent. One for about every ten seconds of a short video; a
+ * long one keeps at least one for every half minute, where it used to stop at sixty
+ * however long it ran, and an hour and a half was seen once every minute and a half.
+ */
 export function framesToSend(durationSeconds: number): number {
-  return Math.min(60, Math.max(24, Math.round(durationSeconds / 10)));
+  const close = Math.min(60, Math.round(durationSeconds / 10));
+  return Math.min(MOST_FRAMES, Math.max(24, close, Math.round(durationSeconds / 30)));
 }
+/** Two hours at one every half minute. Each frame costs Gemini a few hundred tokens. */
+const MOST_FRAMES = 240;
+
+/**
+ * The most transcript sent, in characters: about three hours of steady talk, and a small
+ * part of what Gemini can read. It was 60,000, which a tutorial of an hour and a quarter
+ * passes; past it every stretch of the transcript lost its end, without a word.
+ */
+export const TRANSCRIPT_CHARS = 300_000;
+
+/** Said when even that is not enough, and each stretch of what was said has been cut short. */
+export const TRANSCRIPT_TRIMMED =
+  'This video’s transcript was too long to send whole, so the end of each stretch of speech was left out. Check the steps against the video.';
 
 export interface FramesExtractionOptions extends AnalysisCallbacks {
   ai: FramesGeminiClient;
@@ -91,8 +109,10 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
       sampleFrames(filePath, frameTimes(duration, framesToSend(duration)), { ffmpegPath, signal, width: 768 }),
     ]);
     if (!spoken || spoken.length === 0) {throw new NoTranscriptError();}
-    if (frames.length === 0) {throw new Error('No frames could be read from this video.');}
+    if (frames.length === 0) {throw new Error('No pictures could be read from this video. The file may be damaged.');}
 
+    const said = transcriptText(spoken, TRANSCRIPT_CHARS);
+    if (transcriptText(spoken, Infinity).length > TRANSCRIPT_CHARS) {onWarning?.(TRANSCRIPT_TRIMMED);}
     const input: Array<FramesInput> = [
       ...frames.flatMap((frame, i): Array<FramesInput> => [
         { type: 'text', text: `Frame ${i + 1} of ${frames.length}, at ${clock(frame.seconds)}.` },
@@ -102,7 +122,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
         type: 'text',
         text: [
           `The video is ${clock(duration)} long.`,
-          `Transcript:\n${transcriptText(spoken, 60_000)}`,
+          `Transcript:\n${said}`,
           buildContextPrompt(source),
         ].join('\n\n'),
       },
@@ -140,7 +160,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
       onWarning?.(standInNote(choice.model, model, choice.reason));
     }
     const firstJson = choice.value.output_text?.trim();
-    if (!firstJson) {throw new Error('Gemini returned an empty response for this video.');}
+    if (!firstJson) {throw new Error('Gemini gave no answer for this video. Try again.');}
 
     onProgress?.(SECOND_PASS_PROGRESS, 'check');
     // The same frames and transcript, with the steps found so far in place of the request for a guide.
@@ -149,7 +169,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
       async (text) => {
         const again = sendAbout({
           system: `${SECOND_PASS_SYSTEM}\n${howGiven(true)}\n${SECOND_PASS_TIMES_SHOWN}`,
-          input: [...input.slice(0, -1), { type: 'text', text: [`The video is ${clock(duration)} long.`, `Transcript:\n${transcriptText(spoken, 60_000)}`, text].join('\n\n') }],
+          input: [...input.slice(0, -1), { type: 'text', text: [`The video is ${clock(duration)} long.`, `Transcript:\n${said}`, text].join('\n\n') }],
           schema: SECOND_PASS_SCHEMA,
         });
         const reply = await withRateLimitRetry(again, {

@@ -136,7 +136,7 @@ test('failures are explained and the upload is still removed', async () => {
   assert.deepEqual(failed.calls, ['upload', 'get', 'delete']);
 
   const empty = fakeGemini({ answer: '  ' });
-  await assert.rejects(run(empty.ai), /empty response/);
+  await assert.rejects(run(empty.ai), /gave no answer/);
   assert.equal(empty.calls.at(-1), 'delete');
 });
 
@@ -260,7 +260,7 @@ test('after an overloaded Gemini, the next attempt carries on from the upload in
 test('an upload is not kept when keeping it cannot help', async () => {
   // A failure that will not pass by itself.
   const broken = fakeGemini({ answer: '  ' });
-  await assert.rejects(run(broken.ai, { resumeKey: 'k1' }), /empty response/);
+  await assert.rejects(run(broken.ai, { resumeKey: 'k1' }), /gave no answer/);
   assert.equal(broken.calls.at(-1), 'delete');
   assert.ok(!hasHeldUpload('k1'));
 

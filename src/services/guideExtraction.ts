@@ -677,19 +677,19 @@ export function describeGeminiError(
     return new Error(`Gemini model "${model}" is not available for this API key.`);
   }
   if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(text)) {
-    return new Error('Gemini rate limit reached (429). Waiting a little and retrying usually works.');
+    return new Error('Gemini’s rate limit for this key is reached (429). Wait a minute and try again.');
   }
   if (status !== undefined && status >= 500) {
-    return new Error(`Gemini is temporarily unavailable (${status}). Try again shortly.`);
+    return new Error(`Gemini is not answering at the moment (${status}). Try again in a few minutes.`);
   }
   // Google's own explanation, when the error body carries one.
   const googleMessage = /"message"\s*:\s*"((?:[^"\\]|\\.)+)"/.exec(text)?.[1];
   if (googleMessage) {
-    return new Error(`Gemini error${status ? ` (${status})` : ''}: ${googleMessage}`);
+    return new Error(`Gemini could not do this${status ? ` (${status})` : ''}. It said: ${googleMessage}`);
   }
   if (status === 400) {
     return new Error(
-      `Gemini rejected the request (400). This is usually an invalid API key or an unsupported video format. ${whereToFixKey}`
+      `Gemini rejected the request (400). The API key may be wrong, or the video in a format Gemini does not take. ${whereToFixKey}`
     );
   }
   return err instanceof Error ? err : new Error(text.trim());
