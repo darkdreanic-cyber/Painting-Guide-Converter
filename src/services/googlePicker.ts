@@ -113,7 +113,7 @@ function loadGooglePickerApi(): Promise<void> {
     const loadPickerModule = () => {
       if (!window.gapi) {
         pickerLoadPromise = null;
-        reject(new Error('Google API script loaded without gapi.'));
+        reject(new Error('Google’s file picker did not load. Check your connection and try again.'));
         return;
       }
       window.gapi.load('picker', () => {
@@ -121,7 +121,7 @@ function loadGooglePickerApi(): Promise<void> {
           resolve();
         } else {
           pickerLoadPromise = null;
-          reject(new Error('Google Picker module did not initialise.'));
+          reject(new Error('Google’s file picker did not load. Check your connection and try again.'));
         }
       });
     };
@@ -140,7 +140,7 @@ function loadGooglePickerApi(): Promise<void> {
         'error',
         () => {
           pickerLoadPromise = null;
-          reject(new Error('Could not load Google Picker script.'));
+          reject(new Error('Google’s file picker did not load. Check your connection and try again.'));
         },
         { once: true }
       );
@@ -154,7 +154,7 @@ function loadGooglePickerApi(): Promise<void> {
     script.onload = loadPickerModule;
     script.onerror = () => {
       pickerLoadPromise = null;
-      reject(new Error('Could not load Google Picker script.'));
+      reject(new Error('Google’s file picker did not load. Check your connection and try again.'));
     };
     document.head.append(script);
   });
@@ -168,7 +168,7 @@ async function getPickerApi(): Promise<PickerApi> {
   await loadGooglePickerApi();
   const pickerApi = window.google?.picker;
   if (!pickerApi) {
-    throw new Error('Google Picker is unavailable.');
+    throw new Error('Google’s file picker did not load. Check your connection and try again.');
   }
   return pickerApi;
 }

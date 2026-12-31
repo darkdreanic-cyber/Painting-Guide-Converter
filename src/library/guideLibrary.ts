@@ -380,7 +380,7 @@ class Session {
   restore(backup: unknown): RestoreResult {
     const entries = (backup as { guides?: unknown } | null)?.guides;
     if (!Array.isArray(entries)) {
-      throw new Error('This file is not a guide library backup.');
+      throw new Error('This file is not a library backup. Choose one saved with Download Backup.');
     }
     const result: RestoreResult = { added: 0, updated: 0, kept: 0, skipped: 0 };
     const changed = new Map<string, GuideRecord>();

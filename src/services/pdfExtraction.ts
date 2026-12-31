@@ -256,7 +256,7 @@ export async function scanPdfForGuides({
     if (current.state === 'FAILED') {
       throw new Error('Gemini could not read this PDF. It may be damaged or password-protected.');
     }
-    if (!current.uri) {throw new Error('The uploaded PDF did not come back with an address.');}
+    if (!current.uri) {throw new Error('Gemini did not keep the uploaded PDF. Try again.');}
     return current.uri;
   };
 
@@ -309,7 +309,7 @@ export async function scanPdfForGuides({
     onProgress?.('Looking for painting guides in the PDF...', 'extract');
     const answer = await askGemini(document);
     const rawJson = answer.output_text?.trim();
-    if (!rawJson) {throw new Error('Gemini returned an empty response for this PDF.');}
+    if (!rawJson) {throw new Error('Gemini gave no answer for this PDF. Try again.');}
     return buildPdfGuideDrafts(rawJson, source);
   } catch (error) {
     throw describeGeminiError(error, usedModel, whereToFixKey);

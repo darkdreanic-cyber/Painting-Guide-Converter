@@ -53,7 +53,7 @@ function startServer(distDir: string, wanted: number): Promise<number> {
   });
   // Nothing else of the app's own is here: no key, no models, no library.
   app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'Not available here.' });
+    res.status(404).json({ error: 'This address only shows a shared guide.' });
   });
   serveApp(app, distDir);
   return new Promise((resolve, reject) => {

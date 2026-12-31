@@ -52,7 +52,7 @@ test('a Drive file download reports what went wrong', async () => {
   const cases: Array<[Response, RegExp | typeof DriveAuthError]> = [
     [new Response('x', { status: 401 }), DriveAuthError],
     [new Response('x', { status: 500 }), /Could not download PDF from Google Drive \(500\)/],
-    [new Response('', { status: 200 }), /PDF file is empty/],
+    [new Response('', { status: 200 }), /PDF in Google Drive is empty/],
   ];
   for (const [response, expected] of cases) {
     const stub = stubFetch(() => response);

@@ -24,6 +24,8 @@ Turns miniature-painting tutorial videos into structured, searchable painting gu
 
 Guides come from the owner's own video library. Gemini extracts the instructor, model, faction, paints with colour swatches, step-by-step method, and stills of the finished model.
 
+A step is one paint on one area. Steps that are missing or merged are the commonest fault in a new guide, so every tutorial gets a second look to catch them.
+
 ## Operating Context
 
 - Videos come from folders on this device, which the app remembers where the browser allows, and from a Google Drive folder. Single files and PDFs can be added for one batch.
@@ -31,6 +33,8 @@ Guides come from the owner's own video library. Gemini extracts the instructor, 
 - Guides are stored in Firestore under the owner's Google account and cached locally.
 - Guides can be exported to Drive as Markdown or JSON.
 - The main areas are Guide Library, Recipe Book, Projects, Paint Index, Add Videos, and Backups.
+- The bench is used on a tablet, by tap and by voice, by someone who reads ahead. It has two views, Whole guide and One step.
+- The app looks like an old illuminated book, a codex: parchment, dark ink and a leather binding. Wording stays plain.
 
 ## Capabilities and Constraints
 

@@ -266,6 +266,9 @@ On Add Videos, what is being made is headed on leather, tooled with a gilt line:
 ### The drop tray
 On Add Videos, under the two sources: a blank leaf 144px tall with a 2px broken ink outline, a film mark and one line saying files can be dropped. While files are held over the page it lifts 4px, its outline turns solid gilt and it fills with Gilt Wash. Not shown on a phone, which cannot drag.
 
+### Bench tips
+The app's standing line for the technique a step uses. It is set as a note in the book's own hand so it is never taken for the instructor's words: a gilt open-book mark, "Bench tip" and the technique in small red capitals (`label-caps`, 0.6875rem), then the line in Literata italic (1.125rem in the one-step view, 1rem in the whole guide, 0.8125rem on the guide page). No rule, no ground, always after the instructor's tip, which stays upright against its gilt rule. A "Bench tips" switch sits in the step view's tools row; while it is off, one line under the row says what the tips are.
+
 ### Steps on the guide page
 Each step opens with its number as a 1.5rem red numeral, faded once done. The step to do next is washed in Gilt Wash with a 3px gilt rule down its left edge. An instructor's note stands against a 2px gilt rule. From 1024px the paints list stays in view beside the steps.
 
@@ -286,10 +289,10 @@ Motion is what a book does, and it never delays a tap: every entrance plays behi
 - **The drawn tick** when a step is marked done; **folding** of folders and groups over 220ms; the **shelf rearranging** between gallery and list.
 - **Reduced motion:** nothing turns, rises, tilts or shines. Leaves and plates are simply there, the stage band stands half-filled, and fades and colour changes stay.
 
-## Specified, not yet built
+## Open
 
-### Stock phrases
-A standing line for a technique, shown with a step that uses it, never mistaken for the instructor's words: no rule, always last, beside a small open-book mark. Specification in the same record.
+### The whole-guide rows on a real tablet
+All the rows of a sixty-step guide are drawn at once; untried on the owner's tablet.
 
 ## Do's and Don'ts
 

@@ -273,7 +273,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
       ? thinned(request.times, plan.count)
       : frameTimes(span, plan.count).map((t) => request.range.start + t);
     const frames = await sampleFrames(filePath, times, { ffmpegPath, signal, width: plan.width });
-    if (frames.length === 0) {throw new Error('No frames could be read from this video.');}
+    if (frames.length === 0) {throw new Error('No pictures could be read from this video. The file may be damaged.');}
     const messages: Array<LocalMessage> = [
       { role: 'system', content: systemInstruction },
       // One message per frame, so each picture sits right beside its own time.
@@ -425,7 +425,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     try {
       rawJson = JSON.stringify({ ...(JSON.parse(identity) as object), ...joined });
     } catch {
-      throw new Error('The local model’s answer was cut short or malformed. Try again, or use a larger model.');
+      throw new Error('The local model’s answer was cut short or garbled. Try again, or use a larger model.');
     }
   }
 
@@ -441,7 +441,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
         : answer.steps,
     });
   } catch {
-    throw new Error('The local model’s answer was cut short or malformed. Try again, or use a larger model.');
+    throw new Error('The local model’s answer was cut short or garbled. Try again, or use a larger model.');
   }
 
   // The second look: the video gone through again, a part at a time as it was read, with
@@ -491,7 +491,7 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     showcase = parsed.finishedModelShowcase;
     steps = parsed.steps;
   } catch {
-    throw new Error('The local model’s answer was cut short or malformed. Try again, or use a larger model.');
+    throw new Error('The local model’s answer was cut short or garbled. Try again, or use a larger model.');
   }
   onProgress?.('Capturing finished model frames...', 'photos');
   const stills = await captureStills(showcase, steps);

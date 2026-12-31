@@ -57,7 +57,7 @@ async function readAnalysisResponse(res: Response): Promise<AnalysisResponse> {
 }
 
 export class DriveAuthError extends Error {
-  constructor(message = 'Your Google Drive session expired. Please sign in again.') {
+  constructor(message = 'Google Drive has signed you out. Sign in to Google again.') {
     super(message);
     this.name = 'DriveAuthError';
   }
@@ -297,7 +297,7 @@ export async function downloadDriveImageAsBlob(
     accessToken
   );
   if (!res.ok) {
-    throw new Error(`Could not download image from Google Drive (${res.status}).`);
+    throw new Error(`Google Drive did not send the photo (${res.status}). Try again, or sign in to Google again.`);
   }
   return res.blob();
 }
@@ -501,7 +501,7 @@ function guideFromAnalysisReply(
   }
   throwIfRateLimited(data);
   if (!data.guide) {
-    throw new Error(message || `Video analysis failed (${status}).`);
+    throw new Error(message || `The guide could not be made (${status}). Try again.`);
   }
   if (typeof data.warning === 'string' && data.warning) {onWarning?.(data.warning);}
   return data.guide;
@@ -613,7 +613,7 @@ export async function downloadDriveFile(
   }
   const blob = await res.blob();
   if (blob.size === 0) {
-    throw new Error(`The selected Google Drive ${what} file is empty.`);
+    throw new Error(`That ${what} in Google Drive is empty. Check that it opens in Drive.`);
   }
   return blob;
 }

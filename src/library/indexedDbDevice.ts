@@ -35,7 +35,7 @@ const result = <T>(request: IDBRequest<T>): Promise<T> =>
 const finished = (tx: IDBTransaction): Promise<void> =>
   new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error ?? new Error('Storage transaction aborted.'));
+    tx.onabort = () => reject(tx.error ?? new Error('This browser could not save that. Reload the page and try again.'));
   });
 
 function openStore(): Promise<IDBDatabase> {
