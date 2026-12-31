@@ -1,3 +1,4 @@
+import { PassingFailure } from './guideExtraction';
 import type {
   DriveFileItem,
   ExtractionReader,
@@ -27,6 +28,8 @@ interface AnalysisResponse {
   guide?: PaintingGuide;
   code?: string;
   error?: string;
+  /** Sent when the failure is likely to pass. */
+  retryable?: boolean;
   /** Sent with code RATE_LIMIT. */
   rateLimit?: RateLimitInfo;
   /** Non-fatal note sent with a guide, e.g. why no photos were captured. */
@@ -470,6 +473,7 @@ export async function readAnalysisStream(
   const data: AnalysisResponse = final ?? {
     error: 'The connection to the app closed before the guide was finished.',
     status: 502,
+    retryable: true,
   };
   return {
     status: typeof data.status === 'number' ? data.status : res.status,
@@ -501,7 +505,9 @@ function guideFromAnalysisReply(
   }
   throwIfRateLimited(data);
   if (!data.guide) {
-    throw new Error(message || `The guide could not be made (${status}). Try again.`);
+    const said = message || `The guide could not be made (${status}). Try again.`;
+    // The app says when a failure will pass; the queue then tries again whatever its words.
+    throw data.retryable === true ? new PassingFailure(said) : new Error(said);
   }
   if (typeof data.warning === 'string' && data.warning) {onWarning?.(data.warning);}
   return data.guide;

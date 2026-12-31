@@ -646,12 +646,36 @@ export function isModelNotFoundError(err: unknown): boolean {
 const DROPPED_CONNECTION =
   /network ?error|failed to fetch|fetch failed|load failed|\bterminated\b|connection[^.]{0,40}closed|socket hang up|ECONNRESET|ETIMEDOUT|EAI_AGAIN|EPIPE/i;
 
-/** Rate limits, temporary overloads and dropped connections: worth waiting and trying again. */
+/**
+ * A failure that is likely to pass: the same thing is worth trying again after a wait.
+ * The error says so itself, so its words can be changed without anything else changing.
+ * Every such failure the app words for itself is one of these.
+ */
+export class PassingFailure extends Error {
+  readonly passing = true;
+  constructor(message: string) {
+    super(message);
+    this.name = 'PassingFailure';
+  }
+}
+
+/**
+ * Rate limits, temporary overloads and dropped connections, told by their words. Only for
+ * messages that come from outside the app (Gemini, the browser, Node), which carry
+ * nothing else to tell them by. The app's own failures say it themselves: see isWorthRetrying.
+ */
 export function isRetryableErrorMessage(message: string): boolean {
   return (
-    /\b(429|500|502|503|504)\b|rate.?limit|quota|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded|try again later|timed out waiting for Gemini/i.test(message) ||
+    /\b(429|500|502|503|504)\b|rate.?limit|quota|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded|try again later/i.test(message) ||
     DROPPED_CONNECTION.test(message)
   );
+}
+
+/** Whether a failure is likely to pass: it says so itself, or it came from outside in words that do. */
+export function isWorthRetrying(error: unknown): boolean {
+  if ((error as { passing?: unknown } | null)?.passing === true) {return true;}
+  if (isAbortError(error)) {return false;}
+  return error instanceof Error && isRetryableErrorMessage(error.message);
 }
 
 /** Turns a raw Gemini SDK error into a message a person can act on. */
@@ -677,10 +701,10 @@ export function describeGeminiError(
     return new Error(`Gemini model "${model}" is not available for this API key.`);
   }
   if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(text)) {
-    return new Error('Gemini’s rate limit for this key is reached (429). Wait a minute and try again.');
+    return new PassingFailure('Gemini’s rate limit for this key is reached (429). Wait a minute and try again.');
   }
   if (status !== undefined && status >= 500) {
-    return new Error(`Gemini is not answering at the moment (${status}). Try again in a few minutes.`);
+    return new PassingFailure(`Gemini is not answering at the moment (${status}). Try again in a few minutes.`);
   }
   // Google's own explanation, when the error body carries one.
   const googleMessage = /"message"\s*:\s*"((?:[^"\\]|\\.)+)"/.exec(text)?.[1];

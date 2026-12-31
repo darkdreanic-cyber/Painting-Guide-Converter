@@ -13,6 +13,7 @@ import {
   describeGeminiError,
   GUIDE_EXTRACTION_SCHEMA,
   SYSTEM_INSTRUCTION,
+  PassingFailure,
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
 import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
@@ -268,7 +269,7 @@ export async function extractGuideWithGemini({
     const started = Date.now();
     while (current.state === 'PROCESSING' && current.name) {
       if (Date.now() - started > PROCESSING_TIMEOUT_MS) {
-        throw new Error('Timed out waiting for Gemini to process the uploaded video.');
+        throw new PassingFailure('Timed out waiting for Gemini to process the uploaded video.');
       }
       await new Promise((resolve) => {
         setTimeout(resolve, pollIntervalMs);

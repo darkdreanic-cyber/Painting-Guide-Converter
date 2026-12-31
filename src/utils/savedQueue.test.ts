@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, expect, test } from 'bun:test';
-import { forgetJobs, loadOrigin, loadSavedJobs, saveJobs } from './savedQueue';
+import { forgetJobs, loadOrigin, loadSavedJobs, saveJobs, savedStartTime, saveStartTime } from './savedQueue';
 import type { FileOrigin } from './fileOrigins';
 import type { SavedJob } from './savedQueue';
 
@@ -69,4 +69,33 @@ test('the reference to a file is kept apart from the job, and read only when ask
 
   await forgetJobs(['with']);
   expect(await loadOrigin('with')).toBeUndefined();
+});
+
+test('the time a waiting queue was set to start at is kept until it comes', () => {
+  const kept = new Map<string, string>();
+  const real = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    },
+  };
+  try {
+    const now = 1_800_000_000_000;
+    expect(savedStartTime(now)).toBeNull();
+    saveStartTime(now + 3_600_000);
+    expect(savedStartTime(now)).toBe(now + 3_600_000);
+    // Once the time has come there is nothing left to wait for.
+    expect(savedStartTime(now + 3_600_001)).toBeNull();
+    saveStartTime(null);
+    expect(savedStartTime(now)).toBeNull();
+    kept.set('brushwork_codex_queue_start_at', 'soon');
+    expect(savedStartTime(now)).toBeNull();
+  } finally {
+    (globalThis as { window?: unknown }).window = real;
+  }
+  // A browser that will not store it: the queue simply starts when carried on.
+  expect(savedStartTime()).toBeNull();
+  saveStartTime(5);
 });
