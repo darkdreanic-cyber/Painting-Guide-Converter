@@ -304,7 +304,7 @@ export function GuideDetailView({
         const data = (await res.json()) as { count?: number; error?: string };
         if (!res.ok) {throw new Error(data.error || 'The answer key could not be saved.');}
         const count = data.count ?? 1;
-        onNotice?.('success', `Saved as an answer key. ${count === 1 ? 'It is the first: “bun run eval” scores the app against it.' : `There are ${count} now: “bun run eval” scores the app against them.`}`);
+        onNotice?.('success', `Saved as an answer key. ${count === 1 ? 'It is the first: the Accuracy page scores the app against it.' : `There are ${count} now: the Accuracy page scores the app against them.`}`);
       })
       .catch((error: unknown) => onNotice?.('error', error instanceof Error ? error.message : 'The answer key could not be saved.'));
   };
@@ -475,7 +475,7 @@ export function GuideDetailView({
               <p className="mt-0.5 text-xs text-amber-900 leading-relaxed max-w-2xl">
                 Nothing stands out. Paint names, brands and colour swatches are still where
                 mistakes are most likely: glance over them against the step photos, then mark
-                the guide as reviewed.
+                the guide as checked.
               </p>
             )}
           </div>
@@ -492,7 +492,7 @@ export function GuideDetailView({
               onClick={() => onMarkReviewed(guide)}
               className="min-h-11 px-4 text-sm font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
             >
-              {reviewLeft > 1 ? `Looks right: next (${reviewLeft - 1} left)` : 'Looks right: mark reviewed'}
+              {reviewLeft > 1 ? `Looks right: next (${reviewLeft - 1} left)` : 'Looks right: mark as checked'}
             </button>
           </div>
         </div>

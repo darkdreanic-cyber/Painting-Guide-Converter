@@ -23,6 +23,48 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged: the shared guide page mended, the Accuracy page styled, and the first evening read through
+
+Checked together on main: lint, typecheck, 386 unit tests, 40 browser
+tests. `src/library` untouched.
+- Designer (4005de5): the four screens it could not reach, seen at last
+  with `bun run screens`. The frame picker, the shelf-photo reader and the
+  share dialog needed nothing. **The shared guide page was at fault**: it
+  had no cover head, so the binding began under a bare strip and content
+  ran under the cover's sides. Mended, with a test. The Accuracy page is
+  styled as a ledger, the score large, the change since last time shown
+  with an arrow as well as words.
+- Architect (b33421d, a8be933): the transcript-and-frames path brought
+  level with the video path (a model to take over, the unavailable-model
+  note, speech-to-text run once, a test in which its second look changes
+  the guide). After a step is moved, a screen reader is told "Step 3 is
+  now step 2."
+- Editor (d340295): the app's words read as one evening, sign-in to
+  Accuracy. The queue's stages "Extract" and "Check steps" are now "Write
+  guide" and "Second look", so the guide's note "A second look added 3
+  steps" refers to something the owner watched happen. "Mark as checked"
+  for "mark reviewed". Saving an answer key points to the Accuracy page.
+Decided:
+- A rate limit or outage during the second look is retried from the kept
+  first answer; if the retries run out, the guide is kept as first written
+  with its note, so the owner is never left with nothing.
+- Moving a step in a guide that is part-painted: progress is kept as one
+  number (the last step finished), so a move across that line changes
+  which steps count as done. For now the editor warns when a move crosses
+  it. Remembering each step's own tick would change what a guide holds;
+  raised for the weekly meeting.
+
+## 2026-12-31 · architect → owner · question for owner
+open: Should each step remember whether it is done?
+
+Today a guide remembers one number, the last step finished, and every step
+before it counts as done. That is simple and is right while steps stay in
+order. Now that steps can be moved, and the second look can add steps in
+the middle, a guide being painted can end up with the wrong steps counted
+as done. Remembering a tick for each step fixes it and changes what a
+guide stores. For the weekly meeting.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the architect's read of the whole path from video to guide
 
 Checked together on main: lint, typecheck, 385 unit tests, 40 browser
