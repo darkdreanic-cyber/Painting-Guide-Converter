@@ -22,6 +22,30 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2027-01-01 · owner → orchestrator · owner
+Guides lost their pictures overnight
+
+The owner left the local app running overnight and "several of the guides
+lost their pictures". Asked what and which: finished model photos, step
+photos and photos the owner had added themselves; in guides the owner had
+already checked (some not sure). On their return the app showed a cloud or
+sync notice, was signed in to the cloud, and had hit the Gemini key's limit
+and "continually tried".
+
+Because checked guides are never re-made by the queue, the sync is the
+suspect, most likely the pass the app now makes by itself after the
+cloud's daily reset, or the passes around the refusals before it.
+
+The owner lifted the hold for this fault only. The architect is unarchived
+to: prove the cause with a failing test; make it impossible for a device
+to delete a photo it holds because the cloud's copy lacks it; say where a
+lost photo may still exist and how to get it back; and then stop whatever
+kept trying Gemini all night once the key was at its limit. The designer
+and the editor stay archived.
+
+Told to the owner at once: on any device that may still show the pictures,
+go offline before opening the app and download a backup there.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged the cloud-limit notice in the editor's words
 
