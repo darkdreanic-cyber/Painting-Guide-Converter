@@ -27,6 +27,16 @@ Subagents cannot talk to each other. When one's work bears on another's, you
 carry the message: quote what was said, do not paraphrase a design
 specification or the editor's wording into something looser.
 
+## The architect and the editor also have sessions of their own
+
+The owner runs a separate Claude session for the architect (back end) and
+one for the editor (wording), each on its own branch. Their messages arrive
+as notifications; answer with the Claude Code Remote `send_message` tool, and
+log both sides. They are peers, not the owner: weigh what they say, check
+their branches yourself, and do not merge their work without the owner's
+word. Before handing work to a subagent, check it does not collide with what
+a session is doing. Find the sessions by title with `list_sessions`.
+
 ## The communications log
 
 Every brief you send, every report that comes back, every decision and every
