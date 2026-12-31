@@ -10,6 +10,16 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The drop tray on Add Videos
+
+With the editor's line: "Drop videos and PDFs here to add them.", and "Drop
+to add these files." while files are held over the page. A blank leaf with a
+broken ink outline under the two sources; held over, it lifts and turns to
+gilt. Not shown on a phone. The header now sits clear of the leather rim.
+Lint, typecheck, unit tests and 33 browser tests pass.
+closes: 2026-12-31 Add Videos with nothing chosen is one small card on an empty table
+
+## 2026-12-31 · designer → orchestrator · report
 Bound in leather, more ornate, and less blackletter
 
 After the owner's words on the first codex screenshots. Lint, typecheck, 344

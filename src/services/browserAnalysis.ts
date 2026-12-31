@@ -13,7 +13,7 @@ import {
   spareImage,
 } from './guideExtraction';
 import { STEP_FRAME_WIDTH, stepFrameImage, stepPhotoMoments } from '../utils/stepPhotos';
-import { extractGuideWithGemini, persistHeldUploads, videoMimeType } from './geminiExtraction';
+import { extractGuideWithGemini, isHeldAnswer, persistHeldAnswers, persistHeldUploads, videoMimeType } from './geminiExtraction';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import {
   GeminiKeyMissingError,
@@ -28,6 +28,16 @@ const HELD_UPLOADS_KEY = 'brushwork_codex_uploads_in_hand';
 persistHeldUploads({
   load: () => JSON.parse(window.localStorage.getItem(HELD_UPLOADS_KEY) || '[]') as Array<[string, { value: string; until: number }]>,
   save: (entries) => window.localStorage.setItem(HELD_UPLOADS_KEY, JSON.stringify(entries)),
+});
+// And what Gemini has already answered, so a reload after the answer does not pay for it again.
+const HELD_ANSWERS_KEY = 'brushwork_codex_answers_in_hand';
+type HeldAnswers = ReturnType<Parameters<typeof persistHeldAnswers>[0]['load']>;
+persistHeldAnswers({
+  load: () =>
+    (JSON.parse(window.localStorage.getItem(HELD_ANSWERS_KEY) || '[]') as HeldAnswers).filter(
+      (entry) => Array.isArray(entry) && isHeldAnswer(entry[1]?.value)
+    ),
+  save: (entries) => window.localStorage.setItem(HELD_ANSWERS_KEY, JSON.stringify(entries)),
 });
 
 function waitForEvent(
