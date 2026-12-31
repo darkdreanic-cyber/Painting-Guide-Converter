@@ -128,7 +128,7 @@ export function SchemaView({
                   type="button"
                   onClick={onRestoreFromDrive}
                   disabled={isUsingDrive}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:opacity-50"
                 >
                   <CloudDownload className="w-3.5 h-3.5" />
                   Restore from Drive
@@ -147,7 +147,7 @@ export function SchemaView({
             <button
               type="button"
               onClick={onDownloadBackup}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
+              className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
             >
               <Download className="w-3.5 h-3.5" />
               Download Backup
@@ -167,7 +167,7 @@ export function SchemaView({
             <button
               type="button"
               onClick={() => importInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap"
+              className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
             >
               <Upload className="w-3.5 h-3.5" />
               Restore from File
@@ -265,7 +265,7 @@ export function SchemaView({
                 type="button"
                 aria-pressed={schemaFormat === 'tables'}
                 onClick={() => setSchemaFormat('tables')}
-                className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                className={`min-h-11 px-3 text-sm font-medium rounded transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
                   schemaFormat === 'tables'
                     ? 'bg-raised text-slate-900 font-semibold shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -277,7 +277,7 @@ export function SchemaView({
                 type="button"
                 aria-pressed={schemaFormat === 'sql'}
                 onClick={() => setSchemaFormat('sql')}
-                className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                className={`min-h-11 px-3 text-sm font-medium rounded transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
                   schemaFormat === 'sql'
                     ? 'bg-raised text-slate-900 font-semibold shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -289,7 +289,7 @@ export function SchemaView({
                 type="button"
                 aria-pressed={schemaFormat === 'json'}
                 onClick={() => setSchemaFormat('json')}
-                className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                className={`min-h-11 px-3 text-sm font-medium rounded transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
                   schemaFormat === 'json'
                     ? 'bg-raised text-slate-900 font-semibold shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'

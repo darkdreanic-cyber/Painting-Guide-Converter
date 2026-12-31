@@ -1328,6 +1328,7 @@ export default function App() {
               }
               reviewLeft={reviewCount}
               canExportToDrive={Boolean(token)}
+              onNotice={showToast}
               onBack={closeGuide}
               onEdit={(g) => {
                 setEditingGuide(g);

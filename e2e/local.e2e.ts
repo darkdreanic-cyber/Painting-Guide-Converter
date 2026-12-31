@@ -218,7 +218,9 @@ test('a checked guide saved as an answer key scores its own video with bun run e
   const gemini = await fakeGeminiServer(ports.gemini);
   stops.push(gemini.close);
   gemini.respond = agreeableGemini();
-  const app = await startLocalApp(ports);
+  const cases = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_cases_'));
+  const results = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_results_'));
+  const app = await startLocalApp(ports, { env: { EVAL_CASES_DIR: cases } });
   stops.push(app.stop);
   await openLocalApp(page, app);
   await makeGuidesFrom(page, SMALL_VIDEO);
@@ -226,36 +228,38 @@ test('a checked guide saved as an answer key scores its own video with bun run e
   await page.getByRole('button', { name: /Guide Library/ }).first().click();
   await page.getByText('Primaris Captain in blue and gold').first().click();
 
-  // The guide as it stands is the answer key for its video.
-  const cases = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_cases_'));
-  const results = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_results_'));
+  // The guide as it stands is the answer key for its video. In the app on this computer
+  // it goes straight to where the scoring looks: nothing to download and move.
   await page.getByRole('button', { name: /^More actions for/ }).click();
-  const downloading = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: 'Save as answer key' }).click();
-  await (await downloading).saveAs(path.join(cases, 'captain.case.json'));
-  const key = JSON.parse(fs.readFileSync(path.join(cases, 'captain.case.json'), 'utf8')) as { video: string; expected: { steps: Array<object>; finishedImages?: unknown } };
+  await expect(page.getByText(/Saved as an answer key\. It is the first/)).toBeVisible();
+  const saved = path.join(cases, 'primaris-captain-in-blue-and-gold.case.json');
+  const key = JSON.parse(fs.readFileSync(saved, 'utf8')) as { video: string; expected: { steps: Array<object>; finishedImages?: unknown } };
   expect(key.video).toBe('Painting a Captain.webm');
   expect(key.expected.steps).toHaveLength(2);
   expect(key.expected.finishedImages).toBeUndefined();
 
   // The runner finds the video by name, sends it to the app, and scores what comes back.
   // Not spawnSync: the stand-in Gemini lives in this process and has to keep answering.
+  let said = false;
   const run = () =>
     new Promise<string>((resolve) => {
       execFile(
         'npx',
         ['tsx', 'scripts/eval.ts', '--cases', cases, '--results', results, '--app', app.url],
-        { env: { ...process.env, EVAL_VIDEOS: FIXTURES }, timeout: 90_000 },
+        // Where the videos are is said once, and remembered beside the answer keys.
+        { env: { ...process.env, EVAL_VIDEOS: said ? '' : FIXTURES }, timeout: 90_000 },
         (_error, stdout) => resolve(stdout)
       );
     });
   const first = await run();
-  expect(first).toMatch(/captain +100\.0 +new +100% +100% +100% +100% +100% +\d+s +main model/);
+  said = true;
+  expect(first).toMatch(/primaris-captain-in-blue-and-gold +100\.0 +new +100% +100% +100% +100% +100% +\d+s +main model/);
   expect(first).toContain('Average 100.0 over 1 guide.');
   // A worse reading of the same video shows as a drop since the last run, with what went missing.
   gemini.respond = (ask) => (ask.kind === 'guide' ? answer({ ...GUIDE, steps: [GUIDE.steps[0]], faction: { name: 'Unknown' } }) : agreeableGemini()(ask));
   const second = await run();
-  expect(second).toMatch(/captain +\d+\.\d +-\d+\.\d /);
+  expect(second).toMatch(/primaris-captain-in-blue-and-gold +\d+\.\d +-\d+\.\d /);
   expect(second).toContain('steps missed: Shade');
   expect(second).toContain('wrong: faction');
 });

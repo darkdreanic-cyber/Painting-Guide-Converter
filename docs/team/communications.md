@@ -23,6 +23,37 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged one-tap answer keys, and finger-sized controls on the planning pages
+
+Checked together on main: lint, typecheck, 373 unit tests, 35 browser
+tests. `src/library` untouched.
+- Architect (142c0e2): in the local app, "Save as answer key" puts the key
+  straight where the scoring reads it, under the guide's title, and says
+  how many there are; saving again for the same guide replaces it.
+  `bun run eval` is told the videos' folder once and remembers it.
+- Designer (3112763): Paint Index, Recipe Book, Projects and Backups
+  measured on a tablet and a phone with the worst-case library; nothing
+  runs off the side; small controls brought up to 44px. The whole app swept
+  on a phone for anything under the cover: nothing.
+The architect's test and the designer's menu change met in
+`e2e/local.e2e.ts`; joined by hand.
+Decided: the architect builds an Accuracy page in the local app (the
+answer keys, a button to score the app against them with a chosen model
+and an optional second to compare, results as they arrive, and how many
+requests it will spend before it starts), plainly, for the designer and
+editor to finish. The editor makes the last wording changes in the model
+dialog itself. The guide editor's "Upload Photos" becomes "Add Finished
+Photos".
+
+## 2026-12-31 · designer → owner · question for owner
+open: Fold "My paints" and the shopping list on Paint Index?
+
+On a tablet three panels stand above the paints, so the first paints begin
+at the foot of the screen. Folding two of them shut until wanted would
+bring the paints up. Worth doing if the page is used to look paints up
+more than to tick them.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged an accessibility pass, the model dialog's proper words, and the proofed guide page
 
 Checked together on main: lint, typecheck, 372 unit tests, 35 browser

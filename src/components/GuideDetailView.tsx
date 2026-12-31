@@ -87,6 +87,8 @@ interface GuideDetailViewProps {
   onSetImages: (guide: PaintingGuide, images: Array<FinishedModelImage>, message: string) => void;
   /** Saves the guide after one of its paints was put right, or kept as written. */
   onFixPaints: (guide: PaintingGuide, message: string) => void;
+  /** Says something to the owner in passing: that an answer key was saved, or could not be. */
+  onNotice?: (tone: 'success' | 'error', message: string) => void;
   /** How many other guides write this paint the same wrong way. */
   otherGuidesWith: (paint: PaintColor) => number;
   /** The whole library, for comparing this guide with another. */
@@ -173,6 +175,7 @@ export function GuideDetailView({
   onSetImages,
   onFixPaints,
   otherGuidesWith,
+  onNotice,
   allGuides,
   onOpenGuideStep,
   onFixPaintEverywhere,
@@ -284,7 +287,27 @@ export function GuideDetailView({
   // For the scored test set (bun run eval): this guide, as checked, is what its video should make.
   // For the Kill Team dashboard's painting pages, which keep the same list of paints.
   const handleSaveScheme = () => download(JSON.stringify(guideAsScheme(guide), null, 2), 'application/json', `${fileStem}.scheme.json`);
-  const handleSaveAnswerKey = () => download(JSON.stringify(answerKeyOf(guide), null, 2), 'application/json', `${fileStem}.case.json`);
+  const handleSaveAnswerKey = () => {
+    const key = answerKeyOf(guide);
+    // On the site there is nowhere to keep it but a file. The app on this computer keeps it
+    // where the scoring looks for it, so there is nothing to download and move.
+    if (!isLocalApp) {
+      download(JSON.stringify(key, null, 2), 'application/json', `${fileStem}.case.json`);
+      return;
+    }
+    void fetch('/api/answer-keys', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: guide.title, key }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as { count?: number; error?: string };
+        if (!res.ok) {throw new Error(data.error || 'The answer key could not be saved.');}
+        const count = data.count ?? 1;
+        onNotice?.('success', `Saved as an answer key. ${count === 1 ? 'It is the first' : `There are ${count} now`}: “bun run eval” scores the app against them.`);
+      })
+      .catch((error: unknown) => onNotice?.('error', error instanceof Error ? error.message : 'The answer key could not be saved.'));
+  };
 
   const handleQuickPhotoUpload = async (
     e: React.ChangeEvent<HTMLInputElement>

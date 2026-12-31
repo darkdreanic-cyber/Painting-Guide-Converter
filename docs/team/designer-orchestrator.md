@@ -10,6 +10,25 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The planning pages measured, and a phone sweep
+
+Lint, typecheck, 383 unit tests and 35 browser tests pass.
+
+Paint Index, Recipe Book, Projects and Backups at 1024 by 768 and 390 by
+844 with the worst-case library, measured by script: nothing scrolls
+sideways and nothing runs off the side on either. Controls under 40px found
+and brought to 44px: "Choose guides" on Paint Index; the recipe sort; and on
+Backups, Download Backup, Restore from File and the three schema tabs. The
+phone sweep for anything pinned under the cover found nothing.
+
+`open` One thing I looked at and left, because it is a layout decision and
+not a fault: on Paint Index three panels (the filters, My paints, the
+shopping list) stand above the paints, so on a tablet the first paints begin
+at the foot of the screen. Folding My paints and the shopping list shut
+until wanted would bring the paints up. Worth doing if the owner uses the
+page to look paints up more than to tick them.
+
+## 2026-12-31 · designer → orchestrator · report
 The Gemini key dialog, and an accessibility review with its fixes
 
 Lint, typecheck, 383 unit tests and 35 browser tests pass.
