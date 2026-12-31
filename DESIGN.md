@@ -128,7 +128,7 @@ components:
 
 **Creative North Star: "The Bound Codex"**
 
-A heavy book. Its richness is all in the binding: a thick cover of very dark burgundy leather, tooled with a chain of gilt lozenges, cornered in bright gilt, with the stack of its pages showing at the inner edge. Its restraint is all on the page: a calm, pale, slightly grey parchment, ruled in ink like a ledger, with nothing decorating anything that is read. Grim comes from the weight and darkness of the cover and the plainness of the page, not from taking colour and gold away.
+A heavy book. Its richness is all in the binding: a thick cover of very dark burgundy leather, tooled with one gilt line, cornered in bright gilt, with the stack of its pages showing at the inner edge. Its restraint is all on the page: a calm, pale, slightly grey parchment, ruled in ink like a ledger, with nothing decorating anything that is read. Grim comes from the weight and darkness of the cover and the plainness of the page, not from taking colour and gold away.
 
 The owner arrived here in six looks on 31 December 2026. The two edges they found are the most useful things in this document:
 
@@ -150,7 +150,7 @@ The app must not copy any game's trade dress: no emblems, eagles, skulls-and-cog
 Printing uses a separate, plainer set of values kept in the `@theme` block (white page, blue links).
 
 **Key characteristics:**
-- A cover of very dark burgundy leather (#22090c), 56px to 64px wide from a tablet up, tooled with a chain of gilt lozenges on a gilt line, with a gilt cornerpiece at each foot and the stack of the book's pages showing at its inner edge. The header is the cover's head; the rail is its spine.
+- A cover of very dark burgundy leather (#22090c), 56px to 64px wide from a tablet up, tooled with one gilt line, with a scrolled gilt cornerpiece at each foot and the stack of the book's pages showing at its inner edge. The header is the cover's head; the rail is its spine.
 - A calm, pale, slightly grey parchment page (#d8d1bd), even from edge to edge, with paler leaves on it (#ebe6d6) ruled in ink like a ledger. No gilt on a page.
 - Oxblood (#6e1410) is the page's one colour. Bright gilt (#b8912f, pale #e8cf88) belongs to the binding: tooling, corners, the current place on the spine, Next step.
 - Literata for everything; blackletter (Grenze Gotisch) for the app's name and step numbers only.
@@ -184,7 +184,7 @@ Pale wash with dark ink of the same hue: **Warning** (wash #f0d2a0, ink #553005,
 ### Named rules
 **The Frame Rule.** Ornament frames, never interrupts (the owner's rule). Nothing decorative goes round or inside anything that is read: no vine, no cornerpiece, no illuminated initial, no gilt edge on a leaf. The leaf being read is told apart by a heavier inked edge, and in the whole guide by an oxblood rule down its spine. Ornament lives on the binding.
 
-**The Two Edges Rule.** On the page, anything that reads as high fantasy is wrong: vines, leaves, berries, initials, gilt, blue. On the binding, anything that reads as drab is wrong: soot-black, tarnished or dull metal, bare leather. Rich cover, plain page. Both edges are the owner's own words.
+**The Two Edges Rule.** On the page, anything that reads as high fantasy is wrong: vines, leaves, berries, initials, gilt, blue. On the binding, anything that reads as drab is wrong: soot-black, tarnished or dull metal, bare leather. Rich cover, plain page. Both edges are the owner's own words. A third mark, also theirs: on the cover, ornament is cornerpieces and one tooled line, not a pattern. A chain of lozenges running along the cover was "too much".
 
 **The Bench Rule.** At the bench, seeing more of the guide beats atmosphere (the owner's rule).
 
@@ -235,7 +235,7 @@ Nothing structural is see-through.
 
 On the binding and at section headings, and nowhere else. Drawn in CSS and inline SVG; no pictures ship with the app, and nothing copies a game's emblems.
 
-- **Tooling:** a chain of gilt lozenges and dots strung on a gilt line down the middle of the cover (along the foot and the right side of the screen, and down both sides of the step view), from 768px.
+- **Tooling:** one gilt line down the middle of the cover, and nothing strung on it.
 - **Cornerpieces:** a bright gilt corner with an engraved scroll at each foot of the cover.
 - **The pages' edge:** cream and tan lines between leather and parchment, edged in gilt.
 - **The spine and the head:** two tooled gilt lines along the edge that meets the page.
@@ -278,6 +278,12 @@ At the bench: a leaf with a heavier inked edge and no ornament, 4px corners, 32p
 
 ### The queue
 On Add Videos, what is being made is headed on leather, tooled with a brass line: the state in pale gilt at 1.5rem, the count beneath, and a 6px gilt progress track (the warning mark when some failed). Its rows are vellum beneath. The stage under way is a band of oxblood passing along its track every 1.8s.
+
+### Folder rows
+On Add Videos a folder is known by its own name, the end of its path: that is written in full at 1rem in 600 weight, up to two lines, with the folders above it as a quieter 0.75rem line over it, cut short at the end if it must be. (The whole path on one line cut short at the end made sibling folders look the same.)
+
+### The Make bar
+The bar that makes guides stays at the foot of the page as a raised leaf, `--rim` + 12px above the bottom of the screen so the cover never hides it. Anything pinned to the foot of the screen must clear the cover the same way.
 
 ### The drop tray
 On Add Videos, under the two sources: a blank leaf 144px tall with a 2px broken ink outline, a film mark and one line saying files can be dropped. While files are held over the page it lifts 4px, its outline turns solid gilt and it fills with Tan Wash. Not shown on a phone, which cannot drag.
