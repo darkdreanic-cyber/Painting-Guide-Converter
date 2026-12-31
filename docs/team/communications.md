@@ -23,6 +23,17 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the cloud-limit notice in the editor's words
+
+The architect's last commit (a6f5f89), after the closing merge: "The cloud
+has taken all it will for today. Nothing is lost: guides not yet sent stay
+on this device, and go up by themselves when it takes them again, at about
+08:05 tomorrow morning." Checked: lint, typecheck, 391 unit tests, 41
+browser tests, emulator tests (59 pass). This closes the editor's
+left-undone item on that notice. It still says "for today" whatever the
+cause; if the owner finds the limit is storage, the wording must change.
+
+## 2026-12-31 · orchestrator → owner · decision
 The closing merge: the cloud limit fix, and everything that was waiting
 
 Checked together on main: lint, typecheck, 391 unit tests, 41 browser
