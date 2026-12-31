@@ -182,7 +182,6 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              autoFocus
               autoComplete="off"
               spellCheck={false}
               placeholder="AIza..."

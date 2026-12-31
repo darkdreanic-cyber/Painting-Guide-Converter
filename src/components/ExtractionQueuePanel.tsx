@@ -13,6 +13,7 @@ import type { ExtractionQueue } from '../hooks/useExtractionQueue';
 import { formatEta, isActiveJob, jobsForDisplay, summarizeQueue } from '../utils/extractionQueue';
 import { videoTitle } from '../utils/videoPicks';
 import { useSlideOnReorder } from '../hooks/useSlideOnReorder';
+import { ConfirmDialog } from './ConfirmDialog';
 import { Presence } from './Presence';
 import { StageBar } from './StageBar';
 import { checkbox, iconButton, linkButton, primaryButton, quietButton, secondaryButton } from './addVideos/styles';
@@ -77,6 +78,10 @@ export function ExtractionQueuePanel({
 }: ExtractionQueuePanelProps) {
   const { jobs, pauseReason } = queue;
   const hasActive = jobs.some(isActiveJob);
+  // "Cancel all" with more than one video in hand asks first: it cannot be undone, and a
+  // video part-way through would have to be started again.
+  const waitingCount = jobs.filter(isActiveJob).length;
+  const [askingToCancel, setAskingToCancel] = useState(false);
 
   // Tick once a second while work is running so elapsed time and the estimate stay live.
   const [now, setNow] = useState(() => Date.now());
@@ -161,7 +166,7 @@ export function ExtractionQueuePanel({
               </button>
             )}
             {hasActive && (
-              <button type="button" onClick={queue.cancelAll} className={quietButton}>
+              <button type="button" onClick={() => (waitingCount > 1 ? setAskingToCancel(true) : queue.cancelAll())} className={quietButton}>
                 Cancel all
               </button>
             )}
@@ -283,6 +288,20 @@ export function ExtractionQueuePanel({
           );
         })}
       </ul>
+      <Presence show={askingToCancel}>
+        <ConfirmDialog
+          title={`Cancel all ${waitingCount} videos?`}
+          description="The videos still waiting are taken out of the queue, and the ones being worked on are stopped. Guides already made are kept."
+          confirmLabel="Cancel them all"
+          cancelLabel="Keep going"
+          destructive
+          onConfirm={() => {
+            setAskingToCancel(false);
+            queue.cancelAll();
+          }}
+          onCancel={() => setAskingToCancel(false)}
+        />
+      </Presence>
     </section>
   );
 }

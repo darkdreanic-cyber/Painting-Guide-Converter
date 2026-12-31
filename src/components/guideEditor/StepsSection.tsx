@@ -64,7 +64,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
         <button
           type="button"
           onClick={addStepRow}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap"
+          className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
         >
           <Plus className="w-3.5 h-3.5" />
           Add Step
@@ -90,7 +90,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                 onClick={() => removeStepRow(idx)}
                 disabled={draft.steps.length <= 1}
                 aria-label={`Remove step ${idx + 1}`}
-                className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30"
+                className="flex size-11 shrink-0 items-center justify-center rounded-md text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
               >
                 <Trash2 className="w-4 h-4" />
               </button>

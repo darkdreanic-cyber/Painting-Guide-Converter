@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { finishedPhotos, isStepSheet } from '../utils/stepPhotos';
 import type { FormEvent } from 'react';
 import {
@@ -14,6 +14,8 @@ import {
   validateGuide,
 } from '../utils/guideDb';
 import { CommaListInput } from './CommaListInput';
+import { ConfirmDialog } from './ConfirmDialog';
+import { Presence, usePresenceOpen } from './Presence';
 import { GUIDE_DIFFICULTIES } from '../types/paintingGuide';
 import { PaintsSection } from './guideEditor/PaintsSection';
 import { StepsSection } from './guideEditor/StepsSection';
@@ -110,6 +112,25 @@ function buildInitialState(initialGuide?: PaintingGuide | null): PaintingGuide {
   };
 }
 
+/**
+ * The field each kind of fault belongs to, by its id, in the order the form has them.
+ * For paints and steps, the first one left without what it needs.
+ */
+const ERROR_FIELDS: { [fault: string]: string } = {
+  title: '#guide-title-input',
+  instructor: '#guide-instructor-input',
+  modelName: '#guide-model-input',
+  factionName: '#guide-faction-input',
+  paints: '[id^="paint-name-"]',
+  steps: '[id^="step-title-"], [id^="step-instruction-"]',
+};
+
+/** The field to go to for a fault: the first of its kind that is empty, or the first of its kind. */
+function fieldAtFault(fault: string): HTMLElement | null {
+  const fields = Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(ERROR_FIELDS[fault] ?? 'never'));
+  return fields.find((field) => !field.value.trim()) ?? fields[0] ?? null;
+}
+
 export function GuideEditorModal({
   initialGuide,
   accessToken,
@@ -120,6 +141,53 @@ export function GuideEditorModal({
     buildInitialState(initialGuide)
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const open = usePresenceOpen();
+  /** The guide as the editor opened with it, to tell whether anything has been changed since. */
+  const opened = useRef(JSON.stringify(draft));
+  const [askingToDiscard, setAskingToDiscard] = useState(false);
+
+  /** Closes the editor, asking first if that would throw away changes. */
+  const close = useCallback(() => {
+    if (JSON.stringify(draft) === opened.current) {onClose();}
+    else {setAskingToDiscard(true);}
+  }, [draft, onClose]);
+
+  // Escape closes it, as it does every other dialog; with changes made, it asks first.
+  useEffect(() => {
+    if (!open || askingToDiscard) {return;}
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) {return;}
+      // Another dialog on top of the editor has the first claim on Escape.
+      if (Array.from(document.querySelectorAll('[role="dialog"]')).some((dialog) => !dialog.closest('[inert]') && !dialog.querySelector('#guide-editor-form'))) {return;}
+      close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, askingToDiscard, close]);
+
+  // After a save that was refused: the first field at fault is brought into view and
+  // given focus, and each is tied to its message, so the fault is found without
+  // scrolling a long form or guessing which field was meant.
+  useEffect(() => {
+    const faults = Object.keys(errors);
+    for (const key of Object.keys(ERROR_FIELDS)) {
+      const field = fieldAtFault(key);
+      if (!field) {continue;}
+      if (faults.includes(key)) {
+        field.setAttribute('aria-invalid', 'true');
+        field.setAttribute('aria-describedby', `guide-error-${key}`);
+      } else if (field.getAttribute('aria-describedby') === `guide-error-${key}`) {
+        field.removeAttribute('aria-invalid');
+        field.removeAttribute('aria-describedby');
+      }
+    }
+    const first = Object.keys(ERROR_FIELDS).find((key) => faults.includes(key));
+    const field = first ? fieldAtFault(first) : null;
+    if (field) {
+      field.scrollIntoView({ block: 'center' });
+      field.focus({ preventScroll: true });
+    }
+  }, [errors]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -158,9 +226,9 @@ export function GuideEditorModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close guide editor"
-            className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 press"
+            className="flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             <X className="w-5 h-5" />
           </button>
@@ -183,8 +251,8 @@ export function GuideEditorModal({
                   Please fix the highlighted fields before saving:
                 </p>
                 <ul className="mt-1 list-disc list-inside text-xs space-y-0.5">
-                  {Object.values(errors).map((msg, idx) => (
-                    <li key={idx}>{msg}</li>
+                  {Object.entries(errors).map(([key, msg]) => (
+                    <li key={key} id={`guide-error-${key}`}>{msg}</li>
                   ))}
                 </ul>
               </div>
@@ -644,20 +712,34 @@ export function GuideEditorModal({
         <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-3 shrink-0">
           <button
             type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap"
+            onClick={close}
+            className="min-h-11 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             Cancel
           </button>
           <button
             type="submit"
             form="guide-editor-form"
-            className="px-5 py-2 text-sm font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+            className="btn-block min-h-11 px-5 text-sm font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             {initialGuide ? 'Save Changes' : 'Save Guide'}
           </button>
         </div>
       </div>
+      <Presence show={askingToDiscard}>
+        <ConfirmDialog
+          title="Close without saving?"
+          description="The changes you have made to this guide have not been saved, and closing now loses them."
+          confirmLabel="Close and lose them"
+          cancelLabel="Keep editing"
+          destructive
+          onConfirm={() => {
+            setAskingToDiscard(false);
+            onClose();
+          }}
+          onCancel={() => setAskingToDiscard(false)}
+        />
+      </Presence>
     </div>
   );
 }

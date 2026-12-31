@@ -96,7 +96,8 @@ export function SyncStatus({ library, onRetry }: SyncStatusProps) {
         className={`w-4 h-4 shrink-0 ${library.syncing ? 'animate-spin' : ''}`}
         aria-hidden="true"
       />
-      <span role="status" className="hidden sm:inline">
+      {/* Read out at every width: on a narrow screen only the icon is shown, not hidden from a screen reader. */}
+      <span role="status" className="sr-only sm:not-sr-only">
         {label}
       </span>
     </button>
