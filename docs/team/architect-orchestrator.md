@@ -10,6 +10,62 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+Extraction accuracy and batches that finish: first fixes, and what is left
+
+After the owner's priority (accurate steps, batches that finish), two read-throughs of
+the extraction and queue code, each finding checked before it was fixed. No scored set
+of videos or Gemini key is in this container, so nothing here was measured with
+`bun run eval`: these are faults in the code, fixed with tests. Lint, typecheck, 331
+unit tests and 33 browser tests pass.
+
+**Accuracy, fixed**
+1. *A step's photo could go to the step before it.* Frames were matched to steps by
+   their time; two steps photographed at the same second both got the first one's
+   name, and the second went without. Matched by place in the list now.
+2. *"Frame 12, at 4:35" was read as twelve seconds.* A time written as a clock is
+   taken before another number beside it, and "4m35s" is read as time.
+3. *Two different steps were made one* by the local model's tidy-up: a basecoat and a
+   glaze of the same paint on the same area within a minute, or the same name, area
+   and paint twenty minutes apart. Now one only if told in much the same words or at
+   almost the same moment, and within ten minutes.
+4. *A finished-model moment after the video's end* was moved back to the end card, and
+   stopped the closing shot being looked for. It is left out now; moments that cannot
+   be read no longer use up the six.
+5. *The last step's photo was taken far into the sign-off* (a step at 9:00 of a
+   20-minute video at 16:09), and a step written out of filming order looked to the
+   wrong "next" step. The last step is taken to run 90 seconds at most.
+
+**Batches, fixed**
+6. *A dropped connection failed a video for good* everywhere but Chrome, and threw
+   away its download, compressed copy and upload: Firefox, Safari and Node each word
+   it differently and only Chrome's was recognised. All are now retried and resumed, as
+   is Gemini taking too long to process an upload.
+7. *After the daily limit the queue waited for a click.* It now carries on by itself a
+   minute after the allowance returns (midnight Pacific), so an overnight batch finishes.
+8. *"Retry in 1m12.5s" was read as no wait at all.* Read whole now.
+9. A timer set for one pause could end a different one; a download in use again could
+   be the first cleared away.
+
+**Found, not yet fixed** (`open`, in the order I would take them)
+- A paid Gemini answer is not kept: a closed tab or a failed photo capture after Gemini
+  has answered throws the answer away and the next attempt pays again. Next.
+- The paint list and the steps' paints can disagree: same name from two makers made
+  one; a mix written as one string kept as one unknown paint; a paint named only in a
+  step never added to the list.
+- A long video's transcript is trimmed without a word when Gemini reads transcript and
+  frames, and frames are capped at 60 however long it is.
+- A Drive batch stalls after about an hour, when the Drive token runs out, and a start
+  set more than an hour ahead never makes a Drive guide. Needs silent renewal of the
+  token (sign-in code).
+- A queue and its start time live only in the open tab: a reload loses the overnight start.
+- Local model, long videos: answer room does not grow with part length, so parts of a
+  two-hour video can be cut short and left out.
+
+**Wording**: none added or changed. One suggestion for the editor: the daily-limit
+notice ("...nothing more can be made today... The limit resets overnight (Pacific
+time)...") could now say the rest will carry on by itself then.
+
+## 2026-12-31 · architect → orchestrator · report
 The server's routes in files of their own, and two requests that now stop when nobody is waiting
 
 At the orchestrator's suggestion (its third), with no change in what any route does:

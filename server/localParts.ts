@@ -182,6 +182,20 @@ type DraftStep = NonNullable<PartAnswer['steps']>[number];
 /** The words of an instruction, for telling the same instruction told twice. */
 const told = (step: DraftStep) => (step.instruction ?? '').toLowerCase().replaceAll(/[^a-z0-9]+/g, ' ').trim();
 
+/** A step told again by a later part comes within this long of its first telling. */
+const RETOLD_WITHIN_SECONDS = 10 * 60;
+
+/**
+ * Whether two instructions say much the same: most of their words shared, or one of
+ * them saying next to nothing, which is a part's passing mention of the step before it.
+ */
+function alike(a: string, b: string): boolean {
+  const [first, second] = [a, b].map((text) => new Set(text.split(' ').filter((word) => word.length > 3)));
+  if (first.size < 3 || second.size < 3) {return true;}
+  const shared = [...first].filter((word) => second.has(word)).length;
+  return shared / Math.min(first.size, second.size) >= 0.6;
+}
+
 /** True when two steps are one action written down twice. */
 function isRepeat(earlier: DraftStep, later: DraftStep, adjacent: boolean): boolean {
   // Two ways of painting the same part (light skin, dark skin) are not one step told twice.
@@ -192,10 +206,14 @@ function isRepeat(earlier: DraftStep, later: DraftStep, adjacent: boolean): bool
   const apart = secondsBetween(earlier.timestamp, later.timestamp);
   // Word for word the same instruction is a repeat whatever else differs.
   if (told(earlier).length > 20 && told(earlier) === told(later)) {return true;}
-  // The same step by name: on the same area with the same paints, or at about the same moment.
-  if (sameTitle && ((sameArea && paints) || apart <= 30)) {return true;}
-  // Next to each other under another title, but the same paint on the same area within a minute.
-  return adjacent && sameArea && paints && apart <= 60;
+  // The same step by name: at about the same moment, or on the same area with the same
+  // paints not long after. A later part tells a step again within minutes; the same name,
+  // area and paint much further on is the painter coming back to it, and a step of its own.
+  if (sameTitle && (apart <= 30 || (sameArea && paints && !(apart > RETOLD_WITHIN_SECONDS)))) {return true;}
+  // Next to each other under another title, with the same paint on the same area within a
+  // minute: one action only if it is told in much the same words, or at almost the same
+  // moment. A basecoat and then a glaze of the same red on the same cloak are two steps.
+  return adjacent && sameArea && paints && apart <= 60 && (apart <= 15 || alike(told(earlier), told(later)));
 }
 
 /**

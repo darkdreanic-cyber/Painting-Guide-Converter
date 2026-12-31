@@ -115,3 +115,16 @@ test('the longest sheet caption still fits, and a sheet is four large pictures, 
     image: old, columns: 3, rows: 3, column: 1, row: 2, cellWidth: 480, cellHeight: 270,
   });
 });
+
+test('a step\'s photo is taken before whichever step is filmed next, wherever that step is written', () => {
+  // Grouped by area, the steps are not in the order they were filmed.
+  const steps = [{ timestamp: '1:00' }, { timestamp: '5:00' }, { timestamp: '2:00' }];
+  const moments = stepPhotoMoments(steps, 600);
+  assert.equal(moments[0].seconds, 99, 'part-way to 2:00, not to 5:00');
+  assert.equal(moments[2].seconds, 237, 'part-way from 2:00 to 5:00');
+});
+
+test('the last step is photographed soon after it begins, not far into the sign-off', () => {
+  // Nine minutes into a twenty-minute video: part-way to the end would be 16:09.
+  assert.deepEqual(stepPhotoMoments([{ timestamp: '9:00' }], 1200), [{ timestamp: '9:00', seconds: 598.5 }]);
+});

@@ -266,6 +266,8 @@ export async function extractFinishedModelFrames(
 }
 
 export interface VideoFrame {
+  /** Which of the moments asked for this is, counting from 0: two moments can fall on the same second. */
+  index: number;
   seconds: number;
   /** Base64 JPEG. */
   data: string;
@@ -301,7 +303,7 @@ export async function sampleFrames(
           ],
           { encoding: 'buffer', timeout: 60_000, maxBuffer: 16 * 1024 * 1024, signal }
         );
-        if (stdout.length > 0) {frames[index] = { seconds: times[index], data: stdout.toString('base64') };}
+        if (stdout.length > 0) {frames[index] = { index, seconds: times[index], data: stdout.toString('base64') };}
       } catch (error) {
         if (signal?.aborted) {throw error;}
         // A moment past the end, or a damaged stretch: the other frames still count.
@@ -341,8 +343,8 @@ export async function captureStepFrames(
   if (moments.length === 0) {return [];}
   // These are kept and looked at, so they are taken at the best quality.
   const frames = await sampleFrames(videoPath, moments.map((m) => m.seconds), { ...options, width: STEP_FRAME_WIDTH, quality: 2 });
-  return frames.flatMap((frame) => {
-    const moment = moments.find((m) => m.seconds === frame.seconds);
-    return moment ? [stepFrameImage(moment.timestamp, `data:image/jpeg;base64,${frame.data}`)] : [];
-  });
+  // Each frame goes to the step it was taken for. Told apart by their place in the list,
+  // not their time: two steps can be photographed at the same second, and the second of
+  // them used to be given the first one's name and go without a photo of its own.
+  return frames.map((frame) => stepFrameImage(moments[frame.index].timestamp, `data:image/jpeg;base64,${frame.data}`));
 }

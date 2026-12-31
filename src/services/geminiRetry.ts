@@ -51,10 +51,16 @@ export function parseRateLimit(error: unknown): RateLimitInfo | null {
   if (status !== 429 && !/RESOURCE_EXHAUSTED|rate.?limit|exceeded your current quota|\b429\b/i.test(text)) {
     return null;
   }
-  const seconds =
-    /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(text)?.[1] ?? /retry in ([\d.]+)\s*s/i.exec(text)?.[1];
+  const field = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(text)?.[1];
+  // In words it can be minutes as well: "retry in 1m12.5s". Read as seconds alone that
+  // was no wait at all, and the request went again far too soon.
+  const said = /retry in (?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:([\d.]+)\s*s)?/i.exec(text);
+  const spoken = said && (said[1] ?? said[2] ?? said[3]) !== undefined
+    ? Number(said[1] ?? 0) * 3600 + Number(said[2] ?? 0) * 60 + Number(said[3] ?? 0)
+    : undefined;
+  const seconds = field === undefined ? spoken : Number(field);
   return {
-    retryAfterMs: seconds === undefined ? undefined : Math.ceil(Number(seconds) * 1000),
+    retryAfterMs: seconds === undefined ? undefined : Math.ceil(seconds * 1000),
     daily: /PerDay|per day|daily/i.test(text),
     tokens: /InputTokens|input_token|TokensPerMinute|token count/i.test(text),
   };

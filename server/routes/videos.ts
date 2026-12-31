@@ -73,6 +73,9 @@ export function videoRoutes(app: Express): void {
     try {
       let downloadedType: string | null = null;
       if (reuseDownload) {
+        // Kept afresh: in use again, it must not be the oldest and the first cleared away
+        // when another video's download arrives.
+        heldDownloads.put(resumeKey, tmpFilePath);
         report.progress('Carrying on from the earlier download...', 'fetch');
       } else {
         report.progress('Downloading video from Google Drive...', 'fetch');
