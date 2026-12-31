@@ -11,6 +11,34 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**Lost photos: getting them back; and the queue that tried all night.**
+
+Where a lost photo may still be, most likely first:
+1. A device or browser that has not synced since (still shows the pictures). With the fix
+   loaded there, opening it online puts the pictures back for every device. With the old
+   page it would lose them: a backup first, offline, is right.
+2. A library backup file. The usual restore leaves a newer guide alone, so it would not
+   bring them back. `restore(backup, { lostPhotos: true })` now does: a newer guide keeps
+   its words and is given every photo the backup has and it lacks. Not yet on a button.
+3. The "Brushwork Codex photos" folder in Drive, if that setting was on: full-size copies
+   of photos, to add back by hand.
+4. The video: finished and step photos can be taken again by making the guide again or
+   picking frames. Not the owner's own photos.
+5. Not in Firestore, as far as the code shows: the old page deleted the photo documents
+   themselves, and nothing keeps deleted documents unless point-in-time recovery was
+   switched on for the project beforehand (a paid-plan setting; not checked).
+
+The queue: with the key refused for a reason that is not the daily limit, the queue held
+2, 5, then 15 minutes and tried again, every 15 minutes for as long as the page was open.
+Now five holds (about an hour), then it stops with one notice and waits for "Try now".
+The daily limit still tries once after each reset. Placeholder words in the panel.
+
+Checks: lint, typecheck, 396 unit pass, 41 e2e pass; emulator as below.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **Lost photos: the cause, and the change that stops it.**
 
 The owner left the local app on overnight, signed in, and guides they had checked lost

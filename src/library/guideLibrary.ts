@@ -62,8 +62,13 @@ export interface GuideLibrary {
   removeAll(): number;
   /** The whole library as the text of a library backup. */
   makeBackup(): string;
-  /** Adds missing guides and updates older ones; newer guides are left alone. */
-  restore(backup: unknown): RestoreResult;
+  /**
+   * Adds missing guides and updates older ones; newer guides are left alone. With
+   * `lostPhotos`, a newer guide is also given back any photo the backup holds and it lacks:
+   * for getting back photos a sync cost. Not the usual way, because it also brings back
+   * photos the owner took off since the backup was made.
+   */
+  restore(backup: unknown, options?: { lostPhotos?: boolean }): RestoreResult;
   /** Moves the unclaimed guides into the open library. */
   claim(): Promise<void>;
   /** Leaves them for someone else, and stops asking this person. */
@@ -215,7 +220,7 @@ export function createGuideLibrary(deps: Dependencies): GuideLibrary {
     removeAll: () => current().removeAll(),
     photoPolicyChanged: () => current().photoPolicyChanged(),
     makeBackup: () => current().makeBackup(),
-    restore: (backup) => current().restore(backup),
+    restore: (backup, options) => current().restore(backup, options?.lostPhotos === true),
     claim: async () => current().claim(),
     declineClaim: async () => current().declineClaim(),
     sync: async (asked) => session?.sync(asked === true),
@@ -423,7 +428,7 @@ class Session {
     );
   }
 
-  restore(backup: unknown): RestoreResult {
+  restore(backup: unknown, lostPhotos = false): RestoreResult {
     const entries = (backup as { guides?: unknown } | null)?.guides;
     if (!Array.isArray(entries)) {
       throw new Error('This file is not a library backup. Choose one saved with Download Backup.');
@@ -448,7 +453,21 @@ class Session {
         changed.set(guide.id, next);
         result.updated += 1;
       } else {
-        result.kept += 1;
+        // A newer guide here is left as it is. When asked, any photo the backup holds and
+        // the guide lacks is put back: a sync could once cost a guide its photos, and the
+        // backup may be the only place they still are.
+        const here = new Set(existing.guide.finishedImages.map((image) => image.id));
+        const lost = lostPhotos ? guide.finishedImages.filter((image) => !here.has(image.id)) : [];
+        if (lost.length > 0) {
+          changed.set(guide.id, {
+            ...existing,
+            guide: { ...existing.guide, finishedImages: [...existing.guide.finishedImages, ...lost] },
+            unsynced: true,
+          });
+          result.updated += 1;
+        } else {
+          result.kept += 1;
+        }
       }
     }
     this.change([...changed.values()]);

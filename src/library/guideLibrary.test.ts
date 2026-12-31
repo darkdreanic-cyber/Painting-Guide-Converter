@@ -814,3 +814,28 @@ test('a photo the owner takes off a guide is taken off in the cloud, and nothing
   expect(cloud.guidesOf('ann')[0].finishedImages.map((image) => image.id)).toEqual(['one', 'three']);
   expect(laptop.getState().unsyncedCount).toBe(0);
 });
+
+test('a backup gives a guide back the photos it has lost, and leaves its newer words alone', async () => {
+  const cloud = new MemoryCloud();
+  const library = await browser(cloud).open();
+  library.save(guide('g', { finishedImages: [photo('one'), photo('two')] }));
+  await library.sync();
+  const backup: unknown = JSON.parse(library.makeBackup());
+
+  // Later the guide is edited, and one of its photos is gone.
+  await later();
+  const [now] = library.getState().guides;
+  library.save({ ...now, title: 'newer words', finishedImages: [now.finishedImages[0]] });
+  await library.sync();
+
+  // The usual restore leaves a newer guide alone, photos and all.
+  expect(library.restore(backup)).toMatchObject({ updated: 0, kept: 1 });
+  expect(library.restore(backup, { lostPhotos: true })).toMatchObject({ updated: 1, kept: 0 });
+  const [restored] = library.getState().guides;
+  expect(restored.title).toBe('newer words');
+  expect(restored.finishedImages.map((image) => image.id)).toEqual(['one', 'two']);
+  await library.sync();
+  expect(cloud.guidesOf('ann')[0].finishedImages.map((image) => image.id).sort()).toEqual(['one', 'two']);
+  // The same backup again changes nothing.
+  expect(library.restore(backup, { lostPhotos: true })).toMatchObject({ updated: 0, kept: 1 });
+});
