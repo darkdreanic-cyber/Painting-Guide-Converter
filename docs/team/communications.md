@@ -23,6 +23,36 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the architect's read of the whole path from video to guide
+
+Checked together on main: lint, typecheck, 385 unit tests, 40 browser
+tests. `src/library` untouched. Nothing checked against a real Gemini.
+- Architect (b8773d5), fixed:
+  - **A fault that would have spoiled comparing models:** a kept Gemini
+    answer was found by the video alone, so an attempt asking a different
+    model was handed the other model's guide. A scoring stopped part-way
+    could have credited one model with another's work. A kept answer now
+    records which model was asked and is only reused for the same.
+  - A guide carried on from a kept answer lost its notes ("A second look
+    added N steps…"); they are kept with the answer now.
+  - A long video read in parts on the local model reported only the first
+    part's added steps; now counted across parts.
+  - The local model was picked even when Gemini's finished answer was
+    already in hand.
+- Editor (2992015): the Accuracy page's particulars ("Steps missing: …",
+  "Steps merged into another: …", "Paints missing: …"), and the confirm
+  before a run now says the requests cost money.
+Decided, from what the architect found and left:
+- A rate limit or outage during the second look is retried from the kept
+  first answer, not skipped for good: the owner chose that every video
+  gets a second look.
+- The transcript-and-frames path is brought up to the main path: resume,
+  a model to take over, the unavailable-model note, and tests that would
+  fail if its second look were removed.
+- A browser test in which the second look changes a guide.
+- Speech-to-text is not run twice for one video.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged: steps can be moved in the guide editor, and the folded rows are styled
 
 Checked together on main: lint, typecheck, 381 unit tests, 40 browser
