@@ -1,3 +1,4 @@
+import { byName, byPath as inPathOrder } from '../utils/naturalOrder';
 import { PassingFailure } from './guideExtraction';
 import type {
   DriveFileItem,
@@ -283,9 +284,10 @@ export async function listVideosRecursivelyInFolder(
   }
 
   allVideos.sort((a, b) => {
-    const pathCmp = (a.folderPath || '').localeCompare(b.folderPath || '');
+    // By the numbers in their names: "part 2" before "part 10".
+    const pathCmp = inPathOrder((a.folderPath || '').split(' / '), (b.folderPath || '').split(' / '));
     if (pathCmp !== 0) {return pathCmp;}
-    return a.name.localeCompare(b.name);
+    return byName(a.name, b.name);
   });
 
   return { videos: allVideos, foldersScanned, truncated };
