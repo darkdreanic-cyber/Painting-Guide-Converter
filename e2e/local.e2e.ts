@@ -306,6 +306,8 @@ test('owned paints are read off a photo of the shelf, and confirmed before they 
 
   await page.getByRole('button', { name: /Paint Index/ }).first().click();
   const mine = page.getByRole('region', { name: 'My paints' });
+  // Folded until opened, so the paints being looked up come first.
+  await mine.getByRole('button', { name: /^My paints/ }).click();
   await mine.locator('input[aria-label="Photo of your paints"]').setInputFiles(photo);
   const read = mine.getByRole('group', { name: 'Paints read from the photo' });
   await expect(read).toContainText('3 paints read by qwen3-vl:8b-instruct');
