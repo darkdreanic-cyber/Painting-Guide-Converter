@@ -118,13 +118,16 @@ export function ExtractionQueuePanel({
 
   const holdMinutes =
     queue.resumeAt === null ? 0 : Math.max(1, Math.ceil((queue.resumeAt - now) / 60_000));
+  // Drive videos fetched ahead of a start time: once every one is in, say so.
+  const ahead = queue.fetchedAhead;
+  const allFetched = ahead && ahead.of > 1 && ahead.done >= ahead.of ? ahead.of : 0;
   const pauseMessage =
     pauseReason === 'drive-auth'
       ? 'Google Drive has disconnected. Connect it again and the rest will carry on.'
       : pauseReason === 'gemini-key'
         ? 'A Gemini API key is needed. Add one and the rest will carry on.'
         : pauseReason === 'scheduled'
-          ? `Waiting until ${queue.resumeAt === null ? 'the time set' : clockTime(queue.resumeAt)} to start. Leave this page open.`
+          ? `${allFetched ? `All ${allFetched} are on this computer. Guides start at ${queue.resumeAt === null ? 'the time set' : clockTime(queue.resumeAt)}.` : `Waiting until ${queue.resumeAt === null ? 'the time set' : clockTime(queue.resumeAt)} to start.`} Leave this page open.`
           : pauseReason === 'daily-limit'
           ? `Gemini’s daily limit for this API key is used up. Finished guides are saved, and the rest will carry on by itself when the limit resets, ${queue.resumeAt === null ? 'a minute after midnight Pacific time' : aboutWhen(queue.resumeAt, now)}. A paid key has much higher limits.`
           : `Gemini is still rate limiting this key after waiting. Nothing is lost: the rest will carry on by itself in about ${holdMinutes} ${holdMinutes === 1 ? 'minute' : 'minutes'}.`;

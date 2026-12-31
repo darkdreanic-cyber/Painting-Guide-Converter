@@ -40,8 +40,14 @@ const FILE_HOLD_MS = 6 * 60 * 60 * 1000;
  * short by the app closing, is carried on from rather than started over.
  */
 const heldCompressed = new HeldWork<{ path: string; size: number }>(FILE_HOLD_MS, 6, (copy) => removeFile(copy.path));
-/** Videos downloaded from Drive, kept the same way so the next attempt need not download again. */
-export const heldDownloads = new HeldWork<string>(FILE_HOLD_MS, 4, removeFile);
+/**
+ * Videos downloaded from Drive: fetched ahead of a batch while Drive's pass is fresh, or
+ * kept from an attempt that failed, so the next need not download again. A batch can be
+ * many videos and wait all night for its turn, so these are kept longer and in greater
+ * number than the compressed copies; each is cleared away as its guide is made.
+ */
+const DOWNLOAD_HOLD_MS = 36 * 60 * 60 * 1000;
+export const heldDownloads = new HeldWork<string>(DOWNLOAD_HOLD_MS, 400, removeFile);
 
 // The record of what is in hand is kept on disk, so it is still there after a restart.
 const KEPT_WORK_FILE = process.env.BRUSHWORK_KEPT_FILE || path.join(os.tmpdir(), 'brushwork_kept_work.json');

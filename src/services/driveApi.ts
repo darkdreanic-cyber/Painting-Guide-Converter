@@ -675,3 +675,39 @@ function formatDurationMillisSimple(ms: string): string {
   const secs = totalSec % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
+
+/**
+ * Why a batch of Drive videos of this size cannot be fetched to this computer ahead of
+ * the work, in words, or null when it fits or the app cannot say.
+ */
+export async function noRoomToFetchAhead(bytes: number, count: number, unsized: boolean): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/disk-room?bytes=${Math.max(0, Math.round(bytes))}&count=${count}${unsized ? '&unsized=1' : ''}`);
+    const data = (await res.json()) as { refusal?: unknown };
+    return typeof data.refusal === 'string' && data.refusal ? data.refusal : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Has the app on this computer fetch a Drive video now, to be made into a guide later.
+ * Drive's pass lasts about an hour and a batch can take all night; with the videos
+ * already on this computer the work no longer needs Drive.
+ */
+export async function fetchDriveVideoAhead(params: {
+  accessToken: string;
+  video: Pick<DriveFileItem, 'id' | 'size'>;
+  signal?: AbortSignal;
+}): Promise<void> {
+  const res = await fetch('/api/fetch-drive-video', {
+    method: 'POST',
+    signal: params.signal,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${params.accessToken}` },
+    body: JSON.stringify({ fileId: params.video.id, sizeBytes: params.video.size ? Number(params.video.size) : undefined }),
+  });
+  if (res.ok) {return;}
+  if (res.status === 401) {throw new DriveAuthError();}
+  const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  throw new Error(typeof data?.error === 'string' && data.error ? data.error : `Could not fetch this video from Google Drive (${res.status}).`);
+}
