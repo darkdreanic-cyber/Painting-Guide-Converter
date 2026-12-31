@@ -274,9 +274,9 @@ export function GuideLibraryView({
           No painting guides in your library yet
         </h2>
         <p className="mt-1.5 text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-          Scan your painting tutorial videos in Google Drive to automatically
-          extract instructor steps, models, factions, and paint colours—or log
-          a guide manually.
+          Add your tutorial videos or PDFs and the app writes a guide from
+          each: the instructor, the model, the paints and the steps. Or write
+          a guide by hand.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button type="button" onClick={onGoToDriveVideos} className={primaryButton}>

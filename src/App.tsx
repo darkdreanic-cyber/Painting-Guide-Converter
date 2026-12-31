@@ -686,7 +686,7 @@ export default function App() {
     setPendingConfirm({
       title: `Delete "${guide.title}"?`,
       description:
-        'This removes the painting guide, its paint recipe records, and its steps from your guide library on all your devices. Your original video in Google Drive will not be modified.',
+        'This removes the guide, with its paints, steps and photos, from your guide library on all your devices. The video it was made from is not touched.',
       details: [
         `Model: ${guide.model.name}`,
         `Faction: ${guide.faction.name}`,
@@ -771,7 +771,7 @@ export default function App() {
     setPendingConfirm({
       title: `Save "${guide.title}" to Google Drive?`,
       description:
-        'This will create a Markdown painting recipe file in your Google Drive containing the model, faction, paint list, and instructor steps.',
+        'This saves the guide as a Markdown file in your Google Drive, with its model, faction, paint list and steps.',
       details: [
         `Guide: ${guide.title}`,
         `Instructor: ${guide.instructor}`,
