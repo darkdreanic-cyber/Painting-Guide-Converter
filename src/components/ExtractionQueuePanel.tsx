@@ -136,6 +136,8 @@ export function ExtractionQueuePanel({
           ? `${allFetched ? `All ${allFetched} are on this computer. Guides start at ${queue.resumeAt === null ? 'the time set' : clockTime(queue.resumeAt)}.` : `Waiting until ${queue.resumeAt === null ? 'the time set' : clockTime(queue.resumeAt)} to start.`} Leave this page open.`
           : pauseReason === 'daily-limit'
           ? `Gemini’s daily limit for this API key is used up. Finished guides are saved, and the rest will carry on by itself when the limit resets, ${queue.resumeAt === null ? 'a minute after midnight Pacific time' : aboutWhen(queue.resumeAt, now)}. A paid key has much higher limits.`
+          : queue.resumeAt === null
+          ? 'Gemini has gone on refusing this API key for about an hour, so the app has stopped trying. Nothing is lost: finished guides are saved and the rest wait here. Press Try now when the key can be used again.'
           : `Gemini is still rate limiting this key after waiting. Nothing is lost: the rest will carry on by itself in about ${holdMinutes} ${holdMinutes === 1 ? 'minute' : 'minutes'}.`;
 
   return (

@@ -195,3 +195,22 @@ export function isPdfFile(file: { type: string; name: string }): boolean {
 export function isLikelyVideoFile(file: { type: string; name: string }): boolean {
   return file.type.startsWith('video/') || VIDEO_EXTENSIONS.test(file.name);
 }
+
+/** Minutes to hold the queue after Gemini keeps refusing: longer each time in a row. */
+const RATE_LIMIT_HOLD_MINUTES = [2, 5, 15];
+/**
+ * How many times in a row the queue holds and tries again by itself: about an hour in
+ * all. It used to go on every quarter of an hour for as long as the page was open, which
+ * left overnight on a key at its limit is a night of requests, and on a paid key may be money.
+ * After these the queue stops, says so once, and waits to be told to try.
+ */
+export const MOST_RATE_LIMIT_HOLDS = 5;
+
+/**
+ * How long to hold the queue after Gemini has refused `strikes` times in a row, or null
+ * when it has been held as often as it will be and must now stop and wait to be told.
+ */
+export function rateLimitHoldMs(strikes: number): number | null {
+  if (strikes >= MOST_RATE_LIMIT_HOLDS) {return null;}
+  return RATE_LIMIT_HOLD_MINUTES[Math.min(strikes, RATE_LIMIT_HOLD_MINUTES.length - 1)] * 60_000;
+}

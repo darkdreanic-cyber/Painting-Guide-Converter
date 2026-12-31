@@ -36,6 +36,7 @@ import {
   isLikelyVideoFile,
   isPdfFile,
   MAX_AUTO_RETRIES,
+  rateLimitHoldMs,
   plannedStages,
   retryDelayMs,
 } from '../utils/extractionQueue';
@@ -67,8 +68,6 @@ export type QueuePauseReason =
   | 'scheduled'
   | null;
 
-/** Minutes to hold the queue after Gemini keeps refusing: longer each time in a row. */
-const RATE_LIMIT_HOLD_MINUTES = [2, 5, 15];
 
 export interface EnqueueOptions {
   /** Also make guides for videos that already have one. */
@@ -410,13 +409,16 @@ export function useExtractionQueue(options: QueueOptions) {
               setResumeAt(at);
               resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), at - Date.now());
             } else if (pausedRef.current !== 'rate-limit') {
-              const strikes = rateLimitStrikesRef.current;
-              rateLimitStrikesRef.current = strikes + 1;
-              const holdMs =
-                RATE_LIMIT_HOLD_MINUTES[Math.min(strikes, RATE_LIMIT_HOLD_MINUTES.length - 1)] * 60_000;
+              const holdMs = rateLimitHoldMs(rateLimitStrikesRef.current);
+              rateLimitStrikesRef.current += 1;
               pause('rate-limit');
-              setResumeAt(Date.now() + holdMs);
-              resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), holdMs);
+              if (holdMs === null) {
+                // Refused again after every hold: stopped, until someone says to try.
+                setResumeAt(null);
+              } else {
+                setResumeAt(Date.now() + holdMs);
+                resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), holdMs);
+              }
             }
             return;
           }
@@ -873,6 +875,11 @@ export function useExtractionQueue(options: QueueOptions) {
   useEffect(() => {
     resumeRef.current = resume;
   }, [resume]);
+  /** Told to try by a person: the count of holds starts again. */
+  const resumeByHand = useCallback(() => {
+    rateLimitStrikesRef.current = 0;
+    resume();
+  }, [resume]);
 
   // Stop any in-flight request if the app unmounts.
   useEffect(
@@ -896,7 +903,7 @@ export function useExtractionQueue(options: QueueOptions) {
     retryJob,
     retryFailed,
     clearFinished,
-    resume,
+    resume: resumeByHand,
     leftOver,
     fetchedAhead,
     carryOn,

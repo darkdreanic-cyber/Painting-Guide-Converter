@@ -11,6 +11,76 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**Lost photos: getting them back; and the queue that tried all night.**
+
+Where a lost photo may still be, most likely first:
+1. A device or browser that has not synced since (still shows the pictures). With the fix
+   loaded there, opening it online puts the pictures back for every device. With the old
+   page it would lose them: a backup first, offline, is right.
+2. A library backup file. The usual restore leaves a newer guide alone, so it would not
+   bring them back. `restore(backup, { lostPhotos: true })` now does: a newer guide keeps
+   its words and is given every photo the backup has and it lacks. Not yet on a button.
+3. The "Brushwork Codex photos" folder in Drive, if that setting was on: full-size copies
+   of photos, to add back by hand.
+4. The video: finished and step photos can be taken again by making the guide again or
+   picking frames. Not the owner's own photos.
+5. Not in Firestore, as far as the code shows: the old page deleted the photo documents
+   themselves, and nothing keeps deleted documents unless point-in-time recovery was
+   switched on for the project beforehand (a paid-plan setting; not checked).
+
+The queue: with the key refused for a reason that is not the daily limit, the queue held
+2, 5, then 15 minutes and tried again, every 15 minutes for as long as the page was open.
+Now five holds (about an hour), then it stops with one notice and waits for "Try now".
+The daily limit still tries once after each reset. Placeholder words in the panel.
+
+Checks: lint, typecheck, 396 unit pass, 41 e2e pass; emulator as below.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
+**Lost photos: the cause, and the change that stops it.**
+
+The owner left the local app on overnight, signed in, and guides they had checked lost
+their pictures (finished photos, step photos, their own).
+
+Cause, proved by tests that failed on main (446d0c1): when a device took the cloud's copy
+of a guide over its own, it threw away every photo it had sent that the cloud's copy
+lacked, as "deleted elsewhere". And a save from any device deleted every cloud photo its
+own copy lacked. So a device holding fewer photos, making the newer edit, deleted the
+photos everywhere. Checking a guide is an edit.
+
+- Way 1: the cloud took a new guide and refused its photos (its limit, all day). Another
+  device fetched the guide without photos; the owner checked it there; the first device
+  took that newer copy and dropped its photos.
+- Way 2: the same, where the first device had finished sending: the other device's save
+  met a conflict, saw its edit was newer, and deleted the photos from the cloud.
+- Way 3 (emulator): a photo's document gone from the cloud at an unmoved revision (a
+  rewrite refused between its delete and its write), and a device that knew that
+  revision's photos by the mark (mine, 30 December) saving an edit without a look at them.
+
+Which of these happened to the owner cannot be known from here.
+
+Changed (src/library; firestore.rules untouched):
+1. A device never drops a photo it holds because the cloud's copy lacks it. What it holds
+   goes back up, so the cloud and the other devices are made whole from any device that
+   still has the pictures.
+2. A save deletes a cloud photo only when the owner took that photo off the guide on that
+   device (kept in the device's record until sent).
+3. A photo already in the cloud is never deleted and written again.
+
+The cost: a photo taken off a guide on one device comes back if another device still
+holds it. Telling a removal from an absence needs the removal recorded in the guide: a new
+field, so a rules change, for the owner. Also: turning on "photos in Drive" no longer
+shrinks photos already in the cloud.
+
+Checks: lint, typecheck, 394 unit pass, 41 e2e pass; emulator 64 pass under the rules as
+they are, 53 under the rules as first published.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **The cloud-limit notice in the editor's words; then holding, on the owner's word.**
 
 The notice now reads as the editor wrote it, with the time, without it, and naming the
