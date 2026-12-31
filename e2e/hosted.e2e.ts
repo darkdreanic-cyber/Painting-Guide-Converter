@@ -1084,7 +1084,10 @@ test('a dialog keeps the keyboard inside it and gives it back; the editor asks b
   await newGuide.click();
   await editor.getByLabel(/^Guide Title/).fill('Half a guide');
   await page.keyboard.press('Escape');
-  const asking = page.getByRole('dialog', { name: 'Close without saving?' });
+  const asking = page.getByRole('dialog', { name: 'Leave without saving?' });
+  await expect(asking).toContainText('This guide has not been saved.');
+  // The safe answer has the focus.
+  await expect(asking.getByRole('button', { name: 'Keep editing' })).toBeFocused();
   await expect(asking).toBeVisible();
   // Escape again answers the question, not the editor behind it.
   await page.keyboard.press('Escape');
@@ -1107,7 +1110,7 @@ test('a dialog keeps the keyboard inside it and gives it back; the editor asks b
 
   // Closing for good, having been asked.
   await editor.getByRole('button', { name: 'Close guide editor' }).click();
-  await asking.getByRole('button', { name: 'Close and lose them' }).click();
+  await asking.getByRole('button', { name: 'Leave without saving' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // The key dialog opens without putting the cursor in the key field, which on a tablet raises the keyboard over it.
@@ -1132,17 +1135,78 @@ test('cancelling every video in a batch asks first when there is more than one',
   await page.getByRole('button', { name: /^Make/ }).click();
   await expect(jobRows(page)).toHaveCount(2);
 
-  await page.getByRole('button', { name: 'Cancel all' }).click();
-  const asking = page.getByRole('dialog', { name: 'Cancel all 2 videos?' });
+  await page.locator('#main').getByRole('button', { name: 'Cancel all' }).first().click();
+  const asking = page.getByRole('dialog', { name: 'Cancel all 2?' });
   await expect(asking).toBeVisible();
   // Thought better of: both are still in the queue.
   await asking.getByRole('button', { name: 'Keep going' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/^Waiting until .* to start\. Leave this page open\.$/)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Cancel all' }).click();
-  await asking.getByRole('button', { name: 'Cancel them all' }).click();
+  await page.locator('#main').getByRole('button', { name: 'Cancel all' }).first().click();
+  await asking.getByRole('button', { name: 'Cancel all' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Cancelled.').first()).toBeVisible();
   expect(gemini.asked).toHaveLength(0);
+});
+
+test('in the editor each step is a row until it is opened, and a step at fault opens itself', async ({ page }, testInfo) => {
+  await fakeGeminiInBrowser(page);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await page.getByRole('button', { name: 'New Guide' }).click();
+  const editor = page.getByRole('dialog', { name: 'Create Painting Guide' });
+  const rows = editor.locator('[data-step-row]');
+
+  // A new guide has one step, open to be written.
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute('aria-expanded', 'true');
+  await editor.locator('#step-title-0').fill('Basecoat the armour');
+  await editor.locator('#step-instruction-0').fill('Two thin coats.');
+  await editor.locator('#step-paints-0').fill('Macragge Blue, Lahmian Medium');
+  await editor.locator('#step-paints-0').blur();
+
+  // Adding a step opens the new one and folds the other, which shows its title and paints and keeps what was typed.
+  await editor.getByRole('button', { name: 'Add Step' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toHaveAttribute('aria-expanded', 'false');
+  await expect(rows.nth(1)).toHaveAttribute('aria-expanded', 'true');
+  await expect(rows.nth(0)).toContainText('Basecoat the armour');
+  await expect(rows.nth(0)).toContainText('Macragge Blue, Lahmian Medium');
+  await expect(editor.locator('#step-title-0')).toHaveCount(0);
+  await expect(rows.nth(1)).toContainText('No title yet');
+  await editor.getByRole('button', { name: 'Add Step' }).click();
+  await editor.locator('#step-title-2').fill('Shade the recesses');
+  await editor.locator('#step-instruction-2').fill('Wash into the recesses.');
+
+  // Only one is open at a time; opening the first again shows it as it was left.
+  await rows.nth(0).click();
+  await expect(rows.nth(2)).toHaveAttribute('aria-expanded', 'false');
+  await expect(editor.locator('#step-instruction-0')).toHaveValue('Two thin coats.');
+  await rows.nth(0).click();
+  await expect(editor.locator('[id^="step-title-"]')).toHaveCount(0);
+
+  // A save with a step left unwritten: that step opens itself and its field has the focus.
+  await editor.getByLabel(/^Guide Title/).fill('Blue Marine');
+  await editor.locator('#guide-instructor-input').fill('Duncan');
+  await editor.locator('#guide-model-input').fill('Intercessor');
+  await editor.locator('#guide-faction-input').fill('Ultramarines');
+  await editor.locator('[id^="paint-name-"]').first().fill('Macragge Blue');
+  await editor.getByRole('button', { name: 'Save Guide' }).click();
+  await expect(rows.nth(1)).toHaveAttribute('aria-expanded', 'true');
+  await expect(editor.locator('#step-title-1')).toBeFocused();
+  await expect(editor.locator('#step-title-1')).toHaveAttribute('aria-invalid', 'true');
+
+  // A folded step is removed from its row, and the one that was open stays open, in its new place.
+  await editor.getByRole('button', { name: 'Remove step 1' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toHaveAttribute('aria-expanded', 'true');
+  await expect(rows.nth(1)).toContainText('Shade the recesses');
+  await editor.getByRole('button', { name: 'Remove step 1' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText('Shade the recesses');
+
+  // Saved with what was typed into a step while it was folded away.
+  await editor.getByRole('button', { name: 'Save Guide' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Wash into the recesses.').first()).toBeVisible();
 });
