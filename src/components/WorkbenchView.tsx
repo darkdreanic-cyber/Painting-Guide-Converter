@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { PaintSwatch } from './PaintSwatch';
 import { createPortal, flushSync } from 'react-dom';
-import { ArrowLeft, ArrowRight, ExternalLink, Film, List, Square, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ExternalLink, Film, List, Square, X } from 'lucide-react';
 import type { GuideStep, PaintingGuide } from '../types/paintingGuide';
 import { parseTimestampToSeconds } from '../utils/guideDb';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { optionGroups, pathThrough, sectionLabel } from '../utils/variations';
+import { useBenchTips } from '../hooks/useBenchTips';
 import { useChoices } from '../hooks/useChoices';
+import { benchTipFor } from '../utils/benchTips';
 import { useOwnedPaints } from '../hooks/useOwnedPaints';
 import { useShowIn } from '../hooks/useShowIn';
 import { useBenchView } from '../hooks/useBenchView';
@@ -109,6 +111,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
   );
   // Where the guide shows a part painted more than one way, one way is followed and the others skipped.
   const [choices, choose] = useChoices(guide.id);
+  const [tipsShown, showTips] = useBenchTips();
   const forks = useMemo(() => optionGroups(guide.steps), [guide.steps]);
   const path = useMemo(() => pathThrough(guide.steps, choices), [guide.steps, choices]);
   /** The step after this one on the path, or before it; the same step at either end. */
@@ -185,6 +188,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
   const watch = watchLink(guide, step);
   const finished = finishedPhotos(guide)[0];
 
+  const benchTip = tipsShown ? benchTipFor(step) : null;
   const leaf = (
         <article
           ref={view === 'one' ? swipeRef : undefined}
@@ -313,8 +317,20 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
             )}
           </dl>
 
+          {benchTip && (
+            // The app's standing advice for the step's technique: after the instructor's
+            // own tip and never in its container. Not read aloud.
+            <div className="mt-6 flex items-start gap-3" style={nth(4)} data-bench-tip>
+              <BookOpen className="mt-0.5 size-5 shrink-0 text-slate-500" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-sm text-slate-600">Bench tip · {benchTip.technique.name}</p>
+                <p className="max-w-[62ch] text-lg text-slate-700">{benchTip.line}</p>
+              </div>
+            </div>
+          )}
+
           {(isFromVideo(guide) || watch) && (
-            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2" style={nth(4)}>
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2" style={nth(5)}>
               {isFromVideo(guide) && (
                 <button
                   type="button"
@@ -496,6 +512,19 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
         onWatch={isFromVideo(guide) ? () => void watchStep() : undefined}
         onView={chooseView}
       >
+        <button
+          type="button"
+          aria-pressed={tipsShown}
+          aria-label="Show bench tips"
+          title="A standing reminder for the technique a step uses. These are the app’s words, not the instructor’s."
+          onClick={() => showTips(!tipsShown)}
+          className={`press inline-flex min-h-11 items-center gap-2 rounded-md border px-3.5 text-sm font-medium ${
+            tipsShown ? 'border-accent bg-accent text-on-accent' : 'border-slate-300 bg-surface text-slate-900 hover:bg-slate-50'
+          }`}
+        >
+          <BookOpen className="size-4" aria-hidden="true" />
+          Bench tips
+        </button>
         {guide.steps.length > 1 && (
           <div
             role="group"
