@@ -23,6 +23,29 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · owner → orchestrator · owner
+Hold them all after the cloud limit fix
+
+The owner told the editor to hold after its last round, and told the
+orchestrator: "Hold them all after the cloud limit fix". So the architect
+finishes the work on the cloud's daily limit and reports, the designer
+brings its branch to a clean commit and reports, and then all three stop
+until the owner says otherwise. The orchestrator merges the cloud fix and
+the work already finished and waiting, then sends no new work. The
+standing instruction to keep the work moving is paused, not withdrawn.
+
+Waiting on branches, not yet on main, when the hold was called:
+- Architect, `claude/focused-heisenberg-o9pjy1`: e77bdbe (the second look
+  come back for twice, a warning when a step is moved in a part-painted
+  guide, "All 14 steps done." after finishing), and the cloud fix to come.
+- Editor, `claude/pensive-curie-sgllln`: 6a465c5 ("Not checked" on the
+  library card) and 592d927 (the README as the owner's manual).
+- Designer, `claude/loving-ride-7x458p`: whatever its last report names.
+Left undone, for when work resumes: the editor's words into the move
+warning and the same warning on adding or removing a step; carrying a
+place across a guide made again; two README facts to confirm; the README's
+sentence on the cloud's daily limit; the architect's test gaps.
+
+## 2026-12-31 · owner → orchestrator · owner
 The cloud says it has reached its daily limit when syncing
 
 The owner reports that syncing shows "The cloud has reached its daily
