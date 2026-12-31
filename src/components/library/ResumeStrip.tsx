@@ -105,7 +105,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
         </div>
         <div className="flex-1 px-3.5 pt-3.5 pb-4">
           <div className="nameplate rounded-xs px-3 py-2 text-center">
-            <p className="plate text-xl leading-[1.05] sm:text-2xl">{lead.model.name}</p>
+            <p className="plate text-lg leading-tight sm:text-xl">{lead.model.name}</p>
             <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">{factionOf(lead)}</p>
           </div>
           <PotRow paints={lead.paints.slice(0, 12)} label={`Paints for ${lead.model.name}`} />
@@ -122,7 +122,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
               </span>
             )}
             <div className="min-w-0">
-              <p className="font-display text-3xl font-bold leading-none text-slate-900 sm:text-[2.5rem] text-balance">
+              <p className="text-2xl font-bold leading-[1.1] tracking-tight text-slate-900 sm:text-[2rem] text-balance">
                 {step ? step.title : lead.title}
               </p>
               {step ? (

@@ -50,8 +50,8 @@
   --font-sans: "Literata", Georgia, "Times New Roman", serif;
   /* Figures and codes are set in the text face with even-width numerals, not a code font. */
   --font-mono: "Literata", Georgia, "Times New Roman", serif;
-  /* Lettered captions: the name under a plate, the name of a place. */
-  --font-plate: "Grenze Gotisch", "Literata", Georgia, serif;
+  /* Captions: the name under a plate. The book face, bold. */
+  --font-plate: "Literata", Georgia, "Times New Roman", serif;
 
   /* Entrances and exits. Colour changes use plain `ease`. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -115,8 +115,10 @@
     --color-brass-deep: #8a6a1e;
     --color-rubric: #8a1c14;
     /* The leather of the binding, and its shadow. */
-    --color-leather: #3a1315;
-    --color-leather-deep: #270b0d;
+    --color-leather: #1e090b;
+    --color-leather-deep: #120506;
+    /* How much of the cover shows round the page. */
+    --rim: 7px;
 
     /* The one filled action is sealing wax: rubric red with pale lettering. */
     --color-accent: #8a1c14;
@@ -183,14 +185,14 @@
    * same classes read as pale lettering on leather, so components need no second set.
    */
   .on-plinth {
-    --color-surface: #3a1315;
-    --color-raised: #4a1b1d;
+    --color-surface: #1e090b;
+    --color-raised: #2e1113;
     --color-link: #e6cc85;
     --color-link-strong: #f3e2ae;
-    --color-slate-50: #43181a;
-    --color-slate-100: #4c1d1f;
-    --color-slate-200: #5f2a2b;
-    --color-slate-300: #9a6f62;
+    --color-slate-50: #2a0f11;
+    --color-slate-100: #351517;
+    --color-slate-200: #4a2224;
+    --color-slate-300: #8f685d;
     --color-slate-400: #c4a898;
     --color-slate-500: #d0b9a8;
     --color-slate-600: #dccbb9;
@@ -570,8 +572,8 @@
 /* Lettered captions: the name under a plate, or the name of a place in the app. */
 @utility plate {
   font-family: var(--font-plate);
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 700;
+  letter-spacing: -0.005em;
 }
 
 /* The name of a place or a part of a page: the book face in small tracked capitals, rubricated. */
@@ -1032,15 +1034,8 @@
 /* The header sits clear of the rim that runs along the top of the screen. */
 @media screen {
   .header-glass {
-    height: calc(4rem + 7px);
-    padding-top: 7px;
-  }
-
-  @media (min-width: 640px) {
-    .header-glass {
-      height: 4.75rem;
-      padding-top: 0.75rem;
-    }
+    height: calc(4rem + var(--rim));
+    padding-top: var(--rim);
   }
 }
 
@@ -1142,39 +1137,68 @@
   }
 
   /*
-   * The rim: the cover showing round the page, on every screen. It lies over the edge
-   * of the page and takes no room from it; nothing in it can be pressed.
+   * The rim: the cover showing round the page, on every screen. Thin on a phone, where
+   * room is short; a real cover's width from a tablet up, tooled with a line of gilt down
+   * its middle and edged in gilt where the page meets it. It lies over the screen's edge
+   * and cannot be pressed; the page keeps clear of it with `--rim` of padding.
    */
+  @media (min-width: 768px) {
+    :root {
+      --rim: 26px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    :root {
+      --rim: 34px;
+    }
+  }
+
   #root::after,
-  .bound::after {
+  .rim {
     content: '';
     position: fixed;
     inset: 0;
     z-index: 45;
     pointer-events: none;
-    border: 7px solid var(--color-leather);
     box-shadow:
-      inset 0 0 0 1px #1a0607,
-      inset 0 0 0 2px color-mix(in srgb, var(--color-brass) 80%, transparent),
-      inset 0 0 22px rgb(40 20 5 / 0.45);
+      inset 0 0 0 calc(var(--rim) * 0.42) var(--color-leather),
+      inset 0 0 0 calc(var(--rim) * 0.42 + 1px) color-mix(in srgb, var(--color-brass) 55%, transparent),
+      inset 0 0 0 calc(var(--rim) - 3px) var(--color-leather),
+      inset 0 0 0 calc(var(--rim) - 2px) #0a0203,
+      inset 0 0 0 var(--rim) color-mix(in srgb, var(--color-brass) 85%, transparent),
+      inset 0 0 calc(var(--rim) + 26px) rgb(40 20 5 / 0.5);
   }
 
-  .bound::after {
+  /* Inside a screen of its own (the step view), the same rim as an element. */
+  .rim {
     position: absolute;
     z-index: 5;
+  }
+
+  /* The page keeps clear of the cover on the three sides the header does not look after. */
+  #root > div {
+    padding: 0 var(--rim) var(--rim);
   }
 
   /* Beside the spine the leather is already there: the rim runs along the other three sides. */
   @media (min-width: 1024px) {
     #root:has(> div > aside.margin-rule)::after {
-      border-left-width: 0;
+      clip-path: inset(0 0 0 5.5rem);
+    }
+
+    #root > div:has(> aside.margin-rule) {
+      padding-left: 0;
+    }
+
+    aside.margin-rule {
+      padding-top: calc(var(--rim) * 0.5);
     }
   }
 
-  @media (min-width: 640px) {
-    #root::after,
-    .bound::after {
-      border-width: 12px;
+  @media (min-width: 1280px) {
+    #root:has(> div > aside.margin-rule)::after {
+      clip-path: inset(0 0 0 15rem);
     }
   }
 

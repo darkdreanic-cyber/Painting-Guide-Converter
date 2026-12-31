@@ -96,7 +96,7 @@ export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
             onClick={(e) => onOpen(guide, e.currentTarget.closest('article'))}
             className="block w-full text-left after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-link"
           >
-            <span className="plinth-name plate text-[1.375rem] leading-[1.05] text-accent line-clamp-2">
+            <span className="plinth-name plate text-[1.0625rem] leading-snug text-accent line-clamp-2">
               {guide.model.name}
             </span>
             <span className="mt-1 block text-sm font-normal italic text-slate-700 truncate">

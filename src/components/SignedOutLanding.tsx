@@ -37,14 +37,14 @@ export function SignedOutLanding({
     <div className="min-h-screen text-slate-900 flex flex-col">
       <header className="on-plinth head-rule bg-surface">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center">
-          <span className="plate text-2xl text-brass-pale">Brushwork Codex</span>
+          <span className="font-display text-2xl font-semibold text-brass-pale">Brushwork Codex</span>
         </div>
       </header>
 
       <main className="flex-1 flex items-center">
         <div className="w-full max-w-6xl mx-auto px-6 py-10 lg:py-14 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12 lg:items-center">
           <div className="rise illuminated stand rounded-md bg-surface p-8 sm:p-12">
-            <h1 className="font-display text-[2.5rem] sm:text-6xl font-bold leading-[0.98] text-slate-900 text-balance">
+            <h1 className="text-[2.125rem] sm:text-5xl font-bold leading-[1.05] tracking-tight text-slate-900 text-balance">
               Turn your painting videos into guides you can paint from
             </h1>
             <p className="mt-5 max-w-[58ch] text-base sm:text-lg leading-relaxed text-slate-700">
@@ -147,7 +147,7 @@ export function SignedOutLanding({
             </div>
             <div className="rise stand rounded-md bg-surface px-4 pt-4 pb-5">
               <div className="nameplate rounded-xs px-3 py-2.5 text-center">
-                <p className="plate text-3xl leading-[1.05]">Brushwork Codex</p>
+                <p className="font-display text-3xl font-semibold leading-[1.05] text-accent">Brushwork Codex</p>
                 <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">From your own videos</p>
               </div>
             </div>

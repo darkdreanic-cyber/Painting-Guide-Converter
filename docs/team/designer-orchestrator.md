@@ -10,6 +10,46 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+A thicker, darker binding; blackletter for the name and step numbers only; a bench that fits a tablet
+
+After the owner's second look. Lint, typecheck, 352 unit tests and 33 browser
+tests pass; looked at 1024 by 768, 1440 and 390 with a guide that has step
+photos.
+
+1. *Lettering.* Blackletter now sets the app's name and step numbers only
+   (and the illuminated initial, which is ornament). Guide titles, model
+   names under plates and step titles are Literata bold. The Title Rule is
+   rewritten as the Blackletter Rule.
+2. *Binding.* A real cover's width: 26px from 768px and 34px from 1280px,
+   still 7px on a phone, with a gilt line tooled down its middle and a gilt
+   edge at the page. The page is padded clear of it. The step view's rim had
+   not been drawing at all (it shared a pseudo-element with the page's
+   grain); it does now.
+3. *Leather.* Nearly black with a hint of burgundy (#1e090b).
+4. *The bench on a tablet.* A step's photo is a thumbnail beside the words,
+   tapped to enlarge. Below 1280px the finished model moves to a thumbnail in
+   the head cover, so the step has the full width. Whole guide: the step in
+   hand is folded tight (no initial, small swatches, paints and Watch this
+   step on one line) and the row of step numbers is left out, so at 1024 by
+   768 the step in hand and the next step are both in view. One step: title,
+   instruction, paints and Watch this step all fit without scrolling.
+
+`open` For the owner: the whole guide at 1024 by 768 shows the step in hand
+and one step ahead (two where no section heading falls between). Showing
+more would mean taking the instruction below 1.25rem, which I have not done.
+
+## 2026-12-31 · orchestrator → designer · relay
+The owner's second look: thicker binding, darker leather, less lettering, more steps on a tablet
+
+"closer, the thicker binding, and the lettering is actually too much." Too
+many places, the face is fine: blackletter for the app's name and step
+numbers only, overtaking "keep blackletter titles". Binding thicker, like a
+real cover. Leather darker burgundy, nearly black with a hint of red. Whole
+guide on a tablet: smaller photo, more steps, with the photo a thumbnail
+tapped to enlarge; in One step the instruction and paints visible without
+scrolling. The vine border and initial can stand.
+
+## 2026-12-31 · designer → orchestrator · report
 The drop tray on Add Videos
 
 With the editor's line: "Drop videos and PDFs here to add them.", and "Drop

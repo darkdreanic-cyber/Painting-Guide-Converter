@@ -1061,7 +1061,7 @@ export default function App() {
               setActiveTab('library');
               setSelectedGuideId(null);
             }}
-            className="plate text-lg leading-[1.05] text-brass-pale lg:max-xl:text-center xl:text-[1.625rem] xl:whitespace-nowrap"
+            className="font-display text-lg font-semibold leading-[1.05] text-brass-pale lg:max-xl:text-center xl:text-[1.625rem] xl:whitespace-nowrap"
           >
             Brush<br className="xl:hidden" />work <br className="xl:hidden" />Codex
           </button>
@@ -1165,7 +1165,7 @@ export default function App() {
             className="on-plinth sheet-left relative w-64 max-w-[80vw] bg-surface h-full flex flex-col z-10"
           >
             <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
-              <span className="plate text-2xl text-brass-pale">
+              <span className="font-display text-2xl font-semibold text-brass-pale">
                 Brushwork Codex
               </span>
               <button
