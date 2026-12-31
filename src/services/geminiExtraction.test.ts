@@ -321,3 +321,103 @@ test('a kept upload that Gemini no longer has is simply uploaded again', async (
   await run(ai, { resumeKey: 'k' });
   assert.deepEqual(calls, ['get', 'upload', 'ask m', 'ask m', 'delete']);
 });
+
+/** A stand-in that answers with a guide, then with a second look that found nothing, and can be made to fail. */
+function countingGemini() {
+  resetHeldUploads();
+  const calls: Array<string> = [];
+  const state: { failSecondLook: boolean; beforeFailing?: () => void } = { failSecondLook: false };
+  const ai: GeminiClient = {
+    files: {
+      upload: async () => {
+        calls.push('upload');
+        return { name: 'files/1', uri: 'gs://v', state: 'ACTIVE' };
+      },
+      get: async () => {
+        calls.push('get');
+        return { name: 'files/1', uri: 'gs://v', state: 'ACTIVE' };
+      },
+      delete: async () => {
+        calls.push('delete');
+        return {};
+      },
+    },
+    interactions: {
+      create: async (request) => {
+        const secondLook = request.system_instruction.startsWith('You are checking');
+        calls.push(secondLook ? 'check' : 'ask');
+        if (secondLook && state.failSecondLook) {
+          state.beforeFailing?.();
+          const stopped = new Error('Cancelled.');
+          stopped.name = 'AbortError';
+          throw stopped;
+        }
+        return { output_text: secondLook ? '{"missed":[],"merged":[],"newPaints":[]}' : '{"title":"Blue Marine","steps":[],"paints":[]}' };
+      },
+    },
+  };
+  return { ai, calls, state };
+}
+
+test('an answer Gemini has given is kept until its guide is made, and never asked for twice', async () => {
+  const gemini = countingGemini();
+  let photosFail = true;
+  const attempt = (overrides: Partial<GeminiExtractionOptions> = {}) =>
+    run(gemini.ai, {
+      resumeKey: 'drive:paid',
+      keepOnCancel: true,
+      captureStills: async () => {
+        if (photosFail) {throw new Error('Gemini is temporarily unavailable (503).');}
+        return { images: [] };
+      },
+      ...overrides,
+    });
+
+  // Both looks are made, then the photos fail for a reason that will pass.
+  await assert.rejects(attempt(), /503/);
+  assert.deepEqual(gemini.calls, ['upload', 'ask', 'check']);
+
+  // The next attempt asks nothing and sends nothing: it carries on from the answer.
+  photosFail = false;
+  gemini.calls.length = 0;
+  const progress: Array<string> = [];
+  const guide = await attempt({ onProgress: (message) => progress.push(message) });
+  assert.equal(guide.title, 'Blue Marine');
+  assert.deepEqual(gemini.calls, ['delete'], 'only the upload it no longer needs is cleared away');
+  assert.equal(progress[0], 'Carrying on from the answer Gemini already gave...');
+
+  // Its work done, the answer is not kept: the same video made again is asked afresh.
+  gemini.calls.length = 0;
+  await attempt();
+  assert.deepEqual(gemini.calls, ['upload', 'ask', 'check', 'delete']);
+});
+
+test('a video stopped between the two looks carries on from the first', async () => {
+  const gemini = countingGemini();
+  gemini.state.failSecondLook = true;
+  const stopped = new AbortController();
+  const attempt = (signal?: AbortSignal) => run(gemini.ai, { resumeKey: 'drive:between', keepOnCancel: true, signal });
+  // The app is closed as the second look is made.
+  gemini.state.beforeFailing = () => stopped.abort();
+  await assert.rejects(attempt(stopped.signal));
+  assert.deepEqual(gemini.calls, ['upload', 'ask', 'check']);
+
+  gemini.state.failSecondLook = false;
+  gemini.calls.length = 0;
+  await attempt();
+  assert.ok(!gemini.calls.includes('ask'), 'the guide is not asked for again');
+  assert.deepEqual(gemini.calls.filter((call) => call === 'check'), ['check'], 'only the second look is made');
+  assert.ok(!gemini.calls.includes('upload'), 'and the video is not sent again');
+});
+
+test('an answer that cannot be made into a guide is not kept', async () => {
+  const gemini = countingGemini();
+  const broken: GeminiClient = {
+    ...gemini.ai,
+    interactions: { create: async () => ({ output_text: 'not json at all' }) },
+  };
+  await assert.rejects(run(broken, { resumeKey: 'drive:bad' }));
+  gemini.calls.length = 0;
+  await run(gemini.ai, { resumeKey: 'drive:bad' });
+  assert.ok(gemini.calls.includes('ask'), 'asked afresh, not held to the bad answer');
+});
