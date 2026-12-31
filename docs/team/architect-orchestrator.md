@@ -10,6 +10,55 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The screen where the models are chosen, and videos at a time
+
+Built plainly, as agreed, in `GeminiKeyDialog.tsx`. Lint, typecheck, 369 unit tests and
+34 browser tests pass (one new: in the local app a second-look model is chosen, the
+next guide is written by the usual model and checked by the chosen one, and the choice
+is remembered). Looked at in the browser. NOT tried with a real key: with the tests'
+stand-in the key's list is empty, so the test covers the typed form, not the lists.
+
+- The dialog now opens in the local app as well, from the same button, there called
+  "Gemini models": no key to type, and a line saying what this computer's `.env` file
+  gives, which is what is used until something is chosen. A choice made in the dialog
+  is kept in the browser and sent with each video, and is used in place of `.env`'s;
+  what matches `.env` is not stored, so changing `.env` later still takes effect.
+- "Which model does what": **Writes guides**; **Stands in**, up to three in order,
+  "Nobody" to leave a place empty; **Makes the second look**, "The same model" unless
+  one is chosen, with the line that each video is two requests and a lighter model
+  there is what makes a guide cheaper.
+- Where the key's list is to hand these are lists to choose from, by name with the id
+  beside it. In the local app the list is fetched as the dialog opens; on the site,
+  by pressing "List the models this key can use", since it needs the key typed. With
+  no list, the ids are typed, as the model always was.
+- A line that Gemini does not tell the app what a model costs or how much of it the key
+  may use, with a link. `open` The link goes to Google's page on rate limits
+  (ai.google.dev/gemini-api/docs/rate-limits), which I know exists; I do not know the
+  address of AI Studio's own rate-limit page for a key. If the owner has it, it is
+  one line to change.
+- **Videos at a time** (local app): one to four, two unless chosen, read each time the
+  queue looks for work, so a change takes hold at once. A rate limit still drops it to
+  one for the rest of the session.
+
+Also: the disk refusal now says the spare, in both forms: "...has 4.0 GB free, and 2 GB
+must stay spare." (and, sizes unknown, "This computer has 18 GB free, and 2 GB must
+stay spare, which may not hold these 12 videos."). The editor will want to word these.
+
+Wording, all placeholders for the editor: the button and title "Gemini models"; "The key
+is in the .env file on this computer. Which models do the work is chosen here, and kept
+in this browser."; "Which model does what"; "This computer’s .env file says: ... A choice
+made here is used instead, from this browser."; "Writes guides"; "Stands in" with "When
+the model that writes guides cannot answer, these are asked, in this order.", "First",
+"Then", "Nobody"; "Makes the second look", "The same model", and its line; "List the
+models this key can use" / "Asking Gemini..."; "Gemini does not tell the app what each
+model costs or how much of it this key may use. See the limits for your key"; "Videos at
+a time" and its line. And the unavailable-model note still says "Choose another under
+Gemini API key", which in the local app is now "Gemini models".
+
+For the designer: one `<fieldset data-model-plan>` of labelled selects or inputs in
+the dialog's own classes; the dialog now scrolls when it is taller than the screen.
+
+## 2026-12-31 · architect → orchestrator · report
 Files in order by the numbers in their names, and room kept for the local model's brief
 
 Lint, typecheck, 369 unit tests and 33 browser tests pass.

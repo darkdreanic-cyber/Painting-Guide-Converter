@@ -1102,18 +1102,18 @@ export default function App() {
         </nav>
 
         <div className="p-2 xl:p-4 border-t border-slate-200 space-y-2 xl:space-y-3">
-          {needsOwnGeminiKey && (
+          {(needsOwnGeminiKey || isLocalApp) && (
             <button
               type="button"
               onClick={() => {
                 setGeminiKeyDialogOpen(true);
               }}
-              aria-label="Gemini API key"
-              title="Gemini API key"
+              aria-label={needsOwnGeminiKey ? 'Gemini API key' : 'Gemini models'}
+              title={needsOwnGeminiKey ? 'Gemini API key' : 'Gemini models'}
               className="w-full flex items-center gap-2 min-h-11 px-3 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors lg:max-xl:justify-center"
             >
               <KeyRound className="size-4 shrink-0" aria-hidden="true" />
-              <span className="lg:max-xl:hidden">Gemini API key</span>
+              <span className="lg:max-xl:hidden">{needsOwnGeminiKey ? 'Gemini API key' : 'Gemini models'}</span>
             </button>
           )}
           {user ? (
@@ -1211,7 +1211,7 @@ export default function App() {
               })}
             </nav>
             <div className="px-3 pb-2">
-              {needsOwnGeminiKey && (
+              {(needsOwnGeminiKey || isLocalApp) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1221,7 +1221,7 @@ export default function App() {
                   className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
                 >
                   <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  Gemini API key
+                  {needsOwnGeminiKey ? 'Gemini API key' : 'Gemini models'}
                 </button>
               )}
             </div>
@@ -1547,6 +1547,7 @@ export default function App() {
 
       <Presence show={geminiKeyDialogOpen} resetOnReopen>
         <GeminiKeyDialog
+          usesServerKey={!needsOwnGeminiKey}
           onClose={() => setGeminiKeyDialogOpen(false)}
           onSaved={() => {
             showToast('success', 'Gemini settings saved in this browser.');
