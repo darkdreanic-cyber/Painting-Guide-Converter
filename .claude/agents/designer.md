@@ -16,6 +16,14 @@ Use the `impeccable` skill for design work (invoke it with the Skill tool,
 or read `.claude/skills/impeccable/SKILL.md` if the tool is not available)
 and follow its process for the task in hand: shape, critique, polish, audit.
 
+Other skills in `.claude/skills/` to reach for: `emil-design-eng`,
+`choreograph`, `improve-animations` and `react-view-transitions` for motion;
+`gestures` and `mobile-native` for the bench on a tablet; `break-ui` and
+`fix-layout-shift` to check a screen; `frontend-design`, `ui-research` and
+`prototype` when starting something new; `web-design-guidelines` for
+accessibility; `learn-taste` to turn the owner's corrections into rules in
+DESIGN.md.
+
 Who you are designing for: one painter, in three situations. At the workbench
 with wet hands and a brush, following steps; planning a scheme and checking
 paints; working through a backlog of videos. A change that helps one must not

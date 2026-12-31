@@ -22,6 +22,20 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · owner → orchestrator · owner
+Install more skills for the team
+
+The owner asked for Impeccable, Emil Kowalski's skills, a better set for
+UI, and whatever else would help the design, the architect or the editor.
+Impeccable was already here (4.13.22). Added, after reading each through:
+eleven of Emil Kowalski's (motion, gestures, tablet feel, breaking a screen
+with worst-case data, turning the owner's corrections into rules); nine of
+Matt Pocock's (grill-me, which the owner asked for earlier, test-first
+building, diagnosing hard bugs, module design, glossary work); Anthropic's
+frontend-design; and three of Vercel's (interface guidelines, page-turn
+style transitions, React performance). `.claude/skills/THIRD_PARTY.md`
+lists sources, licences, who uses which, and what was left out and why.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged a fourth round: a paid answer is kept, and a drop tray on Add Videos
 
