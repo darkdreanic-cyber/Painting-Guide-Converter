@@ -10,6 +10,34 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+Whether a failure will pass is now said by the failure, not by its words
+
+The editor's trap, closed. Lint, typecheck, 355 unit tests and 33 browser tests pass.
+
+- `PassingFailure` (src/services/guideExtraction.ts) is an error that says it is worth
+  trying again. Every such failure the app words itself is now one: "Timed out waiting
+  for Gemini to process the uploaded video.", "Timed out waiting for Gemini to read the
+  uploaded PDF.", "Gemini’s rate limit for this key is reached (429)...", "Gemini is
+  not answering at the moment (...)". `GeminiBusyError` and `GeminiRateLimitError`
+  carry the same mark.
+- `isWorthRetrying(error)` asks the error first, and reads the words only of a message
+  from outside the app (Gemini, the browser, Node). The queue and the keeping of work
+  between attempts both use it.
+- Across from the local app to the browser the mark travels as `retryable: true`
+  beside the message, for videos and PDFs, and "The connection to the app closed
+  before the guide was finished." carries it too.
+
+So the editor may now put all of these in plainer words: nothing reads them.
+`isRetryableErrorMessage` still matches words such as "rate limit", "503" and
+"overloaded", but only to recognise what Gemini or the browser itself says.
+
+Answer on whisper-server: its messages never reach the screen. "whisper-server could
+not be used; hearing commands with whisper-cli instead." is written to the terminal,
+and the errors behind it ("whisper-server stopped as it started", "did not start in
+time", "answered 503", "did not hear the clip") are caught in the same place and
+replaced by a second try with whisper-cli.
+
+## 2026-12-31 · architect → orchestrator · report
 A start time that outlives a reload; and why Drive's hour cannot be fixed from here
 
 **Done.** A batch set to start at a time of day lost that time when the page was

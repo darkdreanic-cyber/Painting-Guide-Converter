@@ -14,7 +14,7 @@ import {
 } from '../services/driveApi';
 import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
 import { analyzePdf } from '../services/pdfAnalysis';
-import { isRetryableErrorMessage } from '../services/guideExtraction';
+import { isWorthRetrying } from '../services/guideExtraction';
 import { nextDailyReset } from '../services/geminiModels';
 import { GeminiRateLimitError, RATE_LIMIT_NOTICE } from '../services/geminiRetry';
 import { generateId } from '../utils/guideDb';
@@ -423,7 +423,7 @@ export function useExtractionQueue(options: QueueOptions) {
             error instanceof Error
               ? error.message
               : `Could not make a guide from this ${next.kind === 'pdf' ? 'PDF' : 'video'}.`;
-          if (isRetryableErrorMessage(msg) && attempt <= MAX_AUTO_RETRIES) {
+          if (isWorthRetrying(error) && attempt <= MAX_AUTO_RETRIES) {
             const waitMs = retryDelayMs(attempt);
             patchJob(next.id, {
               // The next try starts from the beginning.

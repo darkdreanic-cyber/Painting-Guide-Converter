@@ -13,6 +13,8 @@ export interface RateLimitInfo {
 
 /** Thrown once waiting has been tried and Gemini still refuses, or when waiting cannot help. */
 export class GeminiRateLimitError extends Error {
+  /** Worth another go once the limit has cleared. */
+  readonly passing = true;
   readonly info: RateLimitInfo;
 
   constructor(info: RateLimitInfo) {
@@ -30,8 +32,9 @@ export class GeminiRateLimitError extends Error {
 
 /** Thrown when Gemini stayed overloaded or unavailable through every wait. */
 export class GeminiBusyError extends Error {
+  /** Worth another go: said here, not by the words below. */
+  readonly passing = true;
   constructor() {
-    // "503" and "try again" keep this recognisable to the queue as worth another go.
     super('Gemini is overloaded (503) and stayed that way after waiting. The queue will try again shortly.');
     this.name = 'GeminiBusyError';
   }

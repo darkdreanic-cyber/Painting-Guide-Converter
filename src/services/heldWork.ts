@@ -2,13 +2,13 @@
 // limit, a dropped connection), so the next attempt starts where that one stopped
 // instead of from the beginning. Shared by the server and the browser.
 import { GeminiBusyError, GeminiRateLimitError } from './geminiRetry.ts';
-import { isRetryableErrorMessage } from './guideExtraction.ts';
+import { isWorthRetrying } from './guideExtraction.ts';
 
 /** True for failures worth keeping work for: the same job is likely to succeed later. */
 export function isResumableFailure(error: unknown): boolean {
   if (error instanceof GeminiRateLimitError || error instanceof GeminiBusyError) {return true;}
   if ((error as { name?: unknown } | null)?.name === 'AbortError') {return false;}
-  return error instanceof Error && isRetryableErrorMessage(error.message);
+  return isWorthRetrying(error);
 }
 
 /** Where a store's entries are written, so they outlive the page or the app being closed. */

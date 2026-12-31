@@ -48,3 +48,11 @@ test('ALLOWED_HOSTS adds names, for a tunnel or a name of your own', () => {
   assert.equal(refusal({ method: 'POST', host: 'studio-pc:3000', origin: 'http://studio-pc:3000' }, more), null);
   assert.ok(refusal({ method: 'GET', host: 'other.example' }, more));
 });
+
+test('a failure that will pass is said to be so to the browser, apart from its words', async () => {
+  const { failureBody } = await import('./replies.ts');
+  const { PassingFailure } = await import('../src/services/guideExtraction.ts');
+  assert.deepEqual(failureBody(new PassingFailure('Gemini is taking a while.'), 'x'), { error: 'Gemini is taking a while.', retryable: true });
+  assert.deepEqual(failureBody(new Error('The video could not be read.'), 'x'), { error: 'The video could not be read.' });
+  assert.deepEqual(failureBody('nothing', 'It failed.'), { error: 'It failed.' });
+});
