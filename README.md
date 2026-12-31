@@ -19,8 +19,8 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   paint, or a different part of the model, is a new one. Each is written as a
   direction, with amounts where the tutorial gives them. Every tutorial then
   gets a second look for steps that were missed or merged, and what it adds is
-  listed for you to read against the video. The second look costs allowance
-  and time.
+  listed for you to read against the video. The second look is a second
+  request to Gemini for each video, so a guide costs more and takes longer.
 - **Nothing asked for twice.** If a guide stops part-way, the upload and the
   answer Gemini already gave are kept, and the next try carries on from them.
 - **Watch a folder.** Tick *Watch* on a remembered folder and, while the app
@@ -322,13 +322,13 @@ step 4 before step 5 most of all.
    key of the *Website* kind. Under domains, add the address the site is served from
    (`darkdreanic-cyber.github.io`) and `localhost`, so the app on this computer is
    covered too. You will be shown a *site key*, a long string beginning `6L`. Copy it.
-   **Before you create it, read the price shown on that page.** reCAPTCHA is Google's
-   and Google can charge for it. As far as we know there is a free allowance each
-   month (ten thousand checks, when this was written) and a charge only beyond it, and
-   one person using this app makes a handful of checks an hour, nowhere near that. But
-   nobody who worked on the app could open Google's price list to confirm it, for
-   Enterprise or for the older "v3" kind, so go by what the page tells you on the day,
-   and if it asks for more than you expect, stop and ask.
+   **Before you create it, read the price shown on that page.** reCAPTCHA is a Google
+   service that can cost money. We believe there is a free allowance each month (ten
+   thousand checks, when this was written) with a charge only beyond it, and one
+   person using this app makes a handful of checks an hour, far below that. That is
+   not confirmed: nobody who worked on the app could open Google's price list, for
+   Enterprise or for the older "v3" kind. So go by what the page says on the day, and
+   if it asks for more than you expect, stop and ask whoever looks after the code.
 2. **Tell Firebase about it.** In the [Firebase console](https://console.firebase.google.com/),
    open the project, then *App Check* (under Build, or Security). On the *Apps* tab,
    choose the web app, pick *reCAPTCHA Enterprise*, paste the site key, and save.

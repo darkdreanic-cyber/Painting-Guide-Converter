@@ -54,7 +54,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
       }));
     } catch (error) {
       setImageError(
-        error instanceof Error ? error.message : 'Failed to process selected image.'
+        error instanceof Error ? error.message : 'That picture could not be added.'
       );
     } finally {
       setIsProcessingImage(false);
@@ -139,7 +139,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
             multiple
             onChange={handleUploadPhotos}
             className="hidden"
-            aria-label="Upload finished model photos from computer"
+            aria-label="Add finished model photos from this device"
           />
           <button
             type="button"
@@ -148,7 +148,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
             className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             <ImagePlus className="w-3.5 h-3.5" />
-            {isProcessingImage ? 'Processing...' : 'Upload Photos'}
+            {isProcessingImage ? 'Adding...' : 'Add Finished Photos'}
           </button>
           {accessToken && (
             <button
@@ -170,9 +170,8 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
 
       {draft.finishedImages.length === 0 ? (
         <p className="text-xs text-slate-500">
-          No finished model images attached yet. Videos analysed from
-          Google Drive automatically capture finished showcase frames, and
-          you can upload photos here at any time.
+          No photos of the finished model yet. A guide made from a video
+          takes its own from the video; add yours here at any time.
         </p>
       ) : (
         <div className="space-y-3">
@@ -243,7 +242,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
                 <div className="flex items-center justify-between text-xs text-slate-500">
                   <span>
                     {idx === 0
-                      ? 'Primary library thumbnail'
+                      ? 'Shown in the library'
                       : `Photo ${idx + 1}`}
                     {img.timestamp ? ` · Video ${img.timestamp}` : ''}
                   </span>
@@ -255,7 +254,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
                         className="inline-flex items-center gap-1 text-link hover:underline"
                       >
                         <ArrowUp className="w-3 h-3" />
-                        Set Primary
+                        Show in library
                       </button>
                     )}
                     <button
