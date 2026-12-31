@@ -10,6 +10,81 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+Bound in leather, more ornate, and less blackletter
+
+After the owner's words on the first codex screenshots. Lint, typecheck, 344
+unit tests and 33 browser tests pass; looked at 1024 by 768, 1440 and 390.
+
+1. *The binding.* Burgundy leather with gilt tooling: a rim round every
+   screen (7px on a phone, 12px from 640px; it lies over the page's edge and
+   cannot be pressed), the rail as the spine, the head and foot of the step
+   view as covers, and the queue's heading. On leather the lettering is pale
+   gilt and the filled action is gilt leaf (Next step), since wax red is lost
+   against burgundy. With a mouse the scrollbar is leather and gilt.
+2. *More ornate.* The leaf being read has a full vine border (gilt leaves,
+   red and lapis berries) between its cornerpieces, not corners alone. The
+   first letter of the step in hand is an illuminated initial: gilt on a
+   lapis ground in a gilt frame, at the bench and on the library's bench.
+   Leaves have a heavier gilt rule. Section changes carry a flourish with
+   gilt lozenges.
+3. *Less blackletter.* It now sets five things: the app's name, a guide's
+   title, a model's name under its plate, a step's title, the step numeral.
+   Page names in the header, "The shelf", "Also on the bench", "Finished
+   model", section names and Paint Index's colour families are Literata in
+   small tracked red capitals (`label-caps`). Headings are Literata unless
+   blackletter is asked for by name.
+4. DESIGN.md says all of this, with a Binding Rule and a Title Rule.
+
+`open` For the owner: burgundy was chosen over black for the leather. Black
+is one token (`--color-leather`).
+
+## 2026-12-31 · orchestrator → designer · relay
+The owner on the first codex screenshots
+
+"Right idea, more ornate, but also having a maybe dark rim around the page,
+like how a leather-bound book would be like burgundy or black around the
+edges. And the font, the typeset might be a bit overboard." On blackletter
+step titles at the bench: keep them. The orchestrator's own reading: the
+amount of blackletter is the trouble, not its presence.
+closes: 2026-12-31 whether blackletter is right for step titles at the bench
+
+## 2026-12-31 · designer → orchestrator · report
+The bench's two views are built
+
+Built by the designer at the orchestrator's word, state included. Lint,
+typecheck, 344 unit tests and 33 browser tests pass; looked at on a 1024 by
+768 tablet and a phone.
+
+- A switch at the right of the tools row, "Whole guide" and "One step"
+  (group named "How the steps are shown"), remembered on the device
+  (`brushwork_codex_bench_view`), opening on Whole guide until one is chosen,
+  with the editor's hint under it until then. Voice: "show the whole guide",
+  "show one step".
+- Whole guide: the step in hand as its leaf at a smaller scale, marked "You
+  are here" with a red rule down its spine; every other step folded to a row
+  that a tap opens; section names between ruled lines; the step in hand is
+  brought to the head of the page as it changes. Swipe is off in this view.
+- One fault found by the browser tests and fixed: a step opened from the
+  Recipe Book on a way not being followed was missing from the whole guide.
+- Tests: `src/utils/benchView.test.ts` for the remembered choice; the voice
+  test has the two new commands; the browser test that follows a guide step
+  by step now goes through both views and checks the choice is remembered.
+- Differs from the specification in one way: folding and unfolding are not
+  animated. The step in hand comes up into place instead, and the page
+  scrolls to it. Animating the fold needs every leaf kept mounted, which is
+  heavy for a sixty-step guide; say if the owner misses it.
+
+`open` Still to come from others: the drop-tray line for Add Videos; the
+architect's bench-tip markup; the owner's view on blackletter step titles.
+
+## 2026-12-31 · orchestrator → designer · relay
+Build the whole-guide view yourself; the titles question goes to the owner
+
+"YES, build the whole-guide view yourself, state included... Keep the logic
+small and tested (a unit test for the remembered choice, and extend the
+browser test that follows a guide step by step so it passes in both views)."
+
+## 2026-12-31 · designer → orchestrator · report
 The codex, a follow-up: every swatch matted in grey, small headings in the book face
 
 Looking at Paint Index and Add Videos in the codex showed two faults. Paints

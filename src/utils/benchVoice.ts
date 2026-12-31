@@ -25,6 +25,7 @@ export type BenchCommand =
   | { kind: 'repeat' }
   | { kind: 'paints' }
   | { kind: 'watch' }
+  | { kind: 'view'; view: 'whole' | 'one' }
   | { kind: 'timer'; seconds: number }
   | { kind: 'stop' };
 
@@ -52,6 +53,8 @@ export function parseCommand(heard: string): BenchCommand | null {
   if (/^(back|go back|previous|previous step|last step|back one)$/.test(text)) {return { kind: 'back' };}
   if (/^(repeat|again|say (that|it) again|read (that|it|this)( step)?( again)?|repeat (that|the step)|what was that)$/.test(text)) {return { kind: 'repeat' };}
   if (/^(paints?|what paints?|which paints?|what (paint|paints|colou?rs?) do i need|show (me )?(the )?paints)$/.test(text)) {return { kind: 'paints' };}
+  if (/^(show (me )?(the )?(whole|full|entire) guide|(the )?whole guide|all (the )?steps|show (me )?all (the )?steps)$/.test(text)) {return { kind: 'view', view: 'whole' };}
+  if (/^(show (me )?(just )?one step|one step|one step at a time|(just )?this step)$/.test(text)) {return { kind: 'view', view: 'one' };}
   if (/^(watch|show me|play|play (the )?(video|step)|watch (this|the) step)$/.test(text)) {return { kind: 'watch' };}
   return null;
 }

@@ -1053,7 +1053,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen text-slate-900 flex">
-      <aside className="on-plinth margin-rule no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-[5.5rem] xl:w-60 shrink-0 bg-surface">
+      <aside className="on-plinth margin-rule no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-[5.5rem] xl:w-60 shrink-0 bg-surface pt-3 pb-3 pr-2">
         <div className="h-16 px-2 xl:px-5 flex items-center lg:max-xl:justify-center">
           <button
             type="button"
@@ -1255,7 +1255,7 @@ export default function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="plate text-2xl text-slate-900 whitespace-nowrap">{breadcrumbLabel}</span>
+            <span className="label-caps text-sm whitespace-nowrap">{breadcrumbLabel}</span>
           </div>
 
           {activeTab === 'library' && !selectedGuide && guides.length > 0 && (

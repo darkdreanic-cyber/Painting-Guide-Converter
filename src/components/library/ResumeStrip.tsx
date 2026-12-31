@@ -70,7 +70,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
     if (recent.length === 0) {return null;}
     return (
       <section aria-labelledby="recent-heading" className="rise stand bg-surface rounded-md p-3">
-        <h2 id="recent-heading" className="plate px-1.5 pt-1 pb-1.5 text-xl text-slate-900">
+        <h2 id="recent-heading" className="label-caps px-1.5 pt-1 pb-1.5 text-[13px]">
           Recently opened
         </h2>
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1">
@@ -126,7 +126,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
                 {step ? step.title : lead.title}
               </p>
               {step ? (
-                <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-slate-700 line-clamp-3">
+                <p className="dropcap mt-3 max-w-[60ch] text-base leading-relaxed text-slate-800 line-clamp-3">
                   {step.instruction}
                 </p>
               ) : (
@@ -191,7 +191,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
 
         {others.length > 0 && (
           <div className="border-t border-slate-200 px-5 py-3 sm:px-9 sm:pb-6">
-            <h3 className="plate px-1.5 pb-1 text-lg text-slate-800">Also on the bench</h3>
+            <h3 className="label-caps px-1.5 pb-1 text-xs">Also on the bench</h3>
             <ul className="grid grid-cols-1 gap-x-2 sm:grid-cols-3">
               {others.slice(0, MAX_OTHERS).map((guide) => (
                 <li key={guide.id} className="min-w-0">
