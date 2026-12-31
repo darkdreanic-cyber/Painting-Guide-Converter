@@ -1,7 +1,7 @@
 // Where in the app someone is, as the part of the address after "#". Kept in the address so
 // that Back, a swipe back on a tablet, and a reload all land in the same place.
 
-export const TABS = ['library', 'recipes', 'steps', 'projects', 'drive', 'paints', 'schema'] as const;
+export const TABS = ['library', 'recipes', 'steps', 'projects', 'drive', 'paints', 'schema', 'accuracy'] as const;
 export type Tab = (typeof TABS)[number];
 
 export interface Route {
@@ -21,6 +21,7 @@ const WORDS: Record<Tab, string> = {
   drive: 'videos',
   paints: 'paints',
   schema: 'backups',
+  accuracy: 'accuracy',
 };
 
 export const HOME: Route = { tab: 'library', guideId: null, painting: false };

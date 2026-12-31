@@ -42,7 +42,7 @@ const folders = (said || (fs.existsSync(videosFile) ? fs.readFileSync(videosFile
 
 const cases = readCases(casesDir).filter((each) => !only || each.name.includes(only));
 if (cases.length === 0) {
-  console.log(`No answer keys in ${casesDir}. Open a guide you have checked, choose "Save as answer key", and put the file there.`);
+  console.log(`No answer keys in ${casesDir}. In the app on this computer, open a guide you have checked and choose "Save as answer key".`);
   process.exit(1);
 }
 if (!(await fetch(`${appUrl}/api/health`).then((res) => res.ok, () => false))) {

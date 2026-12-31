@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   Database,
+  Gauge,
   Film,
   KeyRound,
   LogOut,
@@ -107,6 +108,9 @@ const StepSearchView = lazy(() =>
 );
 const SchemaView = lazy(() =>
   import('./components/SchemaView').then((m) => ({ default: m.SchemaView }))
+);
+const AccuracyView = lazy(() =>
+  import('./components/AccuracyView').then((m) => ({ default: m.AccuracyView }))
 );
 const GuideEditorModal = lazy(() =>
   import('./components/GuideEditorModal').then((m) => ({ default: m.GuideEditorModal }))
@@ -1057,6 +1061,8 @@ export default function App() {
       progress: jobs.some(isActiveJob) ? queueFraction(jobs) : undefined,
     },
     { id: 'schema', label: 'Backups', icon: Database },
+    // Scoring is done by the app on this computer, from the videos themselves.
+    ...(isLocalApp ? [{ id: 'accuracy' as const, label: 'Accuracy', icon: Gauge }] : []),
   ];
 
   // The guide's own title lives on its page; the bar only says which place this is.
@@ -1472,6 +1478,8 @@ export default function App() {
                 setActiveTab('library');
               }}
             />
+          ) : activeTab === 'accuracy' ? (
+            <AccuracyView />
           ) : (
             <SchemaView
               guides={guides}
