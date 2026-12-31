@@ -23,6 +23,30 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the motion pass, and more room for the local model on long videos
+
+Checked together on main: lint, typecheck, 372 unit tests, 35 browser
+tests. `src/library` untouched.
+- Designer (300b517): opening the step view, the cover's head comes down
+  and its foot comes up while the page fades in; a wax seal is pressed onto
+  a plate after it lands; an enlarged step photo grows. A fault in its own
+  earlier work, found by stopping the app mid-movement: during a page turn
+  the leaf was blank for a quarter of a second and its words were not all
+  there for two thirds of one. The turn is now shorter and the words are on
+  the leaf from the first frame. DESIGN.md's motion rule: words are legible
+  within 150ms of a tap. With reduced motion asked for, only a fade
+  remains. Not yet seen on the owner's tablet; stutter there is the thing
+  to report.
+- Architect (88477cc): the local model's room to answer grows with the
+  length of the part it is reading, so a two-hour video's long parts stop
+  running out mid-answer and losing steps. Not measured on a real two-hour
+  video.
+Decided: no content security policy for now, on the architect's advice (on
+GitHub Pages it cannot be trialled first, and one missing address would
+stop sign-in on the live site). Pinning the workflow actions to commits is
+left: no session may read the other repositories to look the commits up.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the model-choice screen, App Check (switched off), and the proofed Add Videos
 
 Checked together on main: lint, typecheck, 372 unit tests, 35 browser
