@@ -23,6 +23,26 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the editor's plainer timeout messages
+
+e3d8690: "Gemini took too long to process the video. Try again." and the
+same for a PDF. The editor's lines for the Drive batch (the notice beside
+"Start at", the fetching progress, the refusal when the disk has not the
+room, and the hosted site's notice about Google's hour) went to the
+architect word for word.
+
+## 2026-12-31 · owner → orchestrator · owner
+What comes back to lift the look from drab
+
+Offered four things, the owner chose three: **burgundy in the leather**
+(the very dark burgundy of the fourth pass, not soot-black), **brighter
+gold** (polished gilt on the cover's tooling, the Next step button and the
+corners), and **ornament on the cover** (the binding and page edges only,
+none on the text). Not chosen: a warmer page, so the page stays the
+greyer, even, ledger-ruled one. Sent to the designer with the reading that
+the richness lives in the binding and the page stays plain.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged a seventh round: the grim ledger look, a start time that survives a reload, retries no longer tied to wording
 
 Checked together on main: lint, typecheck, 355 unit tests, 33 browser

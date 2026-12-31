@@ -269,7 +269,7 @@ export async function extractGuideWithGemini({
     const started = Date.now();
     while (current.state === 'PROCESSING' && current.name) {
       if (Date.now() - started > PROCESSING_TIMEOUT_MS) {
-        throw new PassingFailure('Timed out waiting for Gemini to process the uploaded video.');
+        throw new PassingFailure('Gemini took too long to process the video. Try again.');
       }
       await new Promise((resolve) => {
         setTimeout(resolve, pollIntervalMs);

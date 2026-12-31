@@ -246,7 +246,7 @@ export async function scanPdfForGuides({
     const started = Date.now();
     while (current.state === 'PROCESSING' && current.name) {
       if (Date.now() - started > PROCESSING_TIMEOUT_MS) {
-        throw new PassingFailure('Timed out waiting for Gemini to read the uploaded PDF.');
+        throw new PassingFailure('Gemini took too long to read the PDF. Try again.');
       }
       await new Promise((resolve) => {
         setTimeout(resolve, pollIntervalMs);
