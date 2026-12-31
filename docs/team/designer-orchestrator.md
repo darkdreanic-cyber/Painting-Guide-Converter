@@ -10,6 +10,46 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The bench and the first evening looked at as wholes: three small changes made, one fault and three proposals reported (open)
+
+Merged main (PR #63). Lint, typecheck, 397 unit tests and 40 browser tests
+pass. Looked at 1024 by 768 and 768 by 1024 with the local app and its
+stand-ins.
+
+Changed:
+- *Six paints at the bench.* In Whole guide on an upright tablet, six paints
+  stood in one column 400px tall beside an empty half. With four paints or
+  more the tray now takes the leaf's width (two or three abreast) and Watch
+  this step sits beneath, so the technique and the tip come into sight.
+- *Stage labels.* "Write guide" and "Second look" fit at tablet width. The
+  one that did not was "Gemini processing", cut to "Gemini proces...";
+  labels now wrap to a second line and are never cut.
+- *Check guide.* When a guide is made, the one thing to do next was a line of
+  small red text at the row's far end. It is now a bordered button.
+
+A fault, not changed (it is numbering, so the architect's): where a guide
+has a part painted two ways, the bench counts steps two ways at once. The
+leaf's numeral, the rows and "Step 7 of 12" count along the way taken; the
+step chips in One step and the "Steps 5, 7, 10" lines in All paints count
+every step in the guide. So the leaf says 07 while the lit chip says 8, and
+the chips run 1 2 3 4 5 7 8. I would number everything along the way taken.
+
+Would change, not yet changed (open):
+1. The bench's tool row (Read aloud, Timer, Bench tips, the view switch)
+   and the line explaining the switch take 110px above the guide on every
+   step (150px upright). I would move Read aloud and Timer into the cover's
+   head beside All paints, and keep only the switch and Bench tips on the
+   page, on one line. About one more folded step in sight.
+2. On an empty library the leaf is 340px on a 700px page with nothing
+   beneath. I would show under it, greyed and marked as an example, what a
+   guide's plate looks like, so the eye learns what Add Videos makes.
+3. On Add Videos with nothing chosen, the sentence saying what a video
+   becomes floats alone at the foot. I would put it at the head of the
+   page, above "This device", where it is read first.
+
+---
+
+## 2026-12-31 · designer → orchestrator · report
 The merged step rows looked at; on a phone the move and remove buttons show on the open step only
 
 Merged main (PR #61). Lint, typecheck, 392 unit tests and 40 browser tests
