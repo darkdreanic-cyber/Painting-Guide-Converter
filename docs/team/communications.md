@@ -22,6 +22,46 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · owner → orchestrator · owner
+The owner's Gemini rate limits, and a wish to use more models
+
+The owner asked whether the app could use more models and sent
+screenshots of AI Studio's rate-limit table for their key. What it shows:
+- The key is on a paid tier: Gemini Helium and Gemini 3.8 Flash each allow
+  1,000 requests a minute and 10,000 a day; Gemini 3.5 Flash Lite 4,000 a
+  minute and 150,000 a day.
+- Peak use in the last 28 days was far below that: 30 requests in a day on
+  Helium, 26 on 3.8 Flash, 502 on 3.5 Flash Lite. These three are the
+  app's present chain.
+- Models the key may call that the app does not use: Gemini 4 Neon and
+  Gemini 4 Carbon (no daily limit), Gemini 4 Hydrogen and Gemini 3.6 Flash
+  (10,000 a day), Gemini 3.1 Pro (250 a day).
+So allowance is not what holds the app back; the open question is which
+model writes the most accurate guide. Sent to the architect: let the owner
+choose the models, and make them comparable on the owner's answer keys.
+
+## 2026-12-31 · orchestrator → owner · decision
+Merged a sixth round: plainer error messages, a fuller glossary, bench tips styled
+
+Checked together on main: lint, typecheck, 352 unit tests, 33 browser
+tests.
+- Editor (four commits): "Your guides" over the guides; forty error
+  messages reworded to say what happened and then what to do; fourteen
+  terms added to GLOSSARY.md and three screens brought into line; README
+  and PRODUCT.md brought up to date.
+- Architect (f26e4b2): when Gemini reads a transcript and frames in place
+  of the video, a long video keeps far more of both (300,000 characters of
+  talk, a frame every half minute up to 240).
+- Designer (1058f48): bench tips set as an italic note with a red label,
+  apart from the instructor's upright tip; the help line shows where the
+  switch is.
+A trap the editor found and avoided: the queue decides whether to retry
+from the words of an error message, so three messages could not be
+reworded. Passed to the architect to fix.
+Decided: the guide page's heading "Paint Colours" becomes "Paint list", to
+match the glossary. The repeated photo tidy-up after a reload is left as
+it is, on the architect's advice.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged the designer's fourth codex pass
 
