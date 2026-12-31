@@ -10,6 +10,19 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+Bench tips styled
+
+The orchestrator's hand merge of the architect's bench tip into the
+restructured step view reads correctly: `tipRow` after `notes` in both views.
+Styled as a note in the book's own hand: a gilt open-book mark, "Bench tip"
+and the technique in small red capitals, the line in italic (the
+instructor's tip stays upright against its gilt rule). The same on the guide
+page at small size. The help line now shows under the tools row while tips
+are switched off, where the choice is made, instead of living only in a
+title attribute. Lint, typecheck, 362 unit tests and 33 browser tests pass.
+closes: 2026-12-31 Specification: stock phrases
+
+## 2026-12-31 · designer → orchestrator · report
 A calm, light page and the cover of a heavy book
 
 After the owner's third look ("Background looks too distracting with the

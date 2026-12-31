@@ -958,10 +958,11 @@ export function GuideDetailView({
                   )}
                   {tipsShown && benchTipFor(step) && (
                     // The app's own reminder for the technique, apart from the instructor's note. Not printed.
-                    <p className="no-print mt-2.5 flex items-start gap-2 text-[13px] text-slate-600" data-bench-tip>
-                      <BookOpen className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
+                    <p className="no-print mt-2.5 flex items-start gap-2 text-[13px] italic text-slate-600" data-bench-tip>
+                      <BookOpen className="mt-0.5 size-4 shrink-0 text-brass-deep" aria-hidden="true" />
                       <span>
-                        Bench tip · {benchTipFor(step)?.technique.name}: {benchTipFor(step)?.line}
+                        <span className="label-caps text-[10px] not-italic">Bench tip · {benchTipFor(step)?.technique.name}:</span>{' '}
+                        {benchTipFor(step)?.line}
                       </span>
                     </p>
                   )}
