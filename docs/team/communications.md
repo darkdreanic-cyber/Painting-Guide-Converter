@@ -23,6 +23,31 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the sixth codex pass, and Drive videos fetched first
+
+Checked together on main: lint, typecheck, 359 unit tests, 33 browser
+tests; the orchestrator read the new download routes. `src/library`
+untouched.
+- Designer (b889890): very dark burgundy leather again, polished gilt on
+  the cover, a chain of gilt lozenges and scrolled cornerpieces on the
+  binding only, the page untouched; bench tips as a plain note with a red
+  rule and a small label. DESIGN.md records both edges in the owner's words.
+- Architect (83e381a, 15a944d): in the local app a batch's Drive videos are
+  fetched to the computer first, one after another, then made into guides
+  from the copies, so Google's one-hour access no longer stops a long or
+  delayed batch. A batch that will not fit on the disk is refused before it
+  starts. The editor's lines are used. **Not tried against real Google
+  Drive**: no session has a Google account, so the first real batch on the
+  owner's computer is the test.
+
+## 2026-12-31 · owner → orchestrator · owner
+The owner on the sixth codex pass
+
+- The look: **"Nearly: less on the cover"**. Right direction; the chain of
+  lozenges is too much. Carry it across every page with a quieter cover.
+- Bench tips as a plain note with a red rule and small label: **yes**.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the editor's plainer timeout messages
 
 e3d8690: "Gemini took too long to process the video. Try again." and the

@@ -10,6 +10,71 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The Drive batch in the editor's words
+
+The editor's lines are in, as written. Lint, typecheck, 359 unit tests and 33 browser
+tests pass.
+- Beside "Start at", in the local app, only once a time is set: "Drive videos are
+  fetched now and made into guides at the time you set." On the site, whenever Drive
+  videos are chosen: "Google signs this page out of Drive after an hour. A longer batch
+  stops then and waits: tap Connect Google Drive and it carries on where it stopped."
+- On the video being fetched: "Fetching 3 of 12 from Google Drive...", or for one
+  "Fetching the video from Google Drive...". A fetched video goes back to "Waiting".
+- When all are in and the time is still to come, the queue's notice reads "All 12 are
+  on this computer. Guides start at 23:00. Leave this page open." in place of "Waiting
+  until 23:00 to start. Leave this page open." I kept "Leave this page open." on the
+  end, which the editor's line did not have: it is still true and still needed.
+- The refusal, with the count, and the other form when some sizes are not known. One
+  form of mine for a single video, which the editor did not give: "This video needs
+  about 3.5 GB and this computer has 4.0 GB free. Free some space, or choose fewer
+  videos."
+
+And the last place the app's own wording was read for a retry is gone: the test now
+uses Bun's own words for a dropped connection, and "The connection to the app closed
+before the guide was finished." is told by its flag alone, so it too can be reworded.
+(The pattern that matches a closed connection stays, for what Bun and Node say.)
+
+## 2026-12-31 · architect → orchestrator · report
+Drive videos are fetched first, then worked on
+
+The owner's choice. Lint, typecheck, 359 unit tests and 33 browser tests pass; the new
+routes were tried by hand on the running app. NOT tried against Google Drive itself:
+there is no Google account in this container, so Drive is a stand-in in the tests.
+The first real batch on the owner's computer is the test that counts.
+
+In the local app:
+- As Drive videos are added to the queue, the app starts fetching them onto this
+  computer, one after another, whether the queue has started or is waiting for its
+  time. Each then says "Fetching from Google Drive, to work on later..." and "Fetched
+  from Google Drive. Waiting its turn."
+- When a video's turn comes its copy is used, and Drive is not asked again, so the
+  work no longer stops when Drive's hour is up. A video whose turn comes while it is
+  still being fetched waits for the fetch; it is never downloaded twice.
+- Before anything is fetched the batch is measured against the room on the disk, less
+  2 GB kept clear. If it will not fit, its Drive videos are refused there and then:
+  "These Drive videos need about 40 GB on this computer and 13 GB is free. Free some
+  space, or make guides from fewer videos at a time."
+- Each copy is cleared away as its guide is made, as downloads always were. Copies are
+  kept for a day and a half at the most (it was six hours, and four videos).
+- If Drive disconnects before every video is fetched, the rest wait and ask for Drive
+  when their turn comes, as before.
+
+On the site, which has no disk: nothing changes but the notice.
+
+Where a start time is set, when Drive videos are among those chosen: in the local app,
+"Videos in Google Drive are fetched to this computer now and made into guides from the
+copies, so the work can carry on after Drive disconnects."; on the site, "Google Drive
+stays connected for about an hour. A longer batch of Drive videos stops then, and
+waits for you to connect it again."
+
+`open` A video taken out of the queue after it was fetched keeps its copy until the
+day and a half is up. Clearing it at once needs a route for it; small, and next if
+wanted. PDFs from Drive are not fetched ahead: the browser reads those itself.
+
+Wording for the editor: the two progress lines, the refusal, and the two notices above.
+Closes: Google Drive disconnects after about an hour (for the local app).
+
+## 2026-12-31 · architect → orchestrator · report
 Whether a failure will pass is now said by the failure, not by its words
 
 The editor's trap, closed. Lint, typecheck, 355 unit tests and 33 browser tests pass.

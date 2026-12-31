@@ -91,11 +91,13 @@ export function DriveVideosView({
 }: DriveVideosViewProps) {
   // The local app may have a model on this computer to fall back on; say so where guides are made.
   const [localModel, setLocalModel] = useState<LocalModelInfo | null>(null);
+  const [isLocalApp, setIsLocalApp] = useState(false);
   /** Without a server, the Gemini key is one the owner enters in this browser. */
   const [keyLivesHere, setKeyLivesHere] = useState(false);
   useEffect(() => {
     void getServerInfo().then((info) => {
       setLocalModel(info.localModel);
+      setIsLocalApp(info.local);
       setKeyLivesHere(!info.available);
     });
   }, []);
@@ -697,6 +699,7 @@ export function DriveVideosView({
           repairGlare={draft.repairGlare}
           quickScan={draft.quickScan}
           localModel={localModel}
+          driveNotice={selectedRows.some((row) => row.item.drive) ? (isLocalApp ? 'fetched-first' : 'an-hour') : null}
           instructor={draft.instructor}
           driveBlockedCount={accessToken ? 0 : selectedRows.filter((row) => row.item.drive).length}
           folderCount={new Set(selectedRows.map((row) => `${row.item.source}:${row.item.folder}`)).size}

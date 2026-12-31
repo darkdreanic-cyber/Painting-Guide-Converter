@@ -1,13 +1,12 @@
 // Videos made into guides: from Google Drive, and sent from this computer.
 import express from 'express';
 import fs from 'node:fs';
-import { Readable } from 'node:stream';
 import { isAbortError } from '../../src/services/guideExtraction.ts';
 import { isResumableFailure } from '../../src/services/heldWork.ts';
-import { describeDriveVideoRefusal, parseGoogleApiError } from '../../src/services/googleApiError.ts';
+import { fetchDriveToFile, fetchUnderWay, freeRoom, noRoomFor, whileFetching } from '../driveFetch.ts';
 import { maxVideoBytes, saveStream, tempFile } from '../tempFiles.ts';
 import { LIBRARY_CONTEXT_LIMIT } from '../appState.ts';
-import { asyncHandler, createReporter, failureBody, failureStatus, headerText, refusedForSize } from '../replies.ts';
+import { asyncHandler, createReporter, failureBody, failureStatus, headerText, refusedForSize, whenClosed } from '../replies.ts';
 import { analyzeVideoFile, heldDownloads } from '../videoAnalysis.ts';
 
 import type { Express } from 'express';
@@ -26,6 +25,60 @@ interface DriveVideoRequest {
 }
 
 export function videoRoutes(app: Express): void {
+  // How much room there is for videos fetched ahead of the work.
+  app.get('/api/disk-room', asyncHandler(async (req, res) => {
+    const freeBytes = await freeRoom();
+    const wanted = Number(req.query.bytes);
+    // With a size, why it will not fit, in words: said here so they are written in one place.
+    const about = { count: Number(req.query.count) || 1, unsized: req.query.unsized === '1' };
+    res.json({ freeBytes, refusal: wanted > 0 ? noRoomFor(wanted, freeBytes, about) : null });
+  }));
+
+  // Fetches a Drive video onto this computer now, to be made into a guide later: Drive's
+  // pass lasts about an hour, and a batch can take all night.
+  app.post('/api/fetch-drive-video', express.json({ limit: '1mb' }), asyncHandler(async (req, res) => {
+    const authHeader = req.headers.authorization;
+    const { fileId, sizeBytes } = (req.body ?? {}) as { fileId?: unknown; sizeBytes?: unknown };
+    if (!authHeader?.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'Missing Google Drive authorisation token. Please sign in again.' });
+      return;
+    }
+    if (typeof fileId !== 'string' || !/^[a-zA-Z0-9_-]{5,128}$/.test(fileId)) {
+      res.status(400).json({ error: 'Invalid Google Drive file identifier.' });
+      return;
+    }
+    const resumeKey = `drive:${fileId}`;
+    await fetchUnderWay(fileId);
+    const have = heldDownloads.get(resumeKey);
+    if (have !== undefined && fs.existsSync(have)) {
+      heldDownloads.put(resumeKey, have);
+      res.json({ fetched: true });
+      return;
+    }
+    const refusal = noRoomFor(Number(sizeBytes) > 0 ? Number(sizeBytes) : 0, await freeRoom());
+    if (refusal) {
+      res.status(507).json({ error: refusal, code: 'NO_ROOM' });
+      return;
+    }
+    const gone = whenClosed(res);
+    const target = tempFile('drive', '.bin');
+    try {
+      const fetched = await whileFetching(fileId, () => fetchDriveToFile(fileId, authHeader, target, gone));
+      if (!fetched.ok) {
+        await fs.promises.unlink(target).catch(() => {});
+        res.status(fetched.status).json(fetched.body);
+        return;
+      }
+      heldDownloads.put(resumeKey, target);
+      res.json({ fetched: true });
+    } catch (error) {
+      await fs.promises.unlink(target).catch(() => {});
+      if (gone.aborted || isAbortError(error)) {return;}
+      console.error('Fetching a Drive video ahead failed:', error);
+      res.status(failureStatus(error)).json(failureBody(error, 'Could not fetch this video from Google Drive.'));
+    }
+  }));
+
   app.post('/api/analyze-drive-video', express.json({ limit: '2mb' }), asyncHandler(async (req, res) => {
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
@@ -61,7 +114,9 @@ export function videoRoutes(app: Express): void {
         : `drive-video-${fileId}.mp4`;
 
     const resumeKey = `drive:${fileId}`;
-    // A download kept from an attempt that failed for a passing reason.
+    // Being fetched ahead at this moment: wait for that, and use it, not fetch it twice.
+    await fetchUnderWay(fileId);
+    // A download fetched ahead, or kept from an attempt that failed for a passing reason.
     const earlierDownload = heldDownloads.get(resumeKey);
     const reuseDownload = earlierDownload !== undefined && fs.existsSync(earlierDownload);
     const tmpFilePath = reuseDownload
@@ -79,39 +134,12 @@ export function videoRoutes(app: Express): void {
         report.progress('Carrying on from the earlier download...', 'fetch');
       } else {
         report.progress('Downloading video from Google Drive...', 'fetch');
-        const driveUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
-        const driveRes = await fetch(driveUrl, {
-          headers: { Authorization: authHeader },
-          signal: report.signal,
-        });
-
-        if (driveRes.status === 401) {
-          report.fail(401, {
-            error: 'Google Drive has signed you out. Sign in to Google again.',
-          });
+        const fetched = await whileFetching(fileId, () => fetchDriveToFile(fileId, authHeader, tmpFilePath, report.signal));
+        if (!fetched.ok) {
+          report.fail(fetched.status, fetched.body);
           return;
         }
-
-        if (driveRes.status === 403) {
-          const detail = await parseGoogleApiError(driveRes);
-          report.fail(403, {
-            code: 'DRIVE_PERMISSION_REQUIRED',
-            reason: detail.reason,
-            error: describeDriveVideoRefusal(detail),
-          });
-          return;
-        }
-
-        if (!driveRes.ok || !driveRes.body) {
-          const errText = await driveRes.text().catch(() => '');
-          report.fail(driveRes.status >= 400 ? driveRes.status : 502, {
-            error: `Could not download video from Google Drive (${driveRes.status}). ${errText.slice(0, 180)}`,
-          });
-          return;
-        }
-
-        await saveStream(Readable.from(driveRes.body), tmpFilePath, maxVideoBytes(), report.signal);
-        downloadedType = driveRes.headers.get('content-type');
+        downloadedType = fetched.contentType;
         // On record from now, so an attempt cut short need not download it again.
         heldDownloads.put(resumeKey, tmpFilePath);
       }
