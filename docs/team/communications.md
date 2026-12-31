@@ -23,6 +23,28 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the designer's fourth codex pass
+
+90ad9b5: a quiet, light page with no vignette; a binding 56px wide on a
+tablet with the header as the cover's head, the rail as its spine and the
+stack of pages showing at the edge; the bench unchanged in size. Checked on
+main: lint, typecheck, 351 unit tests, 33 browser tests; looked at on a
+tablet with a bench tip showing.
+
+## 2026-12-31 · owner → orchestrator · owner
+The owner on the fourth codex pass
+
+- The look, verbatim: "That looks better. Remove the filigree from the
+  instructions. make it a bit more grim and dark. This feels too high
+  fantasy". So the vine border comes off the page being read, and the mood
+  moves from illuminated fairy-tale toward grim and worn.
+- Design rules agreed: **seeing more of the guide beats atmosphere at the
+  bench**, and **ornament frames, never interrupts**. The automatic
+  blackletter check was **not** chosen; do not build it.
+  closes: 2026-12-31 Three design rules proposed.
+- Bench tips: **make them stand out more**.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged bench tips and tidier paint lists
 
 Checked together on main: lint, typecheck, 351 unit tests, 33 browser
