@@ -42,12 +42,12 @@ export function SignedOutLanding({
       </header>
 
       <main className="flex-1 flex items-center">
-        <div className="w-full max-w-6xl mx-auto px-6 py-10 lg:py-14 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12 lg:items-center">
-          <div className="rise illuminated stand rounded-md bg-surface p-8 sm:p-12">
-            <h1 className="text-[2.125rem] sm:text-5xl font-bold leading-[1.05] tracking-tight text-slate-900 text-balance">
+        <div className="w-full max-w-6xl mx-auto px-6 py-6 xl:py-14 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:gap-10 lg:items-center xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+          <div className="rise illuminated stand rounded-md bg-surface p-7 sm:p-9 xl:p-12">
+            <h1 className="text-[2rem] sm:text-4xl xl:text-5xl font-bold leading-[1.08] tracking-tight text-slate-900 text-balance">
               Turn your painting videos into guides you can paint from
             </h1>
-            <p className="mt-5 max-w-[58ch] text-base sm:text-lg leading-relaxed text-slate-700">
+            <p className="mt-4 max-w-[58ch] text-base xl:text-lg leading-relaxed text-slate-700">
               Each tutorial video becomes a guide with the instructor&apos;s steps, the paints and
               their colours, and stills of the finished model. Find any guide by model, faction,
               paint or colour, and follow it one step at a time at the bench.

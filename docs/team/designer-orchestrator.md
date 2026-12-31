@@ -10,6 +10,51 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+Paint Index: the tallies fold, so the paints start near the top
+
+The owner's choice. "My paints" and the shopping list are each one row (a
+chevron, the name, its count) that opens on a tap and stays as it was left
+on the device; the search and filters stay. On a 1024 by 768 tablet the
+first paints now begin 400px up the screen, where before they began at its
+foot. Lint, typecheck, 386 unit tests and 35 browser tests pass.
+
+The remembered state is a small helper with its own test
+(`src/utils/openPanels.ts`). The two browser tests that work inside "My
+paints" open it first. DESIGN.md has it as a rule for that page and any like
+it: what is looked up comes first, and tallies fold.
+closes: 2026-12-31 on Paint Index three panels stand above the paints
+
+## 2026-12-31 · designer → orchestrator · report
+The pages not yet named: sign-in, empty states, compare, print
+
+Lint, typecheck, 384 unit tests and 35 browser tests pass. At 1024 by 768.
+
+Looked at, and what was found:
+- *Sign-in page.* A fault: with the thick cover, the headline filled a
+  narrow leaf and "Sign in with Google" and "Continue without signing in"
+  were below the foot of a tablet's screen. The headline, the padding and the
+  second column are smaller below 1280px; both buttons and their notes are
+  in view without scrolling.
+- *Empty library, empty Recipe Book, empty Projects, empty Paint Index.*
+  Each is a plain leaf with its message and its one filled action. Nothing
+  to change.
+- *Compare two guides.* Paints on their grey mats, parts under small red
+  capitals, nothing off the side. Nothing to change.
+- *The More menu* on leather: fine.
+- *Print.* Leaves kept their cast shadow and inked edge on paper, and the
+  hint "Tap a paint for its name" printed. On paper a leaf is now a hairline
+  box with no shadow, and the hint is left out.
+
+Exist but not reachable from this setup, so not looked at in the new look:
+- *The frame picker* (needs a guide made from a real video file).
+- *The shelf-photo reader* (needs the model on this computer).
+- *The shared guide page on a tablet* (needs the local app's share over the
+  network; the browser test for it passes, so it loads and its step view
+  opens, but I have not seen it).
+They take their colours and lettering from the same tokens as everything
+else; what I cannot vouch for is their layout under the cover.
+
+## 2026-12-31 · designer → orchestrator · report
 The guide editor against a sixty-step guide
 
 Lint, typecheck, 383 unit tests and 35 browser tests pass. The key dialog

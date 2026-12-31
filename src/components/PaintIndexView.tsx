@@ -6,7 +6,8 @@ import { rangeOf } from '../paints/data/index';
 import { ownedKeyOf, searchCatalogue } from '../paints/swap';
 import { useOwnedPaints } from '../hooks/useOwnedPaints';
 import { ShelfPhotoReader } from './ShelfPhotoReader';
-import { Check, ClipboardList, Copy, Palette, Search } from 'lucide-react';
+import { Check, ChevronDown, ClipboardList, Copy, Palette, Search } from 'lucide-react';
+import { openPanels, setPanelOpen } from '../utils/openPanels';
 import type {
   ColorFamily,
   PaintCatalogEntry,
@@ -68,6 +69,11 @@ export function PaintIndexView({
   const [shelfSearch, setShelfSearch] = useState('');
   const shelfFound = useMemo(() => searchCatalogue(shelfSearch, 30), [shelfSearch]);
   const [planOpen, setPlanOpen] = useState(false);
+  // The paints being looked up come first: the two tallies stay folded until opened, and stay as left.
+  const [open, setOpen] = useState(() => openPanels(window.localStorage));
+  const toggle = (name: string) => setOpen((was) => setPanelOpen(window.localStorage, name, !was.includes(name)));
+  const mineOpen = open.includes('my-paints');
+  const listOpen = open.includes('shopping-list');
   const [plannedGuideIds, setPlannedGuideIds] = useState<Set<string>>(new Set());
   const [copied, setCopied] = useState(false);
 
@@ -235,10 +241,20 @@ export function PaintIndexView({
 
       <section aria-labelledby="my-paints-title" className="bg-surface rounded-md stand p-5">
         <h2 id="my-paints-title" className="text-sm font-bold text-slate-900">
-          My paints
-          <span className="ml-2 font-normal text-slate-600 tabular-nums">{owned.size} owned</span>
+          <button
+            type="button"
+            aria-expanded={mineOpen}
+            onClick={() => toggle('my-paints')}
+            className="-m-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-md p-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+          >
+            <ChevronDown className={`size-4 shrink-0 text-slate-500 transition-transform duration-200 ease-out ${mineOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
+            My paints
+            <span className="font-normal text-slate-600 tabular-nums">{owned.size} owned</span>
+          </button>
         </h2>
-        <p className="mt-0.5 text-[13px] text-slate-600">
+        {mineOpen && (
+        <div className="fold"><div className="min-h-0 overflow-hidden">
+        <p className="mt-2.5 text-[13px] text-slate-600">
           Tick what is on your shelf, from any maker. Guides then show how much of them you already have, and what you own
           that will do in place of a paint you lack.
         </p>
@@ -283,17 +299,28 @@ export function PaintIndexView({
         {shelfSearch.trim() !== '' && shelfFound.length === 0 && (
           <p role="status" className="mt-2 text-sm text-slate-600">No paint in the paint library has all of those words.</p>
         )}
+        </div></div>
+        )}
       </section>
 
       {guides.length > 0 && (
         <section className="bg-surface rounded-md stand overflow-hidden">
           <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-link" aria-hidden="true" />
-                Shopping List
+              <h2 className="text-sm font-bold text-slate-900">
+                <button
+                  type="button"
+                  aria-expanded={listOpen}
+                  onClick={() => toggle('shopping-list')}
+                  className="-m-2 flex min-h-11 items-center gap-2 rounded-md p-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+                >
+                  <ChevronDown className={`size-4 shrink-0 text-slate-500 transition-transform duration-200 ease-out ${listOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
+                  <ClipboardList className="w-4 h-4 text-link" aria-hidden="true" />
+                  Shopping List
+                  {planning && <span className="font-normal text-slate-600 tabular-nums">{shopping.missing.length} to buy</span>}
+                </button>
               </h2>
-              <p className="mt-0.5 text-xs text-slate-600" aria-live="polite">
+              <p className={`mt-1.5 text-xs text-slate-600 ${listOpen ? '' : 'hidden'}`} aria-live="polite">
                 {planning
                   ? `${activePlanIds.length === 1 ? 'This guide needs' : `These ${activePlanIds.length} guides need`} ${shopping.needed.length} ${shopping.needed.length === 1 ? 'paint' : 'paints'}. You own ${
                       shopping.needed.length - shopping.missing.length
@@ -301,7 +328,7 @@ export function PaintIndexView({
                   : 'Pick the guides you plan to paint to see which paints you still need. Tick "Owned" on paints you have.'}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className={`items-center gap-2 shrink-0 ${listOpen ? 'flex' : 'hidden'}`}>
               {planning && (
                 <button
                   type="button"
@@ -337,7 +364,7 @@ export function PaintIndexView({
               </button>
             </div>
           </div>
-          {planOpen && (
+          {planOpen && listOpen && (
             <div className="border-t border-slate-200 px-5 py-3">
               <ul className="max-h-56 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5">
                 {guides.map((guide) => (

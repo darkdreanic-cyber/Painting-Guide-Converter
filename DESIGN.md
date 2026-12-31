@@ -264,6 +264,9 @@ A step's photo is a thumbnail in an inked frame at the right of the leaf (112px 
 ### The leaf of a step (signature)
 At the bench: a leaf with a heavier inked edge and no ornament, 4px corners, 32px to 56px padding. The numeral and the title; the instruction, plain; the paints on the sunk grey tray as 82px swatches with their names; technique and thinning side by side; the instructor's tip against a 2px ink rule; a bench tip on its slip; then Watch this step.
 
+### Paint Index: what is looked up comes first
+The owner mostly uses this page to look paints up, and chose to have the tallies fold. The search and filters stay at the head of the page; "My paints" and the shopping list are each one row (a chevron, the name, and its count: how many owned, how many to buy) that opens on a tap and stays as it was left on the device. The paints start near the top. The same holds for any page where a list is the point: what is looked up comes first, and tallies and tools about it fold.
+
 ### Dialogs
 A dialog is a leaf over a dimmed page. Its foot, with its buttons, stays in reach while a long form scrolls above it. From 768px a dialog with several groups of fields lays them side by side rather than growing taller than a tablet: the Gemini key dialog fits 1024 by 768 without scrolling. Close buttons and every button in a dialog are at least 44px.
 
