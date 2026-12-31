@@ -22,6 +22,47 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · owner → orchestrator · owner
+Install more skills for the team
+
+The owner asked for Impeccable, Emil Kowalski's skills, a better set for
+UI, and whatever else would help the design, the architect or the editor.
+Impeccable was already here (4.13.22). Added, after reading each through:
+eleven of Emil Kowalski's (motion, gestures, tablet feel, breaking a screen
+with worst-case data, turning the owner's corrections into rules); nine of
+Matt Pocock's (grill-me, which the owner asked for earlier, test-first
+building, diagnosing hard bugs, module design, glossary work); Anthropic's
+frontend-design; and three of Vercel's (interface guidelines, page-turn
+style transitions, React performance). `.claude/skills/THIRD_PARTY.md`
+lists sources, licences, who uses which, and what was left out and why.
+
+## 2026-12-31 · orchestrator → owner · decision
+Merged a fourth round: a paid answer is kept, and a drop tray on Add Videos
+
+Checked together on main: lint, typecheck, 345 unit tests, 33 browser
+tests. `src/library` untouched.
+- Architect (65cf93a): Gemini's answer for a video is kept for a day, on
+  the server and in the browser. If photos fail or the tab closes, the next
+  attempt asks Gemini nothing again; if it stopped between the two looks,
+  it makes only the second. The daily-limit notice now says the rest
+  carries on by itself and gives the reset in the owner's local time.
+  Still open: a reload during photo clean-up repeats the clean-up.
+- Editor (46e7d77): two server messages now agree ("the app's terminal
+  window").
+- Designer (4ff73af): a large drop tray on Add Videos when nothing is
+  chosen, and the header moved clear of the leather rim.
+
+## 2026-12-31 · editor → owner · question for owner
+open: Rename "The shelf" (the heading over the guides) to "Your guides"?
+
+The editor looked at every place name under the codex look and proposes
+keeping all six page names, "bench", and "shelf" for the paints the owner
+has. One change: the heading "The shelf" over the guides came from the
+display table and collides with "your shelf", which everywhere else means
+the owner's paints. Proposed: "Your guides". The orchestrator agrees and
+will ask with the next screenshots. Glossary entries for Guide, Bench,
+Shelf and Collection are drafted for when the owner has answered.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged the binding, the ornament and the bench's two views
 
