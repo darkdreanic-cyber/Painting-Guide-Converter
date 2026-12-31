@@ -1,6 +1,7 @@
 // Makes a guide with a model running on this computer (through Ollama) instead of Gemini.
 // A local model cannot watch a video, so it is given what a viewer would get from one:
 // still frames at regular intervals, and a transcript of what is said.
+import { SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, withSecondPass } from '../src/services/secondPass.ts';
 import {
   buildContextPrompt,
   buildGuideFromModelJson,
@@ -436,6 +437,45 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
     });
   } catch {
     throw new Error('The local model’s answer was cut short or malformed. Try again, or use a larger model.');
+  }
+
+  // The second look: the video gone through again, a part at a time as it was read, with
+  // the steps found so far in hand, for any that were missed or made into one.
+  const checking = `Going through the video again for steps missed or merged, on this computer with ${model.name}...`;
+  onProgress?.(checking, 'check');
+  let skipped = false;
+  for (const range of parts === 1 ? [whole] : partRanges(duration, parts)) {
+    rawJson = await withSecondPass(
+      rawJson,
+      (found) =>
+        ask({
+          range,
+          wantedFrames: parts === 1
+            ? frameCountFor(duration, frameLimit)
+            : Math.min(frameLimit, Math.max(8, Math.round((range.end - range.start) / 8))),
+          transcript: (maxChars) => transcriptText(parts === 1 ? (spoken ?? []) : linesWithin(spoken ?? [], range), maxChars),
+          notes: [
+            SECOND_PASS_SYSTEM,
+            found,
+            parts === 1
+              ? ''
+              : `You are shown the video from ${clock(range.start)} to ${clock(range.end)} only. Report only steps missing from that stretch, and steps of that stretch that should be more than one.`,
+            PAINT_NAMES_NOTE,
+          ].filter(Boolean),
+          schema: SECOND_PASS_SCHEMA,
+          answerTokens: PART_ANSWER_TOKENS,
+          writing: checking,
+        }),
+      {
+        signal,
+        instructionChars: 140,
+        // Said once, however many parts could not be checked.
+        onWarning: (message) => {
+          if (!skipped) {onWarning?.(message);}
+          skipped = true;
+        },
+      }
+    );
   }
 
   let showcase: unknown;

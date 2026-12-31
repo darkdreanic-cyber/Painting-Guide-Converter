@@ -85,6 +85,8 @@ export function plannedStages(source: {
     'upload',
     'process',
     'extract',
+    // Every video is gone through a second time for steps missed or merged.
+    'check',
     'photos',
   ];
 }

@@ -10,6 +10,49 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+Every video gone through twice: the second look for steps missed or merged
+
+The owner's rule (one paint on one area is a step) and the second pass, built.
+Lint, typecheck, 338 unit tests and 33 browser tests pass. Not scored with
+`bun run eval`: no scored set or Gemini key is in this container, so whether it
+finds what it should on real videos is still to be measured on the owner's computer.
+
+- `src/services/secondPass.ts`: the brief, the answer's shape, and the working-in.
+  Once the guide is written, the same video is sent again with the steps found so
+  far, asking only for steps that are missing and steps that hold more than one.
+  Missing steps go in where they fall in the video; a merged step is replaced by its
+  parts, in its place; steps are renumbered; paints the new steps use join the list.
+- It runs on all three ways a video is read: Gemini with the video (browser and
+  server), Gemini with transcript and frames, and the model on this computer, which
+  goes through the same parts again, each with the steps found so far.
+- It is a stage of its own in the queue, "Check steps", between Extract and Photos.
+  Step photos are taken for the steps as they stand after it.
+- If the second look fails, for any reason but being cancelled, the guide stands as
+  first written, with a note. A guide in hand is never lost for want of the check, and
+  a batch is not held up by it. An answer that is nonsense, or sends the whole guide
+  back as "missing", changes nothing.
+- Cost, as the owner accepted: one more request per video of about the same size as
+  the first, so roughly twice the allowance and time. PDFs are read once, as before.
+
+Tests with the stand-in model: a missing step added in order; a merged step split;
+nothing changed when complete; a bad or failed answer changes nothing; the whole run
+through the Gemini client, and through the local model in parts.
+
+Not changed: the first brief's own wording on steps (`SYSTEM_INSTRUCTION` in
+`guideExtraction.ts`), which the editor is rewriting. It already says "one paint or
+mix, one area, one technique"; the owner's rule drops "one technique".
+
+**Wording added, for the editor**
+- Stage name: "Check steps".
+- Progress: "Going through the video again for steps missed or merged..."; "Going
+  through the transcript and frames again for steps missed or merged..."; "Going
+  through the video again for steps missed or merged, on this computer with <model>...".
+- Note when it could not be made: "The second look for missed or merged steps could
+  not be made, so this guide has been through once. Check its steps against the video."
+- The second look's brief to the model (`SECOND_PASS_SYSTEM`), which the owner does not
+  read but which decides what is found: the editor may want it in step with the first.
+
+## 2026-12-31 · architect → orchestrator · report
 Extraction accuracy and batches that finish: first fixes, and what is left
 
 After the owner's priority (accurate steps, batches that finish), two read-throughs of

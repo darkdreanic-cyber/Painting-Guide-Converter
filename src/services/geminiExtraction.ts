@@ -1,5 +1,6 @@
 // The Gemini side of video analysis, shared between the Express server (server.ts) and
 // the in-browser analyzer (browserAnalysis.ts). Must stay free of Node-only and DOM-only APIs.
+import { SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, withSecondPass } from './secondPass.ts';
 import type {
   FinishedModelImage,
   ExtractionReader,
@@ -49,7 +50,7 @@ interface ExtractionRequest extends GenerationTuning {
   response_format: {
     type: 'text';
     mime_type: 'application/json';
-    schema: typeof GUIDE_EXTRACTION_SCHEMA;
+    schema: object;
   };
   store: false;
 }
@@ -246,15 +247,18 @@ export async function extractGuideWithGemini({
     return { uri: current.uri, mime_type: current.mimeType || video.mimeType };
   };
 
-  const askGemini = async (videoInput: VideoInput) => {
-    let lowDetail = startLowDetail;
+  // The model asked first. Once one has turned out not to exist, the second look does not try it again.
+  let preferred = model;
+  // Once a video has had to be watched at low detail, the second look watches it that way too.
+  let lowDetail = startLowDetail;
+  const askGemini = async (videoInput: VideoInput, about: { system: string; text: string; schema: object }) => {
     const send = async () => {
       try {
         return await withTuning((tuned) =>
           ai.interactions.create(
             {
               model: usedModel,
-              system_instruction: SYSTEM_INSTRUCTION,
+              system_instruction: about.system,
               input: [
                 {
                   ...videoInput,
@@ -264,12 +268,12 @@ export async function extractGuideWithGemini({
                     ? { processing: { type: 'static' as const, fps: QUICK_SCAN_FPS } }
                     : null),
                 },
-                { type: 'text', text: buildContextPrompt(source) },
+                { type: 'text', text: about.text },
               ],
               response_format: {
                 type: 'text',
                 mime_type: 'application/json',
-                schema: GUIDE_EXTRACTION_SCHEMA,
+                schema: about.schema,
               },
               store: false,
               // Less private reasoning before the answer: the bulk of the wait in this step.
@@ -301,14 +305,18 @@ export async function extractGuideWithGemini({
         onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
       });
     // Each model has its own daily allowance: when one is used up, the next carries on.
-    const choice = await askFirstAvailable(extractionModels(model), (candidate) => {
+    const choice = await askFirstAvailable(extractionModels(preferred), (candidate) => {
       usedModel = candidate;
       return ask();
     });
-    if (choice.reason === 'unavailable') {onModelReplaced(choice.model);}
+    if (choice.reason === 'unavailable') {
+      onModelReplaced(choice.model);
+      preferred = choice.model;
+    }
     if (choice.reason === 'daily-limit' || choice.reason === 'busy') {
+      // Said once, though both looks at the video may have fallen to the stand-in.
+      if (!madeByStandIn) {onWarning?.(standInNote(choice.model, model, choice.reason));}
       madeByStandIn = true;
-      onWarning?.(standInNote(choice.model, model, choice.reason));
     }
     return choice.value;
   };
@@ -322,9 +330,17 @@ export async function extractGuideWithGemini({
 
     throwIfCancelled(signal);
     onProgress?.('Extracting steps, paints, model, and faction...', 'extract');
-    const answer = await askGemini(videoInput);
-    const rawJson = answer.output_text?.trim();
-    if (!rawJson) {throw new Error('Gemini returned an empty response for this video.');}
+    const answer = await askGemini(videoInput, { system: SYSTEM_INSTRUCTION, text: buildContextPrompt(source), schema: GUIDE_EXTRACTION_SCHEMA });
+    const firstJson = answer.output_text?.trim();
+    if (!firstJson) {throw new Error('Gemini returned an empty response for this video.');}
+
+    throwIfCancelled(signal);
+    onProgress?.('Going through the video again for steps missed or merged...', 'check');
+    const rawJson = await withSecondPass(
+      firstJson,
+      async (text) => (await askGemini(videoInput, { system: SECOND_PASS_SYSTEM, text, schema: SECOND_PASS_SCHEMA })).output_text,
+      { signal, onWarning }
+    );
 
     throwIfCancelled(signal);
     onProgress?.('Capturing finished model photos...', 'photos');

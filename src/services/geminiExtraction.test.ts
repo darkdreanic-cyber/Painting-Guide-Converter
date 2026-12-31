@@ -85,10 +85,11 @@ test('uploads a video, waits for processing, reports progress, and cleans up', a
     },
   });
   assert.equal(guide.title, 'Blue Marine');
-  assert.deepEqual(gemini.calls, ['upload', 'get', 'get', 'ask m', 'delete']);
+  // Asked twice: once for the guide, and once more for steps missed or merged.
+  assert.deepEqual(gemini.calls, ['upload', 'get', 'get', 'ask m', 'ask m', 'delete']);
   assert.deepEqual(guide.tags, [], 'the main model leaves no mark');
   assert.equal(progress[0], 'Uploading 3.0 MB to Gemini...');
-  assert.deepEqual(stages, ['upload', 'process', 'extract', 'photos']);
+  assert.deepEqual(stages, ['upload', 'process', 'extract', 'check', 'photos']);
   assert.deepEqual(warnings, ['No photos.']);
   assert.deepEqual(showcases, [[{ timestamp: '1:00' }]]);
 });
@@ -98,14 +99,16 @@ test('Gemini gets the type of the copy it is sent; the guide records the origina
   const guide = await run(uploaded.ai);
   assert.deepEqual(uploaded.sentVideos, [
     { type: 'video', mime_type: 'video/mp4', uri: 'gs://v' },
+    { type: 'video', mime_type: 'video/mp4', uri: 'gs://v' },
   ]);
   assert.equal(guide.sourceVideo.mimeType, 'video/webm');
   assert.equal(guide.sourceVideo.sizeBytes, 9);
 
   const inline = fakeGemini();
   await run(inline.ai, { video: { mimeType: 'video/mp4', data: 'abc' } });
-  assert.deepEqual(inline.calls, ['ask m']);
+  assert.deepEqual(inline.calls, ['ask m', 'ask m']);
   assert.deepEqual(inline.sentVideos, [
+    { type: 'video', mime_type: 'video/mp4', data: 'abc' },
     { type: 'video', mime_type: 'video/mp4', data: 'abc' },
   ]);
 });
@@ -194,7 +197,7 @@ test('when the main model’s daily allowance is used up, a lighter model makes 
     onModelReplaced: (model) => replaced.push(model),
   });
   assert.equal(guide.title, 'Blue Marine');
-  assert.deepEqual(gemini.calls, ['upload', 'ask m', `ask ${GEMINI_FALLBACK_MODEL}`, 'delete'], 'one upload, no waiting on a daily limit');
+  assert.deepEqual(gemini.calls, ['upload', 'ask m', `ask ${GEMINI_FALLBACK_MODEL}`, `ask ${GEMINI_FALLBACK_MODEL}`, 'delete'], 'one upload, no waiting on a daily limit');
   assert.match(warnings.join(' '), new RegExp(`Made with ${GEMINI_FALLBACK_MODEL}, because today's allowance for m is used up`));
   assert.deepEqual(replaced, [], 'the configured model is kept for tomorrow');
   assert.ok(guide.tags.includes(BACKUP_MODEL_TAG), 'marked, so it can be made again by the main model');
@@ -206,7 +209,7 @@ test('when the main model’s daily allowance is used up, a lighter model makes 
     source: { fileName: 'next.mp4', mimeType: 'video/mp4', fileSize: 9 },
     video: UPLOAD, captureStills: async () => ({ images: [] }), pollIntervalMs: 1,
   });
-  assert.deepEqual(gemini.calls.filter((c) => c.startsWith('ask')), [`ask ${GEMINI_FALLBACK_MODEL}`]);
+  assert.deepEqual(gemini.calls.filter((c) => c.startsWith('ask')), [`ask ${GEMINI_FALLBACK_MODEL}`, `ask ${GEMINI_FALLBACK_MODEL}`]);
 });
 
 const overloaded = () =>
@@ -249,7 +252,7 @@ test('after an overloaded Gemini, the next attempt carries on from the upload in
   const progress: Array<string> = [];
   const guide = await attempt({ onProgress: (message) => progress.push(message) });
   assert.equal(guide.title, 'Blue Marine');
-  assert.deepEqual(gemini.calls, ['get', 'ask m', 'delete'], 'no second upload, and it is cleaned up once used');
+  assert.deepEqual(gemini.calls, ['get', 'ask m', 'ask m', 'delete'], 'no second upload, and it is cleaned up once used');
   assert.equal(progress[0], 'Carrying on from the earlier upload...');
   assert.ok(!hasHeldUpload('drive:abc'));
 });
@@ -316,5 +319,5 @@ test('a kept upload that Gemini no longer has is simply uploaded again', async (
   };
   calls.length = 0;
   await run(ai, { resumeKey: 'k' });
-  assert.deepEqual(calls, ['get', 'upload', 'ask m', 'delete']);
+  assert.deepEqual(calls, ['get', 'upload', 'ask m', 'ask m', 'delete']);
 });

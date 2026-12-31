@@ -131,7 +131,8 @@ test('a model that rejects the settings still produces the guide, without them',
   const fussy = recordingGemini((request) => 'generation_config' in request);
   const guide = await extract(fussy.ai, true);
   assert.equal(guide.title, 'Blue Marine');
-  assert.equal(fussy.requests.length, 2);
+  // Refused, sent again without the settings, then the second look, which no longer tries them.
+  assert.equal(fussy.requests.length, 3);
   assert.equal(fussy.requests[1].generation_config, undefined);
   assert.equal(videoIn(fussy.requests[1]).processing, undefined);
   assert.equal(videoIn(fussy.requests[1]).resolution, 'low', 'Quick scan keeps its low detail');

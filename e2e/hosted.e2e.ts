@@ -104,6 +104,8 @@ test('a guide made by a backup model is marked, and made again once the main mod
     'guide upload',
     'guide gemini-helium',
     'guide gemini-flash-latest',
+    // The second time through the video, for steps missed or merged.
+    'guide gemini-flash-latest',
     'photos gemini-flash-lite-latest',
   ]);
 
@@ -355,8 +357,8 @@ test('a watched folder has guides made from new videos as they arrive, from whic
   await look();
   await expect(page.getByText('1 new file in “Tutorials”. Making its guide.')).toBeVisible();
   await expect(page.getByText('Primaris Captain in blue and gold').first()).toBeVisible({ timeout: 90_000 });
-  // Only the newcomer was made into a guide.
-  expect(gemini.asked.filter((ask) => ask.kind === 'guide' && ask.model !== 'upload')).toHaveLength(1);
+  // Only the newcomer was made into a guide: asked for, then gone through a second time.
+  expect(gemini.asked.filter((ask) => ask.kind === 'guide' && ask.model !== 'upload')).toHaveLength(2);
 
   // The choice is remembered.
   await page.reload();
