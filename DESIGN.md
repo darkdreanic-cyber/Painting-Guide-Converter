@@ -264,6 +264,9 @@ A step's photo is a thumbnail in an inked frame at the right of the leaf (112px 
 ### The leaf of a step (signature)
 At the bench: a leaf with a heavier inked edge and no ornament, 4px corners, 32px to 56px padding. The numeral and the title; the instruction, plain; the paints on the sunk grey tray as 82px swatches with their names; technique and thinning side by side; the instructor's tip against a 2px ink rule; a bench tip on its slip; then Watch this step.
 
+### Dialogs
+A dialog is a leaf over a dimmed page. Its foot, with its buttons, stays in reach while a long form scrolls above it. From 768px a dialog with several groups of fields lays them side by side rather than growing taller than a tablet: the Gemini key dialog fits 1024 by 768 without scrolling. Close buttons and every button in a dialog are at least 44px.
+
 ### Panels, inputs, chips
 - **Panel:** a section of a page is a leaf like any other, with rows divided by Rule.
 - **Inputs:** vellum, Edge Ink border, 3px corners, 44px; focus swaps the border to oxblood with a 2px oxblood ring at 20%.

@@ -83,7 +83,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={isBusy}
             aria-label="Close confirmation dialog"
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 press"
+            className="flex size-11 items-center justify-center -mt-2 -mr-2 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 press"
           >
             <X className="w-4 h-4" />
           </button>
@@ -105,7 +105,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={isBusy}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap shrink-0"
+            className="min-h-11 px-4 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap shrink-0"
           >
             {cancelLabel}
           </button>
@@ -113,7 +113,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={isBusy}
-            className={`px-4 py-2 text-sm font-semibold text-white rounded-md press whitespace-nowrap shrink-0 disabled:opacity-60 ${
+            className={`min-h-11 px-4 text-sm font-semibold text-white rounded-md press whitespace-nowrap shrink-0 disabled:opacity-60 ${
               destructive
                 ? 'bg-danger hover:bg-danger-strong'
                 : 'bg-accent hover:bg-accent-strong'

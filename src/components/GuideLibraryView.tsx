@@ -72,7 +72,7 @@ interface GuideLibraryViewProps {
 
 /** A drop-down sized to its own words, for a row of controls. */
 const select =
-  'min-h-11 pl-3 pr-8 text-base sm:text-sm text-slate-900 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link';
+  'min-h-11 pl-3 pr-8 text-base sm:text-sm text-slate-900 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link';
 
 type ViewMode = 'gallery' | 'list';
 
@@ -457,7 +457,7 @@ export function GuideLibraryView({
             </button>
           )}
           {filters.backupModel && backupCount > 0 && (
-            <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-slate-700">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-slate-700">
               <input type="checkbox" checked={autoRedo} onChange={(e) => onAutoRedoChange(e.target.checked)} className="size-4 accent-link" />
               Do this by itself when Gemini’s allowance is back
             </label>

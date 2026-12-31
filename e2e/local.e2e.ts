@@ -231,7 +231,7 @@ test('a checked guide saved as an answer key scores its own video with bun run e
   // The guide as it stands is the answer key for its video. In the app on this computer
   // it goes straight to where the scoring looks: nothing to download and move.
   await page.getByRole('button', { name: /^More actions for/ }).click();
-  await page.getByRole('button', { name: 'Save as answer key' }).click();
+  await page.getByRole('menuitem', { name: 'Save as answer key' }).click();
   await expect(page.getByText(/Saved as an answer key\. It is the first/)).toBeVisible();
   const saved = path.join(cases, 'primaris-captain-in-blue-and-gold.case.json');
   const key = JSON.parse(fs.readFileSync(saved, 'utf8')) as { video: string; expected: { steps: Array<object>; finishedImages?: unknown } };
@@ -336,7 +336,7 @@ test('a guide is opened on a tablet over the network: a code on the computer, th
   await page.getByText('Primaris Captain in blue and gold').first().click();
 
   await page.getByRole('button', { name: /^More actions for/ }).click();
-  await page.getByRole('button', { name: 'Open on a tablet' }).click();
+  await page.getByRole('menuitem', { name: 'Open on a tablet' }).click();
   const share = page.getByRole('dialog');
   await expect(share.getByRole('img', { name: /^QR code for http:\/\/\d+\.\d+\.\d+\.\d+:\d+\/#\/shared\// })).toBeVisible();
   const address = (await share.locator('p.font-mono').innerText()).trim();

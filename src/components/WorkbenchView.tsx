@@ -159,6 +159,11 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // While a photo is enlarged the keys are its own: Escape puts it away and nothing else moves.
+      if (photoOpen) {
+        if (e.key === 'Escape') {setPhotoOpen(false);}
+        return;
+      }
       if (e.key === 'Escape') {onClose();}
       if (e.key === 'ArrowRight') {setIndex((i) => along(i, 1));}
       if (e.key === 'ArrowLeft') {setIndex((i) => along(i, -1));}
@@ -171,7 +176,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
     };
-  }, [along, onClose]);
+  }, [along, onClose, photoOpen]);
 
   // The step follows the finger sideways; a flick left brings the next one in from the right.
   const swipeRef = useDragToDismiss({
@@ -585,7 +590,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
                 type="button"
                 aria-pressed={view === id}
                 onClick={() => chooseView(id)}
-                className={`inline-flex min-h-10 items-center gap-2 rounded-sm px-3 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
+                className={`inline-flex min-h-11 items-center gap-2 rounded-sm px-3 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
                   view === id ? 'bg-plinth font-semibold text-brass-pale' : 'font-medium text-slate-600 hover:text-slate-900'
                 }`}
               >

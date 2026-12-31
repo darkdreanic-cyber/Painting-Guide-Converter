@@ -238,9 +238,9 @@ test('a guide is checked, followed step by step, and its steps found by search',
   await workbench.getByRole('button', { name: 'Finished' }).click();
 
   // Marking it reviewed goes straight to the next guide nobody has checked.
-  await page.getByRole('button', { name: 'Looks right — next (1 left)' }).click();
+  await page.getByRole('button', { name: 'Looks right: next (1 left)' }).click();
   await expect(page.getByRole('heading', { name: 'A second guide' })).toBeVisible();
-  await page.getByRole('button', { name: 'Looks right — mark reviewed' }).click();
+  await page.getByRole('button', { name: 'Looks right: mark reviewed' }).click();
   await expect(page.getByText('Every guide has been checked.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'What to check' })).toHaveCount(0);
 
@@ -1027,7 +1027,7 @@ test('two guides for the same model are set side by side, paint by paint and par
   await page.getByRole('button', { name: /Guide Library/ }).first().click();
   await page.getByText('Captain, the quick way').first().click();
   await page.getByRole('button', { name: 'More actions for Captain, the quick way' }).click();
-  await page.getByRole('button', { name: 'Compare with another guide' }).click();
+  await page.getByRole('menuitem', { name: 'Compare with another guide' }).click();
   const compare = page.getByRole('dialog', { name: 'Compare guides' });
   // The other guide of the same model is chosen without being asked for.
   await expect(compare.getByRole('combobox', { name: 'Compare with' })).toHaveValue(/.+/);
