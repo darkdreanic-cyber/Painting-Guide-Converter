@@ -222,7 +222,7 @@ export const GUIDE_EXTRACTION_SCHEMA = {
           paintsUsed: {
             type: 'array',
             items: { type: 'string' },
-            description: 'Paint names used during this step.',
+            description: 'The one paint this step puts on, or each paint of its mix, spelled as in the paint list.',
           },
           technique: {
             type: 'string',
@@ -305,11 +305,11 @@ PAINTS
 - Mixes: list each paint in the mix separately, and give the ratio in the step.
 
 STEPS
-- One paint on one area is one step, in the order done. A different paint (or mix), or a different part of the model, starts a new step. Never join two paints, or two areas, into one step, however briefly the video shows them.
-- Leave no action out. A second coat, a wait for paint to dry and the tidying of a mistake are steps the painter must do too; give them when the video shows or says them.
+- One paint on one area is one step, in the order done. A different paint (or mix), or a different part of the model, starts a new step. Never join two into one, however briefly the video shows them.
+- Further coats of the same paint on the same area, and the wait to dry, go in that step's instruction, not in steps of their own. Coming back to an area after other work is a new step.
+- Masking, texture paste, tufts and varnish are steps in the same way. So are a touch-up and the tidying of a mistake, when shown or said.
 - title: the action and the area, starting with the verb ("Basecoat the armour", "Shade the recesses").
-- instruction: what to do, where, how much, and what it should look like when right. Write it as a direction to the painter, starting with the verb ("Basecoat the armour panels with..."), never as a description of the video ("The instructor applies...").
-- Amounts, whenever shown or said: how many coats, how much paint on the brush, the ratio of a mix, how long to let it dry.
+- instruction: what to do, where, how much, and what it should look like when right. Write it as a direction to the painter, starting with the verb ("Basecoat the armour panels with..."), never as a description of the video ("The instructor applies..."). How much means, when shown or said: coats, paint on the brush, the ratio of a mix or of thinning, drying time.
 - Each step is read on its own at the workbench: name the paint and the area again rather than writing "the same colour" or "as before".
 - timestamp: when the step starts.
 - photoTimestamp: when to photograph the step: the miniature in view, with this step's paint on it. Tutorials cut to the palette or the paint pot between steps; never choose one of those moments. Usually late in the step, before the next paint is picked up.

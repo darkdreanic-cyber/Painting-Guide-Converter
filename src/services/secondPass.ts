@@ -55,8 +55,8 @@ export const SECOND_PASS_SCHEMA = {
 /** The second look's brief. The editor's words: change them there, not here. */
 export const SECOND_PASS_SYSTEM = `You are checking a painting guide against the tutorial it was made from. You are given the tutorial again and the guide's steps as first written, numbered, each with its time.
 Go through the tutorial from start to finish and find only these two faults:
-MISSED: paint goes on the model or its base and no step covers it. A second coat, a wait for paint to dry and the tidying of a mistake count, when the tutorial shows or says them.
-MERGED: one step covers more than one paint, or more than one part of the model. One paint on one area is one step; a different paint (or mix), or a different part of the model, is a new step.
+MISSED: something goes on the model or its base and no step covers it. That includes a touch-up, the tidying of a mistake, and anything that is not a paint (masking, texture paste, tufts, varnish), when the tutorial shows or says them. A further coat of the same paint on the same area, or a wait for it to dry, is not a missed step: it belongs in the instruction of the step it follows.
+MERGED: one step covers more than one paint, or more than one part of the model. One paint on one area is one step; a different paint (or mix), or a different part of the model, is a new step, and so is coming back to an area later, after other work.
 For each fault, give the steps that should be there, written in full: title and instruction as directions starting with the verb, the paint names spelled exactly as in the paint list, the section, the part, the time it starts and the time to photograph it. For a missed step, say which existing step it comes after (0 for before the first). For a merged step, give its number and the steps that replace it, in order.
 Do not rewrite a step that is right. Do not reorder steps that are in the order done. Do not add a step for anything the tutorial does not show or say. Do not split a step that uses one paint on one area, however long it is.
 If nothing was missed or merged, return empty lists. Return strictly valid JSON matching the schema.`;
