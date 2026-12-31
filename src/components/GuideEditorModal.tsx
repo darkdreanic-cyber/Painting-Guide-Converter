@@ -212,7 +212,7 @@ export function GuideEditorModal({
                     setDraft((p) => ({ ...p, title: e.target.value }))
                   }
                   placeholder="e.g. Ultramarines 2nd Company Intercessor Armour"
-                  className={`w-full px-3 py-2 text-sm rounded-md border bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link ${
+                  className={`w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link ${
                     errors.title ? 'border-red-400' : 'border-slate-300'
                   }`}
                 />
@@ -236,7 +236,7 @@ export function GuideEditorModal({
                     setDraft((p) => ({ ...p, instructor: e.target.value }))
                   }
                   placeholder="e.g. Duncan Rhodes"
-                  className={`w-full px-3 py-2 text-sm rounded-md border bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link ${
+                  className={`w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link ${
                     errors.instructor ? 'border-red-400' : 'border-slate-300'
                   }`}
                 />
@@ -265,7 +265,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="e.g. ultramarines-tutorial.mp4"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link"
                 />
               </div>
 
@@ -287,7 +287,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="e.g. Primaris Intercessor"
-                  className={`w-full px-3 py-2 text-sm rounded-md border bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link ${
+                  className={`w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link ${
                     errors.modelName ? 'border-red-400' : 'border-slate-300'
                   }`}
                 />
@@ -314,7 +314,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="e.g. Warhammer 40,000"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link"
                 />
               </div>
 
@@ -336,7 +336,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="e.g. Ultramarines, Death Guard, Stormcast Eternals"
-                  className={`w-full px-3 py-2 text-sm rounded-md border bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link ${
+                  className={`w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link ${
                     errors.factionName ? 'border-red-400' : 'border-slate-300'
                   }`}
                 />
@@ -365,7 +365,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="e.g. 2nd Company, Grimdark Variant"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link"
                 />
               </div>
 
@@ -387,7 +387,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="Infantry, Character, Vehicle, Monster"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface text-slate-900 focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link"
                 />
               </div>
 
@@ -410,7 +410,7 @@ export function GuideEditorModal({
                       }))
                     }
                     placeholder="28mm"
-                    className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900"
+                    className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface text-slate-900"
                   />
                 </div>
                 <div>
@@ -432,7 +432,7 @@ export function GuideEditorModal({
                         },
                       }))
                     }
-                    className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900"
+                    className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface text-slate-900"
                   >
                     {GUIDE_DIFFICULTIES.map((d) => (
                       <option key={d} value={d}>
@@ -464,7 +464,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="e.g. Deep cobalt armour with antique gold trim and bone purity seals"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface text-slate-900"
                 />
               </div>
 
@@ -486,7 +486,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="e.g. Chaos Black with Grey Seer zenithal"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface text-slate-900"
                 />
               </div>
 
@@ -515,7 +515,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="60"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface text-slate-900 tabular-nums"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface text-slate-900 tabular-nums"
                 />
               </div>
             </div>
@@ -554,7 +554,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="Size 1 Sable, Small Drybrush, Airbrush 0.3mm"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div>
@@ -574,7 +574,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="Zenithal Priming, Recess Shading, Edge Highlighting"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div>
@@ -595,7 +595,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="Texture paste, drybrush tones, grass tufts..."
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div>
@@ -610,7 +610,7 @@ export function GuideEditorModal({
                   value={draft.tags}
                   onChange={(tags) => setDraft((p) => ({ ...p, tags }))}
                   placeholder="power-armour, tabletop-ready, grimdark"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -634,7 +634,7 @@ export function GuideEditorModal({
                     }))
                   }
                   placeholder="Sub-assembly guidance, decals, matt varnish finish..."
-                  className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
+                  className="w-full min-h-11 px-3 py-2 text-base sm:text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
             </div>

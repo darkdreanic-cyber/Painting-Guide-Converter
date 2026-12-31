@@ -34,7 +34,7 @@ export function SignedOutLanding({
 }: SignedOutLandingProps) {
 
   return (
-    <div className="min-h-screen text-slate-900 flex flex-col">
+    <div className="min-h-dvh text-slate-900 flex flex-col">
       <header className="on-plinth head-rule bg-surface">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center">
           <span className="font-display text-2xl font-semibold text-brass-pale">Brushwork Codex</span>

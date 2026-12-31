@@ -48,7 +48,7 @@ export function ActionMenu({ label, actions }: ActionMenuProps) {
         ref={buttonRef}
         type="button"
         aria-label={label}
-        aria-haspopup="true"
+        aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((was) => !was)}
@@ -60,12 +60,17 @@ export function ActionMenu({ label, actions }: ActionMenuProps) {
       {open && (
         <div
           id={menuId}
+          role="menu"
+          aria-label={label}
           className="on-plinth icon-in origin-top-right absolute right-0 top-full mt-1 w-60 p-1 rounded-md bg-raised shadow-lg"
         >
-          {actions.map((action) => (
+          {actions.map((action, place) => (
             <button
               key={action.label}
               type="button"
+              role="menuitem"
+              // Focus goes into the menu as it opens, as a menu's should.
+              autoFocus={place === 0}
               onClick={() => {
                 setOpen(false);
                 action.onSelect();

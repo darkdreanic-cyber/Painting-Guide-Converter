@@ -10,5 +10,5 @@ export const quietButton = `${button} px-3 text-slate-600 hover:text-slate-900 h
 export const iconButton = `${button} w-11 shrink-0 text-slate-600 hover:text-slate-900 hover:bg-slate-100`;
 export const linkButton = `${button} px-3 text-link hover:text-link-strong hover:bg-blue-50`;
 export const textInput =
-  'w-full min-h-11 px-3 text-base sm:text-sm text-slate-900 placeholder:text-slate-500 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link';
+  'w-full min-h-11 px-3 text-base sm:text-sm text-slate-900 placeholder:text-slate-500 bg-surface border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-link/45 focus:border-link';
 export const checkbox = 'size-[18px] shrink-0 accent-link';

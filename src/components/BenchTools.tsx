@@ -9,7 +9,7 @@ import { parseCommand, stepSpeech, timerLabel } from '../utils/benchVoice';
 const READ_KEY = 'brushwork_codex_read_aloud';
 const TIMERS = [1, 2, 5, 10, 20];
 
-const toggle = 'press inline-flex min-h-11 items-center gap-2 rounded-md border px-3.5 text-sm font-medium';
+const toggle = 'press inline-flex min-h-11 items-center gap-2 rounded-md border px-3.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link';
 const on = 'border-accent bg-accent text-on-accent';
 const off = 'border-slate-300 bg-surface text-slate-900 hover:bg-slate-50';
 

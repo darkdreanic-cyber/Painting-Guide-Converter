@@ -467,7 +467,7 @@ export function GuideDetailView({
             <button
               type="button"
               onClick={() => onMarkReviewed(guide)}
-              className="px-3 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+              className="min-h-11 px-4 text-sm font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
             >
               {reviewLeft > 1 ? `Looks right — next (${reviewLeft - 1} left)` : 'Looks right — mark reviewed'}
             </button>
@@ -1167,7 +1167,7 @@ export function GuideDetailView({
                 type="button"
                 onClick={() => setLightboxOpen(false)}
                 aria-label="Close photo inspector"
-                className="p-2 rounded-md text-white/80 hover:text-white hover:bg-white/10 press"
+                className="flex size-11 items-center justify-center rounded-md text-white/80 hover:text-white hover:bg-white/10 press"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1183,7 +1183,7 @@ export function GuideDetailView({
                     )
                   }
                   aria-label="Previous finished model photo"
-                  className="absolute left-2 p-2.5 rounded-full bg-black/70 text-white hover:bg-black press"
+                  className="absolute left-2 flex size-11 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black press"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -1205,7 +1205,7 @@ export function GuideDetailView({
                     setActiveImageIndex((idx) => (idx + 1) % images.length)
                   }
                   aria-label="Next finished model photo"
-                  className="absolute right-2 p-2.5 rounded-full bg-black/70 text-white hover:bg-black press"
+                  className="absolute right-2 flex size-11 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black press"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
