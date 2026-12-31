@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { startAppCheck } from './appCheck';
 
 export const DRIVE_SCOPES = [
   'https://www.googleapis.com/auth/drive.readonly',
@@ -9,8 +10,11 @@ export const DRIVE_SCOPES = [
   'https://www.googleapis.com/auth/drive.metadata.readonly',
 ];
 
-export const app =
-  getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+const alreadyStarted = getApps().length > 0;
+export const app = alreadyStarted ? getApp() : initializeApp(firebaseConfig);
+// Before anything else uses the app: every request to the cloud is to carry its proof.
+// Everything that reaches the cloud imports `app` from here, so this has run by then.
+if (!alreadyStarted) {startAppCheck(app, firebaseConfig);}
 export const auth = getAuth(app);
 
 function buildGoogleProvider(forceConsent: boolean): GoogleAuthProvider {

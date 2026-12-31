@@ -1,22 +1,109 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, X } from 'lucide-react';
 import {
+  getServerModels,
   getStoredGeminiKey,
   getStoredGeminiModel,
+  getStoredModelPlan,
+  getVideosAtATime,
+  MOST_AT_A_TIME,
   saveGeminiSettings,
+  saveModelPlan,
+  saveVideosAtATime,
 } from '../services/analysisMode';
-import { DEFAULT_GEMINI_MODEL } from '../services/guideExtraction';
+import type { ServerModels } from '../services/analysisMode';
+import { GEMINI_LITE_MODEL } from '../services/geminiModels';
+import { DEFAULT_GEMINI_MODEL, GEMINI_FALLBACK_MODEL } from '../services/guideExtraction';
+
+/** Who stands in when nobody has chosen: the two lighter models, as the app has always had it. */
+const USUAL_STAND_INS = [GEMINI_FALLBACK_MODEL, GEMINI_LITE_MODEL];
+/** How many stand-ins can be put in order. */
+const STAND_IN_PLACES = 3;
+const NOBODY = '';
+const sameList = (a: Array<string>, b: Array<string>) => a.length === b.length && a.every((each, i) => each === b[i]);
 import { usePresenceOpen } from './Presence';
 
 interface GeminiKeyDialogProps {
+  /** The app on this computer holds the key (in its .env file): there is none to enter here, only models to choose. */
+  usesServerKey?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
+export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: GeminiKeyDialogProps) {
   const [apiKey, setApiKey] = useState(getStoredGeminiKey);
   const [model, setModel] = useState(getStoredGeminiModel);
+  const [standIns, setStandIns] = useState<Array<string>>(() => getStoredModelPlan().standIns ?? USUAL_STAND_INS);
+  const [secondLook, setSecondLook] = useState(() => getStoredModelPlan().secondLook ?? NOBODY);
+  const [atATime, setAtATime] = useState(getVideosAtATime);
+  /** The models the key may call, once asked for. */
+  const [listed, setListed] = useState<Array<{ id: string; name: string }>>([]);
+  const [listProblem, setListProblem] = useState('');
+  const [listing, setListing] = useState(false);
+  /** What this computer's own settings say, for the local app. */
+  const [server, setServer] = useState<ServerModels | null>(null);
   const open = usePresenceOpen();
+
+  // The local app is asked at once: its list costs nothing and needs no key typed in.
+  useEffect(() => {
+    if (!usesServerKey) {return;}
+    let wanted = true;
+    void getServerModels().then((found) => {
+      if (!wanted || !found) {return;}
+      setServer(found);
+      setListed(found.models);
+      setListProblem(found.problem ?? '');
+      // Nothing chosen on this device yet: show what .env gives, which is what is in use.
+      const stored = getStoredModelPlan();
+      if (!stored.writer) {setModel(found.using.writer);}
+      if (!stored.standIns) {setStandIns(found.using.standIns);}
+      if (!stored.secondLook) {setSecondLook(found.using.secondLook ?? NOBODY);}
+    });
+    return () => {
+      wanted = false;
+    };
+  }, [usesServerKey]);
+
+  const listForKey = async () => {
+    setListing(true);
+    setListProblem('');
+    try {
+      const { listModelsInBrowser } = await import('../services/browserAnalysis');
+      setListed(await listModelsInBrowser(apiKey.trim()));
+    } catch (error) {
+      setListProblem(error instanceof Error ? error.message : 'The models could not be listed.');
+    } finally {
+      setListing(false);
+    }
+  };
+
+  /** The choices for a model: the key's own list, with whatever is chosen now kept in it. */
+  const choices = (chosen: string) => [
+    ...listed,
+    ...(chosen && !listed.some((each) => each.id === chosen) ? [{ id: chosen, name: chosen }] : []),
+  ];
+  const setStandIn = (place: number, id: string) =>
+    setStandIns((was) => {
+      const next = [...was];
+      next[place] = id;
+      // In order, without gaps or the same model twice.
+      return next.filter((each, i) => each && next.indexOf(each) === i);
+    });
+  const save = () => {
+    const writer = model.trim() || DEFAULT_GEMINI_MODEL;
+    if (usesServerKey) {
+      // Kept only where it differs from what this computer's own settings say.
+      saveGeminiSettings(apiKey, server && writer === server.using.writer ? DEFAULT_GEMINI_MODEL : writer);
+      saveModelPlan({
+        standIns: server && sameList(standIns, server.using.standIns) ? undefined : standIns,
+        secondLook: server && secondLook === (server.using.secondLook ?? NOBODY) ? undefined : secondLook || undefined,
+      });
+    } else {
+      saveGeminiSettings(apiKey, writer);
+      saveModelPlan({ standIns: sameList(standIns, USUAL_STAND_INS) ? undefined : standIns, secondLook: secondLook || undefined });
+    }
+    saveVideosAtATime(atATime);
+  };
 
   useEffect(() => {
     if (!open) {return;}
@@ -38,10 +125,10 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
       aria-labelledby="gemini-key-dialog-title"
     >
       <form
-        className="dialog-panel w-full max-w-md rounded-lg bg-surface border border-slate-200 shadow-lg p-6"
+        className="dialog-panel max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-lg bg-surface border border-slate-200 shadow-lg p-6"
         onSubmit={(e) => {
           e.preventDefault();
-          saveGeminiSettings(apiKey, model || DEFAULT_GEMINI_MODEL);
+          save();
           onSaved();
           onClose();
         }}
@@ -56,20 +143,26 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
                 id="gemini-key-dialog-title"
                 className="text-base font-semibold text-slate-900"
               >
-                Gemini API key
+                {usesServerKey ? 'Gemini models' : 'Gemini API key'}
               </h2>
-              <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-                Videos are analysed by Gemini directly from your browser. The key
-                is stored only in this browser and sent only to Google.{' '}
-                <a
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-link hover:underline"
-                >
-                  Get a key
-                </a>
-              </p>
+              {usesServerKey ? (
+                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+                  The key is in the .env file on this computer. Which models do the work is chosen here, and kept in this browser.
+                </p>
+              ) : (
+                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+                  Videos are analysed by Gemini directly from your browser. The key
+                  is stored only in this browser and sent only to Google.{' '}
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-link hover:underline"
+                  >
+                    Get a key
+                  </a>
+                </p>
+              )}
             </div>
           </div>
           <button
@@ -82,31 +175,148 @@ export function GeminiKeyDialog({ onClose, onSaved }: GeminiKeyDialogProps) {
           </button>
         </div>
 
-        <label className="mt-5 block text-xs font-semibold text-slate-700">
-          API key
-          <input
-            type="password"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            autoFocus
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="AIza..."
-            className={inputClass}
-          />
-        </label>
+        {!usesServerKey && (
+          <label className="mt-5 block text-xs font-semibold text-slate-700">
+            API key
+            <input
+              type="password"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="AIza..."
+              className={inputClass}
+            />
+          </label>
+        )}
 
-        <label className="mt-4 block text-xs font-semibold text-slate-700">
-          Model
-          <input
-            type="text"
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            spellCheck={false}
-            placeholder={DEFAULT_GEMINI_MODEL}
-            className={inputClass}
-          />
-        </label>
+        <fieldset className="mt-5" data-model-plan>
+          <legend className="text-sm font-semibold text-slate-900">Which model does what</legend>
+          {!usesServerKey && (
+            <p className="mt-1.5 text-xs text-slate-600">
+              <button
+                type="button"
+                disabled={!apiKey.trim() || listing}
+                onClick={() => void listForKey()}
+                className="font-medium text-link hover:underline disabled:text-slate-400 disabled:no-underline"
+              >
+                {listing ? 'Asking Gemini...' : 'List the models this key can use'}
+              </button>
+            </p>
+          )}
+          {listProblem && <p className="mt-1.5 text-xs text-red-700" role="alert">{listProblem}</p>}
+          {server && (
+            <p className="mt-1.5 text-xs text-slate-600" data-env-says>
+              This computer’s .env file says: {server.using.writer} writes guides
+              {server.using.standIns.length > 0 ? `, ${server.using.standIns.join(' then ')} ${server.using.standIns.length === 1 ? 'stands' : 'stand'} in` : ', nobody stands in'}
+              {server.using.secondLook ? `, ${server.using.secondLook} makes the second look` : ''}. A choice made here is used instead, from this browser.
+            </p>
+          )}
+
+          <label className="mt-4 block text-xs font-semibold text-slate-700">
+            Writes guides
+            {listed.length > 0 ? (
+              <select value={model} onChange={(e) => setModel(e.target.value)} className={inputClass}>
+                {choices(model).map((each) => (
+                  <option key={each.id} value={each.id}>{each.name === each.id ? each.id : `${each.name} (${each.id})`}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                spellCheck={false}
+                placeholder={DEFAULT_GEMINI_MODEL}
+                className={inputClass}
+              />
+            )}
+          </label>
+
+          <div className="mt-4 text-xs font-semibold text-slate-700">
+            Stands in
+            <p className="mt-1 font-normal text-slate-600">When the model that writes guides cannot answer, these are asked, in this order.</p>
+            {Array.from({ length: Math.min(STAND_IN_PLACES, standIns.length + 1) }, (_, place) => (
+              <label key={place} className="mt-1.5 flex items-center gap-2 font-normal">
+                <span className="w-10 shrink-0 text-slate-600">{place === 0 ? 'First' : 'Then'}</span>
+                {listed.length > 0 ? (
+                  <select
+                    aria-label={`Stands in, ${place === 0 ? 'first' : `place ${place + 1}`}`}
+                    value={standIns[place] ?? NOBODY}
+                    onChange={(e) => setStandIn(place, e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value={NOBODY}>Nobody</option>
+                    {choices(standIns[place] ?? NOBODY).map((each) => (
+                      <option key={each.id} value={each.id}>{each.name === each.id ? each.id : `${each.name} (${each.id})`}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    aria-label={`Stands in, ${place === 0 ? 'first' : `place ${place + 1}`}`}
+                    value={standIns[place] ?? ''}
+                    onChange={(e) => setStandIn(place, e.target.value.trim())}
+                    spellCheck={false}
+                    placeholder="Nobody"
+                    className={inputClass}
+                  />
+                )}
+              </label>
+            ))}
+          </div>
+
+          <label className="mt-4 block text-xs font-semibold text-slate-700">
+            Makes the second look
+            {listed.length > 0 ? (
+              <select value={secondLook} onChange={(e) => setSecondLook(e.target.value)} className={inputClass}>
+                <option value={NOBODY}>The same model</option>
+                {choices(secondLook).map((each) => (
+                  <option key={each.id} value={each.id}>{each.name === each.id ? each.id : `${each.name} (${each.id})`}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={secondLook}
+                onChange={(e) => setSecondLook(e.target.value.trim())}
+                spellCheck={false}
+                placeholder="The same model"
+                className={inputClass}
+              />
+            )}
+            <span className="mt-1.5 block font-normal text-slate-600">
+              Every video is gone through twice, so it is two requests to Gemini. A lighter model for the second look is what makes a guide cheaper.
+            </span>
+          </label>
+
+          <p className="mt-3 text-xs text-slate-600">
+            Gemini does not tell the app what each model costs or how much of it this key may use.{' '}
+            <a
+              href="https://ai.google.dev/gemini-api/docs/rate-limits"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-link hover:underline"
+            >
+              See the limits for your key
+            </a>
+          </p>
+        </fieldset>
+
+        {usesServerKey && (
+          <label className="mt-5 block text-xs font-semibold text-slate-700">
+            Videos at a time
+            <select value={atATime} onChange={(e) => setAtATime(Number(e.target.value))} className={inputClass}>
+              {Array.from({ length: MOST_AT_A_TIME }, (_, i) => i + 1).map((count) => (
+                <option key={count} value={count}>{count}</option>
+              ))}
+            </select>
+            <span className="mt-1.5 block font-normal text-slate-600">
+              More at once is quicker only if this computer keeps up: each video is compressed and photographed here. If Gemini slows the key down, the app drops to one by itself.
+            </span>
+          </label>
+        )}
 
         <div className="mt-6 flex items-center justify-end gap-3">
           <button

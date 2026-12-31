@@ -10,6 +10,27 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The queue with work running; the guide page, editor and planning pages looked over
+
+Lint, typecheck, 378 unit tests and 34 browser tests pass.
+
+- *The queue, running.* Watched at 1024 by 768 and 390 against a stand-in
+  Gemini that holds the reading stage open: heading on leather, gilt
+  progress, the five stages with "Check steps" as the fourth, the moving
+  band on the stage under way, the waiting row. Nothing to change.
+- *The drop message* is said once, by the tray; the device card no longer
+  repeats it (the editor's note).
+- *The guide page* with the sixty-step worst case: one fault, a step's paint
+  names were centred when they wrapped; now left-aligned.
+- *The guide editor, Recipe Book, Projects, Paint Index, Backups and the
+  filter sheet* at 1024 by 768 with the same data: they carry the settled
+  look through the tokens and nothing is broken or under the cover. They
+  have had a look, not a redesign.
+
+Not done: web-design-guidelines on any page; the Gemini key dialog (waiting
+for the architect's model choice); the motion pass.
+
+## 2026-12-31 · designer → orchestrator · report
 Swept for things under the cover, with a test that sees them
 
 Every page (library, Recipe Book, Projects, Paint Index, Add Videos,

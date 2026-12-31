@@ -172,3 +172,9 @@ export async function analyzeVideoInBrowser(
     },
   });
 }
+
+/** The models a key may call that could write a guide, asked of Gemini from this browser. */
+export async function listModelsInBrowser(apiKey: string): Promise<Array<{ id: string; name: string }>> {
+  const { listUsableModels } = await import('./geminiModelList');
+  return listUsableModels(new GoogleGenAI({ apiKey }));
+}
