@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { PaintingGuide } from '../types/paintingGuide';
 import { cleanGuide } from './cleanGuide';
-import { createGuideLibrary, DRIVE_PREVIEW_CHARS } from './guideLibrary';
+import { createGuideLibrary, DRIVE_PREVIEW_CHARS, sameStored } from './guideLibrary';
 import type { GuideLibrary } from './guideLibrary';
 import { MemoryCloud, MemoryDevice } from './memoryStores';
 import { UNCLAIMED } from './ports';
@@ -653,4 +653,52 @@ test('after every guide is deleted, a new guide reaches the cloud before the old
   expect(asked.slice(1).sort()).toEqual(['remove old-1', 'remove old-2', 'remove old-3']);
   expect(cloud.guidesOf('ann').map((g) => g.id)).toEqual(['new']);
   expect(library.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+});
+
+const record = () => ({ id: 'g', guide: guide('g', { finishedImages: [photo('one', 5000)] }), unsynced: false, revision: 'r1' });
+
+test('stored records are compared as they would be written, without writing them out', () => {
+  expect(sameStored(record(), record())).toBe(true);
+  // A field left undefined is not written, so it is the same as one left out.
+  expect(sameStored({ ...record(), deletedAt: undefined }, record())).toBe(true);
+  expect(sameStored([1, undefined], [1, null])).toBe(true);
+  expect(sameStored({ ...record(), revision: 'r2' }, record())).toBe(false);
+  expect(sameStored({ ...record(), guide: null }, record())).toBe(false);
+  const other = record();
+  other.guide.finishedImages[0].dataUrl = `${'x'.repeat(4999)}y`;
+  expect(sameStored(other, record())).toBe(false);
+  expect(sameStored({ a: [] }, { a: {} })).toBe(false);
+});
+
+test('a device new to a large library fetches several guides at a time, and ends with all of them', async () => {
+  const cloud = new MemoryCloud();
+  const first = createGuideLibrary({ device: new MemoryDevice(), cloud });
+  await first.open('ann');
+  for (let n = 0; n < 12; n += 1) {first.save(guide(`g${n}`, { finishedImages: [photo(`p${n}`)] }));}
+  await first.sync();
+
+  let fetching = 0;
+  let most = 0;
+  const list = cloud.list.bind(cloud);
+  cloud.list = async (accountId) =>
+    (await list(accountId)).map((ref) => ({
+      ...ref,
+      load: async () => {
+        fetching += 1;
+        most = Math.max(most, fetching);
+        await later();
+        try {
+          return await ref.load();
+        } finally {
+          fetching -= 1;
+        }
+      },
+    }));
+  const second = createGuideLibrary({ device: new MemoryDevice(), cloud });
+  await second.open('ann');
+  await second.sync();
+  expect(second.getState().guides.map((g) => g.id).sort()).toEqual(first.getState().guides.map((g) => g.id).sort());
+  expect(second.getState()).toMatchObject({ unsyncedCount: 0, syncProblem: null });
+  expect(most).toBeGreaterThan(1);
+  expect(most).toBeLessThanOrEqual(4);
 });

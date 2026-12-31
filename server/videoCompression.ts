@@ -1,8 +1,7 @@
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { tempFile } from './tempFiles.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -27,10 +26,7 @@ export async function compressVideoForUpload(
 ): Promise<CompressedVideo | null> {
   const enabled = options.enabled ?? process.env.VIDEO_COMPRESSION !== 'off';
   if (!enabled) {return null;}
-  const outPath = path.join(
-    os.tmpdir(),
-    `brushwork_small_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp4`
-  );
+  const outPath = tempFile('small', '.mp4');
   const started = Date.now();
   try {
     await execFileAsync(
