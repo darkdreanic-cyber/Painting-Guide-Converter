@@ -25,7 +25,7 @@ export function workbenchRoutes(app: Express): void {
   app.post('/api/answer-keys', express.json({ limit: '4mb' }), (req, res) => {
     const { title, key } = (req.body ?? {}) as { title?: unknown; key?: unknown };
     if (!IS_LOCAL_APP) {
-      res.status(400).json({ error: 'Answer keys are kept by the app running on this computer.' });
+      res.status(400).json({ error: 'An answer key can only be saved from the app running on this computer.' });
       return;
     }
     try {

@@ -396,20 +396,31 @@ and make no real requests. The first time, install the browser they drive:
 guide you have corrected by hand, so a change to a prompt, a model or a setting
 is measured rather than judged by eye.
 
-1. Open a guide you have checked and put right, and choose *More*, *Save as
-   answer key*. Put the file in `eval/cases/` (the folder is yours alone: it
-   is not committed).
-2. Start the app, set up the way you want to measure: `bun run app`.
-3. Say where the videos are and run it:
+1. Start the app on this computer, set up the way you want to measure:
+   `bun run app`.
+2. Open a guide you have checked and put right, and choose *More*, *Save as
+   answer key*. The app keeps it in `eval/cases/` itself (the folder is yours
+   alone: it is not committed). Three to five guides from videos of different
+   kinds is plenty.
+3. The first time, say where the videos are. It is remembered:
 
    ```
-   EVAL_VIDEOS="D:/Painting videos" bun run eval
+   bun run eval -- --videos "D:/Painting videos"
    ```
+
+   After that, `bun run eval` is enough.
+4. To try models side by side without changing the app's settings:
+
+   ```
+   bun run eval -- --compare gemini-helium,gemini-flash-latest
+   ```
+
+   Add `--second-look` and a model's name to choose which makes the second
+   look. Each video in each column is two requests on your key.
 
 Each guide gets a score out of 100 (paints 35, steps 35, the paints within
 steps 10, model, faction and instructor 15, step times 5), with the paints and
-steps it missed named, and how the score moved since the last run. Three to
-five videos of different kinds is plenty.
+steps it missed named, and how the score moved since the last run.
 
 ## Backup model on your own computer
 

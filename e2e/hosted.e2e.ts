@@ -620,6 +620,8 @@ test('a guide is shown in the paints on your shelf, or in another maker\'s range
   await page.getByRole('button', { name: /Paint Index/ }).first().click();
   await page.getByRole('checkbox', { name: 'I own Macragge Blue (Citadel)' }).check();
   const mine = page.getByRole('region', { name: 'My paints' });
+  // Folded until opened, so the paints being looked up come first.
+  await mine.getByRole('button', { name: /^My paints/ }).click();
   await mine.getByLabel('Find a paint to add').fill('vallejo game black wash');
   await mine.getByRole('checkbox', { name: /^I own Black Wash \(Vallejo Game Color\)/ }).check();
   await expect(mine).toContainText('2 owned');
