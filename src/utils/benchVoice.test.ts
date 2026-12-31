@@ -23,6 +23,8 @@ test('a spoken command is understood, and talk in the room is not', () => {
   assert.deepEqual(['Repeat', 'say that again', 'Read this step'].map(kind), ['repeat', 'repeat', 'repeat']);
   assert.deepEqual(['What paints?', 'which paint', 'show me the paints'].map(kind), ['paints', 'paints', 'paints']);
   assert.deepEqual(['watch this step', 'play the video'].map(kind), ['watch', 'watch']);
+  assert.deepEqual(parseCommand('Show the whole guide.'), { kind: 'view', view: 'whole' });
+  assert.deepEqual(parseCommand('show one step'), { kind: 'view', view: 'one' });
   assert.deepEqual(['Stop.', 'stop the timer', 'cancel'].map(kind), ['stop', 'stop', 'stop']);
   assert.deepEqual(parseCommand('Set a timer for two minutes'), { kind: 'timer', seconds: 120 });
   assert.deepEqual(parseCommand('timer 90 seconds'), { kind: 'timer', seconds: 90 });

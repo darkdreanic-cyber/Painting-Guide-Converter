@@ -780,12 +780,23 @@
     2px 2px 0 color-mix(in srgb, var(--color-brass-deep) 60%, transparent);
 }
 
+/* In the whole guide, the step in hand: the same leaf, marked down its spine in red. */
+.leaf-here {
+  border-left: 4px solid var(--color-rubric);
+  animation: rise-in 420ms var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaf-here {
+    animation: none;
+  }
+}
+
 /* A flourish: a ruled line broken by a gilt lozenge, under a heading or between parts. */
 .flourish {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  color: var(--color-brass-deep);
 }
 
 .flourish::before,

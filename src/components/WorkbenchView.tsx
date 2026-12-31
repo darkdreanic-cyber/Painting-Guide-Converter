@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { PaintSwatch } from './PaintSwatch';
 import { createPortal, flushSync } from 'react-dom';
-import { ArrowLeft, ArrowRight, ExternalLink, Film, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Film, List, Square, X } from 'lucide-react';
 import type { GuideStep, PaintingGuide } from '../types/paintingGuide';
 import { parseTimestampToSeconds } from '../utils/guideDb';
 import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
@@ -10,6 +10,7 @@ import { optionGroups, pathThrough, sectionLabel } from '../utils/variations';
 import { useChoices } from '../hooks/useChoices';
 import { useOwnedPaints } from '../hooks/useOwnedPaints';
 import { useShowIn } from '../hooks/useShowIn';
+import { useBenchView } from '../hooks/useBenchView';
 import type { SwapTarget } from '../paints/swap';
 import { PaintSwapLine } from './PaintSwapLine';
 import { StepMixChip } from './StepMixChip';
@@ -24,6 +25,11 @@ import { isFromVideo, rememberedVideo } from '../services/guideVideo';
 import { iconButton, primaryButton, secondaryButton } from './addVideos/styles';
 
 const PLACE_KEY = 'brushwork_codex_workbench_place_';
+
+const VIEWS = [
+  { id: 'whole', label: 'Whole guide', Icon: List },
+  { id: 'one', label: 'One step', Icon: Square },
+] as const;
 
 /** Where a part of the step stands in the order they arrive. */
 const nth = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -82,6 +88,8 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
     setSeen(index);
   }
   const [paintsOpen, setPaintsOpen] = useState(false);
+  // The whole guide with the step in hand lit, or one step at a time: whichever was used last.
+  const { view, chosen, choose: chooseView } = useBenchView();
   // The tutorial itself in place of the photo: null while it is not being watched.
   const [watching, setWatching] = useState<{ file: File | null } | null>(null);
   const watchStep = async () => {
@@ -130,6 +138,13 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
     onPlace?.(index);
   }, [index, onPlace]);
 
+  // In the whole guide, the step in hand is brought to the head of the page as it changes.
+  useEffect(() => {
+    if (view !== 'whole') {return;}
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelector('[data-here]')?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  }, [index, view]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {onClose();}
@@ -169,6 +184,218 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
   const paintByName = new Map(guide.paints.map((p) => [p.name.toLowerCase(), p]));
   const watch = watchLink(guide, step);
   const finished = finishedPhotos(guide)[0];
+
+  const leaf = (
+        <article
+          ref={view === 'one' ? swipeRef : undefined}
+          key={index}
+          data-from={entrance === 'back' ? 'back' : undefined}
+          className={`illuminated stand min-w-0 flex-1 rounded-lg bg-surface ${
+            view === 'whole' ? 'leaf-here px-6 py-7 sm:px-9 sm:py-8' : `px-6 py-8 sm:px-11 sm:py-11 lg:px-14 lg:py-12 ${entrance === 'none' ? '' : 'step-in'}`
+          }`}
+        >
+          {watching ? (
+            <StepVideo guide={guide} index={index} file={watching.file} onFile={(file) => setWatching({ file })} />
+          ) : (
+            photo && (
+              <StepPhoto
+                photo={photo}
+                label={`The model after step ${step.stepNumber}`}
+                className="mx-auto mb-6 w-full max-w-xl"
+              />
+            )
+          )}
+          {fork && (
+            // A fork: the same part painted more than one way. One is followed; the others are skipped.
+            <div role="group" aria-label={`Ways to paint: ${fork.part}`} className="mb-5 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-slate-600">{fork.part}, painted {fork.options.length} ways:</span>
+              {fork.options.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={option === way}
+                  onClick={() => {
+                    choose(fork.steps[0].index, option);
+                    setIndex(fork.steps.find((each) => each.option === option)?.index ?? index);
+                  }}
+                  className={`press inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${
+                    option === way ? 'border-accent bg-accent font-medium text-on-accent' : 'border-slate-300 text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex items-start gap-4 sm:gap-6" style={nth(0)}>
+            {/* The number of the step, cut large: readable from where the model is being held. */}
+            <span className="shrink-0">
+              {view === 'whole' && (
+                <span className="mb-1.5 block text-[13px] font-semibold text-accent">You are here</span>
+              )}
+              <span aria-hidden="true" className={`step-numeral block ${view === 'whole' ? 'text-6xl sm:text-7xl' : 'text-7xl sm:text-8xl lg:text-9xl'}`}>
+                {String(place).padStart(2, '0')}
+              </span>
+            </span>
+            <div className="min-w-0 pt-0.5">
+              <h2 className={`font-bold leading-[0.95] text-slate-900 text-balance ${view === 'whole' ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl lg:text-6xl'}`}>
+                {step.title}
+              </h2>
+              <p className="mt-2 text-sm text-slate-600 sm:text-base">
+                {sectionLabel(step.section)}
+                {step.timestamp && (
+                  <>
+                    {' '}
+                    <span aria-hidden="true">·</span>{' '}
+                    <span className="font-mono tabular-nums">{step.timestamp} in the video</span>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+          <p className={`dropcap max-w-[62ch] text-xl leading-relaxed text-slate-900 ${view === 'whole' ? 'mt-4' : 'mt-6 sm:text-2xl sm:leading-relaxed'}`} style={nth(1)}>
+            {step.instruction}
+          </p>
+
+          {step.paintsUsed.length > 0 && (
+            <ul
+              aria-label="Paints for this step"
+              className={`paint-tray flex flex-wrap gap-x-9 rounded-lg px-5 sm:px-6 ${view === 'whole' ? 'mt-5 gap-y-3 py-3.5' : 'mt-7 gap-y-5 py-5'}`}
+              style={nth(2)}
+            >
+              {step.paintsUsed.map((name, order) => {
+                const paint = paintByName.get(name.toLowerCase());
+                return (
+                  <li
+                    key={name}
+                    className="flex items-center gap-4"
+                  >
+                    <PaintSwatch
+                      paint={paint ?? { name }}
+                      size={view === 'whole' ? 'lg' : 'xl'}
+                      className="dab-in shadow-[0_3px_8px_rgb(0_0_0/0.3)]"
+                      style={{ transitionDelay: `${220 + order * 70}ms` }}
+                    />
+                    <span className="text-xl font-semibold leading-tight text-slate-900 sm:text-2xl">
+                      {name}
+                      {paint && (
+                        <span className="mt-1 block text-sm font-normal text-slate-700 sm:text-base">
+                          {[paint.brand, paint.range].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
+                      {swapTarget && <PaintSwapLine paint={paint ?? { name }} target={swapTarget} className="mt-1 font-normal" />}
+                    </span>
+                  </li>
+                );
+              })}
+              <StepMixChip step={step} paints={guide.paints} large />
+            </ul>
+          )}
+
+          <dl className="mt-7 grid gap-x-10 gap-y-4 text-lg text-slate-800 empty:hidden sm:grid-cols-2" style={nth(3)}>
+            {step.technique && (
+              <div>
+                <dt className="text-sm text-slate-600">Technique</dt>
+                <dd>{step.technique}</dd>
+              </div>
+            )}
+            {step.thinningRatio && (
+              <div>
+                <dt className="text-sm text-slate-600">Thinning</dt>
+                <dd>{step.thinningRatio}</dd>
+              </div>
+            )}
+            {step.instructorTip && (
+              <div className="border-l-2 border-brass pl-4 sm:col-span-2">
+                <dt className="text-sm text-slate-600">Tip from {guide.instructor}</dt>
+                <dd>{step.instructorTip}</dd>
+              </div>
+            )}
+          </dl>
+
+          {(isFromVideo(guide) || watch) && (
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2" style={nth(4)}>
+              {isFromVideo(guide) && (
+                <button
+                  type="button"
+                  aria-pressed={watching !== null}
+                  onClick={() => void watchStep()}
+                  className="press inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-300 px-3.5 text-sm font-medium text-slate-900 hover:bg-slate-100"
+                >
+                  <Film className="size-4" aria-hidden="true" />
+                  {watching ? 'Back to the photo' : 'Watch this step'}
+                </button>
+              )}
+              {watch && (
+                <a
+                  href={watch}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-link hover:text-link-strong"
+                >
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  Watch this step in the video
+                </a>
+              )}
+            </div>
+          )}
+        </article>
+  );
+
+  // The whole guide in one column, for reading ahead: the step in hand is its full leaf,
+  // and every other step on the path is folded to a row that a tap makes the step in hand.
+  // A step opened from elsewhere may be on a way not being followed: it still has its place.
+  const shown = guide.steps.flatMap((_, i) => (path.includes(i) || i === index ? [i] : []));
+  const wholeGuide = (
+    <ol className="min-w-0 flex-1 space-y-3">
+      {shown.map((i, order) => {
+        const each = guide.steps[i];
+        const section = sectionLabel(each.section);
+        const opensSection = section !== '' && (order === 0 || sectionLabel(guide.steps[shown[order - 1]].section) !== section);
+        const paints = each.paintsUsed.map((name) => paintByName.get(name.toLowerCase()) ?? { name });
+        return (
+          <li key={each.stepNumber} data-here={i === index ? '' : undefined} className="scroll-mt-4">
+            {opensSection && (
+              <p className={`flourish plate pb-2 text-2xl text-slate-900 ${order === 0 ? '' : 'pt-3'}`}>{section}</p>
+            )}
+            {i === index ? (
+              leaf
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIndex(i)}
+                className="stand press flex min-h-16 w-full items-center gap-4 rounded-md bg-surface px-4 py-3 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link sm:px-5"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`step-numeral w-12 shrink-0 text-4xl ${i < index ? 'opacity-50' : ''}`}
+                >
+                  {String(order + 1).padStart(2, '0')}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xl font-semibold leading-snug text-slate-900">{each.title}</span>
+                  <span className="block truncate text-base text-slate-600">{each.instruction}</span>
+                </span>
+                {paints.length > 0 && (
+                  <span aria-hidden="true" className="paint-mount flex shrink-0 items-center gap-1.5 max-sm:hidden">
+                    {paints.slice(0, 6).map((paint) => (
+                      <PaintSwatch key={paint.name} paint={paint} size="sm" />
+                    ))}
+                    {paints.length > 6 && <span className="px-0.5 text-xs tabular-nums">+{paints.length - 6}</span>}
+                  </span>
+                )}
+                {i < index && (
+                  <span aria-hidden="true" className="seal seal-done size-7! shrink-0 text-sm!">
+                    ✓
+                  </span>
+                )}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
 
   // On the page's own layer, clear of the spacing and stacking of wherever it was opened from.
   // Black above and below, as the rail is; the lit table between them, with the step on a card.
@@ -263,157 +490,40 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
         onBack={() => setIndex((i) => along(i, -1))}
         onShowPaints={() => setPaintsOpen(true)}
         onWatch={isFromVideo(guide) ? () => void watchStep() : undefined}
-      />
+        onView={chooseView}
+      >
+        {guide.steps.length > 1 && (
+          <div
+            role="group"
+            aria-label="How the steps are shown"
+            className="ml-auto flex gap-0.5 rounded-md border border-slate-300 bg-surface p-0.5"
+          >
+            {VIEWS.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={view === id}
+                onClick={() => chooseView(id)}
+                className={`inline-flex min-h-10 items-center gap-2 rounded-sm px-3 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
+                  view === id ? 'bg-plinth font-semibold text-brass-pale' : 'font-medium text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </BenchTools>
+      {!chosen && guide.steps.length > 1 && (
+        <p className="mx-auto w-full max-w-7xl px-3 pt-1.5 text-right text-[13px] text-slate-600 sm:px-6 lg:px-8">
+          Whole guide keeps every step in view with the current one lit. One step shows only the step you are on.
+        </p>
+      )}
 
       <div className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-7xl items-start gap-6 px-3 py-4 sm:px-6 sm:py-6 lg:gap-10 lg:px-8">
-        <article
-          ref={swipeRef}
-          key={index}
-          data-from={entrance === 'back' ? 'back' : undefined}
-          className={`illuminated stand min-w-0 flex-1 rounded-lg bg-surface px-6 py-8 sm:px-11 sm:py-11 lg:px-14 lg:py-12 ${entrance === 'none' ? '' : 'step-in'}`}
-        >
-          {watching ? (
-            <StepVideo guide={guide} index={index} file={watching.file} onFile={(file) => setWatching({ file })} />
-          ) : (
-            photo && (
-              <StepPhoto
-                photo={photo}
-                label={`The model after step ${step.stepNumber}`}
-                className="mx-auto mb-6 w-full max-w-xl"
-              />
-            )
-          )}
-          {fork && (
-            // A fork: the same part painted more than one way. One is followed; the others are skipped.
-            <div role="group" aria-label={`Ways to paint: ${fork.part}`} className="mb-5 flex flex-wrap items-center gap-2">
-              <span className="text-sm text-slate-600">{fork.part}, painted {fork.options.length} ways:</span>
-              {fork.options.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={option === way}
-                  onClick={() => {
-                    choose(fork.steps[0].index, option);
-                    setIndex(fork.steps.find((each) => each.option === option)?.index ?? index);
-                  }}
-                  className={`press inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${
-                    option === way ? 'border-accent bg-accent font-medium text-on-accent' : 'border-slate-300 text-slate-800 hover:bg-slate-50'
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="flex items-start gap-4 sm:gap-6" style={nth(0)}>
-            {/* The number of the step, cut large: readable from where the model is being held. */}
-            <span aria-hidden="true" className="step-numeral shrink-0 text-7xl sm:text-8xl lg:text-9xl">
-              {String(place).padStart(2, '0')}
-            </span>
-            <div className="min-w-0 pt-0.5">
-              <h2 className="text-4xl font-bold leading-[0.95] text-slate-900 text-balance sm:text-5xl lg:text-6xl">
-                {step.title}
-              </h2>
-              <p className="mt-2 text-sm text-slate-600 sm:text-base">
-                {sectionLabel(step.section)}
-                {step.timestamp && (
-                  <>
-                    {' '}
-                    <span aria-hidden="true">·</span>{' '}
-                    <span className="font-mono tabular-nums">{step.timestamp} in the video</span>
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
-          <p className="dropcap mt-6 max-w-[62ch] text-xl leading-relaxed text-slate-900 sm:text-2xl sm:leading-relaxed" style={nth(1)}>
-            {step.instruction}
-          </p>
-
-          {step.paintsUsed.length > 0 && (
-            <ul
-              aria-label="Paints for this step"
-              className="paint-tray mt-7 flex flex-wrap gap-x-9 gap-y-5 rounded-lg px-5 py-5 sm:px-6"
-              style={nth(2)}
-            >
-              {step.paintsUsed.map((name, order) => {
-                const paint = paintByName.get(name.toLowerCase());
-                return (
-                  <li
-                    key={name}
-                    className="flex items-center gap-4"
-                  >
-                    <PaintSwatch
-                      paint={paint ?? { name }}
-                      size="xl"
-                      className="dab-in shadow-[0_3px_8px_rgb(0_0_0/0.3)]"
-                      style={{ transitionDelay: `${220 + order * 70}ms` }}
-                    />
-                    <span className="text-xl font-semibold leading-tight text-slate-900 sm:text-2xl">
-                      {name}
-                      {paint && (
-                        <span className="mt-1 block text-sm font-normal text-slate-700 sm:text-base">
-                          {[paint.brand, paint.range].filter(Boolean).join(' · ')}
-                        </span>
-                      )}
-                      {swapTarget && <PaintSwapLine paint={paint ?? { name }} target={swapTarget} className="mt-1 font-normal" />}
-                    </span>
-                  </li>
-                );
-              })}
-              <StepMixChip step={step} paints={guide.paints} large />
-            </ul>
-          )}
-
-          <dl className="mt-7 grid gap-x-10 gap-y-4 text-lg text-slate-800 empty:hidden sm:grid-cols-2" style={nth(3)}>
-            {step.technique && (
-              <div>
-                <dt className="text-sm text-slate-600">Technique</dt>
-                <dd>{step.technique}</dd>
-              </div>
-            )}
-            {step.thinningRatio && (
-              <div>
-                <dt className="text-sm text-slate-600">Thinning</dt>
-                <dd>{step.thinningRatio}</dd>
-              </div>
-            )}
-            {step.instructorTip && (
-              <div className="border-l-2 border-brass pl-4 sm:col-span-2">
-                <dt className="text-sm text-slate-600">Tip from {guide.instructor}</dt>
-                <dd>{step.instructorTip}</dd>
-              </div>
-            )}
-          </dl>
-
-          {(isFromVideo(guide) || watch) && (
-            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2" style={nth(4)}>
-              {isFromVideo(guide) && (
-                <button
-                  type="button"
-                  aria-pressed={watching !== null}
-                  onClick={() => void watchStep()}
-                  className="press inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-300 px-3.5 text-sm font-medium text-slate-900 hover:bg-slate-100"
-                >
-                  <Film className="size-4" aria-hidden="true" />
-                  {watching ? 'Back to the photo' : 'Watch this step'}
-                </button>
-              )}
-              {watch && (
-                <a
-                  href={watch}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-link hover:text-link-strong"
-                >
-                  <ExternalLink className="size-4" aria-hidden="true" />
-                  Watch this step in the video
-                </a>
-              )}
-            </div>
-          )}
-        </article>
+        {view === 'one' ? leaf : wholeGuide}
         {finished && (
           // On a wide screen the finished model stays beside the step, large enough to check the work against.
           <aside

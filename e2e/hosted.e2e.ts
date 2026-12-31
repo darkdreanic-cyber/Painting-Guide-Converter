@@ -199,12 +199,28 @@ test('a guide is checked, followed step by step, and its steps found by search',
   await expect(workbench.getByRole('heading', { name: 'Basecoat' })).toBeVisible();
   await expect(workbench.getByRole('list', { name: 'Paints for this step' })).toContainText('Macragge Blue');
   await expect(workbench.getByRole('img', { name: 'The model after step 1' })).toBeVisible();
+  // It opens on the whole guide: the step in hand in full, the other folded to a row that a tap opens.
+  const views = workbench.getByRole('group', { name: 'How the steps are shown' });
+  await expect(views.getByRole('button', { name: 'Whole guide' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(workbench.getByText('You are here')).toBeVisible();
+  await expect(workbench.getByRole('heading', { name: 'Shade' })).toHaveCount(0);
+  await workbench.getByRole('button', { name: /^Shade Wash the recesses/ }).click();
+  await expect(workbench).toContainText('Step 2 of 2');
+  await expect(workbench.getByRole('heading', { name: 'Shade' })).toBeVisible();
+  await workbench.getByRole('button', { name: /^Basecoat Two thin coats/ }).click();
+  await expect(workbench).toContainText('Step 1 of 2');
+  // One step at a time shows only the step in hand, and is what the bench opens on from then on.
+  await views.getByRole('button', { name: 'One step' }).click();
+  await expect(workbench.getByText('You are here')).toHaveCount(0);
+  await expect(workbench.getByRole('button', { name: /^Shade Wash the recesses/ })).toHaveCount(0);
+  await expect(workbench.getByRole('heading', { name: 'Basecoat' })).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await expect(workbench).toContainText('Step 2 of 2');
   await page.keyboard.press('Escape');
   await expect(workbench).toHaveCount(0);
   await page.getByRole('button', { name: 'Start painting' }).click();
   await expect(workbench).toContainText('Step 2 of 2');
+  await expect(views.getByRole('button', { name: 'One step' })).toHaveAttribute('aria-pressed', 'true');
   await workbench.getByRole('button', { name: 'Finished' }).click();
 
   // Marking it reviewed goes straight to the next guide nobody has checked.

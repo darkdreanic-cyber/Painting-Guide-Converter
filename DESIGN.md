@@ -252,6 +252,11 @@ On Add Videos, what is being made is headed in the margin: the state in red blac
 ### Steps on the guide page
 Each step opens with its number as a 1.5rem red numeral, faded once done. The step to do next is washed in Gilt Wash with a 3px gilt rule down its left edge. An instructor's note stands against a 2px gilt rule. From 1024px the paints list stays in view beside the steps.
 
+### The bench's two views
+A two-segment switch at the right of the step view's tools row, "Whole guide" and "One step", remembered on the device for every guide; the bench opens on Whole guide until one is chosen, with a one-line hint under the switch until then. It also answers to voice.
+- **One step:** the leaf of a step alone, as above.
+- **Whole guide:** one scrolling column for reading ahead. The step in hand is the same leaf at a smaller scale (numeral 3.75rem to 4.5rem, title 1.875rem to 2.25rem, 64px swatches), marked "You are here" above its numeral and with a 4px rubric rule down its spine. Every other step is folded to one row at least 64px tall: its numeral at 2.25rem (faded once passed), title in Literata 600 at 1.25rem, the first line of its instruction, its paints as 22px swatches on a grey strip, and a small green seal once passed. A tap makes it the step in hand. Where the section changes, its name is lettered between two ruled lines. Moving on brings the new step to the head of the page (smoothly; at once under reduced motion). Swiping is off, since the column scrolls.
+
 ## Motion
 
 Motion is what a book does, and it never delays a tap: every entrance plays behind a screen that is already usable. Colour changes take 150ms. Dialogs, sheets and toasts arrive on a no-overshoot spring over 600ms and leave in 150ms to 200ms.
@@ -265,9 +270,6 @@ Motion is what a book does, and it never delays a tap: every entrance plays behi
 - **Reduced motion:** nothing turns, rises, tilts or shines. Leaves and plates are simply there, the stage band stands half-filled, and fades and colour changes stay.
 
 ## Specified, not yet built
-
-### The whole-guide view at the bench
-The owner reads ahead, so the bench has two views and a switch that remembers the last one used. Specification in `docs/team/designer-orchestrator.md`: the guide as one scrolling column of leaves, the step in hand full-size and illuminated, the others folded to a line each.
 
 ### Stock phrases
 A standing line for a technique, shown with a step that uses it, never mistaken for the instructor's words: no rule, always last, beside a small open-book mark. Specification in the same record.
