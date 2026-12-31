@@ -70,7 +70,7 @@ export class DriveAuthError extends Error {
 export class DrivePermissionError extends Error {
   reason?: string;
   constructor(
-    message = 'Google Drive has not granted access to this video yet. Use "Pick single videos" in Add Videos to choose it.',
+    message = 'Google Drive has not granted access to this video yet. Use "Add single files" under Google Drive in Add Videos to choose it.',
     reason?: string
   ) {
     super(message);
@@ -502,7 +502,7 @@ function guideFromAnalysisReply(
   if (status === 403 || data.code === 'DRIVE_PERMISSION_REQUIRED') {
     throw new DrivePermissionError(
       message ||
-        'Google Drive has not granted access to this video file yet. Use "Pick single videos" in Add Videos to choose it.'
+        'Google Drive has not granted access to this video file yet. Use "Add single files" under Google Drive in Add Videos to choose it.'
     );
   }
   throwIfRateLimited(data);
