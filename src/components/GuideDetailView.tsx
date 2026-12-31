@@ -958,7 +958,7 @@ export function GuideDetailView({
                   )}
                   {tipsShown && benchTipFor(step) && (
                     // The app's own reminder for the technique, apart from the instructor's note. Not printed.
-                    <p className="tip-slip no-print mt-2.5 flex items-start gap-2 px-3 py-2 text-sm text-slate-800" data-bench-tip>
+                    <p className="tip-slip no-print mt-2.5 flex items-start gap-2 py-0.5 pl-3 text-sm text-slate-800" data-bench-tip>
                       <BookOpen className="mt-0.5 size-4 shrink-0 text-brass-deep" aria-hidden="true" />
                       <span>
                         <span className="label-caps text-[10px]">Bench tip · {benchTipFor(step)?.technique.name}:</span>{' '}
