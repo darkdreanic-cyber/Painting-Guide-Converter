@@ -322,6 +322,13 @@ step 4 before step 5 most of all.
    key of the *Website* kind. Under domains, add the address the site is served from
    (`darkdreanic-cyber.github.io`) and `localhost`, so the app on this computer is
    covered too. You will be shown a *site key*, a long string beginning `6L`. Copy it.
+   **Before you create it, read the price shown on that page.** reCAPTCHA is Google's
+   and Google can charge for it. As far as we know there is a free allowance each
+   month (ten thousand checks, when this was written) and a charge only beyond it, and
+   one person using this app makes a handful of checks an hour, nowhere near that. But
+   nobody who worked on the app could open Google's price list to confirm it, for
+   Enterprise or for the older "v3" kind, so go by what the page tells you on the day,
+   and if it asks for more than you expect, stop and ask.
 2. **Tell Firebase about it.** In the [Firebase console](https://console.firebase.google.com/),
    open the project, then *App Check* (under Build, or Security). On the *Apps* tab,
    choose the web app, pick *reCAPTCHA Enterprise*, paste the site key, and save.
@@ -335,12 +342,13 @@ step 4 before step 5 most of all.
    library, save a guide, on the site and on this computer. In the Firebase console's
    App Check page, on the *APIs* tab, *Cloud Firestore* shows what share of requests
    were *verified*. Wait until nearly all of them are. If *unverified* requests keep
-   coming from your own use, stop here and ask: enforcing now would lock the app out.
+   coming from your own use, stop here and ask whoever looks after the code: enforcing
+   now would lock the app out.
 5. **Switch enforcement on.** On that same *APIs* tab, choose *Cloud Firestore* and
    press *Enforce*. From then on Firestore refuses anything that is not this app.
    It can take a quarter of an hour to take hold.
 
-**If the app stops syncing afterwards** (the sync notice says the cloud refused it):
+**If the app stops syncing afterwards** (the sync notice begins "The cloud refused"):
 go back to App Check, *APIs*, *Cloud Firestore*, and press *Unenforce*. Everything works
 as before within a few minutes, and nothing is lost: guides made meanwhile are kept in
 the browser and sent when the cloud takes them again.
@@ -353,8 +361,9 @@ their own account, each made from a video, which is what was chosen.
 For whoever looks after the code: reCAPTCHA v3 can be used in place of Enterprise by
 adding `"recaptchaProvider": "v3"` beside the site key. A browser that the key does not
 cover can be given a debug token: set `brushwork_codex_appcheck_debug_token` in its
-local storage to `new`, reload, and register the token Firebase prints in the console
-under App Check, *Apps*, *Manage debug tokens*. The Firestore emulator and the tests do
+local storage to `new`, reload, and copy the token Firebase prints in the browser's
+console. Then register it in the Firebase console under App Check, *Apps*, *Manage
+debug tokens*. The Firestore emulator and the tests do
 not use App Check.
 
 ## Code map
