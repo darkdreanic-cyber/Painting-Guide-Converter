@@ -18,10 +18,7 @@ export function createGeminiClient(): GoogleGenAI {
       'No Gemini key is set up on this computer. Add GEMINI_API_KEY to the .env file in the app’s folder and start the app again.'
     );
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
+  return new GoogleGenAI({ apiKey });
 }
 
 

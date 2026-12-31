@@ -10,6 +10,23 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The server answers this computer only, however it is started
+
+With the owner's word that the hosted (AI Studio) way of running is no longer used:
+`bun run dev` now listens on this computer only, as the local app does, and has the
+same check on who is asking. Closes: `bun run dev` listens on every network address.
+Removed, being only for that hosting: `metadata.json` (its manifest), the
+"aistudio-build" name sent to Gemini with each request, and `APP_URL` with the AI
+Studio notes in `.env.example`, which now says where the key comes from and that the
+site on GitHub Pages does not read the file. Kept: `firebase-applet-config.json`, which
+the app reads, and the `DISABLE_HMR` switch in `vite.config.ts`, which is harmless.
+
+Lint, typecheck, 338 unit tests and 33 browser tests pass; dev mode started and
+checked by hand (page and health answered, a foreign host name refused).
+
+Wording for the editor: the four comment lines at the top of `.env.example`.
+
+## 2026-12-31 · architect → orchestrator · report
 Every video gone through twice: the second look for steps missed or merged
 
 The owner's rule (one paint on one area is a step) and the second pass, built.
