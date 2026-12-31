@@ -532,7 +532,7 @@ export function exportGuideToMarkdown(guide: PaintingGuide): string {
     );
   }
 
-  lines.push('', '## Step-by-Step Instructions', '');
+  lines.push('', '## Steps', '');
   for (const step of guide.steps) {
     const timeTag = step.timestamp ? ` (${step.timestamp})` : '';
     lines.push(

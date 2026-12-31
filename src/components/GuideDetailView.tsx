@@ -811,7 +811,7 @@ export function GuideDetailView({
           <section className="bg-surface rounded-md stand divide-y divide-slate-200">
             <div className="px-6 py-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
-                Instructor Steps
+                Steps
               </h2>
               <div className="flex items-center gap-3">
                 <span className="text-xs text-slate-500 tabular-nums">
