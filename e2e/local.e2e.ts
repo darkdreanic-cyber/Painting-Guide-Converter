@@ -371,8 +371,8 @@ test('which model writes, stands in and makes the second look is chosen in the l
   await page.getByRole('button', { name: 'Gemini models' }).first().click();
   const dialog = page.getByRole('dialog');
   // What this computer's own settings say, which is what is in use until something is chosen here.
-  await expect(dialog.locator('[data-env-says]')).toContainText('gemini-helium writes guides, gemini-flash-latest then gemini-flash-lite-latest stand in');
-  await expect(dialog.getByLabel('Writes guides')).toHaveValue('gemini-helium');
+  await expect(dialog.locator('[data-env-says]')).toContainText('gemini-helium writes the guide, gemini-flash-latest then gemini-flash-lite-latest take over');
+  await expect(dialog.getByLabel('Writes the guide')).toHaveValue('gemini-helium');
   // There is no key to type: it is in .env.
   await expect(dialog.getByLabel('API key', { exact: true })).toHaveCount(0);
 

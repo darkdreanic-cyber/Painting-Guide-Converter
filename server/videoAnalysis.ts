@@ -236,6 +236,7 @@ async function sendVideoToGemini(params: VideoAnalysisParams): Promise<PaintingG
       model: plan.writer,
       standIns: plan.standIns,
       secondLookModel: plan.secondLook,
+      modelsChosenUnder: 'Gemini models',
       onModelReplaced: (model) => {
         console.warn(`Gemini model "${plan.writer}" is not available; using "${model}"${plan.asked ? ' for this video' : ' from now on'}.`);
         // Named for this video alone: not remembered for everyone else.

@@ -93,8 +93,8 @@ export function noRoomFor(bytes: number, free: number | null, about: { count?: n
   const these = count === 1 ? 'this video' : `these ${count} videos`;
   const then = count === 1 ? 'Free some space and try again.' : 'Free some space, or choose fewer videos.';
   if (about.unsized) {
-    return `This computer has ${gb(free)} GB free, and ${spare} GB must stay spare, which may not hold ${these}. ${then}`;
+    return `This computer has ${gb(free)} GB free, which may not hold ${these} with ${spare} GB to spare. ${then}`;
   }
   const need = count === 1 ? 'This video needs' : `These ${count} videos need`;
-  return `${need} about ${gb(bytes)} GB and this computer has ${gb(free)} GB free, and ${spare} GB must stay spare. ${then}`;
+  return `${need} about ${gb(bytes)} GB, and ${spare} GB must stay spare, but this computer has ${gb(free)} GB free. ${then}`;
 }
