@@ -186,7 +186,7 @@ function NavProgress({ value, paused }: { value: number | undefined; paused: boo
 
 function FullPageSpinner({ message }: { message: string }) {
   return (
-    <div className="min-h-screen bg-page flex items-center justify-center p-6">
+    <div className="min-h-screen flex items-center justify-center p-6">
       <div className="text-center space-y-2">
         <div className="w-8 h-8 border-2 border-link border-t-transparent rounded-full animate-spin mx-auto" />
         <p className="text-sm text-slate-600">{message}</p>
@@ -1052,7 +1052,7 @@ export default function App() {
   const breadcrumbLabel = navItems.find((item) => item.id === activeTab || item.also === activeTab)?.label || 'Guide Library';
 
   return (
-    <div className="min-h-screen bg-page text-slate-900 flex">
+    <div className="min-h-screen text-slate-900 flex">
       <aside className="on-plinth no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-[5.5rem] xl:w-60 shrink-0 bg-surface">
         <div className="h-16 px-2 xl:px-5 flex items-center lg:max-xl:justify-center">
           <button
@@ -1082,7 +1082,7 @@ export default function App() {
                 aria-current={isActive ? 'page' : undefined}
                 className={`${item.startsGroup ? GROUP_LINE : ''} relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors lg:max-xl:flex-col lg:max-xl:justify-center lg:max-xl:gap-1.5 lg:max-xl:px-1 lg:max-xl:py-3 lg:max-xl:text-xs lg:max-xl:leading-tight xl:whitespace-nowrap ${
                   isActive
-                    ? 'bg-brass text-plinth font-semibold'
+                    ? 'brass-plate bg-brass text-plinth font-semibold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-200'
                 }`}
               >
@@ -1245,7 +1245,7 @@ export default function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Stays put while the page scrolls underneath it. */}
-        <header className="no-print sticky top-0 z-30 h-16 bg-page px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
+        <header className="no-print header-glass sticky top-0 z-30 h-16 px-4 sm:px-8 flex items-center justify-between gap-6 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

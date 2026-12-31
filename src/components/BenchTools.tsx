@@ -10,7 +10,7 @@ const TIMERS = [1, 2, 5, 10, 20];
 
 const toggle = 'press inline-flex min-h-11 items-center gap-2 rounded-md border px-3.5 text-sm font-medium';
 const on = 'border-accent bg-accent text-on-accent';
-const off = 'border-slate-300 text-slate-900 hover:bg-slate-100';
+const off = 'border-slate-300 bg-surface text-slate-900 hover:bg-slate-50';
 
 function speak(text: string) {
   if (!('speechSynthesis' in window)) {return;}
@@ -129,7 +129,7 @@ export function BenchTools({ step, place, onNext, onBack, onShowPaints, onWatch 
   const voice = useVoiceCommands(listens && canHear, obey);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-1.5">
+    <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-3 pt-3 sm:px-6 lg:px-8">
       {canSpeak && (
         <button
           type="button"

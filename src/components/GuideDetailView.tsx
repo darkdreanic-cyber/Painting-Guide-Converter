@@ -510,9 +510,9 @@ export function GuideDetailView({
           </div>
         </div>
 
-        <div className="stand min-w-0 rounded-md bg-surface p-6">
+        <div className="stand min-w-0 rounded-md bg-surface p-6 sm:p-8">
         <h1
-          className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
+          className="text-[1.75rem] sm:text-4xl font-bold leading-[1.08] tracking-tight text-slate-900"
           style={{ textWrap: 'balance' }}
         >
           {guide.title}
@@ -598,7 +598,7 @@ export function GuideDetailView({
             <button
               type="button"
               onClick={() => setWorkbenchAt('resume')}
-              className="inline-flex items-center gap-2 min-h-12 px-5 text-base font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+              className="btn-block inline-flex items-center gap-2 min-h-13 px-6 text-base font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md whitespace-nowrap"
             >
               <Brush className="size-4" />
               {guide.progress && nextStep !== null && nextStep > 1
