@@ -70,6 +70,8 @@ const OVERHEAD_TOKENS = 2000;
 /** The transcript is the main source, so it is given room before the frames: up to this much. */
 const TRANSCRIPT_TOKENS = 8000;
 const CHARS_PER_TOKEN = 3.5;
+/** Kept for the brief whatever its length: a little more than it takes today, so small rewordings cost nothing. */
+export const BRIEF_TOKENS = 2100;
 const FEWEST_FRAMES = 8;
 
 /** As many of `times` as there is room for, taken evenly from across them. */
@@ -243,7 +245,13 @@ export async function extractGuideWithLocalModel(options: LocalExtractionOptions
   ]);
   const hasTranscript = Boolean(spoken && spoken.length > 0);
   const systemInstruction = localSystemInstruction(hasTranscript);
-  const systemTokens = Math.ceil(systemInstruction.length / CHARS_PER_TOKEN);
+  // Room is kept for the brief at a fixed size, so that rewording it does not quietly
+  // take frames away from the model. A brief that outgrows the room is said to have.
+  const briefTokens = Math.ceil(systemInstruction.length / CHARS_PER_TOKEN);
+  if (briefTokens > BRIEF_TOKENS) {
+    console.warn(`The local model's brief has grown to about ${briefTokens} tokens, past the ${BRIEF_TOKENS} kept for it: each video now gets fewer frames. Shorten it, or raise BRIEF_TOKENS in server/localExtraction.ts.`);
+  }
+  const systemTokens = Math.max(BRIEF_TOKENS, briefTokens);
 
   /** One request: some frames, some transcript, a question. Sized to what the model can hold. */
   const ask = async (request: {
