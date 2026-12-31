@@ -5,8 +5,8 @@ const LABELS: Record<ExtractionStage, string> = {
   compress: 'Compress',
   upload: 'Upload',
   process: 'Gemini processing',
-  extract: 'Extract',
-  check: 'Check steps',
+  extract: 'Write guide',
+  check: 'Second look',
   photos: 'Photos',
 };
 

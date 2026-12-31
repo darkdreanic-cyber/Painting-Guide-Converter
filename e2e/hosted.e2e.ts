@@ -240,7 +240,7 @@ test('a guide is checked, followed step by step, and its steps found by search',
   // Marking it reviewed goes straight to the next guide nobody has checked.
   await page.getByRole('button', { name: 'Looks right: next (1 left)' }).click();
   await expect(page.getByRole('heading', { name: 'A second guide' })).toBeVisible();
-  await page.getByRole('button', { name: 'Looks right: mark reviewed' }).click();
+  await page.getByRole('button', { name: 'Looks right: mark as checked' }).click();
   await expect(page.getByText('Every guide has been checked.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'What to check' })).toHaveCount(0);
 
@@ -1208,6 +1208,7 @@ test('in the editor each step is a row until it is opened, and a step at fault o
   await expect(editor.getByRole('button', { name: 'Move step 1 up' })).toBeDisabled();
   await expect(editor.getByRole('button', { name: 'Move step 3 down' })).toBeDisabled();
   await editor.getByRole('button', { name: 'Move step 3 up' }).click();
+  await expect(editor.locator('[data-step-moved]')).toHaveText('Step 3 is now step 2.');
   await expect(rows.nth(1)).toContainText('Shade the recesses');
   await expect(rows.nth(1)).toContainText('02');
   await expect(rows.nth(2)).toHaveAttribute('aria-expanded', 'true');

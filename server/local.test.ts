@@ -803,7 +803,6 @@ test('a longer video is read part by part, each written in full, then what was p
     assert.deepEqual(asked[0], [{ timestamp: '9:57', angle: 'Back', caption: 'Cloak' }, { timestamp: '9:45', angle: 'Front', caption: 'Whole model' }]);
     assert.equal((asked[1] as Array<object>).length, 3, 'every step goes to be photographed');
 
-    // Three parts (the second asked for twice), a look for the finished model, and one last request.
     // Three parts, the finished model, what was painted, then the three parts gone through again.
     assert.equal(ollama.chats.length, 9);
     const times = (chat: ChatBody) =>

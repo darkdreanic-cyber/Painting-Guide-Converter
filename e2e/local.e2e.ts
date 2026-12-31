@@ -70,7 +70,7 @@ test('an overloaded Gemini is waited out in view, then the next model makes the 
   const row = jobRows(page).first();
   await expect(row).toContainText('Gemini is overloaded (503). Waiting 8s, then carrying on from here (wait 1 of 2)');
   // The bar keeps all its parts, though this small video was never uploaded.
-  await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Stage 5 of 7: Extract');
+  await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Stage 5 of 7: Write guide');
 
   expect(await finishedRow(page)).toContain('Made with gemini-flash-latest, because gemini-helium was overloaded.');
   // Three tries of the overloaded model, then one of the next, which also goes through
@@ -91,7 +91,7 @@ test('with Gemini spent for the day, the model on this computer makes the guide'
   await openLocalApp(page, app);
 
   await page.locator('input[aria-label="Videos on this device"]').setInputFiles(SMALL_VIDEO);
-  await expect(page.getByText(/Backup model ready\. If Gemini’s daily limit runs out, videos are read on this computer with qwen3-vl:8b-instruct/)).toBeVisible();
+  await expect(page.getByText(/Local model ready\. If Gemini’s daily limit runs out, videos are read on this computer with qwen3-vl:8b-instruct/)).toBeVisible();
   await page.getByRole('button', { name: /^Make/ }).click();
 
   const row = await finishedRow(page);
@@ -462,7 +462,7 @@ test('the app is scored against an answer key from its own Accuracy page, and th
   const before = gemini.asked.filter((ask) => ask.kind === 'guide').length;
   await accuracy.getByRole('button', { name: 'Score the app' }).click();
   const asking = page.getByRole('dialog', { name: 'Score the app?' });
-  await expect(asking).toContainText('This makes 1 guide again: 2 requests on your key, and about as long as making them the first time.');
+  await expect(asking).toContainText('This makes about 2 requests on your Gemini key. The key is a paid one, so they cost money. It takes about as long as making 1 guide, and nothing in your library is changed.');
   await asking.getByRole('button', { name: 'Start' }).click();
   const results = accuracy.locator('[data-accuracy-results]');
   await expect(accuracy.getByRole('heading', { name: 'The last scoring' })).toBeVisible({ timeout: 90_000 });
@@ -474,9 +474,9 @@ test('the app is scored against an answer key from its own Accuracy page, and th
   gemini.respond = (ask) => (ask.kind === 'guide' ? answer({ ...GUIDE, steps: [GUIDE.steps[0]], faction: { name: 'Unknown' } }) : agreeableGemini()(ask));
   await accuracy.getByRole('button', { name: 'Score the app' }).click();
   await asking.getByRole('button', { name: 'Start' }).click();
-  await expect(results).toContainText(/out of 100\. 1 step missing, 1 paint missed\. Down \d+ since last time\./, { timeout: 90_000 });
-  await expect(results).toContainText('Missing: Shade');
-  await expect(results).toContainText('Wrong: faction');
+  await expect(results).toContainText(/out of 100\. 1 step missing, 1 paint missing\. Down \d+ since last time\./, { timeout: 90_000 });
+  await expect(results).toContainText('Steps missing: Shade');
+  await expect(results).toContainText('Names wrong: faction');
   await page.reload();
-  await expect(page.locator('[data-accuracy-results]')).toContainText('Missing: Shade');
+  await expect(page.locator('[data-accuracy-results]')).toContainText('Steps missing: Shade');
 });

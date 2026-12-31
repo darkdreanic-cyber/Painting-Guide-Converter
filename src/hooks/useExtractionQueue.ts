@@ -131,7 +131,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Runs video extractions one at a time (keeps memory, bandwidth and Gemini
+ * Runs video extractions a few at a time (keeps memory, bandwidth and Gemini
  * rate limits in check) with cancel, retry, automatic backoff on rate limits,
  * and pause/resume when Google Drive access or the Gemini key is missing.
  */
@@ -154,7 +154,7 @@ export function useExtractionQueue(options: QueueOptions) {
   /** Jobs under way, with the means to stop each. */
   const runningRef = useRef(new Map<string, AbortController>());
   /**
-   * How many jobs may run at once. With the app's own server, two: while Gemini reads
+   * How many jobs may run at once. With the app's own server, as many as chosen (two unless changed): while Gemini reads
    * one video, the next is fetched, compressed and uploaded. In the browser alone, one,
    * since two uploads would only share the same connection and memory. Back to one for
    * the rest of the session as soon as Gemini rate limits, so it is not pushed harder.
@@ -437,7 +437,7 @@ export function useExtractionQueue(options: QueueOptions) {
           if (isWorthRetrying(error) && attempt <= MAX_AUTO_RETRIES) {
             const waitMs = retryDelayMs(attempt);
             patchJob(next.id, {
-              // The next try starts from the beginning.
+              // The bar starts again; work already done for the video is carried on from.
               stages,
               stage: undefined,
               message: `${msg} Retrying in ${Math.round(waitMs / 1000)}s (retry ${attempt} of ${MAX_AUTO_RETRIES})...`,

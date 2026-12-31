@@ -132,7 +132,8 @@ export async function analyzeVideoFile(params: VideoAnalysisParams): Promise<Pai
   // Known in advance that Gemini cannot help: skip the compression and upload entirely.
   const plan = modelsFor(params.models);
   const geminiOut = !hasGeminiKey || allSpent(extractionModels(plan.writer, plan.standIns));
-  if (LOCAL_MODEL_MODE === 'always' || geminiOut) {
+  // Unless Gemini's answer for this video is already in hand: then nothing more is asked of anyone.
+  if ((LOCAL_MODEL_MODE === 'always' || geminiOut) && !hasHeldAnswer(params.resumeKey)) {
     const { model } = await getLocalModelStatus();
     if (model) {
       return readLocally(model, LOCAL_MODEL_MODE === 'always' || !hasGeminiKey ? '' : DAILY_LIMIT_NOTE);
@@ -163,6 +164,7 @@ function analyzeFramesWithGemini(params: VideoAnalysisParams): Promise<PaintingG
     model: plan.writer,
     standIns: plan.standIns,
     secondLookModel: plan.secondLook,
+    modelsChosenUnder: 'Gemini models',
     onModelReplaced: (model) => {
       if (!plan.asked) {activeGemini.model = model;}
     },
@@ -181,18 +183,21 @@ const isTooLargeForTheMinute = (error: unknown) =>
   error instanceof GeminiRateLimitError && error.info.tokens && !error.info.daily;
 
 async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  let nothingSaid = false;
   if (GEMINI_READS_FRAMES) {
     try {
       return await analyzeFramesWithGemini(params);
     } catch (error) {
       // Nothing said to send: the video itself is the only way.
       if (!(error instanceof NoTranscriptError)) {throw error;}
+      nothingSaid = true;
     }
   }
   try {
     return await sendVideoToGemini(params);
   } catch (error) {
-    if (!isTooLargeForTheMinute(error) || params.signal?.aborted) {throw error;}
+    // Already known to have nothing said: the lighter way round cannot be taken.
+    if (!isTooLargeForTheMinute(error) || params.signal?.aborted || nothingSaid) {throw error;}
     // Too much video for this key's per-minute allowance, even at low detail: the
     // lighter way round fits where the video did not.
     params.onProgress?.('This video is too large for the key’s per-minute allowance. Sending Gemini a transcript and frames instead...', 'compress');
