@@ -30,7 +30,8 @@ interface SchemaViewProps {
   onRestoreFromDrive: () => void;
   onSaveToDrive: () => void;
   onDownloadBackup: () => void;
-  onRestoreFromFile: (file: File) => void;
+  /** `lostPhotos`: also give a newer guide here any photo the backup has and it lacks. */
+  onRestoreFromFile: (file: File, lostPhotos?: boolean) => void;
   /** Asks, then deletes every guide. */
   onDeleteAll: () => void;
   /** Photos kept at full size in Google Drive, with only previews in the app's own cloud. */
@@ -79,6 +80,7 @@ export function SchemaView({
   );
   const [copied, setCopied] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const photosInputRef = useRef<HTMLInputElement | null>(null);
 
   const entities = getDatabaseSchemaSpec();
   const sqlDdl = generateSqlSchemaDdl();
@@ -191,6 +193,32 @@ export function SchemaView({
           </div>
         </div>
 
+        <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between" data-restore-photos>
+          <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
+            Adds photos a backup has and a guide here lacks. Words and steps are left as they are.
+          </p>
+          <input
+            ref={photosInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {onRestoreFromFile(file, true);}
+              e.target.value = '';
+            }}
+            className="hidden"
+            aria-label="Put back photos from a library backup file"
+          />
+          <button
+            type="button"
+            onClick={() => photosInputRef.current?.click()}
+            className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            Put back photos from a backup
+          </button>
+        </div>
+
         <p className="pt-4 border-t border-slate-200 text-sm text-slate-700 tabular-nums">
           Your library holds {guides.length} {guides.length === 1 ? 'guide' : 'guides'}, {totalSteps}{' '}
           steps, {totalPaints} paint entries and {totalImages} photos.
@@ -242,6 +270,12 @@ export function SchemaView({
                 {stepsLost === 1 ? 'photo' : 'photos'}, and {withoutFinished} {withoutFinished === 1 ? 'guide has' : 'guides have'} no photo of
                 the finished model. Step photos can be taken again from the videos, at each step’s time. Finished photos and photos you added
                 can be put back from Google Drive if they were copied there.
+              </p>
+            )}
+            {mend.damaged.length > 0 && (
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
+                These guides went back to how they were first written: corrections you made may be gone as well as the photos,
+                and a guide you had checked shows as not checked again.
               </p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-3">
