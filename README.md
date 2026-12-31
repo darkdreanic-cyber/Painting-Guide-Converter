@@ -10,11 +10,19 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 
 ## Features
 
-- **Batch extraction queue.** Add single videos, several at once, or a whole
-  local folder (subfolders included), or drop them onto the page. Videos run one at a time with overall
-  progress and a time estimate. Cancel or retry any job; rate limits retry on
+- **Batch extraction queue.** Add single videos, several at once or a whole
+  local folder (subfolders included), or drop them onto the page. Videos run
+  one at a time with overall progress and a time estimate. Cancel or retry any job; rate limits retry on
   their own; an expired Drive session pauses the queue and resumes after you
   reconnect.
+- **Steps you can follow.** One paint on one area is one step; a different
+  paint, or a different part of the model, is a new one. Each is written as a
+  direction, with amounts where the tutorial gives them. Every tutorial then
+  gets a second look for steps that were missed or merged, and what it adds is
+  listed for you to read against the video. The second look costs allowance
+  and time.
+- **Nothing asked for twice.** If a guide stops part-way, the upload and the
+  answer Gemini already gave are kept, and the next try carries on from them.
 - **Watch a folder.** Tick *Watch* on a remembered folder and, while the app
   is open, new videos and PDFs put in it are made into guides as they arrive.
   A file still being copied in is left until it stops growing. What was
@@ -124,7 +132,8 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
 - **Hands-free at the workbench.** *Read aloud* speaks each step as you reach
   it, and *Timer* counts a drying time down and chimes. In the local app, with
   whisper.cpp installed, *Voice* listens for "next", "back", "repeat", "what
-  paints", "watch this step", "timer two minutes" and "stop". What you say is
+  paints", "watch this step", "show the whole guide", "show one step", "timer
+  two minutes" and "stop". What you say is
   worked out on your own computer and goes nowhere else.
 - **The tutorial itself, step by step.** *Watch this step* plays the original
   video from where the step starts to where the next begins, on repeat, opened
@@ -135,10 +144,13 @@ backed up to Drive or a JSON file. Terms are defined in [GLOSSARY.md](GLOSSARY.m
   pages are reachable from the network, not the app itself or your key.
 - **Projects.** Take a squad through a guide model by model, log the time, and
   put your own photos beside the tutorial's. Kept in the browser only.
-- **Workbench view.** "Start painting" opens a guide one step at a time: its
-  photo, large text, the paints as swatches, and a link to the Drive video at
-  that step. Swipe, the arrow keys or the buttons move on; the screen stays
-  on; your place is remembered.
+- **The bench.** "Start painting" opens a guide for following at the bench,
+  in one of two views. *Whole guide* keeps the steps in view with the one you
+  are on lit, and small photos that enlarge when tapped, so you can read
+  ahead. *One step* shows only the step you are on: its photo, large text,
+  the paints as swatches, and a link to the Drive video at that step. Swipe,
+  the arrow keys or the buttons move on; the screen stays on; your place and
+  your choice of view are remembered.
 - **Find a step.** In the Recipe Book: search the steps of every guide by what is being painted, a
   paint or a technique, and open any result at that step.
 - **Quicker checking.** Gemini says how it knows each paint's name; ones it
@@ -291,7 +303,8 @@ paste `firestore.rules` → Publish.
 
 | Path | What lives there |
 | --- | --- |
-| `server.ts`, `server/` | Express server: Drive download, ffmpeg compression and frame capture, Gemini call |
+| `server.ts`, `server/` | Express server: Drive download, ffmpeg compression and frame capture, Gemini call; `server/routes/` holds what it answers, by subject (videos, PDFs, photos, the bench) |
+| `src/services/secondPass.ts` | The second look for missed or merged steps |
 | `src/services/guideExtraction.ts` | Prompt, schema and guide building shared by server and browser |
 | `src/services/browserAnalysis.ts` | In-browser Gemini path for static hosting |
 | `src/hooks/useExtractionQueue.ts` | The job queue (cancel, retry, pause/resume) |

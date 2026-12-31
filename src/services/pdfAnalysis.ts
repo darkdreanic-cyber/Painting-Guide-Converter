@@ -44,7 +44,7 @@ async function scanOnServer(
     return scanWithLocalModel({ file, folderPath, instructorHint, libraryContext }, { onProgress, onWarning, signal });
   }
   if (!data.pdfGuides) {
-    throw new Error(data.error || `Could not scan this PDF (${status}).`);
+    throw new Error(data.error || `This PDF could not be read (${status}). Try again.`);
   }
   return data.pdfGuides;
 }

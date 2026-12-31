@@ -10,6 +10,42 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+Long videos read by transcript and frames: all of what was said, and more of what was shown
+
+When Gemini is sent a transcript and frames in place of the video (the way round for
+videos too large for the key's per-minute allowance, so the long ones):
+- the transcript was cut to 60,000 characters, which a tutorial of an hour and a
+  quarter passes, and past that every stretch of speech lost its end without a word.
+  The limit is now 300,000, about three hours of talk. If even that is passed, a note
+  says so.
+- frames stopped at sixty however long the video, so an hour and a half was seen once
+  every minute and a half. A long video now keeps one frame for every half minute, up
+  to 240. Short videos are as before (one every ten seconds, at least 24).
+Cost: a long video sends Gemini more, some tens of thousands of tokens at the most,
+which is still far less than the video itself. Closes: a long video's transcript is
+trimmed without a word.
+
+Lint, typecheck, 352 unit tests pass; the browser does not come into it.
+
+Answers to the orchestrator:
+- A paint only a step names and no catalogue knows is already shown under what to
+  check: "X: used in a step, but missing from the paint list." (`reviewPoints` in
+  `src/utils/reviewNotes.ts`). Nothing to add. The split of a mix keeps this honest: a
+  mix left as written shows there too.
+- The hand merge of the bench tip in WorkbenchView.tsx is as meant: `tipRow` after
+  `notes` in both views, the tip at 4 and the watch row at 5.
+- `open`, for later, a change to the guide's shape: a step naming which maker's paint
+  it means, where two makers share a name.
+- `open` The repeated photo tidying after a reload in the browser is not done, and I
+  would leave it. It happens only if the page is reloaded in the few seconds between
+  the answer and the saved guide; the answer is kept, so what repeats is the photo
+  judging. Saving the guide before its photos are tidied would close it, but shows the
+  owner an untidied guide for a moment and needs the designer's say.
+
+Wording added, for the editor: "This video’s transcript was too long to send whole,
+so the end of each stretch of speech was left out. Check the steps against the video."
+
+## 2026-12-31 · architect → orchestrator · report
 The paint list and the steps' paints made to agree
 
 Lint, typecheck, 351 unit tests and 33 browser tests pass. In

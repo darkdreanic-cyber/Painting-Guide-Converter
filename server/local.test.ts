@@ -262,7 +262,7 @@ test('the local model’s failures are reported in its own words', async () => {
   try {
     await assert.rejects(ask(refused.url), /could not answer: model requires more system memory/);
     await assert.rejects(ask(midway.url), /could not answer: out of memory/);
-    await assert.rejects(ask(silent.url), /empty answer/);
+    await assert.rejects(ask(silent.url), /gave no answer/);
   } finally {
     await Promise.all([refused.close(), midway.close(), silent.close()]);
   }
@@ -535,7 +535,7 @@ test('an answer that is cut short is reported plainly', { skip: !hasFfmpeg }, as
         source: { fileName: 'a.mp4', mimeType: 'video/mp4', fileSize: 1 }, because: '',
         captureStills: async () => ({ images: [] }), transcribe: async () => null,
       }),
-      /cut short or malformed/
+      /cut short or garbled/
     );
   } finally {
     await ollama.close();
@@ -635,7 +635,7 @@ test('a download lands only when it is whole', async () => {
     assert.equal(fs.statSync(target).size, body.length);
 
     const short = path.join(folder, 'short.bin');
-    await assert.rejects(downloadFile(`${base}/model.bin`, short, 1_000_000), /incomplete/);
+    await assert.rejects(downloadFile(`${base}/model.bin`, short, 1_000_000), /did not finish downloading/);
     assert.deepEqual(fs.readdirSync(folder), ['nested'], 'nothing half-finished is left behind');
 
     await assert.rejects(downloadFile(`${base}/missing`, short, 1), /could not be downloaded \(404\)/);

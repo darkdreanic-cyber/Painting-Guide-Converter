@@ -122,7 +122,7 @@ test('a PDF with no painting guide yields none, and junk answers do not crash', 
   assert.deepEqual(await scan(fakeGemini({ answer: '{"guides":[]}' }).ai), []);
   assert.deepEqual(await scan(fakeGemini({ answer: '{}' }).ai), []);
   assert.deepEqual(await scan(fakeGemini({ answer: '{"guides":[null,"x",3]}' }).ai), []);
-  await assert.rejects(scan(fakeGemini({ answer: '   ' }).ai), /empty response for this PDF/);
+  await assert.rejects(scan(fakeGemini({ answer: '   ' }).ai), /gave no answer for this PDF/);
   await assert.rejects(scan(fakeGemini({ answer: 'not json' }).ai));
 });
 

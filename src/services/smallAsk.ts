@@ -50,7 +50,7 @@ export async function askGeminiJson<T>({ ai, model, whereToFixKey, system, parts
       );
     });
     const text = choice.value.output_text?.trim();
-    if (!text) {throw new Error('Gemini returned an empty answer.');}
+    if (!text) {throw new Error('Gemini gave no answer. Try again.');}
     return JSON.parse(text) as T;
   } catch (error) {
     throw describeGeminiError(error, used, whereToFixKey);

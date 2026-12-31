@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { resetModelState } from '../src/services/geminiModels.ts';
-import { extractGuideFromFramesWithGemini, framesToSend, NoTranscriptError } from './geminiFrames.ts';
+import { extractGuideFromFramesWithGemini, framesToSend, NoTranscriptError, TRANSCRIPT_CHARS, TRANSCRIPT_TRIMMED } from './geminiFrames.ts';
 import type { FramesGeminiClient } from './geminiFrames.ts';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
@@ -30,7 +30,11 @@ type Sent = Parameters<FramesGeminiClient['interactions']['create']>[0];
 test('how many frames are worth sending', () => {
   assert.equal(framesToSend(60), 24);
   assert.equal(framesToSend(400), 40);
-  assert.equal(framesToSend(3600), 60);
+  assert.equal(framesToSend(600), 60);
+  // A long video keeps one frame for every half minute, up to two hours' worth.
+  assert.equal(framesToSend(3600), 120);
+  assert.equal(framesToSend(5400), 180);
+  assert.equal(framesToSend(4 * 3600), 240);
 });
 
 test('Gemini is sent frames with their times and the transcript, in place of the video', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
@@ -94,4 +98,38 @@ test('with nothing said to send, it says so, so that the video itself can be sen
     NoTranscriptError
   );
   assert.equal(asked, 0, 'no request is spent on frames alone');
+});
+
+/** What Gemini is sent, and what is said about it, for a transcript of so many half-minute stretches. */
+const read = async (lines: number) => {
+  const sent: Array<Sent> = [];
+  const warnings: Array<string> = [];
+  await extractGuideFromFramesWithGemini({
+    ai: { interactions: { create: async (request) => (sent.push(request), { output_text: JSON.stringify(GUIDE) }) } },
+    model: 'm',
+    onModelReplaced: () => {},
+    whereToFixKey: '',
+    filePath: clip,
+    source: { fileName: 'long.mp4', mimeType: 'video/mp4', fileSize: 1 },
+    captureStills: async () => ({ images: [] }),
+    // Each line is a stretch of its own, half a minute apart, ending in a word to look for.
+    transcribe: async () => Array.from({ length: lines }, (_, i) => ({ seconds: i * 30, text: `${'word '.repeat(70)}end${i}.` })),
+    onWarning: (message) => warnings.push(message),
+  });
+  const text = sent[0].input.flatMap((part) => (part.type === 'text' ? [part.text] : [])).at(-1) ?? '';
+  return { text, warnings };
+};
+
+test('a long transcript is sent whole, and one too long even for that is said to have been cut', { skip: !hasFfmpeg, timeout: 30_000 }, async () => {
+  resetModelState();
+  // An hour and a half of talk: far past the old limit of 60,000 characters, and all of it goes.
+  const long = await read(180);
+  assert.ok(long.text.length > 60_000 && long.text.length < TRANSCRIPT_CHARS);
+  assert.match(long.text, /end0\./);
+  assert.match(long.text, /end179\./);
+  assert.ok(!long.warnings.includes(TRANSCRIPT_TRIMMED));
+
+  const endless = await read(1000);
+  assert.ok(endless.text.length < TRANSCRIPT_CHARS + 2000);
+  assert.ok(endless.warnings.includes(TRANSCRIPT_TRIMMED), 'cut, and said so');
 });
