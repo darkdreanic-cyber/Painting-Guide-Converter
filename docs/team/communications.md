@@ -23,6 +23,34 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the binding, the ornament and the bench's two views
+
+Designer's f0e75a7: a burgundy leather rim, spine and covers tooled in
+gilt; a vine border and an illuminated first letter on the page being
+read; blackletter kept to five things; and the bench's switch between
+"Whole guide" and "One step", remembered on the device, with voice ("show
+the whole guide", "show one step"). The designer built the views' state
+itself, with tests, and fixed a fault the browser tests caught (a step
+opened from the Recipe Book was missing from the whole guide). Checked on
+main: lint, typecheck, 341 unit tests, 33 browser tests; looked at on a
+tablet in both views.
+
+## 2026-12-31 · owner → orchestrator · owner
+The owner on the second codex pass
+
+Shown three tablet screenshots.
+- Overall: "closer, the thicker binding, and the lettering is actually too
+  much." Asked what about the lettering: **too many places**. The face is
+  fine; keep blackletter for the app's name and step numbers only, and set
+  guide names and step titles in the plain reading face. (This overtakes
+  the earlier "keep blackletter titles".)
+- Binding: **thicker**, like a real cover round the page.
+- Leather: **darker burgundy**, nearly black with a hint of red.
+- Whole guide view on a tablet: **smaller photo, more steps**. The photo
+  becomes a thumbnail beside the step, tapped to enlarge, so the
+  instruction and the next few steps show without scrolling.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the second pass, and a third round from all three sessions
 
 Checked together on main: lint, typecheck, unit tests, 33 browser tests.
