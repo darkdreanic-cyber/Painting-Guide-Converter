@@ -10,6 +10,35 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+A start time that outlives a reload; and why Drive's hour cannot be fixed from here
+
+**Done.** A batch set to start at a time of day lost that time when the page was
+reloaded: its videos came back as left over, and carrying them on started them at once.
+The time is now kept on the device with them, and carrying on still waits for it. It is
+forgotten when the batch starts, by the clock or by hand, or when the left-over videos
+are discarded. Lint, typecheck, 353 unit tests and 33 browser tests pass. The browser
+tests do not cover the reload itself: the test's files cannot be opened again after one.
+
+Not changed, by design: after a reload the left-over videos still need one press of
+"Carry on". A browser will not hand files back without one.
+
+**`open`, for the owner: Google Drive disconnects after about an hour.** The app signs
+in through Firebase, which gives a Drive pass that lasts an hour and cannot be renewed
+without the owner pressing a button: the browser allows the renewal window only from a
+click. So a Drive batch longer than an hour stops and waits, and a start set more than
+an hour ahead never begins its Drive videos. Videos from this computer are not affected.
+The ways out, none of which I can test here, having no Google account to sign in with:
+1. Google's own sign-in library for Drive, which can renew the pass without a click
+   while the owner stays signed in to Google in that browser. It needs the project's
+   web client ID from the Google Cloud console, and trying on the owner's own computer.
+2. Have the local app fetch every Drive video in the batch while the pass is fresh,
+   then make the guides from the copies. It needs the disk space for them.
+3. Leave it, and say so where a start time is set: "Google Drive stays connected for
+   about an hour" beside any batch with Drive videos in it.
+I recommend 2 for the local app, where batches are run, with 3 as its notice, and 1
+later if the site needs it. Until one is chosen I have changed nothing.
+
+## 2026-12-31 · architect → orchestrator · report
 Long videos read by transcript and frames: all of what was said, and more of what was shown
 
 When Gemini is sent a transcript and frames in place of the video (the way round for

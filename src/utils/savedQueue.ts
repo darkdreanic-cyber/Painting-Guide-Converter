@@ -136,3 +136,29 @@ export async function loadOrigin(id: string): Promise<FileOrigin | undefined> {
     return undefined;
   }
 }
+
+const START_AT_KEY = 'brushwork_codex_queue_start_at';
+
+/**
+ * Remembers the time of day a waiting queue was set to start at (epoch ms), or forgets it
+ * (null). The waiting jobs outlive a reload; without this their start time did not, and
+ * a batch set to run overnight started the moment it was carried on.
+ */
+export function saveStartTime(at: number | null): void {
+  try {
+    if (at === null) {window.localStorage.removeItem(START_AT_KEY);}
+    else {window.localStorage.setItem(START_AT_KEY, String(at));}
+  } catch {
+    // Not kept: the queue starts when it is carried on, as before.
+  }
+}
+
+/** The start time a waiting queue was given, if it has not yet come. Null otherwise. */
+export function savedStartTime(now = Date.now()): number | null {
+  try {
+    const at = Number(window.localStorage.getItem(START_AT_KEY));
+    return Number.isFinite(at) && at > now ? at : null;
+  } catch {
+    return null;
+  }
+}
