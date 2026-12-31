@@ -85,7 +85,7 @@ A paint that can take another's place: one the instructor names, or the nearest 
 _Avoid_: Alternative, substitute, equivalent; and "stand-in" for a model (a model that fills in for the one chosen is a **backup model**)
 
 **Backup model**:
-Any model that makes a guide because the one chosen to write it could not: a lighter Gemini model that takes over, or the **local model**. Its guides are marked, and made again once the chosen model can be used.
+Any model that writes a guide because the one chosen to write it could not: a lighter Gemini model that takes over, or the **local model**. Its guides are marked, and made again once the chosen model can be used. Only the model that wrote the guide counts: which model made the **second look** does not mark it.
 _Avoid_: Stand-in, fallback, second model
 
 **Local model**:
