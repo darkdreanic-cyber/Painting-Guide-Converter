@@ -68,7 +68,7 @@ const sendJson = (res: http.ServerResponse, body: object, status = 200) => {
 
 /** What Gemini is asked: to read a video, or to judge a set of photos. */
 export type GeminiAsk =
-  | { kind: 'guide'; model: string; prompt: string }
+  | { kind: 'guide'; model: string; prompt: string; /** The second look at a video, not the writing of its guide. */ secondLook: boolean }
   | { kind: 'photos'; model: string; count: number };
 
 /** A reply from the stand-in Gemini: an answer, an error, or silence until `release` is called. */
@@ -134,6 +134,7 @@ export const NOT_THE_MODEL = { found: false, usable: false, finished: false, sco
 
 interface InteractionBody {
   model: string;
+  system_instruction?: string;
   input: Array<{ type: string; text?: string }>;
 }
 
@@ -141,7 +142,7 @@ function readAsk(body: InteractionBody): GeminiAsk {
   const images = body.input.filter((part) => part.type === 'image').length;
   return images > 0
     ? { kind: 'photos', model: body.model, count: images }
-    : { kind: 'guide', model: body.model, prompt: body.input.at(-1)?.text ?? '' };
+    : { kind: 'guide', model: body.model, prompt: body.input.at(-1)?.text ?? '', secondLook: (body.system_instruction ?? '').startsWith('You are checking') };
 }
 
 const asInteraction = (value: object) => ({
@@ -199,7 +200,7 @@ export async function fakeGeminiInBrowser(page: Page): Promise<FakeGemini> {
     }
     const file = { name: 'files/abc', uri: 'https://generativelanguage.googleapis.com/v1beta/files/abc', mimeType: 'video/webm', state: 'ACTIVE' };
     if (url.includes('upload_id')) {
-      fake.asked.push({ kind: 'guide', model: 'upload', prompt: '' });
+      fake.asked.push({ kind: 'guide', model: 'upload', prompt: '', secondLook: false });
       return route.fulfill({ status: 200, headers: { ...cors, 'x-goog-upload-status': 'final', 'content-type': 'application/json' }, body: JSON.stringify({ file }) });
     }
     if (url.includes('/files/')) {return json(200, request.method() === 'DELETE' ? {} : file);}

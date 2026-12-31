@@ -229,7 +229,6 @@ test('after an overloaded Gemini, the next attempt carries on from the upload in
     }
     return realCreate(request, options);
   };
-  // No waiting in the test: the first signal of trouble ends the attempt.
   const attempt = (overrides: Partial<GeminiExtractionOptions> = {}) =>
     run(gemini.ai, { resumeKey: 'drive:abc', ...overrides });
 
@@ -420,6 +419,41 @@ test('an answer that cannot be made into a guide is not kept', async () => {
   gemini.calls.length = 0;
   await run(gemini.ai, { resumeKey: 'drive:bad' });
   assert.ok(gemini.calls.includes('ask'), 'asked afresh, not held to the bad answer');
+});
+
+test('a second look stopped by an overloaded Gemini is come back for, not skipped', async () => {
+  const gemini = countingGemini();
+  let busy = true;
+  const ai: GeminiClient = {
+    ...gemini.ai,
+    interactions: {
+      create: async (request, options) => {
+        if (busy && request.system_instruction.startsWith('You are checking')) {
+          gemini.calls.push('check');
+          throw overloaded();
+        }
+        return gemini.ai.interactions.create(request, options);
+      },
+    },
+  };
+  const warnings: Array<string> = [];
+  const attempt = () => run(ai, { resumeKey: 'drive:overloaded', onWarning: (note) => warnings.push(note) });
+  const realSetTimeout = globalThis.setTimeout;
+  // Overload waits are real timers; run them at once.
+  globalThis.setTimeout = ((fn: () => void) => realSetTimeout(fn, 0)) as typeof setTimeout;
+  try {
+    await assert.rejects(attempt(), /503|unavailable|overloaded/i);
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+  assert.deepEqual(warnings.filter((note) => /second look/i.test(note)), [], 'the guide is not made without its second look');
+
+  busy = false;
+  gemini.calls.length = 0;
+  const guide = await attempt();
+  assert.equal(guide.title, 'Blue Marine');
+  assert.ok(!gemini.calls.includes('ask') && !gemini.calls.includes('upload'), 'only the second look is made again');
+  assert.deepEqual(gemini.calls.filter((call) => call === 'check'), ['check']);
 });
 
 test('an answer kept from one model is not handed to an attempt that asks another', async () => {

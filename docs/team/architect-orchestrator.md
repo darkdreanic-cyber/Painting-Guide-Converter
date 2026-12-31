@@ -11,6 +11,34 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**The orchestrator's seven, done.** (Its ranking of what the read found, 06:11.)
+
+1. A second look stopped by a rate limit or an overload now fails the video as a passing
+   failure and is come back for from the kept first answer, on the video path and the
+   frames path. One exception, mine: when every model's allowance for the DAY is gone the
+   guide stands with the "skipped" note as before. Failing there would have sent the video
+   to the local model and thrown Gemini's first answer away.
+2. Transcript and frames: resume from a kept answer (first, or final), notes kept with it;
+   the take-over model and the unavailable note went in at b33421d. Tests fail if its
+   second look is removed.
+3. A browser test in which the stand-in's second look adds a missed step and splits a
+   merged one, and the finished row says "A second look added 1 step and split 1…".
+4. One transcript for frames and local (b33421d).
+5. Quick scan now does something on both paths: frames sends half the frames and thinks
+   less; the local model reads the video in one request and does not check photos (what
+   LOCAL_MODEL_DETAIL=quick already did, now for the one video).
+6. A guide is a backup model's only when a model other than the chosen writer wrote it.
+   Who made the second look no longer marks it or adds the "made by" note.
+7. Unused exports dropped; model-id checking kept in one place.
+
+Also: the editor's caveat under the Accuracy results, a plain `<p data-accuracy-caveat>`.
+
+Checks: lint, typecheck, 388 unit pass, 41 e2e pass. Not checked against a real Gemini.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **A moved step is announced; progress at the bench does not follow a step.**
 
 - After a move a polite live region says "Step 3 is now step 2." (the editor's words).

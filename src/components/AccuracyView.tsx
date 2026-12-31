@@ -386,6 +386,9 @@ export function AccuracyView() {
               A point or two between models is no more than one run varies by, so read the missing steps and paints before choosing.
             </p>
           )}
+          <p className="mt-3 max-w-[70ch] text-[13px] text-slate-600" data-accuracy-caveat>
+            A step shown as missing may in fact have been merged where the scorer cannot tell: two steps of the same paint made into one, or a step with no paint. A step shown as merged always was.
+          </p>
         </section>
       )}
 

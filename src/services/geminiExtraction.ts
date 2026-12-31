@@ -200,7 +200,7 @@ export function hasHeldAnswer(resumeKey: string | undefined): boolean {
 }
 
 /** Said when a video is carried on from what Gemini already answered. */
-export const CARRYING_ON_FROM_ANSWER = 'Carrying on from the answer Gemini already gave...';
+const CARRYING_ON_FROM_ANSWER = 'Carrying on from the answer Gemini already gave...';
 
 /** For tests: forget every kept upload and answer. */
 export function resetHeldUploads(): void {
@@ -385,9 +385,9 @@ export async function extractGuideWithGemini({
       onModelReplaced(choice.model);
       preferred = choice.model;
     }
-    if (choice.reason === 'daily-limit' || choice.reason === 'busy') {
-      // Said once, though both looks at the video may have fallen to the stand-in.
-      if (!madeByStandIn) {onWarning(standInNote(choice.model, model, choice.reason));}
+    // A guide is a backup model's when one wrote it. Who checked the steps does not mark it.
+    if (!about.secondLook && (choice.reason === 'daily-limit' || choice.reason === 'busy')) {
+      onWarning(standInNote(choice.model, model, choice.reason));
       madeByStandIn = true;
     }
     return choice.value;
@@ -428,7 +428,9 @@ export async function extractGuideWithGemini({
       rawJson = await withSecondPass(
         firstJson,
         async (text) => (await askGemini(videoInput, { system: SECOND_PASS_SYSTEM, text, schema: SECOND_PASS_SCHEMA, secondLook: true })).output_text,
-        { signal, onWarning }
+        // A rate limit or an overload will pass: with the first answer on record, the next attempt makes only this look.
+        // Not a day's allowance used up on every model: that will not pass today, and the guide in hand is worth more than the wait.
+        { signal, onWarning, comeBackFor: (error) => Boolean(resumeKey) && !parseRateLimit(error)?.daily && isResumableFailure(describeGeminiError(error, usedModel, whereToFixKey)) }
       );
       if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, final: rawJson, standIn: madeByStandIn, asked, notes: [...notes] });}
     }

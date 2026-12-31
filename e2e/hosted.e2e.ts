@@ -63,6 +63,31 @@ test('a video becomes a guide, with its paints put right and its best frames kep
   await expect(paints.filter({ hasText: 'Nuln Oil' })).toContainText('Shade');
 });
 
+/** A step as a second look writes one. */
+const foundStep = (title: string, section: string, paint: string, timestamp: string) =>
+  ({ stepNumber: 0, section, title, instruction: `${title} with ${paint}.`, paintsUsed: [paint], timestamp, photoTimestamp: timestamp });
+
+test('the second look adds a step that was missed and splits one that was two, and the guide says so', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  const usual = gemini.respond;
+  gemini.respond = (ask) =>
+    ask.kind === 'guide' && ask.secondLook
+      ? answer({
+          // The trim was never written up; the basecoat was two paints on two areas.
+          missed: [{ after: 2, step: foundStep('Gold trim', 'Trim', 'Retributor Armour', '0:18') }],
+          merged: [{ stepNumber: 1, steps: [foundStep('Basecoat the armour', 'Armour', 'Macragge Blue', '0:05'), foundStep('Basecoat the cloak', 'Cloak', 'Mephiston Red', '0:08')] }],
+          newPaints: [{ name: 'Mephiston Red', brand: 'Citadel', finish: 'Matte', hexColor: '#9A1115', areaApplied: 'Cloak' }],
+        })
+      : usual(ask);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+
+  const row = await finishedRow(page);
+  expect(row).toContain('4 steps');
+  expect(row).toContain('A second look added 1 step and split 1: read them against the video.');
+  expect(gemini.asked.flatMap((ask) => (ask.kind === 'guide' && ask.model !== 'upload' ? [ask.secondLook] : []))).toEqual([false, true]);
+});
+
 test('when every moment the model picked is wrong, the safety-net frame gives the guide its photo', async ({ page }, testInfo) => {
   const gemini = await fakeGeminiInBrowser(page);
   gemini.respond = (ask) =>
