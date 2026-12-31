@@ -19,6 +19,7 @@ import { Presence, usePresenceOpen } from './Presence';
 import { GUIDE_DIFFICULTIES } from '../types/paintingGuide';
 import { PaintsSection } from './guideEditor/PaintsSection';
 import { StepsSection } from './guideEditor/StepsSection';
+import { stepsNeedingAttention } from './guideEditor/stepFaults';
 import { PhotosSection } from './guideEditor/PhotosSection';
 
 interface GuideEditorModalProps {
@@ -252,7 +253,8 @@ export function GuideEditorModal({
                 </p>
                 <ul className="mt-1 list-disc list-inside text-xs space-y-0.5">
                   {Object.entries(errors).map(([key, msg]) => (
-                    <li key={key} id={`guide-error-${key}`}>{msg}</li>
+                    // For steps, which ones: "2 steps need attention: 3 and 7."
+                    <li key={key} id={`guide-error-${key}`}>{key === 'steps' ? (stepsNeedingAttention(draft.steps) ?? msg) : msg}</li>
                   ))}
                 </ul>
               </div>
