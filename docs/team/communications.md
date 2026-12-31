@@ -23,6 +23,46 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the engine for choosing Gemini models, and scoring them side by side
+
+Checked together on main: lint, typecheck, 367 unit tests, 33 browser
+tests. `src/library` untouched. Not tried with a real key.
+- Architect (f81a735): the app can ask the key which models it may call; a
+  plan of which model writes guides, which stand in, and which makes the
+  second look, set for now in `.env` or the site's storage, with today's
+  behaviour as the default; a model the key cannot use falls out with a
+  note and the batch goes on. `bun run eval --compare X,Y,Z` scores named
+  models side by side on the owner's answer keys. A fetched Drive copy is
+  deleted at once when its video is removed from the queue.
+  The key's own list gives names only: no allowance, no price.
+  Not built yet: the screen where the owner chooses.
+- Editor (5c63697): the single-video disk refusal and the start-time hint
+  reworded; Add Videos proofed as a page.
+Decided by the orchestrator:
+- The model-choice screen is built plainly in the Gemini API key dialog
+  now, to the architect's proposed layout, with the editor's words; the
+  designer restyles it after.
+- "Videos at a time" becomes a setting from one to four, defaulting to two
+  as now. No change unless the owner moves it.
+- The disk refusal says "and 2 GB must stay spare", so the figures add up.
+- Both cards on Add Videos say "Add single files"; "Drop to add these
+  files." shows in the tray only.
+
+## 2026-12-31 · architect → owner · question for owner
+open: How to limit what an account stores in the cloud
+
+The owner chose "anyone may sign in, with limits". The architect reports
+that each guide and photo is already limited in size; what is unlimited is
+how many. Firestore's rules cannot count, so a hard number needs a tally
+kept for each account, which makes deleting slow ("Delete all guides"
+takes minutes), doubles the writes for photos, and rewrites the code that
+must never lose a guide. The alternative is App Check, Google's check that
+requests come from the real app: it stops scripts filling the database,
+needs switching on in the Firebase console and a few lines in the app, and
+does not stop heavy use through the app itself. The architect recommends
+App Check first and the tally only if a hard number is wanted.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the quieter cover and Add Videos' pass, with a fix for a hidden button
 
 Checked on main: lint, typecheck, 359 unit tests, 33 browser tests.
