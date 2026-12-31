@@ -471,9 +471,9 @@ test('the app is scored against an answer key from its own Accuracy page, and th
   gemini.respond = (ask) => (ask.kind === 'guide' ? answer({ ...GUIDE, steps: [GUIDE.steps[0]], faction: { name: 'Unknown' } }) : agreeableGemini()(ask));
   await accuracy.getByRole('button', { name: 'Score the app' }).click();
   await asking.getByRole('button', { name: 'Start' }).click();
-  await expect(results).toContainText(/out of 100\. 1 step missing, 1 paint missed\. Down \d+ since last time\./, { timeout: 90_000 });
-  await expect(results).toContainText('Missing: Shade');
-  await expect(results).toContainText('Wrong: faction');
+  await expect(results).toContainText(/out of 100\. 1 step missing, 1 paint missing\. Down \d+ since last time\./, { timeout: 90_000 });
+  await expect(results).toContainText('Steps missing: Shade');
+  await expect(results).toContainText('Names wrong: faction');
   await page.reload();
-  await expect(page.locator('[data-accuracy-results]')).toContainText('Missing: Shade');
+  await expect(page.locator('[data-accuracy-results]')).toContainText('Steps missing: Shade');
 });
