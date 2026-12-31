@@ -68,7 +68,13 @@ export function accuracyRoutes(app: Express): void {
   app.get('/api/accuracy', (_req, res) => {
     const folders = videoFolders();
     res.json({
-      keys: readCases(casesDir()).map((each) => ({ name: each.name, video: each.video, found: findVideo(each.video, folders) !== null })),
+      keys: readCases(casesDir()).map((each) => ({
+        name: each.name,
+        // As the owner knows it: the guide's own title.
+        title: (typeof each.expected.title === 'string' && each.expected.title.trim()) || each.name,
+        video: each.video,
+        found: findVideo(each.video, folders) !== null,
+      })),
       videosFolder: folders.join(path.delimiter),
       scoring,
       ...readRecords(),
