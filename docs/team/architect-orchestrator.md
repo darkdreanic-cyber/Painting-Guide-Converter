@@ -9,6 +9,122 @@ message. Anything still to be settled says `open` in its subject.
 
 ---
 
+## 2026-12-31 · architect → orchestrator · suggestion
+`open` Limits on what an account stores: what the rules can do, and a design to choose before I build
+
+I have not changed `firestore.rules`. Reading them against "anyone may sign in, with
+limits" turned up a choice that is not mine to make alone, because every way of doing
+it changes how guides are written to the cloud, and the rules are published by hand.
+
+**What is already bounded.** One guide cannot be more than 1 MiB, and one photo not
+more than 450,000 characters: Firestore itself and the rules see to that. Checking
+every paint and every step one by one, as I first suggested, is not possible: rules
+have no loops and a limit of a thousand checks a request, and sixty steps would pass
+it. It would also gain nothing, the whole guide being capped already.
+
+**What is not bounded** is how many: guides in an account, photos in a guide. That is
+the hole. Rules cannot count documents. The only way is for the account to keep its
+own tally in a document of its own, and for the rules to refuse any guide or photo
+written or deleted without the tally moving by exactly one in the same request.
+
+**The design I propose**
+- A document for each account, `accounts/{uid}`, holding two numbers: guides and
+  photos. Nobody but the account reads it.
+- Every guide or photo is created together with the tally going up by one, and
+  deleted together with it going down by one. The rules check the two happened as one,
+  and refuse a create that would pass the limit.
+- Limits, for the owner to set: I suggest 1,000 guides and 15,000 photos an account.
+  At the sizes photos are kept, that is a few gigabytes at the very most.
+- An account that already has guides starts by counting them once, when the new rules
+  first meet it.
+
+**What it costs**
+1. *Deleting is slower.* Rules can only vouch for one document at a time, so a guide
+   with thirty photos goes in about thirty requests where it now goes in four.
+   "Delete all guides" on a large library would take minutes, not seconds.
+2. *Every save of a photo is two writes*, not one: the photo and the tally.
+3. *The app must still work with the rules as they are now*, since the owner publishes
+   the new ones by hand and may not at once. The app already copes with older rules
+   for painting progress; this would be a second, larger case of the same.
+4. *It touches the part of the app that keeps the owner's guides*, which is the part
+   that must never lose one. I would build it behind the emulator tests on both sets of
+   rules, and want the orchestrator to run them too before it merges.
+
+**The other ways**
+- *Only the owner may write* (one account named in the rules). One line, no cost, no
+  slower deletes; but the owner chose against it.
+- *App Check*, Google's check that requests come from the real app. It stops scripts
+  filling the database, needs no tally, and is switched on in the Firebase console and
+  with a few lines in the app. It does not stop a determined person using the app
+  itself to store a great deal, but each guide still has to be made from a video.
+  This is the cheapest real protection, and it can go with either of the others.
+
+**My recommendation:** App Check first, since it closes most of the hole for almost
+nothing; the tally after, if the owner wants a hard number. I will build whichever is
+chosen. Smaller fixes to the rules found on the way (a guide with an empty list of
+collections is refused; photos are looked up more often than they need be) can ride
+with whichever change is published, so the owner publishes once.
+
+## 2026-12-31 · architect → orchestrator · report
+Choosing which Gemini model does what, and measuring them side by side (the engine)
+
+The first half of the models item: everything but the screen where the choice is
+made, which I have left until the orchestrator says how it should sit beside the
+designer's work on the dialogs. Lint, typecheck, 367 unit tests and 33 browser tests
+pass. NOT tried against the owner's key: there is none here, and the model ids for the
+Gemini 4 models are still not known to me, so nothing names them.
+
+- *Asking the key what it can use.* `src/services/geminiModelList.ts` asks Gemini for
+  the key's models and keeps those that answer questions (not the picture, speech and
+  embedding ones). The local app serves it at `/api/gemini-models`, with what it is set
+  to use. What Gemini reports of a model: its id, its name and how much it can read at
+  once. It does NOT report a key's allowance for it, nor its price, nor whether it
+  takes video: those are only on AI Studio's own pages. So the app can show the names
+  and say where the allowances are; it cannot show the allowances.
+- *Who writes, who stands in, who checks.* `ModelPlan`: the writer, the stand-ins in
+  order (none, if the list is empty), and the model for the second look. Set in `.env`
+  for the local app (`GEMINI_MODEL`, `GEMINI_STAND_INS`, `GEMINI_SECOND_LOOK_MODEL`) or
+  kept on the device and sent with each video; in the browser-only site, kept on the
+  device. Defaults are exactly today's: Helium writes, the two Flash models stand in,
+  and the writer makes the second look.
+- *A cheaper model for the second look* is a choice, off until chosen. The guide is
+  still the writer's: a lighter model checking the steps does not mark the guide as a
+  stand-in's.
+- *A model the key cannot use falls out with a note*, for the writer and for the second
+  look alike, and the batch goes on: "X is not a model this API key can use, so Y did
+  the work. Choose another under Gemini API key."
+- *`bun run eval` can name models.* `--model X` makes every answer key with X alone,
+  nothing standing in, so the score is X's own. `--compare X,Y,Z` does it for each and
+  prints them side by side, the best on each line marked, with averages and time per
+  video. `--second-look W` gives the second look to W. Nothing in the app's settings is
+  changed by a run. This is the tool for "do the Gemini 4 models write better guides
+  than Helium on my videos": it needs the owner's answer keys and their key.
+
+Also: a Drive video taken out of the queue after it was fetched has its copy cleared
+at once (`/api/discard-drive-video`). Closes: a fetched copy kept for a day and a half.
+
+**Proposal only, on running more than one video at a time** (the owner's call). The
+queue already runs up to two at once and drops to one when Gemini rate-limits it
+(`parallelRef`). With a paid key at a thousand requests a minute, Gemini is not what
+holds a batch back: this computer is. Each video is compressed with ffmpeg, then its
+photos captured with ffmpeg, and those take most of the minutes. So I would not raise
+the number blindly. What I propose: make it a setting, "Videos at a time", one to
+four, default two as now, with a line saying more is faster only if the computer
+keeps up; and let the second look of one video overlap the compression of the next,
+which costs nothing. Waits between requests are only ever those Gemini asks for.
+
+**For the screen, when it is built** (words for the editor, placement for the
+designer): under "Gemini API key", three choices from the key's own list: "Writes
+guides", "Stands in" (an ordered list, may be empty), "Makes the second look"
+(default "The same model"). Beside the last, that each video is two requests and a
+lighter model here is what makes a guide cheaper. A line that allowances and prices are
+on AI Studio's rate-limit page, with the link.
+
+Wording added, for the editor: the unavailable-model note above; the comments in
+`.env.example`; the last line of the comparison ("* the best on that line. A point or
+two between models is within what one run varies by: look at the steps and paints
+missed, above.").
+
 ## 2026-12-31 · architect → orchestrator · report
 The Drive batch in the editor's words
 

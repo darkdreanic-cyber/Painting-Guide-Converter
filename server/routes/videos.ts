@@ -5,11 +5,11 @@ import { isAbortError } from '../../src/services/guideExtraction.ts';
 import { isResumableFailure } from '../../src/services/heldWork.ts';
 import { fetchDriveToFile, fetchUnderWay, freeRoom, noRoomFor, whileFetching } from '../driveFetch.ts';
 import { maxVideoBytes, saveStream, tempFile } from '../tempFiles.ts';
-import { LIBRARY_CONTEXT_LIMIT } from '../appState.ts';
+import { LIBRARY_CONTEXT_LIMIT, askedModels } from '../appState.ts';
 import { asyncHandler, createReporter, failureBody, failureStatus, headerText, refusedForSize, whenClosed } from '../replies.ts';
 import { analyzeVideoFile, heldDownloads } from '../videoAnalysis.ts';
 
-import type { Express } from 'express';
+import type { Express, Request } from 'express';
 
 /** Untrusted request body; each field is checked before use. */
 interface DriveVideoRequest {
@@ -24,6 +24,14 @@ interface DriveVideoRequest {
   lowDetail?: unknown;
 }
 
+/** Which models the browser asked for with this video, in its headers. Nothing, when it left the choice to .env. */
+const modelsAsked = (req: Request) =>
+  askedModels({
+    writer: req.headers['x-gemini-model'],
+    standIns: req.headers['x-gemini-stand-ins'],
+    secondLook: req.headers['x-second-look-model'],
+  });
+
 export function videoRoutes(app: Express): void {
   // How much room there is for videos fetched ahead of the work.
   app.get('/api/disk-room', asyncHandler(async (req, res) => {
@@ -32,6 +40,21 @@ export function videoRoutes(app: Express): void {
     // With a size, why it will not fit, in words: said here so they are written in one place.
     const about = { count: Number(req.query.count) || 1, unsized: req.query.unsized === '1' };
     res.json({ freeBytes, refusal: wanted > 0 ? noRoomFor(wanted, freeBytes, about) : null });
+  }));
+
+  // A video taken out of the queue after it was fetched: its copy is cleared away at once,
+  // not left for the day and a half a kept download may last.
+  app.post('/api/discard-drive-video', express.json({ limit: '1mb' }), asyncHandler(async (req, res) => {
+    const { fileId } = (req.body ?? {}) as { fileId?: unknown };
+    if (typeof fileId !== 'string' || !/^[a-zA-Z0-9_-]{5,128}$/.test(fileId)) {
+      res.status(400).json({ error: 'Invalid Google Drive file identifier.' });
+      return;
+    }
+    // If it is still coming, wait: there is nothing to clear until it has arrived.
+    await fetchUnderWay(fileId);
+    const copy = heldDownloads.take(`drive:${fileId}`);
+    if (copy) {await fs.promises.unlink(copy).catch(() => {});}
+    res.json({ discarded: copy !== undefined });
   }));
 
   // Fetches a Drive video onto this computer now, to be made into a guide later: Drive's
@@ -172,6 +195,7 @@ export function videoRoutes(app: Express): void {
         onWarning: report.warn,
         lowDetail: lowDetail === true,
         resumeKey,
+        models: modelsAsked(req),
       });
 
       report.done(guide);
@@ -224,6 +248,7 @@ export function videoRoutes(app: Express): void {
           onWarning: report.warn,
           lowDetail: req.headers['x-detail'] === 'low',
           resumeKey: `local:${fileName}:${size}`,
+          models: modelsAsked(req),
         });
         report.done(guide);
       } catch (error) {

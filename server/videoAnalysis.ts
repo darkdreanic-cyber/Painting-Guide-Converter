@@ -1,5 +1,6 @@
 // Making a guide from a video file on this computer: with Gemini, or with the local
 // model when Gemini cannot be used today, carrying on from an earlier attempt's work.
+import type { ModelPlan } from '../src/services/geminiModels.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,12 +18,14 @@ import { NoTranscriptError, extractGuideFromFramesWithGemini } from './geminiFra
 import { extractGuideWithLocalModel } from './localExtraction.ts';
 import { isOwnTempFile } from './tempFiles.ts';
 import type { LocalModel } from './localModel.ts';
-import { DAILY_LIMIT_NOTE, INLINE_VIDEO_LIMIT_BYTES, LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, localTurnBusy } from './appState.ts';
+import { modelsFor, DAILY_LIMIT_NOTE, INLINE_VIDEO_LIMIT_BYTES, LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, localTurnBusy } from './appState.ts';
 
 type VideoAnalysisParams = GuideSourceParams & AnalysisCallbacks & {
   filePath: string;
   /** Names this video across attempts, so a retry can carry on from work already done. */
   resumeKey?: string;
+  /** Which models the browser asked for, for this video alone. */
+  models?: ModelPlan;
 };
 
 const removeFile = (file: string) => {
@@ -105,7 +108,7 @@ async function captureGuidePhotos(filePath: string, showcaseList: unknown, steps
 /** Makes the guide with Gemini, or with the model on this computer when Gemini cannot be used today. */
 export async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGuide> {
   const readLocally = (model: LocalModel, because: string) => {
-    const { filePath, signal, onProgress: report, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
+    const { filePath, signal, onProgress: report, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, models: _models, ...source } = params;
     // From here on the progress bar should name the local model, not Gemini.
     const onProgress: typeof report = (message, stage) => report?.(message, stage, 'local');
     if (localTurnBusy()) {onProgress?.('Waiting for the local model to finish another video...', 'extract');}
@@ -127,7 +130,8 @@ export async function analyzeVideoFile(params: VideoAnalysisParams): Promise<Pai
 
   const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY);
   // Known in advance that Gemini cannot help: skip the compression and upload entirely.
-  const geminiOut = !hasGeminiKey || allSpent(extractionModels(activeGemini.model));
+  const plan = modelsFor(params.models);
+  const geminiOut = !hasGeminiKey || allSpent(extractionModels(plan.writer, plan.standIns));
   if (LOCAL_MODEL_MODE === 'always' || geminiOut) {
     const { model } = await getLocalModelStatus();
     if (model) {
@@ -152,12 +156,15 @@ const GEMINI_READS_FRAMES = /^frames$/i.test(process.env.GEMINI_READS || '');
 
 /** Gemini reading a transcript and frames in place of the video. */
 function analyzeFramesWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
-  const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
+  const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, models, ...source } = params;
+  const plan = modelsFor(models);
   return extractGuideFromFramesWithGemini({
     ai: createGeminiClient(),
-    model: activeGemini.model,
+    model: plan.writer,
+    standIns: plan.standIns,
+    secondLookModel: plan.secondLook,
     onModelReplaced: (model) => {
-      activeGemini.model = model;
+      if (!plan.asked) {activeGemini.model = model;}
     },
     whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
     filePath,
@@ -198,7 +205,8 @@ async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<
 }
 
 async function sendVideoToGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
-  const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, ...source } = params;
+  const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, models, ...source } = params;
+  const plan = modelsFor(models);
   const ai = createGeminiClient();
 
   // Gemini gets the compressed copy; finished-model frames still come from the original.
@@ -225,12 +233,13 @@ async function sendVideoToGemini(params: VideoAnalysisParams): Promise<PaintingG
   try {
     return await extractGuideWithGemini({
       ai,
-      model: activeGemini.model,
+      model: plan.writer,
+      standIns: plan.standIns,
+      secondLookModel: plan.secondLook,
       onModelReplaced: (model) => {
-        console.warn(
-          `Gemini model "${activeGemini.model}" is not available; using "${model}" from now on.`
-        );
-        activeGemini.model = model;
+        console.warn(`Gemini model "${plan.writer}" is not available; using "${model}"${plan.asked ? ' for this video' : ' from now on'}.`);
+        // Named for this video alone: not remembered for everyone else.
+        if (!plan.asked) {activeGemini.model = model;}
       },
       whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
       source: { ...source, mimeType },

@@ -79,7 +79,9 @@ export async function runCase(
   appUrl: string,
   videoPath: string,
   evalCase: EvalCase,
-  onProgress?: (message: string) => void
+  onProgress?: (message: string) => void,
+  /** The models to make it with, for this run alone. The app's own settings when left out. */
+  models: { writer?: string; secondLook?: string } = {}
 ): Promise<CaseResult> {
   const started = Date.now();
   try {
@@ -89,6 +91,8 @@ export async function runCase(
         'Content-Type': VIDEO_TYPES[path.extname(videoPath).toLowerCase()] ?? 'video/mp4',
         'X-Progress': 'stream',
         'X-File-Name': encodeURIComponent(path.basename(videoPath)),
+        ...(models.writer ? { 'X-Gemini-Model': models.writer, 'X-Gemini-Stand-Ins': '' } : null),
+        ...(models.secondLook ? { 'X-Second-Look-Model': models.secondLook } : null),
       },
       // A file on disk as a body: read as it is sent, so a long video does not have to fit in memory.
       body: await fs.openAsBlob(videoPath),
@@ -160,5 +164,43 @@ export function report(results: Array<CaseResult>, before: Array<CaseResult> = [
     const moved = both.length > 0 ? `, ${signed(both.reduce((sum, value) => sum + value, 0) / both.length)} on the ${both.length} also in the last run` : '';
     lines.push('', `Average ${mean.toFixed(1)} over ${scored.length} ${scored.length === 1 ? 'guide' : 'guides'}${moved}.`);
   }
+  return lines.join('\n');
+}
+
+/**
+ * The same answer keys made with several models, side by side: a line a case, a column
+ * a model, and the averages. The best score on each line is marked. A model that made
+ * no guide for a case shows a dash, and is averaged over the guides it did make.
+ */
+export function compareReport(runs: Array<{ label: string; results: Array<CaseResult> }>): string {
+  const names = Array.from(new Set(runs.flatMap((run) => run.results.map((result) => result.name))));
+  const width = Math.max(7, ...names.map((name) => name.length));
+  const column = Math.max(8, ...runs.map((run) => run.label.length + 1));
+  const scoreOf = (run: { results: Array<CaseResult> }, name: string) => run.results.find((result) => result.name === name)?.score?.overall;
+  const cell = (score: number | undefined, best: number | undefined) =>
+    (score === undefined ? '-' : `${score.toFixed(1)}${runs.length > 1 && score === best ? '*' : ' '}`).padStart(column);
+  const lines = [`${'case'.padEnd(width)}${runs.map((run) => run.label.padStart(column)).join('')}`];
+  for (const name of names) {
+    const scores = runs.map((run) => scoreOf(run, name));
+    const made = scores.filter((score): score is number => score !== undefined);
+    const best = made.length > 0 ? Math.max(...made) : undefined;
+    lines.push(`${name.padEnd(width)}${scores.map((score) => cell(score, best)).join('')}`);
+  }
+  const means = runs.map((run) => {
+    const scored = run.results.flatMap((result) => (result.score ? [result.score.overall] : []));
+    return scored.length > 0 ? scored.reduce((sum, value) => sum + value, 0) / scored.length : undefined;
+  });
+  const madeMeans = means.filter((mean): mean is number => mean !== undefined);
+  const bestMean = madeMeans.length > 0 ? Math.max(...madeMeans) : undefined;
+  const seconds = runs.map((run) => {
+    const timed = run.results.flatMap((result) => (result.seconds === undefined ? [] : [result.seconds]));
+    return timed.length > 0 ? `${Math.round(timed.reduce((sum, value) => sum + value, 0) / timed.length)}s ` : '-';
+  });
+  lines.push(
+    '',
+    `${'average'.padEnd(width)}${means.map((mean) => cell(mean, bestMean)).join('')}`,
+    `${'time'.padEnd(width)}${seconds.map((each) => each.padStart(column)).join('')}`
+  );
+  if (runs.length > 1) {lines.push('', '* the best on that line. A point or two between models is within what one run varies by: look at the steps and paints missed, above.');}
   return lines.join('\n');
 }
