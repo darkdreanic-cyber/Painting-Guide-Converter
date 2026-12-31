@@ -50,8 +50,11 @@ import {
   UploadCloud,
   X,
   Brush,
+  BookOpen,
   Columns2,
 } from 'lucide-react';
+import { useBenchTips } from '../hooks/useBenchTips';
+import { benchTipFor } from '../utils/benchTips';
 import type { FinishedModelImage, GuideStep, PaintColor, PaintingGuide } from '../types/paintingGuide';
 import type { Paint } from '../paints/core';
 import {
@@ -204,6 +207,7 @@ export function GuideDetailView({
   // Where the guide shows a part painted more than one way (light skin, dark skin), and which way is on show.
   const forks = useMemo(() => optionGroups(guide.steps), [guide.steps]);
   const [choices, choose] = useChoices(guide.id);
+  const [tipsShown] = useBenchTips();
   /** The frame picker: open for one step, or (step null) for a photo of the finished model. */
   const [framePick, setFramePick] = useState<{ step: GuideStep | null } | null>(null);
   // A frame can only be picked for a guide that came from a video.
@@ -951,6 +955,15 @@ export function GuideDetailView({
                       </span>
                       {step.instructorTip}
                     </div>
+                  )}
+                  {tipsShown && benchTipFor(step) && (
+                    // The app's own reminder for the technique, apart from the instructor's note. Not printed.
+                    <p className="no-print mt-2.5 flex items-start gap-2 text-[13px] text-slate-600" data-bench-tip>
+                      <BookOpen className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
+                      <span>
+                        Bench tip · {benchTipFor(step)?.technique.name}: {benchTipFor(step)?.line}
+                      </span>
+                    </p>
                   )}
                 </div>
                 </div>

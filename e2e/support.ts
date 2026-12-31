@@ -112,7 +112,7 @@ export const GUIDE = {
   ],
   steps: [
     { stepNumber: 1, section: 'Armour', title: 'Basecoat', instruction: 'Two thin coats.', paintsUsed: ['macragge blue', 'water'], timestamp: '0:05' },
-    { stepNumber: 2, section: 'Recesses', title: 'Shade', instruction: 'Wash the recesses.', paintsUsed: ['Citadel Nuln Oil'], timestamp: '0:12' },
+    { stepNumber: 2, section: 'Recesses', title: 'Shade', instruction: 'Wash the recesses.', paintsUsed: ['Citadel Nuln Oil'], timestamp: '0:12', technique: 'Recess shading' },
   ],
   finishedModelShowcase: ['0:04', '0:08', '0:12', '0:16', '0:20', '0:24'].map((timestamp, i) => ({
     timestamp, angle: 'Front', caption: `Moment ${i + 1}`,

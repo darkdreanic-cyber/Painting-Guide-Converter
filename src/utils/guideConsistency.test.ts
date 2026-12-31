@@ -114,6 +114,35 @@ test('steps use the paint list’s spelling, and a known paint only a step names
   assert.deepEqual([added.finish, added.areaApplied], ['Wash / Shade', 'Armour'], 'filed where it was used');
 });
 
+test('the same name from two makers is two paints, and a maker written before a name is taken off', () => {
+  const { paints, steps } = reconcilePaints(
+    [paint('Glossy Black', 'Vallejo'), paint('Glossy Black', 'Scale75'), paint('glossy black', 'Vallejo', { areaApplied: 'Boots' }), paint('Glossy Black', 'Unknown')],
+    [step(['Vallejo Glossy Black', 'Scale75 Glossy Black', 'glossy black'])]
+  );
+  assert.deepEqual(paints.map((p) => `${p.name} (${p.brand})`), ['Glossy Black (Vallejo)', 'Glossy Black (Scale75)']);
+  assert.match(paints[0].areaApplied, /Boots/, 'the same maker\'s twice over is still one');
+  // Both makers' are spelled as the list spells them, which is the same word.
+  assert.deepEqual(steps[0].paintsUsed, ['Glossy Black']);
+});
+
+test('a mix written as one name is listed as the paints in it, when each is known', () => {
+  const { paints, steps } = reconcilePaints(
+    [paint('Mephiston Red'), paint('Speedy Shadow', 'Army Painter')],
+    [
+      step(['Mephiston Red + Evil Sunz Scarlet 1:1']),
+      step(['2 parts mephiston red and 1 part Speedy Shadow, with water']),
+      // Not every part is a paint anyone knows: left as written.
+      step(['Mephiston Red + Secret Sauce']),
+      step(['Black and White Mystery']),
+    ]
+  );
+  assert.deepEqual(steps[0].paintsUsed, ['Mephiston Red', 'Evil Sunz Scarlet']);
+  assert.deepEqual(steps[1].paintsUsed, ['Mephiston Red', 'Speedy Shadow']);
+  assert.deepEqual(steps[2].paintsUsed, ['Mephiston Red + Secret Sauce']);
+  assert.deepEqual(steps[3].paintsUsed, ['Black and White Mystery']);
+  assert.ok(paints.some((p) => p.name === 'Evil Sunz Scarlet'), 'a known paint found in a mix joins the list');
+});
+
 const guide = (over: Partial<PaintingGuide>): PaintingGuide =>
   ({
     instructor: 'Duncan Rhodes',
