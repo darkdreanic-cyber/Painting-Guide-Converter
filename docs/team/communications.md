@@ -23,6 +23,38 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged bench tips and tidier paint lists
+
+Checked together on main: lint, typecheck, 351 unit tests, 33 browser
+tests. `src/library` untouched.
+- Architect (35b1aac): **bench tips are built.** A standing line for the
+  technique a step uses shows beside it at the bench and on the guide page,
+  apart from the instructor's own tip and not read aloud; a "Bench tips"
+  switch in the tools row, on by default, remembered on the device; "Add a
+  bench tip" in the guide editor inserts a line into the instruction.
+- Architect (d3e1b4e): the same paint name from two makers stays two
+  paints; a maker written before a name in a step finds the listed paint; a
+  mix written as one name is listed as its paints when each is known.
+- Designer (339fd44): tried to break the bench with sixty steps, very long
+  names and no photos; one fault found and fixed (a long guide title made
+  the head three lines tall).
+The architect's tip and the designer's new layout changed the same part of
+`WorkbenchView.tsx`; the orchestrator joined them, the tip after the notes
+in both views.
+Two calls made: "Add a bench tip" stays usable on a step with no technique,
+since it offers the whole list (the designer had it disabled); and a paint
+only a step names, which no catalogue knows, is still not added to the
+paint list, as the existing test intends.
+
+## 2026-12-31 · designer → owner · question for owner
+open: Three design rules proposed from the owner's corrections
+
+For a yes or no: at the bench, seeing more of the guide beats atmosphere;
+ornament may be rich where it frames and must be absent where it is read;
+and an automatic check that fails when blackletter is used anywhere but the
+app's name, step numbers, seals and the illuminated initial.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the designer's third codex pass
 
 0ed00a9: blackletter for the app's name and step numbers only; a wider

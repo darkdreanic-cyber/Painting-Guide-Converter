@@ -10,6 +10,69 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The paint list and the steps' paints made to agree
+
+Lint, typecheck, 351 unit tests and 33 browser tests pass. In
+`src/utils/guideConsistency.ts` (`reconcilePaints`), which every new guide goes through:
+
+- *The same name from two makers stays two paints.* Vallejo's Glossy Black and
+  Scale75's were made one entry, under whichever came first. A paint with no maker
+  given still joins the one that has.
+- *A maker written before a name in a step is taken off*: "Vallejo Glossy Black" in a
+  step now finds the listed Glossy Black. Only Citadel's name was taken off before.
+- *A mix written as one name is listed as the paints in it*: "Mephiston Red + Evil
+  Sunz Scarlet 1:1" becomes the two paints, and a known paint found that way joins the
+  list. Only when every part is a paint the guide or the catalogue knows; otherwise the
+  name is left exactly as written.
+
+Left alone, and `open` for the orchestrator or the owner: a paint that only a step
+names and no catalogue knows ("Mystery Mix") is still kept in the step and not added
+to the paint list. An existing test says so on purpose ("an unknown name is kept, not
+guessed at"). Adding it would make the list complete for shopping, at the price of
+entries with no maker and no colour.
+
+One limit: where two makers' paints share a name, a step that uses one still names it
+by the name alone, so the step does not say which maker's it is. Steps name paints by
+name only; saying which would need the step to carry the maker.
+
+No wording on screen added or changed.
+
+## 2026-12-31 · architect → orchestrator · report
+Bench tips: the lines, the setting, and where they show
+
+Built to the designer's specification with the editor's words and the orchestrator's
+one decision. Lint, typecheck, 349 unit tests and 33 browser tests pass (the bench
+test now covers the tip, the switch and the editor).
+
+- `src/utils/benchTips.ts`: the nineteen lines by technique id; which technique a
+  step's own technique names, read loosely ("Edge Highlighting", "Recess shading"),
+  the particular before the general; the tip put into an instruction at the cursor.
+  Nothing is stored in a guide for a tip that is shown by itself.
+- `src/hooks/useBenchTips.ts`: one switch, on until switched off, kept on the device,
+  shared by the workbench and the guide's page (and by other tabs).
+- Workbench: the row is inside the `leaf`, after the Technique / Thinning / Tip list
+  and outside it, so it never shares the instructor's container; "Watch this step"
+  moves to place 5. Not read aloud. The switch is in the tools row beside the view
+  switch: "Bench tips", accessible name "Show bench tips", the help line as its title.
+- Guide page: under the step's instructor note, small, not printed.
+- Editor: "Add a bench tip" under Technique opens a list headed "Bench tips", every
+  technique with its line, the step's own first. Choosing one puts the line into the
+  step's instruction (the orchestrator's decision), at the cursor where it was last
+  left, or else at the end. So it is not disabled when the step has no technique, as
+  the specification first had it: with a list to choose from it has no need to be.
+- A step whose technique is not one of the nineteen, or that has none: nothing shown.
+
+Markup is plain, with the classes the specification names; the designer restyles it.
+
+Answer for the editor: "The second look came back empty." (secondPass.ts) only ever
+reaches the console. It is thrown and caught in the same function, and what the screen
+gets is SECOND_PASS_SKIPPED.
+
+Words on screen, all the editor's: "Bench tip", "Bench tips", "Show bench tips", the
+help line, "Add a bench tip", the nineteen lines. One join of mine: the label reads
+"Bench tip · <technique's name>", with a middle dot between them.
+
+## 2026-12-31 · architect → orchestrator · report
 An answer Gemini has given is kept until its guide is made
 
 Closes: a paid Gemini answer is not kept; and the second look being resumable only in
