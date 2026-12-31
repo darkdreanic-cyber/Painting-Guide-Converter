@@ -16,7 +16,7 @@ import {
   fetchDriveVideoAhead,
   noRoomToFetchAhead,
 } from '../services/driveApi';
-import { GeminiKeyMissingError, getServerInfo, hasAnalysisServer } from '../services/analysisMode';
+import { GeminiKeyMissingError, getServerInfo, getVideosAtATime, hasAnalysisServer } from '../services/analysisMode';
 import { analyzePdf } from '../services/pdfAnalysis';
 import { isWorthRetrying } from '../services/guideExtraction';
 import { nextDailyReset } from '../services/geminiModels';
@@ -159,10 +159,13 @@ export function useExtractionQueue(options: QueueOptions) {
    * since two uploads would only share the same connection and memory. Back to one for
    * the rest of the session as soon as Gemini rate limits, so it is not pushed harder.
    */
-  const parallelRef = useRef(1);
+  const onServerRef = useRef(false);
+  const rateLimitedRef = useRef(false);
+  /** How many videos may be in hand at once, right now. The number chosen under "Videos at a time" is read each time, so a change takes hold at once. */
+  const atOnce = () => (onServerRef.current && !rateLimitedRef.current ? getVideosAtATime() : 1);
   useEffect(() => {
     void hasAnalysisServer().then((onServer) => {
-      if (onServer) {parallelRef.current = 2;}
+      onServerRef.current = onServer;
     });
   }, []);
   useEffect(() => {
@@ -212,7 +215,7 @@ export function useExtractionQueue(options: QueueOptions) {
   }, []);
 
   const pump = useCallback(() => {
-    if (pausedRef.current || runningRef.current.size >= parallelRef.current) {return;}
+    if (pausedRef.current || runningRef.current.size >= atOnce()) {return;}
     const next = jobsRef.current.find((j) => j.status === 'queued' && !runningRef.current.has(j.id));
     if (!next) {return;}
     const source = sourcesRef.current.get(next.id);
@@ -255,7 +258,7 @@ export function useExtractionQueue(options: QueueOptions) {
         });
         try {
           const onProgress = (message: string, stage?: ExtractionStage, reader?: ExtractionReader) => {
-            if (message.startsWith(RATE_LIMIT_NOTICE)) {parallelRef.current = 1;}
+            if (message.startsWith(RATE_LIMIT_NOTICE)) {rateLimitedRef.current = true;}
             const job = jobsRef.current.find((j) => j.id === next.id);
             if (job) {
               patchJob(next.id, { message, ...enterStage(job, stage), reader: reader ?? job.reader });
@@ -398,7 +401,7 @@ export function useExtractionQueue(options: QueueOptions) {
                 ? 'Waiting for Gemini’s daily limit to reset.'
                 : 'Waiting for Gemini’s rate limit to clear.',
             });
-            parallelRef.current = 1;
+            rateLimitedRef.current = true;
             if (error.info.daily) {
               pause('daily-limit');
               // The allowance returns at midnight Pacific time. Carrying on by itself a

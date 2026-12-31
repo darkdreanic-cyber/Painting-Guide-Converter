@@ -93,6 +93,48 @@ export function modelPlanHeaders(plan: StoredModelPlan = getStoredModelPlan()): 
   };
 }
 
+const AT_A_TIME_STORAGE = 'brushwork_codex_videos_at_a_time';
+/** How many videos the app on this computer works on at once unless told otherwise, and the most it may be told. */
+export const USUAL_AT_A_TIME = 2;
+export const MOST_AT_A_TIME = 4;
+
+/** How many videos are worked on at once, as chosen on this device: one to four, two when nothing is chosen. */
+export function getVideosAtATime(): number {
+  try {
+    const chosen = Number(window.localStorage.getItem(AT_A_TIME_STORAGE));
+    return Number.isInteger(chosen) && chosen >= 1 && chosen <= MOST_AT_A_TIME ? chosen : USUAL_AT_A_TIME;
+  } catch {
+    return USUAL_AT_A_TIME;
+  }
+}
+
+export function saveVideosAtATime(count: number): void {
+  try {
+    if (count === USUAL_AT_A_TIME) {window.localStorage.removeItem(AT_A_TIME_STORAGE);}
+    else {window.localStorage.setItem(AT_A_TIME_STORAGE, String(Math.min(MOST_AT_A_TIME, Math.max(1, Math.round(count)))));}
+  } catch {
+    // Private browsing: it stays at the usual number.
+  }
+}
+
+/** What the app on this computer says of the models its key may call, and which it is set to use. */
+export interface ServerModels {
+  models: Array<{ id: string; name: string }>;
+  using: { writer: string; standIns: Array<string>; secondLook: string | null };
+  /** Why the list could not be had, in words. */
+  problem?: string;
+}
+
+/** Asks the app on this computer which models its key may call. Null when it cannot be asked. */
+export async function getServerModels(): Promise<ServerModels | null> {
+  try {
+    const res = await fetch('/api/gemini-models');
+    return res.ok ? ((await res.json()) as ServerModels) : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface ServerInfo {
   /** The Express backend (which holds its own Gemini key) is reachable. */
   available: boolean;

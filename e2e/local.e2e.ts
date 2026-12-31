@@ -358,3 +358,38 @@ test('a guide is opened on a tablet over the network: a code on the computer, th
   await expect(tablet.getByRole('alert')).toContainText('no longer shared');
   await tablet.close();
 });
+
+test('which model writes, stands in and makes the second look is chosen in the local app, over what .env says', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  stops.push(gemini.close);
+  gemini.respond = (ask) => (ask.kind === 'photos' ? judgeKindly(ask.count) : answer(GUIDE));
+  const app = await startLocalApp(ports);
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+
+  await page.getByRole('button', { name: 'Gemini models' }).first().click();
+  const dialog = page.getByRole('dialog');
+  // What this computer's own settings say, which is what is in use until something is chosen here.
+  await expect(dialog.locator('[data-env-says]')).toContainText('gemini-helium writes guides, gemini-flash-latest then gemini-flash-lite-latest stand in');
+  await expect(dialog.getByLabel('Writes guides')).toHaveValue('gemini-helium');
+  // There is no key to type: it is in .env.
+  await expect(dialog.getByLabel('API key', { exact: true })).toHaveCount(0);
+
+  // A lighter model for the second look, and three videos at a time.
+  await dialog.getByLabel('Makes the second look').fill('gemini-flash-lite-latest');
+  await dialog.getByLabel('Videos at a time').selectOption('3');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => window.localStorage.getItem('brushwork_codex_videos_at_a_time'))).toBe('3');
+
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  // The guide is written by the usual model and gone through again by the one chosen.
+  expect(gemini.asked.filter((ask) => ask.kind === 'guide').map((ask) => ask.model)).toEqual(['gemini-helium', 'gemini-flash-lite-latest']);
+
+  // Remembered, and shown again as chosen.
+  await page.getByRole('button', { name: 'Gemini models' }).first().click();
+  await expect(page.getByRole('dialog').getByLabel('Makes the second look')).toHaveValue('gemini-flash-lite-latest');
+  await expect(page.getByRole('dialog').getByLabel('Videos at a time')).toHaveValue('3');
+});

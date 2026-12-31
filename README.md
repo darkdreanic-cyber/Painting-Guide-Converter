@@ -305,6 +305,58 @@ rules, guides sync but painting progress and collections stay in the browser. To
 publish the current ones: Firebase console → Firestore → that database → Rules →
 paste `firestore.rules` → Publish.
 
+### Keeping scripts out of the cloud (App Check)
+
+Anyone with a Google account may sign in, so the database is open to anything that can
+sign in, including a script that is not this app. App Check is Google's answer: each
+request carries proof that it comes from this app in a real browser, and once you
+switch enforcement on, Firestore refuses any request without it. The app has it built
+in and switched off. Nothing changes until you do the steps below, in this order.
+
+Nobody who worked on the app could try these against your Firebase project, so the
+names of buttons may differ a little from what you see. The order is what matters, and
+step 4 before step 5 most of all.
+
+1. **Make a reCAPTCHA key.** In the [Google Cloud console](https://console.cloud.google.com/security/recaptcha),
+   with the project `gen-lang-client-0505728737` chosen, create a reCAPTCHA Enterprise
+   key of the *Website* kind. Under domains, add the address the site is served from
+   (`darkdreanic-cyber.github.io`) and `localhost`, so the app on this computer is
+   covered too. You will be shown a *site key*, a long string beginning `6L`. Copy it.
+2. **Tell Firebase about it.** In the [Firebase console](https://console.firebase.google.com/),
+   open the project, then *App Check* (under Build, or Security). On the *Apps* tab,
+   choose the web app, pick *reCAPTCHA Enterprise*, paste the site key, and save.
+   Do **not** press *Enforce* anywhere yet.
+3. **Put the site key in the app.** In `firebase-applet-config.json`, set
+   `"recaptchaSiteKey"` to the site key, between the quotes, and publish the site as
+   usual. The key is not a secret: it is meant to be seen. (Give it to whoever looks
+   after the code if that is not you.) For the app on this computer, run
+   `bun run app` again after the change.
+4. **Watch the proof arrive.** Use the app for a day as you normally would: open the
+   library, save a guide, on the site and on this computer. In the Firebase console's
+   App Check page, on the *APIs* tab, *Cloud Firestore* shows what share of requests
+   were *verified*. Wait until nearly all of them are. If *unverified* requests keep
+   coming from your own use, stop here and ask: enforcing now would lock the app out.
+5. **Switch enforcement on.** On that same *APIs* tab, choose *Cloud Firestore* and
+   press *Enforce*. From then on Firestore refuses anything that is not this app.
+   It can take a quarter of an hour to take hold.
+
+**If the app stops syncing afterwards** (the sync notice says the cloud refused it):
+go back to App Check, *APIs*, *Cloud Firestore*, and press *Unenforce*. Everything works
+as before within a few minutes, and nothing is lost: guides made meanwhile are kept in
+the browser and sent when the cloud takes them again.
+
+Two smaller things. If you use the app on this computer by a name other than
+`localhost`, add that name to the reCAPTCHA key's domains as well. And App Check stops
+scripts, not people: someone using the app itself can still store their own guides in
+their own account, each made from a video, which is what was chosen.
+
+For whoever looks after the code: reCAPTCHA v3 can be used in place of Enterprise by
+adding `"recaptchaProvider": "v3"` beside the site key. A browser that the key does not
+cover can be given a debug token: set `brushwork_codex_appcheck_debug_token` in its
+local storage to `new`, reload, and register the token Firebase prints in the console
+under App Check, *Apps*, *Manage debug tokens*. The Firestore emulator and the tests do
+not use App Check.
+
 ## Code map
 
 | Path | What lives there |
