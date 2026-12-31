@@ -267,6 +267,9 @@ At the bench: a leaf with a heavier inked edge and no ornament, 4px corners, 32p
 ### Paint Index: what is looked up comes first
 The owner mostly uses this page to look paints up, and chose to have the tallies fold. The search and filters stay at the head of the page; "My paints" and the shopping list are each one row (a chevron, the name, and its count: how many owned, how many to buy) that opens on a tap and stays as it was left on the device. The paints start near the top. The same holds for any page where a list is the point: what is looked up comes first, and tallies and tools about it fold.
 
+### Folded steps in the guide editor
+The owner chose to have the editor's steps fold. A folded step is one ruled line at least 56px tall: its number as the red step numeral (1.5rem), its title in 600, its paints beneath, a chevron and its remove button. One step is open at a time: it is marked with a 4px oxblood rule down its left on a Wash ground, and its fields come up 6px as they appear over 220ms (a plain fade under reduced motion).
+
 ### Tables of results
 A table is ruled as a ledger: a 2px ink rule above and below, column heads in small tracked capitals, a hairline under each row, totals on a Wash row. The figure being looked for is the largest thing in its cell (1.5rem, 700, even-width numerals) and comes first; what explains it follows in body text. A change is shown with an arrow up or down beside its words, never by colour alone. Used on the Accuracy page.
 

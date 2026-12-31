@@ -98,7 +98,10 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
         {draft.steps.map((step, idx) => (
           <div
             key={idx}
-            className="p-4 rounded-md border border-slate-200 bg-slate-50/70 space-y-3"
+            // Folded, a step is one ruled line of the ledger; open, it is marked down its side in oxblood.
+            className={`space-y-3 border-b border-slate-200 ${
+              openStep === idx ? 'rounded-md border-l-4 border-l-accent bg-slate-50 p-4' : 'px-1 py-1'
+            }`}
           >
             <div className="flex items-center justify-between gap-2">
               {/* The step folded to a row: its number, its title and its paints. Pressing it opens or folds the step. */}
@@ -108,20 +111,21 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                 aria-controls={`step-fields-${idx}`}
                 onClick={() => setOpenStep((open) => (open === idx ? null : idx))}
                 data-step-row
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+                className="flex min-h-14 min-w-0 flex-1 items-center gap-4 rounded-md px-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
               >
-                <span className="shrink-0 text-xs font-mono font-semibold text-slate-500">
-                  Step {String(idx + 1).padStart(2, '0')}
+                <span className="step-numeral w-9 shrink-0 text-2xl">
+                  <span className="sr-only">Step </span>
+                  {String(idx + 1).padStart(2, '0')}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-sm font-medium ${step.title.trim() ? 'text-slate-900' : 'text-slate-500'}`}>
+                  <span className={`block truncate text-base font-semibold ${step.title.trim() ? 'text-slate-900' : 'text-slate-500'}`}>
                     {step.title.trim() || 'No title yet'}
                   </span>
                   {step.paintsUsed.length > 0 && (
-                    <span className="block truncate text-xs text-slate-600">{step.paintsUsed.join(', ')}</span>
+                    <span className="block truncate text-sm text-slate-600">{step.paintsUsed.join(', ')}</span>
                   )}
                 </span>
-                <ChevronDown className={`size-4 shrink-0 text-slate-500 ${openStep === idx ? 'rotate-180' : ''}`} aria-hidden="true" />
+                <ChevronDown className={`size-5 shrink-0 text-slate-500 transition-transform duration-200 ease-out ${openStep === idx ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -135,7 +139,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
             </div>
 
             {openStep === idx && (
-            <div id={`step-fields-${idx}`} className="space-y-3">
+            <div id={`step-fields-${idx}`} className="unfold space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-4">
                 <label
