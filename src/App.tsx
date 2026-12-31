@@ -1,3 +1,4 @@
+import { useDialogFocus } from './hooks/useDialogFocus';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import type { User } from 'firebase/auth';
 import {
@@ -314,6 +315,8 @@ export default function App() {
   // Static hosting (no Express backend): Gemini runs in the browser with the user's own key.
   const [needsOwnGeminiKey, setNeedsOwnGeminiKey] = useState(false);
   const [geminiKeyDialogOpen, setGeminiKeyDialogOpen] = useState(false);
+  // Every dialog, sheet and drawer: focus goes in as it opens, stays in, and comes back as it closes.
+  useDialogFocus();
 
   // Local app (bun run app): may be used for local videos without a Google account.
   const [isLocalApp, setIsLocalApp] = useState(false);
@@ -1066,7 +1069,7 @@ export default function App() {
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-md focus:bg-raised focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-slate-900 focus:outline-2 focus:outline-link"
       >
-        Skip to the page
+        Skip to the content
       </a>
       <aside className="on-plinth margin-rule no-print hidden lg:flex lg:flex-col sticky top-0 h-dvh w-[5.5rem] xl:w-60 shrink-0 bg-surface pt-2 pb-3 pr-2.5">
         <div className="h-16 px-2 xl:px-5 flex items-center lg:max-xl:justify-center">

@@ -116,13 +116,23 @@ export function sameStored(a: unknown, b: unknown): boolean {
  */
 const uploadsFirst = (a: GuideRecord, b: GuideRecord) => Number(a.guide === null) - Number(b.guide === null);
 
-/** `title`: the guide being sent or fetched when it went wrong, if it was one. */
-function describe(err: unknown, title?: string): string {
+/**
+ * What to tell the owner when the cloud failed. `title`: the guide being sent or fetched
+ * when it went wrong, if it was one.
+ */
+export function describe(err: unknown, title?: string): string {
   const kind = err instanceof CloudError ? err.kind : 'other';
   const guide = title ? `“${title.slice(0, 60)}”` : 'a guide';
   if (kind === 'offline') {return 'You appear to be offline.';}
   if (kind === 'quota') {return 'The cloud has reached its daily limit. Try again tomorrow.';}
-  if (kind === 'refused') {return `The cloud refused ${guide}. Its security rules may be older than this app: see Backups.`;}
+  if (kind === 'refused') {
+    // The cloud says "refused" the same way whether its rules or App Check turned the app
+    // away. Where its own words name App Check, that is said, with the way back; where
+    // they do not, both are named, so the owner is not sent to the rules for nothing.
+    return /app.?check/i.test(err instanceof Error ? err.message : '')
+      ? `The cloud refused ${guide}: App Check is turning the app away. The README says how to switch its enforcement off again.`
+      : `The cloud refused ${guide}. Its security rules may be older than this app, or App Check may be turning the app away: see Backups.`;
+  }
   if (kind === 'slow') {return `The cloud stopped answering${title ? ` while ${guide} was being sent` : ''}. It is tried again by itself.`;}
   return 'The cloud could not be reached.';
 }
