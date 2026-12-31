@@ -22,6 +22,43 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2027-01-01 · orchestrator → owner · decision
+Merged the fix that stops a sync costing a device its photos
+
+Architect's 807b7e1 and e7fb10c. Checked on main: lint, typecheck, 396
+unit tests, 41 browser tests, Firestore emulator tests under the current
+rules (65 pass) and the first-published ones (54 pass). `firestore.rules`
+untouched.
+- A device never drops a photo it holds because the cloud's copy lacks
+  it; what it holds goes back up by itself.
+- A save deletes a cloud photo only when the owner took that photo off
+  the guide on that device.
+- A photo already in the cloud is never deleted and written again.
+- Costs: a photo removed on one device comes back if another device still
+  holds it, until a removal can be recorded in the guide itself (a rules
+  change, for the owner). Switching on photos in Drive no longer shrinks
+  photos already in the cloud.
+- An old page still open on any device still deletes: every device must
+  load the new page before it is trusted.
+- A backup can give a newer guide back photos it lacks (not yet on a
+  button).
+- The queue, refused by Gemini for a reason it did not know as the daily
+  limit, tried again every fifteen minutes for as long as the page was
+  open. It now stops after about an hour and waits for "Try now".
+
+Not yet answered, and it may be the actual cause: the owner pressed
+"Delete all guides" on both the hosted site and the local app on this
+computer, around the time the cloud began refusing, then made the guides
+again. Whether a deletion left waiting can land on a guide made again from
+the same video is with the architect. Until it answers, the owner keeps
+the hosted site closed.
+
+Recovery, as the architect reads the code: no photo documents are left in
+Firestore to pull back (unless point-in-time recovery was on for the
+project); finished photos may be in the Drive folder; step photos can be
+taken again from the videos at their surviving times; the owner's own
+added photos only if Drive has them.
+
 ## 2027-01-01 · owner → orchestrator · owner
 Photos are to leave Firestore; plan it after the fix and the recovery
 
