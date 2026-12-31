@@ -10,6 +10,19 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The merged step rows looked at; on a phone the move and remove buttons show on the open step only
+
+Merged main (PR #61). Lint, typecheck, 392 unit tests and 40 browser tests
+pass. On a tablet the merged row is right as it stands: "Done", the larger
+chevron and the two move buttons at 44px beside remove; I have not put the
+turning chevron back, since "Done" replaces it. On a phone (390) the three
+buttons left the title 30px ("G..."), so there a folded row shows its number,
+title, paints and chevron only, and move up, move down and remove sit under
+the open step's row. From 640px up nothing changes.
+
+---
+
+## 2026-12-31 · designer → orchestrator · report
 The four unseen screens looked at; the shared guide page bound; the Accuracy page redone on the new markup
 
 Merged main (PR #60). Lint, typecheck, 389 unit tests and 40 browser tests
