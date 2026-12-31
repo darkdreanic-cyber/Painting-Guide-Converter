@@ -132,12 +132,13 @@ export function ExtractionQueuePanel({
   return (
     <section
       aria-labelledby="queue-heading"
-      className="overflow-hidden rounded-md bg-surface stand"
+      className="rise overflow-hidden rounded-md bg-surface stand"
     >
-      <div className="p-5">
+      {/* What is being made stands on black, as the bench does: the one thing on this page that is alive. */}
+      <div className="on-plinth plinth-face bg-surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
-            <h2 id="queue-heading" className="text-lg font-medium text-slate-900">
+            <h2 id="queue-heading" className="text-xl font-semibold text-brass-pale">
               {hasActive ? (pauseReason ? 'Paused' : 'Making guides') : 'Finished'}
             </h2>
             <p className="mt-1 text-sm text-slate-600 tabular-nums" aria-live="polite">
@@ -164,7 +165,7 @@ export function ExtractionQueuePanel({
           </div>
         </div>
         <div
-          className="mt-3 h-1 overflow-hidden rounded-full bg-slate-200"
+          className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-200"
           role="progressbar"
           aria-label="Videos and PDFs finished"
           aria-valuemin={0}
@@ -172,8 +173,8 @@ export function ExtractionQueuePanel({
           aria-valuenow={finishedCount}
         >
           <div
-            className={`h-full rounded-full transition-transform duration-300 ease-out ${
-              summary.failed > 0 && !hasActive ? 'bg-amber-500' : 'bg-accent'
+            className={`h-full rounded-full transition-transform duration-500 ease-(--ease-out) ${
+              summary.failed > 0 && !hasActive ? 'bg-amber-500' : 'bg-brass'
             }`}
             style={{ transform: `translateX(${Math.round(summary.fraction * 100) - 100}%)` }}
           />
@@ -223,7 +224,7 @@ export function ExtractionQueuePanel({
         </div>
       )}
 
-      <ul ref={listRef} className="relative max-h-80 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
+      <ul ref={listRef} className="rise-each relative max-h-80 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
         {shownJobs.map((job) => {
           const { guideId } = job;
           const title = videoTitle(job.fileName);
