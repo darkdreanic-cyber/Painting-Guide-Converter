@@ -105,7 +105,7 @@ export function DriveCard({
         )}
         {isConnected && (
           <button type="button" onClick={onPickVideos} disabled={busy} className={quietButton}>
-            Pick single videos
+            Add single files
           </button>
         )}
         {rootFolder && (

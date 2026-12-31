@@ -31,11 +31,11 @@ export function describeDriveVideoRefusal({
 }: GoogleApiErrorDetail): string {
   switch (reason) {
     case 'appNotAuthorizedToFile':
-      return 'Google Drive has not given access to this video yet. Use "Pick single videos" in Add Videos to choose it.';
+      return 'Google Drive has not given access to this video yet. Use "Add single files" under Google Drive in Add Videos to choose it.';
     case 'insufficientPermissions':
     case 'ACCESS_TOKEN_SCOPE_INSUFFICIENT':
       return 'Google Drive file access was not checked on the Google sign-in screen. Sign in again and check the box to allow access to specific files you use with this app.';
     default:
-      return `Google Drive refused access to this video (${reason || '403'}). ${message || 'Use "Pick single videos" in Add Videos to choose it.'}`;
+      return `Google Drive refused access to this video (${reason || '403'}). ${message || 'Use "Add single files" under Google Drive in Add Videos to choose it.'}`;
   }
 }

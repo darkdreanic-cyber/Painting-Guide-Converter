@@ -201,6 +201,6 @@ export function compareReport(runs: Array<{ label: string; results: Array<CaseRe
     `${'average'.padEnd(width)}${means.map((mean) => cell(mean, bestMean)).join('')}`,
     `${'time'.padEnd(width)}${seconds.map((each) => each.padStart(column)).join('')}`
   );
-  if (runs.length > 1) {lines.push('', '* the best on that line. A point or two between models is within what one run varies by: look at the steps and paints missed, above.');}
+  if (runs.length > 1) {lines.push('', '* marks the best on that line. A point or two between models is no more than one run varies by, so read the missed steps and paints above before choosing.');}
   return lines.join('\n');
 }

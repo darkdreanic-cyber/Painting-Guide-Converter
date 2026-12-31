@@ -152,22 +152,18 @@ export function DeviceSection({
 
       {device.folders.length === 0 ? (
         <p className="mt-1 text-sm text-slate-600">
-          {isDropTarget ? (
-            'Drop to add these files.'
-          ) : (
-            <>
-              <span className="max-sm:hidden">
-                {canKeepFolders()
-                  ? 'Choose the folder you keep your painting videos in. It is remembered, with every folder inside it, so you can see what is done and what is left.'
-                  : 'Choose the folder you keep your painting videos in. This browser cannot remember folders, so you choose it again each visit.'}{' '}
-                Videos and PDFs can also be dropped anywhere on this page.
-              </span>
-              <span className="sm:hidden">
-                Add videos or PDFs from this device. On a computer, a whole folder can be chosen
-                and remembered.
-              </span>
-            </>
-          )}
+          {/* What to do when files are held over the page is said once, by the drop tray. */}
+          <span className="max-sm:hidden">
+            {canKeepFolders()
+              ? 'Choose the folder you keep your painting videos in. It is remembered, with every folder inside it, so you can see what is done and what is left.'
+              : 'Choose the folder you keep your painting videos in. This browser cannot remember folders, so you choose it again each visit.'}{' '}
+            Videos and PDFs can also be dropped anywhere on this page.
+          </span>
+          <span className="sm:hidden">
+            Add videos or PDFs from this device. On a computer, a whole folder can be chosen
+            and remembered.
+          </span>
+
         </p>
       ) : (
         <ul className="mt-1 -mx-2">

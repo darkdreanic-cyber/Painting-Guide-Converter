@@ -79,3 +79,11 @@ _Avoid_: Collection, job, batch
 **Queue**:
 The videos and PDFs waiting to be made into guides, and the one being made.
 _Avoid_: Jobs, batch, pipeline
+
+**Stand-in**:
+A paint that can take another's place: one the instructor names, or the nearest in colour from another range.
+_Avoid_: Alternative, substitute, equivalent; and "stand-in" for a model (a Gemini model takes over, the **backup model** is on this computer)
+
+**Backup model**:
+The model on the owner's own computer that makes guides when Gemini cannot be used that day.
+_Avoid_: Local model (on screen), offline model, stand-in
