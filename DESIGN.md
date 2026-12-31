@@ -2,9 +2,10 @@
 name: Brushwork Codex
 description: An illuminated painting codex bound in leather that is nearly black, with a hint of burgundy. Aged parchment pages, vellum leaves, iron-gall ink, rubric red, lapis and gilt; each guide a plate in the book. Paints are always mounted on neutral grey.
 colors:
-  parchment: "#dccb9f"
-  parchment-lit: "#eadbb3"
-  parchment-foxed: "#c4ad7c"
+  parchment: "#ebe0c2"
+  parchment-lit: "#efe5c9"
+  parchment-edge: "#e6dab8"
+  page-edge: "#d9cba2"
   vellum: "#f4ecd6"
   vellum-raised: "#fbf6e6"
   leather: "#1e090b"
@@ -128,7 +129,7 @@ components:
 
 **Creative North Star: "The Illuminated Codex"**
 
-The app is an old painting codex, and it finally looks like one. The owner chose this on 31 December 2026, over the grey display table that came before: *grimdark codex, parchment throughout, guides as book plates, illuminated, with rich motion*. Every screen is a page of aged parchment, browned at its edges. What is read lies on paler leaves of vellum, each ruled with an inked edge and a second line inside it. Headings are lettered in blackletter; the words to be followed are set in a sturdy book face. Red is the rubric: the name under a plate, the number of a step, the wax of the one filled action. Lapis is for links. Gilt marks what is precious and where you are.
+The app is an old painting codex, and it finally looks like one. The owner chose this on 31 December 2026, over the grey display table that came before: *grimdark codex, parchment throughout, guides as book plates, illuminated, with rich motion*. Every screen is a page of parchment: calm, light, close to the vellum of the leaves that lie on it, and browned only in a narrow band where it meets the cover. (The first pages were a mid-brown with a strong grain and vignette; the owner found that "too distracting".) What is read lies on paler leaves of vellum, each ruled with an inked edge and a second line inside it. Headings are lettered in blackletter; the words to be followed are set in a sturdy book face. Red is the rubric: the name under a plate, the number of a step, the wax of the one filled action. Lapis is for links. Gilt marks what is precious and where you are.
 
 The book is bound. On seeing the first parchment pages the owner asked for "a dark rim around the page, like how a leather-bound book would be like burgundy or black around the edges", for more ornament, and for less blackletter. So the cover shows round every page: a cover of leather, nearly black with a hint of burgundy, tooled in gilt, the rail as the book's spine, and the head and foot of the step view as its covers. The leather is where the app's dark weight is; the pages stay parchment.
 
@@ -140,9 +141,9 @@ Two things outrank the ornament, and the owner named both:
 Printing uses a separate, plainer set of values kept in the `@theme` block (white page, blue links).
 
 **Key characteristics:**
-- Parchment page (#dccb9f) lit from above (#eadbb3) and foxed at the edges (#c4ad7c), with a paper grain.
+- A calm, light parchment page (#ebe0c2, a shade under the vellum of the leaves), with a grain at 3% and ageing only at its very edge.
 - Vellum leaves (#f4ecd6) with an inked edge and an inner gilt rule: the `stand` utility. No rounded cards: corners are 1px to 6px.
-- Leather, nearly black with a hint of burgundy (#1e090b), round every page as a real cover is: 26px to 34px from a tablet up, 7px on a phone; also the spine (rail) and the covers of the step view. Tooled in gilt.
+- Leather, nearly black with a hint of burgundy (#1e090b), round every page as the cover of a heavy book is: 56px from a tablet up and 64px from 1280px, 7px on a phone. The header is the cover's head, the rail its spine. Tooled in gilt, with a gilt cornerpiece at each foot and the stack of the book's pages showing between leather and parchment.
 - Blackletter (Grenze Gotisch) for two things only: the app's name and step numbers. Everything else is Literata, with weight and size doing the work, and small tracked red capitals for the names of places and parts.
 - Rubric red (#8a1c14) for names, numerals and the one filled action, which is sealing wax.
 - Paints only ever on the neutral grey mount (#a9abad): `paint-tray`, `paint-mount`.
@@ -152,13 +153,13 @@ Printing uses a separate, plainer set of values kept in the `@theme` block (whit
 ## Colors
 
 ### Page and leaves
-- **Parchment** (#dccb9f, `page`): every page. Lit to #eadbb3 (`page-lit`) at the head and browned to #c4ad7c (`page-dim`) at the edges, with an inner shadow of brown and a grain at 9%.
+- **Parchment** (#ebe0c2, `page`): every page. It runs only from #efe5c9 at the head (`page-lit`) to #e6dab8 at the foot (`page-dim`), with a grain at 3% and a brown shadow in a band `--rim` + 14px wide at the very edge. It must stay calm: the leaves and plates carry the eye, not the ground they lie on.
 - **Vellum** (#f4ecd6, `surface`): leaves, fields, secondary buttons. **Raised vellum** (#fbf6e6, `raised`): what floats above a leaf.
 - **Leather** (#1e090b, deep #120506; the owner asked for "darker burgundy, nearly black with a hint of red"): the binding, and the `on-plinth` scope: the rail, the head and foot of the step view, the heading of the queue, menus opened from them. The scope keeps its old name; it re-points the same tokens to pale lettering on leather, so components inside need no second set of colours. Leather carries a faint light on its upper edge and a 1px line of gilt tooling 5px in from the edge that meets the page.
 - **Mount Grey** (#a9abad, `mount`): the neutral ground for paints. It is the one colour that must never be warmed.
 
 ### Ink
-- **Ink** (#1d150b, `slate-900` and `plinth`), **Body** (#322617, `700`), **Quiet** (#3a2d1c, `600`), **Faint** (#433521, `500`): from headings down to captions. Faint ink reaches 5.3:1 on the browned edge of the page, so any of these may be written straight on parchment.
+- **Ink** (#1d150b, `slate-900` and `plinth`), **Body** (#322617, `700`), **Quiet** (#3a2d1c, `600`), **Faint** (#433521, `500`): from headings down to captions. Faint ink reaches 8:1 on the page, so any of these may be written straight on parchment.
 - **Edge Ink** (#7a6846, `slate-300`): borders of controls, 4.7:1 on vellum. **Rule** (#d2c29a, `200`), **Wash** (#e4d8b8, #ece2c6; `100`, `50`): dividers and quiet hover.
 
 ### Rubric, lapis, gilt
@@ -175,7 +176,11 @@ Pale wash with dark ink of the same hue: **Warning** (wash #f0d2a0, ink #553005,
 
 **The Reading Rule.** Blackletter is for headings, captions and numerals. Instructions, paint names, buttons, labels and anything under 1.125rem are Literata. The first letter of the step in hand may be a drop capital; no other body text is decorated.
 
-**The Binding Rule.** Dark belongs to the binding: the rim, the spine and the covers. Nothing on a page is filled with dark but the selected segment of a view switch. A page is never set inside a dark panel.
+**The Calm Page Rule.** The page behind the leaves is one quiet tone, within a shade of vellum. No vignette across the field, no visible grain, no mid-brown. Age lives at the edge, under the cover.
+
+**The Binding Rule.** The cover is a cover, not a border: at least 56px from a tablet up. The owner said "thicker" twice, at 12px and at 26px.
+
+**The Dark Rule.** Dark belongs to the binding: the rim, the spine and the covers. Nothing on a page is filled with dark but the selected segment of a view switch. A page is never set inside a dark panel.
 
 **The Blackletter Rule.** Blackletter sets the app's name and step numbers, and nothing else: not a guide's title, not a model's name, not a step's title. The owner saw it on titles and captions and said the face was fine but in too many places. The illuminated initial is ornament, not lettering, and keeps it.
 
@@ -200,17 +205,17 @@ The `plate` utility is Literata 700: a model's name under its plate. Both faces 
 
 ## Layout
 
-The shell is a bound book: a cover round the screen (`--rim`: 7px on a phone, 26px from 768px, 34px from 1280px; drawn over the screen's edge with a tooled gilt line down its middle and a gilt edge where the page meets it; the page is padded clear of it and it cannot be pressed), a spine and a page. From 1024px the rail is the spine, fixed at the left, 88px wide with icons above stacked labels, 240px with labels beside icons from 1280px, tooled with two gilt lines along the edge that meets the page; the rim runs round the other three sides. With a mouse the page's scrollbar is coloured as leather and gilt. Below 1024px it is a drawer. A 64px see-through header stays at the head of the page, ruled along its foot.
+The shell is a bound book: a cover, a spine and a page. The cover's width is `--rim`: 7px on a phone, 56px from 768px, 64px from 1280px. The 64px header is the cover's head, in leather with pale lettering; the cover runs down the right side and along the foot as an overlay that cannot be pressed, with a gilt line tooled down its middle, a gilt cornerpiece at each foot, and between leather and parchment the stack of the book's pages (`--pages`, 7px of cream and tan lines) edged in gilt. The page is padded clear of it. From 1024px the rail is the spine, fixed at the left, 88px wide with icons above stacked labels, 240px with labels beside icons from 1280px, tooled with two gilt lines along the edge that meets the page; the rim runs round the other three sides. With a mouse the page's scrollbar is coloured as leather and gilt. Below 1024px it is a drawer. The header stays at the head of the screen as the page scrolls under it.
 
 Content sits in one centred column, at most 72rem wide. The library opens with the bench: the plate of the model being painted beside the leaf of its next step. Below it the shelf is a grid of plates: two columns on a phone, then as many 190px-minimum columns as fit.
 
-**The step view fills the screen and is designed for a tablet first** (1024 by 768, landscape, propped beside the model). Leather above: close, the model's name in pale gilt, the step numbers, a gilt progress line. Leather below: Back, and Next step in gilt leaf. Between them the page, with the step on one illuminated leaf. The finished model stands beside it as a plate only from 1280px; below that it is a thumbnail in the head cover, so the step has the page's whole width. **On a 1024 by 768 tablet the one-step view shows the title, the instruction, the paints and Watch this step without scrolling, and the whole guide shows the step in hand and the next step.**
+**The step view fills the screen and is designed for a tablet first** (1024 by 768, landscape, propped beside the model). In the step view the head and foot bars are the cover's head and foot, and the cover's two sides run down between them with the pages' edge. Leather above: close, the model's name in pale gilt, the step numbers, a gilt progress line. Leather below: Back, and Next step in gilt leaf. Between them the page, with the step on one illuminated leaf. The finished model stands beside it as a plate only from 1280px; below that it is a thumbnail in the head cover, so the step has the page's whole width. **On a 1024 by 768 tablet the one-step view shows the title, the instruction, the paints and Watch this step without scrolling, and the whole guide shows the step in hand and the next step.**
 
 ## Elevation and depth
 
 Paper, not glass. A leaf has an inked edge (1px, ink at 62%), 3px of its own vellum, then a 1px gilt rule, and casts a short warm shadow (`0 1px 1px rgb(60 40 10 / 0.22), 0 12px 24px -10px rgb(60 40 10 / 0.5)`) as paper that does not lie quite flat. The picture on a plate has an inked frame with a pale gilt line 3px inside it (`plate-frame`). The grey tray is sunk (`inset 0 1px 2px rgb(0 0 0 / 0.3)`) with an inked edge.
 
-One thing is see-through: the page header, so the page's light carries on behind it. It goes solid without blur support or when less transparency or more contrast is asked for.
+Nothing structural is see-through.
 
 ## Ornament
 
@@ -252,7 +257,7 @@ At the bench: an illuminated leaf, 4px corners, 32px to 56px padding. The numera
 
 ### Navigation
 - **Rail (the spine):** leather. The app's name in pale gilt blackletter. Items are icon and label in pale lettering; the current one is gilt leaf with ink lettering. While videos are being processed a 2px line runs along the foot of the Add Videos item.
-- **Header:** the name of the place in small red capitals at the left; search, sync status and New Guide at the right.
+- **Header (the cover's head):** leather. The name of the place in small pale gilt capitals at the left; search, sync status and New Guide at the right.
 - **Step rail:** 44px step numbers along the head of the step view; the current one gilt leaf, earlier ones a lifted leather with pale gilt numerals, later ones quiet. The current number is kept in view.
 
 ### The queue

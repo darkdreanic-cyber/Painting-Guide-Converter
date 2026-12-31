@@ -40,15 +40,14 @@ a session is doing. Find the sessions by title with `list_sessions`.
 
 ## What the owner wants (31 December 2026)
 
-- **Look:** a grimdark codex. Parchment throughout, like an old illuminated
-  book: aged paper, dark ink, heavy headings, decorated borders, drop
-  capitals, wax seals for status. Each guide is a book plate (the model's
-  photo in an inked frame with a lettered caption); brass survives as gilt.
-  The page sits in a thick binding of very dark burgundy leather; the
-  parchment behind the leaves is calm and light, never busy or dark. Ornate,
-  but blackletter sets only the app's name and step numbers; everything
-  else, guide names and step titles included, is the plain reading face. This replaces the grey display table and its plinths. Body text must stay
-  easy to read at the bench. DESIGN.md holds the detail once rewritten.
+- **Look:** a grimdark codex: grim, dark and worn, never high fantasy. A
+  book of calm, light parchment pages (never busy or dark behind the
+  leaves) in a thick binding of very dark burgundy leather. Each guide is a
+  book plate. Ornament frames and never interrupts: none on anything that
+  is read, and no vine filigree round instructions. Blackletter sets only
+  the app's name and step numbers. At the bench, seeing more of the guide
+  beats atmosphere. Body text stays easy to read at arm's length, and paint
+  swatches show their true colour. DESIGN.md holds the detail.
 - **Motion:** rich, as part of the feel, always with a reduced-motion form.
 - **What comes first:** the workbench and organising videos, together.
   Accurate transcription and accurate steps are what make a guide easy to
