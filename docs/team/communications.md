@@ -22,6 +22,14 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · owner → orchestrator · owner
+Paint Index is for looking paints up
+
+closes: 2026-12-31 Fold "My paints" and the shopping list on Paint Index?
+The owner mostly uses the page to look paints up, so My paints and the
+shopping list fold shut until opened and the paints start near the top.
+Sent to the designer.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged one-tap answer keys, and finger-sized controls on the planning pages
 
