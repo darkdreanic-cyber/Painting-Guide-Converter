@@ -2,6 +2,7 @@
 // on this computer and a few dozen frames. That is a small fraction of the data, so it
 // is far less likely to hit a per-minute limit or an overloaded model, and Gemini still
 // does the reading. It sees less than it would watching the video.
+import { SECOND_PASS_PROGRESS, SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, SECOND_PASS_TIMES_SHOWN, withSecondPass } from '../src/services/secondPass.ts';
 import {
   buildContextPrompt,
   buildGuideFromModelJson,
@@ -16,7 +17,7 @@ import { CAREFUL, withTuning } from '../src/services/geminiTuning.ts';
 import type { GenerationTuning } from '../src/services/geminiTuning.ts';
 import type { PaintingGuide } from '../src/types/paintingGuide.ts';
 import { withMaker } from '../src/utils/guideMaker.ts';
-import { frameTimes, localSystemInstruction } from './localExtraction.ts';
+import { frameTimes, howGiven, localSystemInstruction } from './localExtraction.ts';
 import { transcribeVideo, transcriptText } from './transcript.ts';
 import { getVideoDurationSeconds, sampleFrames } from './videoFrames.ts';
 
@@ -26,7 +27,7 @@ interface FramesRequest extends GenerationTuning {
   model: string;
   system_instruction: string;
   input: Array<FramesInput>;
-  response_format: { type: 'text'; mime_type: 'application/json'; schema: typeof GUIDE_EXTRACTION_SCHEMA };
+  response_format: { type: 'text'; mime_type: 'application/json'; schema: object };
   store: false;
 }
 
@@ -106,15 +107,15 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
         ].join('\n\n'),
       },
     ];
-    const send = () =>
+    const sendAbout = (about: { system: string; input: Array<FramesInput>; schema: object }) => () =>
       withTuning(
         (tuned) =>
           ai.interactions.create(
             {
               model: usedModel,
-              system_instruction: localSystemInstruction(true),
-              input,
-              response_format: { type: 'text', mime_type: 'application/json', schema: GUIDE_EXTRACTION_SCHEMA },
+              system_instruction: about.system,
+              input: about.input,
+              response_format: { type: 'text', mime_type: 'application/json', schema: about.schema },
               store: false,
               ...(tuned ? { generation_config: { thinking_level: CAREFUL } } : null),
             },
@@ -122,6 +123,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
           ),
         usedModel
       );
+    const send = sendAbout({ system: localSystemInstruction(true), input, schema: GUIDE_EXTRACTION_SCHEMA });
 
     onProgress?.('Extracting steps, paints, model, and faction...', 'extract');
     let standIn = false;
@@ -137,8 +139,27 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
       standIn = true;
       onWarning?.(standInNote(choice.model, model, choice.reason));
     }
-    const rawJson = choice.value.output_text?.trim();
-    if (!rawJson) {throw new Error('Gemini returned an empty response for this video.');}
+    const firstJson = choice.value.output_text?.trim();
+    if (!firstJson) {throw new Error('Gemini returned an empty response for this video.');}
+
+    onProgress?.(SECOND_PASS_PROGRESS, 'check');
+    // The same frames and transcript, with the steps found so far in place of the request for a guide.
+    const rawJson = await withSecondPass(
+      firstJson,
+      async (text) => {
+        const again = sendAbout({
+          system: `${SECOND_PASS_SYSTEM}\n${howGiven(true)}\n${SECOND_PASS_TIMES_SHOWN}`,
+          input: [...input.slice(0, -1), { type: 'text', text: [`The video is ${clock(duration)} long.`, `Transcript:\n${transcriptText(spoken, 60_000)}`, text].join('\n\n') }],
+          schema: SECOND_PASS_SCHEMA,
+        });
+        const reply = await withRateLimitRetry(again, {
+          signal,
+          onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
+        });
+        return reply.output_text;
+      },
+      { signal, onWarning }
+    );
 
     onProgress?.('Capturing finished model photos...', 'photos');
     const { finishedModelShowcase, steps } = JSON.parse(rawJson) as GeneratedGuideJson;

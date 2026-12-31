@@ -10,6 +10,97 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The second look, in the editor's words
+
+The orchestrator's message with the editor's brief crossed with the second pass as
+first built. Reworked to it: the brief is the editor's, word for word
+(`SECOND_PASS_SYSTEM`); the answer is `missed` (each with the step it comes after, 0
+for before the first) and `merged` (a step's number and the steps that replace it);
+a missed step goes after the step named, and by its time only when none is. Readers
+shown frames are also told how the tutorial is given to them, in the first brief's own
+sentence, and "Every time you give must be one of the times you were shown."
+
+On screen, as the editor wrote them: "Checking for missed or merged steps..." while it
+runs; "A second look added 3 steps and split 1: read them against the video." when it
+changed something (singular "added 1 step", the half that is nothing left out);
+nothing when it found nothing; "The second look for missed steps did not finish; the
+guide is as first written." when it failed. The stage in the bar is still "Check
+steps", which the editor has not seen.
+
+On cost: the second request uses the same upload (or the same inline video) as the
+first; nothing is uploaded twice, and the tests check it. `open` Resumable in part: a
+second look that fails does not fail the video, so nothing is repeated; but a video
+stopped between the two looks starts again from the first, as a video stopped after
+the first always has. Keeping the first answer between attempts is the next piece.
+
+Also the editor's two changes: "That file is larger than the app will take (32 GB at
+most)." and "Details are in the app’s terminal window." The same "app terminal"
+stands in a message that is not mine (`server/videoFrames.ts`, no finished-model
+photos), left for the editor to say.
+
+Lint, typecheck, 339 unit tests and 33 browser tests pass.
+
+## 2026-12-31 · architect → orchestrator · report
+The server answers this computer only, however it is started
+
+With the owner's word that the hosted (AI Studio) way of running is no longer used:
+`bun run dev` now listens on this computer only, as the local app does, and has the
+same check on who is asking. Closes: `bun run dev` listens on every network address.
+Removed, being only for that hosting: `metadata.json` (its manifest), the
+"aistudio-build" name sent to Gemini with each request, and `APP_URL` with the AI
+Studio notes in `.env.example`, which now says where the key comes from and that the
+site on GitHub Pages does not read the file. Kept: `firebase-applet-config.json`, which
+the app reads, and the `DISABLE_HMR` switch in `vite.config.ts`, which is harmless.
+
+Lint, typecheck, 338 unit tests and 33 browser tests pass; dev mode started and
+checked by hand (page and health answered, a foreign host name refused).
+
+Wording for the editor: the four comment lines at the top of `.env.example`.
+
+## 2026-12-31 · architect → orchestrator · report
+Every video gone through twice: the second look for steps missed or merged
+
+The owner's rule (one paint on one area is a step) and the second pass, built.
+Lint, typecheck, 338 unit tests and 33 browser tests pass. Not scored with
+`bun run eval`: no scored set or Gemini key is in this container, so whether it
+finds what it should on real videos is still to be measured on the owner's computer.
+
+- `src/services/secondPass.ts`: the brief, the answer's shape, and the working-in.
+  Once the guide is written, the same video is sent again with the steps found so
+  far, asking only for steps that are missing and steps that hold more than one.
+  Missing steps go in where they fall in the video; a merged step is replaced by its
+  parts, in its place; steps are renumbered; paints the new steps use join the list.
+- It runs on all three ways a video is read: Gemini with the video (browser and
+  server), Gemini with transcript and frames, and the model on this computer, which
+  goes through the same parts again, each with the steps found so far.
+- It is a stage of its own in the queue, "Check steps", between Extract and Photos.
+  Step photos are taken for the steps as they stand after it.
+- If the second look fails, for any reason but being cancelled, the guide stands as
+  first written, with a note. A guide in hand is never lost for want of the check, and
+  a batch is not held up by it. An answer that is nonsense, or sends the whole guide
+  back as "missing", changes nothing.
+- Cost, as the owner accepted: one more request per video of about the same size as
+  the first, so roughly twice the allowance and time. PDFs are read once, as before.
+
+Tests with the stand-in model: a missing step added in order; a merged step split;
+nothing changed when complete; a bad or failed answer changes nothing; the whole run
+through the Gemini client, and through the local model in parts.
+
+Not changed: the first brief's own wording on steps (`SYSTEM_INSTRUCTION` in
+`guideExtraction.ts`), which the editor is rewriting. It already says "one paint or
+mix, one area, one technique"; the owner's rule drops "one technique".
+
+**Wording added, for the editor**
+- Stage name: "Check steps".
+- Progress: "Going through the video again for steps missed or merged..."; "Going
+  through the transcript and frames again for steps missed or merged..."; "Going
+  through the video again for steps missed or merged, on this computer with <model>...".
+- Note when it could not be made: "The second look for missed or merged steps could
+  not be made, so this guide has been through once. Check its steps against the video."
+- The second look's brief to the model (`SECOND_PASS_SYSTEM`), which the owner does not
+  read but which decides what is found: the editor may want it in step with the first.
+
+## 2026-12-31 · architect → orchestrator · report
 Extraction accuracy and batches that finish: first fixes, and what is left
 
 After the owner's priority (accurate steps, batches that finish), two read-throughs of

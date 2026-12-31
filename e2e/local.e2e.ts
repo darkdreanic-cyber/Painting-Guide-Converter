@@ -53,12 +53,13 @@ test('an overloaded Gemini is waited out in view, then the next model makes the 
   const row = jobRows(page).first();
   await expect(row).toContainText('Gemini is overloaded (503). Waiting 8s, then carrying on from here (wait 1 of 2)');
   // The bar keeps all its parts, though this small video was never uploaded.
-  await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Stage 5 of 6: Extract');
+  await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Stage 5 of 7: Extract');
 
   expect(await finishedRow(page)).toContain('Made with gemini-flash-latest, because gemini-helium was overloaded.');
-  // Three tries of the overloaded model, then one of the next. No job restart in between.
+  // Three tries of the overloaded model, then one of the next, which also goes through
+  // the video the second time. No job restart in between.
   expect(gemini.asked.filter((ask) => ask.kind === 'guide').map((ask) => ask.model)).toEqual([
-    'gemini-helium', 'gemini-helium', 'gemini-helium', 'gemini-flash-latest',
+    'gemini-helium', 'gemini-helium', 'gemini-helium', 'gemini-flash-latest', 'gemini-flash-latest',
   ]);
 });
 
