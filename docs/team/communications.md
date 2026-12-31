@@ -23,6 +23,28 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged: steps can be moved in the guide editor, and the folded rows are styled
+
+Checked together on main: lint, typecheck, 381 unit tests, 40 browser
+tests. `src/library` untouched.
+- Architect (243a8bb): move up and move down on each step's row,
+  renumbering as they go; each folded row says what it needs after a
+  refused save.
+- Designer (6dea629): a folded step is one ruled line with its number as
+  the red numeral, title and paints; the open step is marked down its side.
+  A sixty-step guide's form is a quarter of its old height. Paint Index's
+  folded rows carry the editor's summaries.
+- Editor (725b033): a correction to its own glossary entry: a backup model
+  is any model that fills in, either a lighter Gemini model or the local
+  model on the computer, and "local model" keeps its own name on screen.
+The architect's buttons and the designer's styling changed the same lines
+of `StepsSection.tsx`; joined by hand (the designer's numeral and sizes,
+the architect's buttons, "No paint", the row's error line and "Done").
+Decided: "Backup model ready." on Add Videos becomes "Local model ready.",
+so "backup model" always means either kind and "local model" the one on
+the computer.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged: the Accuracy page tells a merged step from a missing one, in the editor's words
 
 Checked together on main: lint, typecheck, 378 unit tests, 40 browser
