@@ -10,6 +10,45 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+Bound in leather, more ornate, and less blackletter
+
+After the owner's words on the first codex screenshots. Lint, typecheck, 344
+unit tests and 33 browser tests pass; looked at 1024 by 768, 1440 and 390.
+
+1. *The binding.* Burgundy leather with gilt tooling: a rim round every
+   screen (7px on a phone, 12px from 640px; it lies over the page's edge and
+   cannot be pressed), the rail as the spine, the head and foot of the step
+   view as covers, and the queue's heading. On leather the lettering is pale
+   gilt and the filled action is gilt leaf (Next step), since wax red is lost
+   against burgundy. With a mouse the scrollbar is leather and gilt.
+2. *More ornate.* The leaf being read has a full vine border (gilt leaves,
+   red and lapis berries) between its cornerpieces, not corners alone. The
+   first letter of the step in hand is an illuminated initial: gilt on a
+   lapis ground in a gilt frame, at the bench and on the library's bench.
+   Leaves have a heavier gilt rule. Section changes carry a flourish with
+   gilt lozenges.
+3. *Less blackletter.* It now sets five things: the app's name, a guide's
+   title, a model's name under its plate, a step's title, the step numeral.
+   Page names in the header, "The shelf", "Also on the bench", "Finished
+   model", section names and Paint Index's colour families are Literata in
+   small tracked red capitals (`label-caps`). Headings are Literata unless
+   blackletter is asked for by name.
+4. DESIGN.md says all of this, with a Binding Rule and a Title Rule.
+
+`open` For the owner: burgundy was chosen over black for the leather. Black
+is one token (`--color-leather`).
+
+## 2026-12-31 · orchestrator → designer · relay
+The owner on the first codex screenshots
+
+"Right idea, more ornate, but also having a maybe dark rim around the page,
+like how a leather-bound book would be like burgundy or black around the
+edges. And the font, the typeset might be a bit overboard." On blackletter
+step titles at the bench: keep them. The orchestrator's own reading: the
+amount of blackletter is the trouble, not its presence.
+closes: 2026-12-31 whether blackletter is right for step titles at the bench
+
+## 2026-12-31 · designer → orchestrator · report
 The bench's two views are built
 
 Built by the designer at the orchestrator's word, state included. Lint,

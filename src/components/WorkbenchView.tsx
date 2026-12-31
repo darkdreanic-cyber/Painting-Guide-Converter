@@ -22,7 +22,7 @@ import { StepPhoto } from './StepPhoto';
 import { StepVideo } from './StepVideo';
 import { BenchTools } from './BenchTools';
 import { isFromVideo, rememberedVideo } from '../services/guideVideo';
-import { iconButton, primaryButton, secondaryButton } from './addVideos/styles';
+import { brassButton, iconButton, secondaryButton } from './addVideos/styles';
 
 const PLACE_KEY = 'brushwork_codex_workbench_place_';
 
@@ -238,7 +238,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
               </span>
             </span>
             <div className="min-w-0 pt-0.5">
-              <h2 className={`font-bold leading-[0.95] text-slate-900 text-balance ${view === 'whole' ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl lg:text-6xl'}`}>
+              <h2 className={`font-display font-bold leading-[0.95] text-slate-900 text-balance ${view === 'whole' ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl lg:text-6xl'}`}>
                 {step.title}
               </h2>
               <p className="mt-2 text-sm text-slate-600 sm:text-base">
@@ -356,7 +356,11 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
         return (
           <li key={each.stepNumber} data-here={i === index ? '' : undefined} className="scroll-mt-4">
             {opensSection && (
-              <p className={`flourish plate pb-2 text-2xl text-slate-900 ${order === 0 ? '' : 'pt-3'}`}>{section}</p>
+              <p className={`flourish label-caps pb-2 text-sm ${order === 0 ? '' : 'pt-3'}`}>
+                <span aria-hidden="true" />
+                {section}
+                <span aria-hidden="true" />
+              </p>
             )}
             {i === index ? (
               leaf
@@ -404,7 +408,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
       role="dialog"
       aria-modal="true"
       aria-label={`${guide.title}, step by step`}
-      className="table-lit fixed inset-0 z-50 flex flex-col"
+      className="table-lit bound fixed inset-0 z-50 flex flex-col p-[7px] sm:p-3"
     >
       <div className="on-plinth head-rule bg-surface">
         <header className="flex items-center gap-3 px-3 py-2 sm:px-4">
@@ -473,7 +477,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
           className="h-1 bg-slate-200"
         >
           <div
-            className="h-full origin-left bg-accent transition-transform duration-500 ease-(--ease-out)"
+            className="h-full origin-left bg-brass transition-transform duration-500 ease-(--ease-out)"
             style={{ transform: `scaleX(${(place - 1) / path.length})` }}
           />
         </div>
@@ -537,7 +541,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
             />
             <div className="px-3.5 pt-3.5 pb-4">
               <div className="nameplate rounded-xs px-4 py-2 text-center">
-                <p className="plate text-2xl leading-none">Finished model</p>
+                <p className="label-caps text-sm">Finished model</p>
               </div>
             </div>
           </aside>
@@ -559,7 +563,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
           <button
             type="button"
             onClick={() => setIndex((i) => along(i, 1))}
-            className={`${primaryButton} min-h-14 flex-[2] text-lg`}
+            className={`${brassButton} min-h-14 flex-[2] text-lg`}
           >
             Next step
             <ArrowRight className="size-5" aria-hidden="true" />
@@ -571,7 +575,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
               onFinished?.();
               onClose();
             }}
-            className={`${primaryButton} min-h-14 flex-[2] text-lg`}
+            className={`${brassButton} min-h-14 flex-[2] text-lg`}
           >
             Finished
           </button>
