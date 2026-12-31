@@ -80,14 +80,14 @@ test('a batch that will not fit on the disk is refused in plain words, with room
   assert.equal(noRoomFor(10 * GB, 10 * GB + ROOM_TO_SPARE_BYTES), null);
   assert.equal(
     noRoomFor(41 * GB, 18 * GB, { count: 12 }),
-    'These 12 videos need about 41 GB and this computer has 18 GB free. Free some space, or choose fewer videos.'
+    'These 12 videos need about 41 GB and this computer has 18 GB free, and 2 GB must stay spare. Free some space, or choose fewer videos.'
   );
   // The size of some is not known, so what they need cannot be said.
   assert.equal(
     noRoomFor(30 * GB, 18 * GB, { count: 12, unsized: true }),
-    'This computer has 18 GB free, which may not hold these 12 videos. Free some space, or choose fewer videos.'
+    'This computer has 18 GB free, and 2 GB must stay spare, which may not hold these 12 videos. Free some space, or choose fewer videos.'
   );
-  assert.equal(noRoomFor(3.5 * GB, 4 * GB), 'This video needs about 3.5 GB and this computer has 4.0 GB free. Free some space and try again.');
+  assert.equal(noRoomFor(3.5 * GB, 4 * GB), 'This video needs about 3.5 GB and this computer has 4.0 GB free, and 2 GB must stay spare. Free some space and try again.');
   // Where the system will not say how much is free, nothing is refused.
   assert.equal(noRoomFor(40 * GB, null), null);
   assert.ok((await freeRoom()) !== 0);

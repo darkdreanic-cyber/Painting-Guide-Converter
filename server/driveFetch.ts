@@ -88,11 +88,13 @@ const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3
 export function noRoomFor(bytes: number, free: number | null, about: { count?: number; unsized?: boolean } = {}): string | null {
   if (free === null || bytes + ROOM_TO_SPARE_BYTES <= free) {return null;}
   const count = Math.max(1, Math.round(about.count ?? 1));
+  // Said, because 3.5 GB into 4.0 GB free looks as if it should fit.
+  const spare = Math.round(ROOM_TO_SPARE_BYTES / 1024 ** 3);
   const these = count === 1 ? 'this video' : `these ${count} videos`;
   const then = count === 1 ? 'Free some space and try again.' : 'Free some space, or choose fewer videos.';
   if (about.unsized) {
-    return `This computer has ${gb(free)} GB free, which may not hold ${these}. ${then}`;
+    return `This computer has ${gb(free)} GB free, and ${spare} GB must stay spare, which may not hold ${these}. ${then}`;
   }
   const need = count === 1 ? 'This video needs' : `These ${count} videos need`;
-  return `${need} about ${gb(bytes)} GB and this computer has ${gb(free)} GB free. ${then}`;
+  return `${need} about ${gb(bytes)} GB and this computer has ${gb(free)} GB free, and ${spare} GB must stay spare. ${then}`;
 }
