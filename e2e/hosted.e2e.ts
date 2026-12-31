@@ -238,9 +238,9 @@ test('a guide is checked, followed step by step, and its steps found by search',
   await workbench.getByRole('button', { name: 'Finished' }).click();
 
   // Marking it reviewed goes straight to the next guide nobody has checked.
-  await page.getByRole('button', { name: 'Looks right — next (1 left)' }).click();
+  await page.getByRole('button', { name: 'Looks right: next (1 left)' }).click();
   await expect(page.getByRole('heading', { name: 'A second guide' })).toBeVisible();
-  await page.getByRole('button', { name: 'Looks right — mark reviewed' }).click();
+  await page.getByRole('button', { name: 'Looks right: mark reviewed' }).click();
   await expect(page.getByText('Every guide has been checked.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'What to check' })).toHaveCount(0);
 

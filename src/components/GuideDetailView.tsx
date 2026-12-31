@@ -313,7 +313,7 @@ export function GuideDetailView({
       }
     } catch (error) {
       setUploadError(
-        error instanceof Error ? error.message : 'Could not add selected image.'
+        error instanceof Error ? error.message : 'That picture could not be added.'
       );
     } finally {
       setIsUploadingPhotos(false);
@@ -440,7 +440,7 @@ export function GuideDetailView({
         <div className="no-print bg-amber-50 border border-amber-200 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-amber-950">
-              {madeBy(guide) === 'local' ? 'Made by a model on this computer' : 'Extracted by Gemini'} — not checked yet
+              {madeBy(guide) === 'local' ? 'Written by the backup model' : 'Written by Gemini'}, not checked yet
             </p>
             {toCheck.length > 0 ? (
               <ul aria-label="What to check" className="mt-1.5 max-w-2xl list-disc space-y-1 pl-4 text-xs leading-relaxed text-amber-900">
@@ -469,7 +469,7 @@ export function GuideDetailView({
               onClick={() => onMarkReviewed(guide)}
               className="px-3 py-2 text-xs font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
             >
-              {reviewLeft > 1 ? `Looks right — next (${reviewLeft - 1} left)` : 'Looks right — mark reviewed'}
+              {reviewLeft > 1 ? `Looks right: next (${reviewLeft - 1} left)` : 'Looks right: mark reviewed'}
             </button>
           </div>
         </div>
@@ -637,7 +637,7 @@ export function GuideDetailView({
                 ? `${images.length} reference ${
                     images.length === 1 ? 'photo' : 'photos'
                   } showing the completed ${guide.model.name}.`
-                : 'Attach photos of the finished painted miniature or extract frames automatically from video tutorials.'}
+                : 'Add your own photos of the finished model, or pick frames from the video.'}
             </p>
           </div>
 
@@ -767,7 +767,7 @@ export function GuideDetailView({
                   No finished model photos attached yet
                 </p>
                 <p className="text-xs text-slate-500">
-                  Upload completed miniature photos from your computer, or edit
+                  Add your own photos of the finished model from this device, or edit
                   the guide to pick photos from Google Drive.
                 </p>
               </div>
@@ -777,7 +777,7 @@ export function GuideDetailView({
               onClick={() => quickPhotoInputRef.current?.click()}
               className="inline-flex items-center no-print px-3.5 min-h-11 text-sm font-medium text-slate-700 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md press whitespace-nowrap"
             >
-              Upload Photos
+              Add Finished Photos
             </button>
           </div>
         )}
@@ -951,7 +951,7 @@ export function GuideDetailView({
                   {step.instructorTip && (
                     <div className="mt-2.5 border-l-2 border-slate-400 py-0.5 pl-3 text-[13px] text-slate-700 leading-relaxed">
                       <span className="font-semibold text-slate-900">
-                        Instructor note:{' '}
+                        Instructor tip:{' '}
                       </span>
                       {step.instructorTip}
                     </div>
@@ -1077,7 +1077,7 @@ export function GuideDetailView({
                       </p>
                       {paint.alternatives && paint.alternatives.length > 0 && (
                         <p className="text-xs text-slate-500 mt-1">
-                          Alt: {paint.alternatives.join(', ')}
+                          Stand-ins: {paint.alternatives.join(', ')}
                         </p>
                       )}
                       {mismatchOf.get(paint.id) && (
@@ -1113,7 +1113,7 @@ export function GuideDetailView({
             {guide.metadata.brushesAndTools.length > 0 && (
               <div>
                 <h3 className="text-xs font-medium text-slate-500">
-                  Brushes & Equipment
+                  Brushes & Tools
                 </h3>
                 <ul className="mt-1.5 space-y-1 text-sm text-slate-700">
                   {guide.metadata.brushesAndTools.map((tool, idx) => (

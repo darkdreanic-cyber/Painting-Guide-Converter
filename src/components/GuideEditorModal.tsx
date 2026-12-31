@@ -152,8 +152,8 @@ export function GuideEditorModal({
               {initialGuide ? 'Edit Painting Guide' : 'Create Painting Guide'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Fields marked with * are required to index the guide by model,
-              faction, and paint colours.
+              Fields marked with * are needed, so the guide can be found by model,
+              faction and paint.
             </p>
           </div>
           <button
