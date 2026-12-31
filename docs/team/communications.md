@@ -23,6 +23,13 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · owner → orchestrator · owner
+Weekly meeting time
+
+Saturday morning, US Pacific time. A scheduled task named "Weekly team
+meeting" wakes the orchestrator's session at 9:42am each Saturday to run
+`/weekly-meeting`, so the minutes are ready by about 10am.
+
+## 2026-12-31 · owner → orchestrator · owner
 Team set up
 
 The owner made the main Claude session the orchestrator of this project, with
