@@ -129,7 +129,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   onChange={(e) =>
                     updateStep(idx, { title: e.target.value })
                   }
-                  placeholder="e.g. Apply two thin coats of basecoat"
+                  placeholder="e.g. Basecoat the armour"
                   className="w-full px-2.5 py-1.5 text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
@@ -179,13 +179,13 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   htmlFor={`step-paints-${idx}`}
                   className="block text-xs font-medium text-slate-700 mb-1"
                 >
-                  Paints Used (comma-separated)
+                  Paint, or the paints of a mix (comma-separated)
                 </label>
                 <CommaListInput
                   id={`step-paints-${idx}`}
                   value={step.paintsUsed}
                   onChange={(paintsUsed) => updateStep(idx, { paintsUsed })}
-                  placeholder="Macragge Blue, Nuln Oil"
+                  placeholder="Macragge Blue"
                   className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                 />
               </div>
@@ -269,7 +269,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
                 onChange={(e) =>
                   updateStep(idx, { instructorTip: e.target.value })
                 }
-                placeholder="Specific brushstroke advice or warning from the instructor"
+                placeholder="Advice or a warning the instructor gives"
                 className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
               />
             </div>

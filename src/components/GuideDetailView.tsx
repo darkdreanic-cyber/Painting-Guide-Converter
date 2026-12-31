@@ -649,7 +649,7 @@ export function GuideDetailView({
               multiple
               onChange={handleQuickPhotoUpload}
               className="hidden"
-              aria-label="Upload finished model photos"
+              aria-label="Add finished model photos"
             />
             <button
               type="button"
