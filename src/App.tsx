@@ -941,7 +941,7 @@ export default function App() {
       showToast(
         'error',
         error instanceof SyntaxError
-          ? 'This file is not a guide library backup.'
+          ? 'This file is not a library backup. Choose one saved with Download Backup.'
           : error instanceof Error
             ? error.message
             : 'Could not restore the selected backup.'

@@ -172,12 +172,12 @@ export async function downloadFile(
 ): Promise<void> {
   await fs.promises.mkdir(path.dirname(target), { recursive: true });
   const res = await fetch(url, { signal });
-  if (!res.ok || !res.body) {throw new Error(`The speech model could not be downloaded (${res.status}).`);}
+  if (!res.ok || !res.body) {throw new Error(`The speech model could not be downloaded (${res.status}). Check your connection and try again.`);}
   const partial = `${target}.part`;
   try {
     await pipeline(Readable.from(res.body), fs.createWriteStream(partial), { signal });
     const size = (await fs.promises.stat(partial)).size;
-    if (size < minBytes) {throw new Error('The speech model download was incomplete.');}
+    if (size < minBytes) {throw new Error('The speech model did not finish downloading. Try again.');}
     await fs.promises.rename(partial, target);
   } catch (error) {
     await fs.promises.unlink(partial).catch(() => {});

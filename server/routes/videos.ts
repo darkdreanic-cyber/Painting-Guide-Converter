@@ -30,7 +30,7 @@ export function videoRoutes(app: Express): void {
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
       res.status(401).json({
-        error: 'Missing Google Drive authorisation token. Please sign in again.',
+        error: 'Google Drive is not connected. Sign in to Google again.',
       });
       return;
     }
@@ -51,7 +51,7 @@ export function videoRoutes(app: Express): void {
       typeof fileId !== 'string' ||
       !/^[a-zA-Z0-9_-]{5,128}$/.test(fileId)
     ) {
-      res.status(400).json({ error: 'Invalid Google Drive file identifier.' });
+      res.status(400).json({ error: 'That is not a file in Google Drive. Choose the video again.' });
       return;
     }
 
@@ -87,7 +87,7 @@ export function videoRoutes(app: Express): void {
 
         if (driveRes.status === 401) {
           report.fail(401, {
-            error: 'Your Google Drive session expired. Please sign in again.',
+            error: 'Google Drive has signed you out. Sign in to Google again.',
           });
           return;
         }
@@ -118,7 +118,7 @@ export function videoRoutes(app: Express): void {
 
       const stat = await fs.promises.stat(tmpFilePath);
       if (stat.size === 0) {
-        report.fail(400, { error: 'The selected Google Drive video file is empty.' });
+        report.fail(400, { error: 'That video in Google Drive is empty. Check that it opens in Drive.' });
         return;
       }
 
@@ -180,7 +180,7 @@ export function videoRoutes(app: Express): void {
         // Stream straight to disk so large videos never sit in memory.
         const size = await saveStream(req, tmpFilePath, maxVideoBytes());
         if (size === 0) {
-          report.fail(400, { error: 'No video data received.' });
+          report.fail(400, { error: 'No video reached the app. Try again.' });
           return;
         }
         const guide = await analyzeVideoFile({

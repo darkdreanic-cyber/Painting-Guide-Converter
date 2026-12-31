@@ -23,7 +23,7 @@ export function compressImageFileToDataUrl(
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          reject(new Error('Could not initialise image canvas.'));
+          reject(new Error('This browser could not draw the picture. Reload the page and try again.'));
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
@@ -36,7 +36,7 @@ export function compressImageFileToDataUrl(
     };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      reject(new Error(`Could not decode image "${file.name}".`));
+      reject(new Error(`“${file.name}” could not be opened as a picture.`));
     };
     img.src = objectUrl;
   });
@@ -57,7 +57,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Could not decode image.'));
+    img.onerror = () => reject(new Error('That picture could not be opened.'));
     img.src = src;
   });
 }

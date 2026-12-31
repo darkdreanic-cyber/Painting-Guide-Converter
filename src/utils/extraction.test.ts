@@ -133,7 +133,7 @@ test('Gemini errors are translated and classified', () => {
   assert.match(describeGeminiError(err(400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}'), 'm', where).message, /rejected the API key.*Check the key/);
   assert.match(describeGeminiError(err(404), 'gemini-x', where).message, /"gemini-x" is not available/);
   assert.match(describeGeminiError(err(429), 'm', where).message, /rate limit/i);
-  assert.match(describeGeminiError(err(503), 'm', where).message, /temporarily unavailable/);
+  assert.match(describeGeminiError(err(503), 'm', where).message, /not answering at the moment/);
   assert.match(describeGeminiError(err(400, '{"error":{"message":"Unsupported video codec"}}'), 'm', where).message, /Unsupported video codec/);
   const abort = Object.assign(new Error('x'), { name: 'AbortError' });
   assert.equal(describeGeminiError(abort, 'm', where), abort, 'cancellation passes through untouched');
