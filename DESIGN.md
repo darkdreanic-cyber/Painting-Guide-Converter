@@ -169,7 +169,7 @@ Printing uses a separate, plainer set of values kept in the `@theme` block (whit
 Pale wash with dark ink of the same hue: **Warning** (wash #f0d2a0, ink #553005, mark #9a5a0c), **Danger** (#a31616, ink #7a0f0f, wash #f3dcd2), **Done** (#114526, wash #dfe8cf).
 
 ### Named rules
-**The Mount Rule.** A paint is never drawn on parchment or vellum. The paints of a step stand on a sunk grey tray; a row of small swatches stands on a slim grey strip; a guide with no photo shows its paints on a grey ground. `PaintSwatch` is the only way a paint is drawn.
+**The Mount Rule.** A paint is never drawn on parchment or vellum. The paints of a step stand on a sunk grey tray; a row of small swatches stands on a slim grey strip; a guide with no photo shows its paints on a grey ground. `PaintSwatch` is the only way a paint is drawn. As a last guard, every swatch carries its own 2px to 3px mat of Mount Grey, so one placed on vellum by a page that has not had its pass is still seen against grey.
 
 **The Reading Rule.** Blackletter is for headings, captions and numerals. Instructions, paint names, buttons, labels and anything under 1.125rem are Literata. The first letter of the step in hand may be a drop capital; no other body text is decorated.
 

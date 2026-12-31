@@ -276,6 +276,11 @@
     font-family: var(--font-display);
   }
 
+  /* Blackletter needs size to be read: a small heading is set in the book face instead. */
+  :is(h1, h2):is(.text-xs, .text-sm, .text-base, .text-lg, .text-\[13px\], .text-\[15px\]):not(.plate) {
+    font-family: var(--font-sans);
+  }
+
   /*
    * Tracking and leading depend on size: large type is tightened, small type is left
    * open. Set by element so a heading gets the right pair without remembering classes.
@@ -1255,9 +1260,19 @@ input[type='search']::-webkit-search-cancel-button {
   border-radius: 2px;
 }
 
-/* On the black of a plinth or a guide card a dark paint has no edge of its own. */
-.swatch-on-dark {
-  outline: 1px solid rgb(255 255 255 / 0.5);
+/*
+ * Every swatch carries its own mat of neutral grey, so wherever one is put, parchment and
+ * vellum never touch its colour. On a grey tray or strip the mat simply disappears.
+ */
+@media screen {
+  .swatch {
+    outline: 3px solid var(--color-mount);
+  }
+
+  .swatch-xs,
+  .swatch-sm {
+    outline-width: 2px;
+  }
 }
 
 .swatch-lg {
