@@ -728,9 +728,9 @@ export function GuideEditorModal({
       </div>
       <Presence show={askingToDiscard}>
         <ConfirmDialog
-          title="Close without saving?"
-          description="The changes you have made to this guide have not been saved, and closing now loses them."
-          confirmLabel="Close and lose them"
+          title="Leave without saving?"
+          description={initialGuide ? 'Your changes to this guide have not been saved.' : 'This guide has not been saved.'}
+          confirmLabel="Leave without saving"
           cancelLabel="Keep editing"
           destructive
           onConfirm={() => {

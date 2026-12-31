@@ -207,9 +207,9 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
           {listProblem && <p className="mt-1.5 text-xs text-red-700 md:col-span-2" role="alert">{listProblem}</p>}
           {server && (
             <p className="mt-1.5 text-xs text-slate-600 md:col-span-2" data-env-says>
-              The app’s settings file (.env) says: {server.using.writer} writes the guide
+              The app’s settings file (.env) starts with: {server.using.writer} writes the guide
               {server.using.standIns.length > 0 ? `, ${server.using.standIns.join(' then ')} ${server.using.standIns.length === 1 ? 'takes' : 'take'} over` : ', no model takes over'}
-              {server.using.secondLook ? `, ${server.using.secondLook} makes the second look` : ''}. A choice made here is used instead, in this browser.
+              {`, ${server.using.secondLook ?? server.using.writer} makes the second look`}. Anything chosen here is used in its place, in this browser only.
             </p>
           )}
 
