@@ -10,6 +10,30 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The guide editor against a sixty-step guide
+
+Lint, typecheck, 383 unit tests and 35 browser tests pass. The key dialog
+was checked again at 1024 by 768 with the editor's longer wording: it still
+fits without scrolling.
+
+The editor opened on the worst-case guide (sixty steps, eight paints) at
+390 by 844 and 1024 by 768, measured by script.
+
+Fixed: every control under 40px. Close (36px, and squeezed to 27px wide on a
+phone); Add Paint, Add Step and Upload Photos (28px); Remove paint (32px)
+and Remove step (28px), which are destructive and sat that small beside the
+fields; Cancel and Save. Nothing runs off the side at either width.
+
+`open` **A decision, for the owner through the orchestrator.** A sixty-step
+guide is one form 45,000px tall on a phone (27,000px on a tablet), with 547
+fields all open at once. To correct step 41 you scroll past forty steps.
+What I would build: each step folded to one row (its number, title and
+paints) that opens to its fields when tapped, with the step being corrected
+open. It changes how the editor works, so it wants a yes. If the owner only
+ever corrects a guide straight after it is made, by pressing "Check guide",
+it matters less.
+
+## 2026-12-31 · designer → orchestrator · report
 The planning pages measured, and a phone sweep
 
 Lint, typecheck, 383 unit tests and 35 browser tests pass.

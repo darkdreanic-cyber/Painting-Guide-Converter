@@ -145,7 +145,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
             type="button"
             disabled={isProcessingImage}
             onClick={() => photoUploadRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             <ImagePlus className="w-3.5 h-3.5" />
             {isProcessingImage ? 'Processing...' : 'Upload Photos'}

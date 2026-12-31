@@ -160,7 +160,7 @@ export function GuideEditorModal({
             type="button"
             onClick={onClose}
             aria-label="Close guide editor"
-            className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 press"
+            className="flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             <X className="w-5 h-5" />
           </button>
@@ -645,14 +645,14 @@ export function GuideEditorModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap"
+            className="min-h-11 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 rounded-md hover:bg-slate-50 press whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             Cancel
           </button>
           <button
             type="submit"
             form="guide-editor-form"
-            className="px-5 py-2 text-sm font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md press whitespace-nowrap"
+            className="btn-block min-h-11 px-5 text-sm font-semibold text-on-accent bg-accent hover:bg-accent-strong rounded-md whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             {initialGuide ? 'Save Changes' : 'Save Guide'}
           </button>
