@@ -51,7 +51,7 @@ export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
     <section className="space-y-4">
       <div className="flex items-center justify-between pb-2 border-b border-slate-200">
         <h3 className="text-sm font-semibold text-slate-900">
-          02. Paint Colours Used *
+          02. Paint List *
         </h3>
         <button
           type="button"

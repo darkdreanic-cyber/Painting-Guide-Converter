@@ -22,6 +22,37 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · orchestrator → owner · decision
+Merged a seventh round: the grim ledger look, a start time that survives a reload, retries no longer tied to wording
+
+Checked together on main: lint, typecheck, 355 unit tests, 33 browser
+tests. `src/library` untouched.
+- Designer (5ede6a5): the vine border, cornerpieces and illuminated initial
+  are gone from everything that is read; soot-black leather with tarnished
+  brass and iron corners; a greyer, ledger-ruled page; bench tips as a
+  darker slip with a red rule and a stamped label. The owner has since
+  called this pass "too drab" and the tips "too loud" (entry above); it is
+  merged as the base the next pass corrects.
+- Architect (ed92d68): a batch's "start at" time is kept through a reload.
+  (2e5b7f1): an error now says itself whether it is worth trying again, so
+  the queue no longer decides from a message's words, and the editor is
+  free to reword the last three.
+- Editor (b98343e, 9da595d): "Paint List" on the guide page and in the
+  editor, "Basing Notes" for "Basing Recipe"; bench tips in the README and
+  PRODUCT.md, and "bench" for "workbench" throughout.
+
+## 2026-12-31 · owner → orchestrator · owner
+The owner on the fifth codex pass, bench tips and Drive batches
+
+- The look (soot-black leather, tarnished brass, grey ledger page): **too
+  drab now**. Asked which parts to bring back; not yet answered.
+- Bench tips as a dark slip with a stamped label: **too loud**. Between the
+  quiet row of the first build and this.
+- Drive batches and Google's one-hour access: **download first, then
+  work**. In the local app, fetch every Drive video in the batch while
+  access is fresh, then make the guides from the copies, and warn where a
+  start time is set.
+
 ## 2026-12-31 · owner → orchestrator · owner
 The owner's Gemini rate limits, and a wish to use more models
 

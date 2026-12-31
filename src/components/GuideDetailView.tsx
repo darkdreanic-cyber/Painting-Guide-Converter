@@ -949,7 +949,7 @@ export function GuideDetailView({
                   )}
 
                   {step.instructorTip && (
-                    <div className="mt-2.5 border-l-2 border-brass py-0.5 pl-3 text-[13px] text-slate-700 leading-relaxed">
+                    <div className="mt-2.5 border-l-2 border-slate-400 py-0.5 pl-3 text-[13px] text-slate-700 leading-relaxed">
                       <span className="font-semibold text-slate-900">
                         Instructor note:{' '}
                       </span>
@@ -958,10 +958,10 @@ export function GuideDetailView({
                   )}
                   {tipsShown && benchTipFor(step) && (
                     // The app's own reminder for the technique, apart from the instructor's note. Not printed.
-                    <p className="no-print mt-2.5 flex items-start gap-2 text-[13px] italic text-slate-600" data-bench-tip>
+                    <p className="tip-slip no-print mt-2.5 flex items-start gap-2 px-3 py-2 text-sm text-slate-800" data-bench-tip>
                       <BookOpen className="mt-0.5 size-4 shrink-0 text-brass-deep" aria-hidden="true" />
                       <span>
-                        <span className="label-caps text-[10px] not-italic">Bench tip · {benchTipFor(step)?.technique.name}:</span>{' '}
+                        <span className="label-caps text-[10px]">Bench tip · {benchTipFor(step)?.technique.name}:</span>{' '}
                         {benchTipFor(step)?.line}
                       </span>
                     </p>
@@ -982,7 +982,7 @@ export function GuideDetailView({
               {guide.metadata.basingNotes && (
                 <div>
                   <h3 className="text-xs font-semibold text-slate-500">
-                    Basing Recipe
+                    Basing Notes
                   </h3>
                   <p className="mt-1 text-sm text-slate-700 leading-relaxed">
                     {guide.metadata.basingNotes}
@@ -1007,7 +1007,7 @@ export function GuideDetailView({
           <section className="bg-surface rounded-md stand overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
-                Paint Colours
+                Paint List
               </h2>
               <span className="text-xs font-mono text-slate-500 tabular-nums">
                 {guide.paints.length} total

@@ -6,6 +6,7 @@ import {
   buildGuideFromModelJson,
   describeGeminiError,
   GUIDE_EXTRACTION_SCHEMA,
+  PassingFailure,
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
 import type { AnalysisCallbacks, GeminiClient } from './geminiExtraction.ts';
@@ -245,7 +246,7 @@ export async function scanPdfForGuides({
     const started = Date.now();
     while (current.state === 'PROCESSING' && current.name) {
       if (Date.now() - started > PROCESSING_TIMEOUT_MS) {
-        throw new Error('Timed out waiting for Gemini to read the uploaded PDF.');
+        throw new PassingFailure('Timed out waiting for Gemini to read the uploaded PDF.');
       }
       await new Promise((resolve) => {
         setTimeout(resolve, pollIntervalMs);

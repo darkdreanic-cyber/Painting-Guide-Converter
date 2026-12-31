@@ -14,13 +14,13 @@ import {
 } from '../services/driveApi';
 import { GeminiKeyMissingError, hasAnalysisServer } from '../services/analysisMode';
 import { analyzePdf } from '../services/pdfAnalysis';
-import { isRetryableErrorMessage } from '../services/guideExtraction';
+import { isWorthRetrying } from '../services/guideExtraction';
 import { nextDailyReset } from '../services/geminiModels';
 import { GeminiRateLimitError, RATE_LIMIT_NOTICE } from '../services/geminiRetry';
 import { generateId } from '../utils/guideDb';
 import { originOf, reopen } from '../utils/fileOrigins';
 import { finishedPhotos } from '../utils/stepPhotos';
-import { forgetJobs, holdSession, loadOrigin, loadSavedJobs, saveJobs } from '../utils/savedQueue';
+import { forgetJobs, holdSession, loadOrigin, loadSavedJobs, saveJobs, savedStartTime, saveStartTime } from '../utils/savedQueue';
 import type { SavedJob } from '../utils/savedQueue';
 import { buildLibraryContext } from '../utils/guideConsistency';
 import { isBetterMaker, isRedoCandidate, madeBy, makerLabel } from '../utils/guideMaker';
@@ -423,7 +423,7 @@ export function useExtractionQueue(options: QueueOptions) {
             error instanceof Error
               ? error.message
               : `Could not make a guide from this ${next.kind === 'pdf' ? 'PDF' : 'video'}.`;
-          if (isRetryableErrorMessage(msg) && attempt <= MAX_AUTO_RETRIES) {
+          if (isWorthRetrying(error) && attempt <= MAX_AUTO_RETRIES) {
             const waitMs = retryDelayMs(attempt);
             patchJob(next.id, {
               // The next try starts from the beginning.
@@ -635,6 +635,15 @@ export function useExtractionQueue(options: QueueOptions) {
   /** Puts the jobs left over from an earlier session back in the queue. Call it from a click. */
   const carryOn = useCallback(async (): Promise<CarryOnResult> => {
     const outcome: CarryOnResult = { restored: 0, missing: 0, needPermission: 0 };
+    // Set to start at a time that has not yet come: it still waits for it. Held before
+    // anything is put back, so that nothing starts in between.
+    const startAt = savedStartTime();
+    if (startAt !== null && !pausedRef.current) {
+      window.clearTimeout(resumeTimerRef.current);
+      pause('scheduled');
+      setResumeAt(startAt);
+      resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), Math.max(0, startAt - Date.now()));
+    }
     const stillWaiting: Array<SavedJob> = [];
     const done: Array<string> = [];
     const entries: Array<{ entry: Parameters<typeof enqueue>[0][number]; includeExisting: boolean }> = [];
@@ -677,10 +686,12 @@ export function useExtractionQueue(options: QueueOptions) {
     void forgetJobs(done);
     setLeftOver(stillWaiting);
     return outcome;
-  }, [enqueue, leftOver]);
+  }, [enqueue, leftOver, pause]);
 
   const discardLeftOver = useCallback(() => {
     void forgetJobs(leftOver.map((job) => job.id));
+    // The time they were to start at goes with them.
+    saveStartTime(null);
     setLeftOver([]);
   }, [leftOver]);
 
@@ -758,6 +769,7 @@ export function useExtractionQueue(options: QueueOptions) {
       window.clearTimeout(resumeTimerRef.current);
       pause('scheduled');
       setResumeAt(at);
+      saveStartTime(at);
       resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), Math.max(0, at - Date.now()));
     },
     [pause]
@@ -766,6 +778,8 @@ export function useExtractionQueue(options: QueueOptions) {
   /** Call once the thing the queue was waiting for (Drive access, Gemini key) is back. */
   const resume = useCallback(() => {
     if (!pausedRef.current) {return;}
+    // Started, by the clock or by hand: the time has done its work.
+    if (pausedRef.current === 'scheduled') {saveStartTime(null);}
     window.clearTimeout(resumeTimerRef.current);
     setResumeAt(null);
     pausedRef.current = null;

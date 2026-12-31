@@ -1,5 +1,6 @@
 // Scans a PDF chosen on this device for painting guides: through the app's server when
 // there is one, otherwise straight from the browser with the user's own Gemini key.
+import { PassingFailure } from './guideExtraction';
 import type { PaintingGuide } from '../types/paintingGuide';
 import {
   GeminiKeyMissingError,
@@ -44,7 +45,7 @@ async function scanOnServer(
     return scanWithLocalModel({ file, folderPath, instructorHint, libraryContext }, { onProgress, onWarning, signal });
   }
   if (!data.pdfGuides) {
-    throw new Error(data.error || `This PDF could not be read (${status}). Try again.`);
+    throw failure(data, `This PDF could not be read (${status}). Try again.`);
   }
   return data.pdfGuides;
 }
@@ -75,7 +76,7 @@ async function scanWithLocalModel(
   });
   const { status, data } = await readAnalysisStream(res, onProgress);
   if (!data.pdfGuides) {
-    throw new Error(data.error || `The local model could not read this PDF (${status}).`);
+    throw failure(data, `The local model could not read this PDF (${status}).`);
   }
   if (data.warning) {onWarning?.(data.warning);}
   return data.pdfGuides;
@@ -108,6 +109,12 @@ async function scanInBrowser(
 }
 
 /** Every painting guide found in the PDF, with photos of the pages showing the finished model. */
+/** The app's failure as an error, one that says it will pass when the app said so. */
+function failure(data: { error?: string; retryable?: boolean }, otherwise: string): Error {
+  const said = data.error || otherwise;
+  return data.retryable === true ? new PassingFailure(said) : new Error(said);
+}
+
 export async function analyzePdf(
   source: PdfSource,
   callbacks: AnalysisCallbacks = {}

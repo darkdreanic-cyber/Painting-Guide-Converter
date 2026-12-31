@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { GeminiBusyError, GeminiRateLimitError } from '../services/geminiRetry';
 import { recipesOf } from './recipes';
 import { isAppTag } from './reviewNotes';
 import assert from 'node:assert/strict';
@@ -24,6 +25,8 @@ import {
   isAlternateImage,
   isModelNotFoundError,
   isRetryableErrorMessage,
+  isWorthRetrying,
+  PassingFailure,
   isSpareImage,
   promotedSpareId,
   spareImage,
@@ -367,7 +370,6 @@ test('a dropped connection is worth another try, however the browser words it', 
     'terminated',
     'The connection to the app closed before the guide was finished.',
     'read ECONNRESET',
-    'Timed out waiting for Gemini to process the uploaded video.',
     '503 Service Unavailable',
   ]) {
     assert.equal(isRetryableErrorMessage(said), true, said);
@@ -375,4 +377,24 @@ test('a dropped connection is worth another try, however the browser words it', 
   for (const said of ['API key not valid.', 'The video could not be read.', 'This guide was determinated early']) {
     assert.equal(isRetryableErrorMessage(said), false, said);
   }
+});
+
+test('a failure the app words itself says whether it will pass, whatever its words', () => {
+  // Reworded to say nothing a pattern would catch: still worth another try.
+  assert.equal(isWorthRetrying(new PassingFailure('Gemini is taking a while with this one.')), true);
+  assert.equal(isRetryableErrorMessage('Gemini is taking a while with this one.'), false);
+  // The app's own passing failures.
+  assert.equal(isWorthRetrying(describeGeminiError({ status: 429, message: 'RESOURCE_EXHAUSTED' }, 'm', '')), true);
+  assert.equal(isWorthRetrying(describeGeminiError({ status: 503, message: 'overloaded' }, 'm', '')), true);
+  assert.equal(isWorthRetrying(new GeminiBusyError()), true);
+  assert.equal(isWorthRetrying(new GeminiRateLimitError({ daily: false, tokens: false })), true);
+  // From outside, told by its words as before.
+  assert.equal(isWorthRetrying(new TypeError('Failed to fetch')), true);
+  // Not passing: a bad key, a plain failure, and a cancelled job whatever it says.
+  assert.equal(isWorthRetrying(describeGeminiError({ status: 401, message: 'API key not valid' }, 'm', 'Fix it.')), false);
+  assert.equal(isWorthRetrying(new Error('The video could not be read.')), false);
+  const cancelled = new Error('503 while cancelling');
+  cancelled.name = 'AbortError';
+  assert.equal(isWorthRetrying(cancelled), false);
+  assert.equal(isWorthRetrying('503'), false);
 });

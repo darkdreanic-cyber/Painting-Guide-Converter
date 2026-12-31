@@ -126,7 +126,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
                 {step ? step.title : lead.title}
               </p>
               {step ? (
-                <p className="dropcap mt-3 max-w-[60ch] text-base leading-relaxed text-slate-800 line-clamp-3">
+                <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-slate-800 line-clamp-3">
                   {step.instruction}
                 </p>
               ) : (

@@ -245,7 +245,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
               </div>
             )}
             {step.instructorTip && (
-              <div className="border-l-2 border-brass pl-4 sm:col-span-2">
+              <div className="border-l-2 border-slate-400 pl-4 sm:col-span-2">
                 <dt className="text-sm text-slate-600">Tip from {guide.instructor}</dt>
                 <dd>{step.instructorTip}</dd>
               </div>
@@ -285,12 +285,9 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
             // own tip and never in its container. Not read aloud.
             // Set as a note in the book's own hand: small red capitals for what it is, then the
             // line in italic, so it is never taken for the instructor's upright words.
-            <div className={`flex items-start gap-3 ${view === 'whole' ? 'mt-4' : 'mt-6'}`} style={nth(4)} data-bench-tip>
-              <BookOpen className="mt-0.5 size-5 shrink-0 text-brass-deep" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="label-caps text-[11px]">Bench tip · {benchTip.technique.name}</p>
-                <p className={`mt-0.5 max-w-[62ch] italic text-slate-700 ${view === 'whole' ? 'text-base' : 'text-lg'}`}>{benchTip.line}</p>
-              </div>
+            <div className={`tip-slip max-w-[66ch] px-4 py-3 ${view === 'whole' ? 'mt-4' : 'mt-6'}`} style={nth(4)} data-bench-tip>
+              <p className="label-caps stamp text-[11px]">Bench tip · {benchTip.technique.name}</p>
+              <p className={`mt-1.5 text-slate-800 ${view === 'whole' ? 'text-lg' : 'text-xl'}`}>{benchTip.line}</p>
             </div>
   );
   const leaf = (
@@ -366,7 +363,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
               </p>
             </div>
           </div>
-          <p className={`max-w-[62ch] text-xl text-slate-900 ${view === 'whole' ? 'mt-3 leading-normal' : 'dropcap mt-5 leading-relaxed xl:text-2xl xl:leading-relaxed'}`} style={nth(1)}>
+          <p className={`max-w-[62ch] text-xl text-slate-900 ${view === 'whole' ? 'mt-3 leading-normal' : 'mt-5 leading-relaxed xl:text-2xl xl:leading-relaxed'}`} style={nth(1)}>
             {step.instruction}
           </p>
 
@@ -600,17 +597,17 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
       </BenchTools>
       {!tipsShown && (
         // What the switch does, said where it is decided: only while tips are off.
-        <p className="mx-auto w-full max-w-7xl px-3 pt-1.5 text-[13px] text-slate-600 sm:px-6 lg:px-8">
+        <p className="mx-auto w-full max-w-7xl px-3 pt-1.5 pb-2 text-[13px] text-slate-600 sm:px-6 lg:px-8">
           A standing reminder for the technique a step uses. These are the app’s words, not the instructor’s.
         </p>
       )}
       {!chosen && guide.steps.length > 1 && (
-        <p className="mx-auto w-full max-w-7xl px-3 pt-1.5 text-right text-[13px] text-slate-600 sm:px-6 lg:px-8">
+        <p className="mx-auto w-full max-w-7xl px-3 pt-1.5 pb-2 text-right text-[13px] text-slate-600 sm:px-6 lg:px-8">
           Whole guide keeps every step in view with the current one lit. One step shows only the step you are on.
         </p>
       )}
 
-      <div ref={scrollerRef} className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+      <div ref={scrollerRef} className="mt-2 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain border-t border-slate-200">
         <div className={`mx-auto flex w-full max-w-7xl items-start gap-6 px-3 sm:px-6 lg:gap-8 lg:px-8 ${view === 'whole' ? 'py-3' : 'py-4 sm:py-5'}`}>
         {view === 'one' ? leaf : wholeGuide}
         {finished && (

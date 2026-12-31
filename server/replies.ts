@@ -1,5 +1,6 @@
 // How the routes answer the browser: progress as it happens, failures it can recognise,
 // and the checks made on what it sends.
+import { isWorthRetrying } from '../src/services/guideExtraction.ts';
 import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
 import type { ExtractionReader, ExtractionStage, PaintingGuide } from '../src/types/paintingGuide.ts';
 import type { PhotoInput } from '../src/services/photoGemini.ts';
@@ -60,14 +61,15 @@ export interface FailureBody {
   reason?: string;
   /** Sent with code RATE_LIMIT, so the browser can pause its queue instead of retrying blind. */
   rateLimit?: RateLimitInfo;
+  /** Sent when the failure is likely to pass, so the browser knows without reading its words. */
+  retryable?: true;
 }
 
-/** What to tell the browser about a failure, keeping a rate limit recognisable as one. */
+/** What to tell the browser about a failure, keeping a rate limit recognisable as one, and one that will pass as such. */
 export function failureBody(error: unknown, fallback: string): FailureBody {
   const message = error instanceof Error ? error.message : fallback;
-  return error instanceof GeminiRateLimitError
-    ? { error: message, code: 'RATE_LIMIT', rateLimit: error.info }
-    : { error: message };
+  if (error instanceof GeminiRateLimitError) {return { error: message, code: 'RATE_LIMIT', rateLimit: error.info };}
+  return isWorthRetrying(error) ? { error: message, retryable: true } : { error: message };
 }
 
 /** The status and body for a failure: too large a file is the sender's to put right, the rest are ours. */
