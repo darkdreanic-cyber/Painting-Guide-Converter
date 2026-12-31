@@ -320,7 +320,7 @@ export function GuideLibraryView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="label-caps flourish mr-auto min-w-40 flex-1 text-base">The shelf</h2>
+          <h2 className="label-caps flourish mr-auto min-w-40 flex-1 text-base">Your guides</h2>
           <button
             type="button"
             onClick={() => setFiltersOpen(true)}
