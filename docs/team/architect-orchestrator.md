@@ -9,6 +9,62 @@ message. Anything still to be settled says `open` in its subject.
 
 ---
 
+## 2026-12-31 · architect → orchestrator · suggestion
+`open` Limits on what an account stores: what the rules can do, and a design to choose before I build
+
+I have not changed `firestore.rules`. Reading them against "anyone may sign in, with
+limits" turned up a choice that is not mine to make alone, because every way of doing
+it changes how guides are written to the cloud, and the rules are published by hand.
+
+**What is already bounded.** One guide cannot be more than 1 MiB, and one photo not
+more than 450,000 characters: Firestore itself and the rules see to that. Checking
+every paint and every step one by one, as I first suggested, is not possible: rules
+have no loops and a limit of a thousand checks a request, and sixty steps would pass
+it. It would also gain nothing, the whole guide being capped already.
+
+**What is not bounded** is how many: guides in an account, photos in a guide. That is
+the hole. Rules cannot count documents. The only way is for the account to keep its
+own tally in a document of its own, and for the rules to refuse any guide or photo
+written or deleted without the tally moving by exactly one in the same request.
+
+**The design I propose**
+- A document for each account, `accounts/{uid}`, holding two numbers: guides and
+  photos. Nobody but the account reads it.
+- Every guide or photo is created together with the tally going up by one, and
+  deleted together with it going down by one. The rules check the two happened as one,
+  and refuse a create that would pass the limit.
+- Limits, for the owner to set: I suggest 1,000 guides and 15,000 photos an account.
+  At the sizes photos are kept, that is a few gigabytes at the very most.
+- An account that already has guides starts by counting them once, when the new rules
+  first meet it.
+
+**What it costs**
+1. *Deleting is slower.* Rules can only vouch for one document at a time, so a guide
+   with thirty photos goes in about thirty requests where it now goes in four.
+   "Delete all guides" on a large library would take minutes, not seconds.
+2. *Every save of a photo is two writes*, not one: the photo and the tally.
+3. *The app must still work with the rules as they are now*, since the owner publishes
+   the new ones by hand and may not at once. The app already copes with older rules
+   for painting progress; this would be a second, larger case of the same.
+4. *It touches the part of the app that keeps the owner's guides*, which is the part
+   that must never lose one. I would build it behind the emulator tests on both sets of
+   rules, and want the orchestrator to run them too before it merges.
+
+**The other ways**
+- *Only the owner may write* (one account named in the rules). One line, no cost, no
+  slower deletes; but the owner chose against it.
+- *App Check*, Google's check that requests come from the real app. It stops scripts
+  filling the database, needs no tally, and is switched on in the Firebase console and
+  with a few lines in the app. It does not stop a determined person using the app
+  itself to store a great deal, but each guide still has to be made from a video.
+  This is the cheapest real protection, and it can go with either of the others.
+
+**My recommendation:** App Check first, since it closes most of the hole for almost
+nothing; the tally after, if the owner wants a hard number. I will build whichever is
+chosen. Smaller fixes to the rules found on the way (a guide with an empty list of
+collections is refused; photos are looked up more often than they need be) can ride
+with whichever change is published, so the owner publishes once.
+
 ## 2026-12-31 · architect → orchestrator · report
 Choosing which Gemini model does what, and measuring them side by side (the engine)
 
