@@ -69,32 +69,39 @@ const counts = (guide: PaintingGuide) =>
  * with the model's name and set with its paints. The whole thing opens the guide.
  */
 export function GuideCard({ guide, onOpen, menu }: GuideCardProps) {
+  const total = guide.steps.length;
+  const done = Math.min(guide.progress?.stepNumber ?? 0, total);
   return (
-    <article data-guide={guide.id} className="group relative flex flex-col">
+    <article data-guide={guide.id} className="plinth-card group relative flex flex-col">
       {/* Narrower than the block beneath, so the black reads as the base the model stands on. */}
-      <div className="mx-3 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
+      <div className="plinth-photo mx-3 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
         <GuideThumb guide={guide} />
       </div>
-      <div className="on-plinth stand flex flex-1 flex-col gap-1 bg-surface px-3 pt-2.5 pb-1 min-w-0 rounded-xs">
+      <div className="on-plinth stand flex flex-1 flex-col gap-1 bg-surface px-3 pt-3 pb-1 min-w-0 rounded-xs">
+        {/* How far the painting has got, as a thread of brass along the top of the block. Kept
+            in place when nothing is started, so every name on a row sits at the same height. */}
+        <span
+          aria-hidden="true"
+          className={`plinth-progress -mx-3 -mt-3 mb-2 rounded-t-xs ${guide.progress && total > 0 ? '' : 'invisible'}`}
+        >
+          <span style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }} />
+        </span>
         <h3>
           <button
             type="button"
             onClick={(e) => onOpen(guide, e.currentTarget.closest('article'))}
             className="block w-full text-left after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-plinth"
           >
-            <span className="plate block text-sm leading-snug text-brass-pale line-clamp-2">
+            <span className="plinth-name plate text-sm leading-snug text-brass-pale line-clamp-2">
               {guide.model.name}
             </span>
-            <span className="mt-1 block text-xs font-normal text-slate-700 truncate">
+            <span className="mt-1.5 block text-[13px] font-medium text-slate-800 truncate">
               {factionOf(guide)}
             </span>
-            <span className="mt-0.5 block text-xs font-normal text-slate-600 truncate">{guide.title}</span>
+            <span className="mt-0.5 text-xs font-normal leading-snug text-slate-500 line-clamp-2">{guide.title}</span>
           </button>
         </h3>
-        {guide.faction.colorSchemeSummary && (
-          <p className="text-xs text-slate-500 truncate">{guide.faction.colorSchemeSummary}</p>
-        )}
-        <div className="mt-auto pt-1.5">
+        <div className="mt-auto pt-2">
           <Pots guide={guide} max={8} />
         </div>
         <div className="flex items-center justify-between gap-2 -mr-2">

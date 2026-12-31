@@ -251,7 +251,7 @@ export function GuideLibraryView({
 
   const renderGuides = (list: Array<PaintingGuide>) =>
     prefs.view === 'gallery' ? (
-      <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-3 gap-y-5">
+      <div className="rise-each grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-3 gap-y-6 sm:gap-x-4">
         {list.map((guide) => (
           <GuideCard key={guide.id} guide={guide} onOpen={onOpenGuide} menu={menuFor(guide)} />
         ))}

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { PaintSwatch } from './PaintSwatch';
 
@@ -33,7 +34,7 @@ export function SignedOutLanding({
 }: SignedOutLandingProps) {
 
   return (
-    <div className="min-h-screen bg-page text-slate-900 flex flex-col">
+    <div className="min-h-screen text-slate-900 flex flex-col">
       <header className="on-plinth bg-surface">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center">
           <span className="plate text-sm text-brass">Brushwork Codex</span>
@@ -42,11 +43,11 @@ export function SignedOutLanding({
 
       <main className="flex-1 flex items-center">
         <div className="w-full max-w-6xl mx-auto px-6 py-10 lg:py-14 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12 lg:items-center">
-          <div className="stand rounded-md bg-surface p-7 sm:p-9">
-            <h1 className="text-3xl sm:text-[2.5rem] font-bold tracking-tight leading-[1.1] text-slate-900 text-balance">
+          <div className="rise stand rounded-md bg-surface p-7 sm:p-10">
+            <h1 className="text-[2rem] sm:text-5xl font-bold tracking-tight leading-[1.04] text-slate-900 text-balance">
               Turn your painting videos into guides you can paint from
             </h1>
-            <p className="mt-4 max-w-[58ch] text-base leading-relaxed text-slate-700">
+            <p className="mt-5 max-w-[58ch] text-base sm:text-lg leading-relaxed text-slate-700">
               Each tutorial video becomes a guide with the instructor&apos;s steps, the paints and
               their colours, and stills of the finished model. Find any guide by model, faction,
               paint or colour, and follow it one step at a time at the bench.
@@ -133,11 +134,18 @@ export function SignedOutLanding({
               className="mx-6 flex aspect-4/3 flex-wrap content-end items-end justify-center gap-2.5 px-4 pb-3"
               aria-hidden="true"
             >
-              {DABS.map((dab) => (
-                <PaintSwatch key={dab.hex} hex={dab.hex} size={dab.size} />
+              {DABS.map((dab, i) => (
+                // Set down one after another, as paints are laid out before a session.
+                <PaintSwatch
+                  key={dab.hex}
+                  hex={dab.hex}
+                  size={dab.size}
+                  className="drop shadow-[0_4px_10px_rgb(0_0_0/0.3)]"
+                  style={{ '--i': i } as CSSProperties}
+                />
               ))}
             </div>
-            <div className="on-plinth stand rounded-xs bg-surface px-4 pt-4 pb-5">
+            <div className="rise on-plinth stand rounded-xs bg-surface px-4 pt-4 pb-5">
               <div className="nameplate rounded-xs px-3 py-2.5 text-center">
                 <p className="plate text-lg leading-tight">Brushwork Codex</p>
                 <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">From your own videos</p>
