@@ -27,7 +27,7 @@ import {
   sampleFrames,
 } from './localExtraction.ts';
 import { askLocalModel, defaultContextFor, findLocalModel, ollamaUrl } from './localModel.ts';
-import { isUnnamed, joinParts, linesWithin, partCount, partRanges, screenText, settleIdentity, shortTip, showcaseTimes, spelledAsOnScreen, withoutRepeats } from './localParts.ts';
+import { isUnnamed, joinParts, linesWithin, partAnswerTokens, partCount, partRanges, screenText, settleIdentity, shortTip, showcaseTimes, spelledAsOnScreen, withoutRepeats } from './localParts.ts';
 import { awayFromCuts, cutsNear, detectCuts, settledMoments, shotsWithin } from './videoShots.ts';
 import { findWhisperServer, whisperServerRunning } from './whisperServer.ts';
 import { canHearCommands, downloadFile, hearClip, parseSrt, readEmbeddedSubtitles, resetTranscriber, transcribeVideo, transcriptText, whisperPrompt } from './transcript.ts';
@@ -674,6 +674,12 @@ test('a longer video is split into parts of a few minutes; a short one is read w
   assert.equal(partCount(600, 240), 3);
   assert.equal(partCount(1200, 240), 5);
   assert.equal(partCount(4 * 3600, 240), 10, 'never more than ten: a very long video gets longer parts');
+  // Those longer parts hold more steps, and get the room to write them: in proportion, up to twice.
+  assert.equal(partAnswerTokens(240, 240, 4500), 4500);
+  assert.equal(partAnswerTokens(200, 240, 4500), 4500, 'never less than the usual');
+  assert.equal(partAnswerTokens(360, 240, 4500), 6750);
+  assert.equal(partAnswerTokens(720, 240, 4500), 9000, 'a two-hour video\'s twelve-minute parts');
+  assert.equal(partAnswerTokens(1440, 240, 4500), 9000, 'never more than twice');
   assert.deepEqual(partRanges(600, 3), [{ start: 0, end: 200 }, { start: 200, end: 400 }, { start: 400, end: 600 }]);
 
   // The finished model is looked for at the opening and across the closing stretch.
