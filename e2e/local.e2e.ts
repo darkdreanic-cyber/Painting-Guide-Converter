@@ -325,7 +325,7 @@ test('owned paints are read off a photo of the shelf, and confirmed before they 
   await page.getByRole('button', { name: /Paint Index/ }).first().click();
   const mine = page.getByRole('region', { name: 'My paints' });
   // Folded until opened, so the paints being looked up come first.
-  await mine.getByRole('button', { name: /^My paints/ }).click();
+  await mine.getByRole('button', { name: 'Show my paints' }).click();
   await mine.locator('input[aria-label="Photo of your paints"]').setInputFiles(photo);
   const read = mine.getByRole('group', { name: 'Paints read from the photo' });
   await expect(read).toContainText('3 paints read by qwen3-vl:8b-instruct');
@@ -337,7 +337,7 @@ test('owned paints are read off a photo of the shelf, and confirmed before they 
   await expect(read).toContainText('Not in the paint library: Wonder Glue.');
   await read.getByRole('checkbox', { name: 'Add Leadbelcher (Citadel Colour)' }).check();
   await read.getByRole('button', { name: 'Add 3 to my paints' }).click();
-  await expect(mine).toContainText('3 owned');
+  await expect(mine).toContainText('3 paints on your shelf.');
   expect(ollama.asked).toContain('shelf photo');
   expect(gemini.asked).toHaveLength(0);
 });

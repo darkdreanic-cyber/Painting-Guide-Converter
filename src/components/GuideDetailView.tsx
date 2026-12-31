@@ -463,7 +463,7 @@ export function GuideDetailView({
         <div className="no-print bg-amber-50 border border-amber-200 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-amber-950">
-              {madeBy(guide) === 'local' ? 'Written by the backup model' : 'Written by Gemini'}, not checked yet
+              {madeBy(guide) === 'local' ? 'Written by the local model' : 'Written by Gemini'}, not checked yet
             </p>
             {toCheck.length > 0 ? (
               <ul aria-label="What to check" className="mt-1.5 max-w-2xl list-disc space-y-1 pl-4 text-xs leading-relaxed text-amber-900">
