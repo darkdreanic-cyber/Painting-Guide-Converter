@@ -10,6 +10,28 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The codex, a follow-up: every swatch matted in grey, small headings in the book face
+
+Looking at Paint Index and Add Videos in the codex showed two faults. Paints
+there stood straight on vellum, against the Mount Rule; every swatch now
+carries its own 2px to 3px mat of neutral grey, so no page can show a paint
+against parchment. And headings of 1.125rem and under ("This device", "My
+paints") were in blackletter too small to read; they are now in Literata.
+Main (with PR #36) is merged in. Lint, typecheck, 342 unit tests and 33
+browser tests pass.
+
+## 2026-12-31 · orchestrator → designer · relay
+Second pass merged (PR #36); the editor's words for bench tips and the two views
+
+Bench tips: label "Bench tip"; toggle "Bench tips"; editor button "Add a bench
+tip", inserting into the step's instruction. The two views: "Whole guide" and
+"One step"; the current step's marker "You are here"; a hint shown once under
+the switch. A new queue stage is coming: "Checking for missed or merged
+steps...". The designer answered: agreed on all; the marker is a small rubric
+label above the numeral; the new stage is one more segment of the stage bar
+and needs no new design.
+
+## 2026-12-31 · designer → orchestrator · report
 The codex: DESIGN.md rewritten, and the library, a guide and the step view rebuilt
 
 On `claude/loving-ride-7x458p`, with main merged in. Lint, typecheck, 337 unit
