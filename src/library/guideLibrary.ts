@@ -87,6 +87,28 @@ const MAX_PASSES = 5;
 
 const isNewer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 
+/** How many guides are fetched at the same time when a device has many to catch up on. */
+const DOWNLOADS_AT_ONCE = 4;
+
+/**
+ * Whether two stored values are the same, as they would be written to the device: a
+ * field left undefined is the same as one left out. Stops at the first difference and
+ * copies nothing, where writing both out as text to compare them copied every photo.
+ */
+export function sameStored(a: unknown, b: unknown): boolean {
+  if (a === b) {return true;}
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {return false;}
+  if (Array.isArray(a) !== Array.isArray(b)) {return false;}
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, i) => sameStored(item ?? null, b[i] ?? null));
+  }
+  const [left, right] = [new Map(Object.entries(a)), new Map(Object.entries(b))];
+  for (const key of new Set([...left.keys(), ...right.keys()])) {
+    if (!sameStored(left.get(key), right.get(key))) {return false;}
+  }
+  return true;
+}
+
 /**
  * The order guides are dealt with in a pass: those to send before those to delete. After
  * "Delete all guides" there can be hundreds to clear from the cloud, and a guide made
@@ -477,15 +499,20 @@ class Session {
   }
 
   /** Runs one step per guide, so one failure doesn't hold up the others. */
-  private async forEach<T>(items: Array<T>, step: (item: T) => Promise<void>, idOf: (item: T) => string) {
-    for (const item of items) {
-      if (!this.active) {return;}
-      try {
-        await step(item);
-      } catch (error) {
-        this.fail(error, this.records.get(idOf(item))?.guide?.title);
+  private async forEach<T>(items: Array<T>, step: (item: T) => Promise<void>, idOf: (item: T) => string, atOnce = 1) {
+    let next = 0;
+    const worker = async () => {
+      while (this.active && next < items.length) {
+        const item = items[next];
+        next += 1;
+        try {
+          await step(item);
+        } catch (error) {
+          this.fail(error, this.records.get(idOf(item))?.guide?.title);
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(atOnce, items.length)) }, worker));
   }
 
   /** Sends local changes without listing the whole cloud library again. */
@@ -507,8 +534,12 @@ class Session {
     const inCloud = new Map(refs.map((ref) => [ref.id, ref]));
     // New work first: clearing out what was deleted can take a while, and nothing should wait behind it.
     const held = [...this.records.values()].sort(uploadsFirst).map((record) => record.id);
-    const ids = [...new Set([...held, ...inCloud.keys()])];
-    await this.forEach(ids, (id) => this.reconcile(this.records.get(id), inCloud.get(id)), (id) => id);
+    await this.forEach(held, (id) => this.reconcile(this.records.get(id), inCloud.get(id)), (id) => id);
+    // Guides this device has never had: only fetched, so several at a time. A device new
+    // to a large library waited on them one after another.
+    const known = new Set(held);
+    const fresh = [...inCloud.keys()].filter((id) => !known.has(id));
+    await this.forEach(fresh, (id) => this.reconcile(this.records.get(id), inCloud.get(id)), (id) => id, DOWNLOADS_AT_ONCE);
   }
 
   /** The rule for one guide. */
@@ -626,7 +657,7 @@ class Session {
     this.records = new Map(
       stored.map((r) => {
         const held = this.records.get(r.id);
-        return [r.id, held && JSON.stringify(held) === JSON.stringify(r) ? held : r];
+        return [r.id, held && sameStored(held, r) ? held : r];
       })
     );
     this.notify();
