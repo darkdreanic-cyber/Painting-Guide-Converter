@@ -74,9 +74,15 @@ export class MemoryCloud implements CloudStore {
   async create(accountId: string, guide: PaintingGuide) {
     return this.write(accountId, { ...guide, finishedImages: [] }, null);
   }
-  async save(accountId: string, guide: PaintingGuide, expected: string) {
+  async save(accountId: string, guide: PaintingGuide, expected: string, removedPhotos: Array<string> = []) {
     if (this.photosFail) {throw new CloudError('other');}
-    return this.write(accountId, guide, expected);
+    // As the real cloud: photos it has and this copy lacks stay, unless the owner took them off.
+    const sent = new Set(guide.finishedImages.map((image) => image.id));
+    const others = (this.docs.get(guide.id)?.guide.finishedImages ?? []).filter(
+      (image) => !sent.has(image.id) && !removedPhotos.includes(image.id)
+    );
+    const revision = await this.write(accountId, { ...guide, finishedImages: [...guide.finishedImages, ...others] }, expected);
+    return { revision, morePhotos: others.length > 0 };
   }
   private async write(accountId: string, guide: PaintingGuide, expected: string | null) {
     this.check();

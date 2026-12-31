@@ -36,8 +36,8 @@ function firestore(): Promise<CloudStore> {
 const lazyCloud: CloudStore = {
   list: async (accountId) => (await firestore()).list(accountId),
   create: async (accountId, guide) => (await firestore()).create(accountId, guide),
-  save: async (accountId, guide, expected) =>
-    (await firestore()).save(accountId, guide, expected),
+  save: async (accountId, guide, expected, removedPhotos) =>
+    (await firestore()).save(accountId, guide, expected, removedPhotos),
   remove: async (accountId, guideId, expected) =>
     (await firestore()).remove(accountId, guideId, expected),
   leftOut: () => loadedCloud?.leftOut?.() ?? null,

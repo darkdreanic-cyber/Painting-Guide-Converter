@@ -1,7 +1,7 @@
 // The cloud seam over Firestore. Must satisfy firestore.rules: listed fields
 // only, server timestamps, and photos only under a guide that already exists.
-import { collection, deleteDoc, deleteField, doc, getDocFromServer, getDocsFromServer, limit, query, runTransaction, serverTimestamp, setDoc, writeBatch, startAfter, Timestamp, updateDoc, where } from 'firebase/firestore';
-import type { DocumentData, Firestore, QueryDocumentSnapshot } from 'firebase/firestore';
+import { collection, deleteField, doc, getDocFromServer, getDocsFromServer, limit, query, runTransaction, serverTimestamp, startAfter, Timestamp, where } from 'firebase/firestore';
+import type { DocumentData, Firestore, QueryDocumentSnapshot, Transaction } from 'firebase/firestore';
 import type { GuideStep, PaintColor, PaintingGuide } from '../types/paintingGuide';
 import { cleanGuide } from './cleanGuide';
 import { CloudError } from './ports';
@@ -172,6 +172,26 @@ const MOST_REMEMBERED = 2000;
 const hasNewer = (guide: PaintingGuide) => guide.progress !== undefined || Boolean(guide.collections?.length);
 
 export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): CloudStore {
+  /**
+   * Every write goes this way: sent at once and answered at once, taken or refused.
+   *
+   * An ordinary write (setDoc, a batch) that the cloud refuses for its limit is not handed
+   * back as a failure. Firestore's client keeps it in a queue in the page's memory and
+   * goes on sending it for as long as the page is open, so a write given up on in the
+   * morning could go through at midnight, with midnight's time on it, long after the
+   * guide had been changed. That cost guides their photos. Sent like this, a write that
+   * is refused is refused, and nothing is left behind to land later.
+   */
+  const write = (changes: (tx: Transaction) => void): Promise<void> =>
+    inTime(
+      runTransaction(
+        db,
+        async (tx) => {
+          changes(tx);
+        },
+        { maxAttempts: 1 }
+      )
+    );
   const guideRef = (id: string) => doc(db, GUIDES, id);
   const photosOf = (accountId: string, guideId: string) =>
     inTime(
@@ -263,14 +283,18 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
     return at !== undefined && at.revision === revision && at.mark === shortMark(photosMark(guide.finishedImages));
   };
 
-  async function savePhotos(accountId: string, guide: PaintingGuide) {
+  /** Adds the photos the cloud lacks. Returns whether the cloud holds photos this guide does not. */
+  async function savePhotos(accountId: string, guide: PaintingGuide, removed: Array<string>): Promise<boolean> {
     const existing = new Map(
       (await photosOf(accountId, guide.id)).docs.map((d) => [d.id, d])
     );
     // Several at a time: a guide can have thirty, and one after another they take most of a minute.
     await inTurns(guide.finishedImages.map((img, sortOrder) => ({ img, sortOrder, old: existing.get(img.id) })), PHOTOS_AT_ONCE, async ({ img, sortOrder, old }) => {
       const ref = doc(db, GUIDES, guide.id, 'images', img.id);
-      if (old && old.data().dataUrl === img.dataUrl) {
+      // A photo already there is left as it is, whatever size this device holds it at. It
+      // used to be deleted and written again when the two differed (a preview here, the
+      // full size there), and a refusal between the two left the cloud without it.
+      if (old) {
         const data = old.data();
         const changed =
           data.caption !== img.caption ||
@@ -278,8 +302,8 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
           data.timestamp !== img.timestamp ||
           data.sortOrder !== sortOrder;
         if (changed) {
-          await inTime(
-            updateDoc(ref, {
+          await write((tx) =>
+            tx.update(ref, {
               caption: img.caption,
               angle: img.angle ?? deleteField(),
               timestamp: img.timestamp ?? deleteField(),
@@ -289,9 +313,8 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
         }
         return;
       }
-      if (old) {await inTime(deleteDoc(ref));}
-      await inTime(
-        setDoc(ref, {
+      await write((tx) =>
+        tx.set(ref, {
           ...withoutUndefined({ ...img, id: undefined }),
           ownerId: accountId,
           guideId: guide.id,
@@ -301,7 +324,12 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
       );
     });
     const kept = new Set(guide.finishedImages.map((img) => img.id));
-    await inTurns([...existing.values()].filter((photo) => !kept.has(photo.id)), PHOTOS_AT_ONCE, (gone) => inTime(deleteDoc(gone.ref)));
+    const others = [...existing.values()].filter((photo) => !kept.has(photo.id));
+    // Only what the owner took off the guide is deleted. Anything else the cloud has and
+    // this copy lacks is a photo this device never fetched, and stays.
+    const taken = new Set(removed);
+    await inTurns(others.filter((photo) => taken.has(photo.id)), PHOTOS_AT_ONCE, (gone) => write((tx) => tx.delete(gone.ref)));
+    return others.some((photo) => !taken.has(photo.id));
   }
 
   async function load(accountId: string, snap: QueryDocumentSnapshot): Promise<PaintingGuide> {
@@ -361,8 +389,8 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
       translated(async () => {
         try {
           await withOlderRules(guide, () =>
-            inTime(
-              setDoc(guideRef(guide.id), {
+            write((tx) =>
+              tx.set(guideRef(guide.id), {
                 ...fieldsOf(guide),
                 ownerId: accountId,
                 createdAt: serverTimestamp(),
@@ -378,16 +406,17 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
         return revisionOf(guide.id);
       }),
 
-    save: (accountId, guide, expected) =>
+    save: (accountId, guide, expected, removedPhotos = []) =>
       translated(async () => {
+        let morePhotos = false;
         // With the photos as the cloud already has them, the guide alone is sent; the
         // transaction below still refuses if another device got there first.
-        if (!photosUnchanged(guide, expected)) {
+        if (removedPhotos.length > 0 || !photosUnchanged(guide, expected)) {
           await checkRevision(guide.id, expected);
           // Whatever happens next, the photos in the cloud are no longer known to be the old ones.
           photosAt.delete(guide.id);
           // Photos first: the guide's new revision then tells other devices everything is there.
-          await savePhotos(accountId, guide);
+          morePhotos = await savePhotos(accountId, guide, removedPhotos);
         }
         await withOlderRules(guide, () =>
           inTime(
@@ -404,8 +433,9 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
           )
         );
         const revision = await revisionOf(guide.id);
-        photosAt.set(guide.id, { revision, mark: photosMark(guide.finishedImages) });
-        return revision;
+        // Not when the cloud holds more: this device is about to fetch them, and until then its own list is not the cloud's.
+        if (!morePhotos) {photosAt.set(guide.id, { revision, mark: photosMark(guide.finishedImages) });}
+        return { revision, morePhotos };
       }),
 
     remove: (accountId, guideId, expected) =>
@@ -415,9 +445,9 @@ export function createFirestoreCloud(db: Firestore, memory?: PhotosMemory): Clou
         // The guide and its photos go together, in as few requests as they fit in: one for most guides.
         const refs = [...(await photosOf(accountId, guideId)).docs.map((photo) => photo.ref), guideRef(guideId)];
         for (let start = 0; start < refs.length; start += DELETES_AT_ONCE) {
-          const batch = writeBatch(db);
-          for (const ref of refs.slice(start, start + DELETES_AT_ONCE)) {batch.delete(ref);}
-          await inTime(batch.commit());
+          await write((tx) => {
+            for (const ref of refs.slice(start, start + DELETES_AT_ONCE)) {tx.delete(ref);}
+          });
         }
       }),
 

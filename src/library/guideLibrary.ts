@@ -62,8 +62,13 @@ export interface GuideLibrary {
   removeAll(): number;
   /** The whole library as the text of a library backup. */
   makeBackup(): string;
-  /** Adds missing guides and updates older ones; newer guides are left alone. */
-  restore(backup: unknown): RestoreResult;
+  /**
+   * Adds missing guides and updates older ones; newer guides are left alone. With
+   * `lostPhotos`, a newer guide is also given back any photo the backup holds and it lacks:
+   * for getting back photos a sync cost. Not the usual way, because it also brings back
+   * photos the owner took off since the backup was made.
+   */
+  restore(backup: unknown, options?: { lostPhotos?: boolean }): RestoreResult;
   /** Moves the unclaimed guides into the open library. */
   claim(): Promise<void>;
   /** Leaves them for someone else, and stops asking this person. */
@@ -215,7 +220,7 @@ export function createGuideLibrary(deps: Dependencies): GuideLibrary {
     removeAll: () => current().removeAll(),
     photoPolicyChanged: () => current().photoPolicyChanged(),
     makeBackup: () => current().makeBackup(),
-    restore: (backup) => current().restore(backup),
+    restore: (backup, options) => current().restore(backup, options?.lostPhotos === true),
     claim: async () => current().claim(),
     declineClaim: async () => current().declineClaim(),
     sync: async (asked) => session?.sync(asked === true),
@@ -333,7 +338,14 @@ class Session {
   /** The page closed after this guide was created in the cloud but before its photos followed. */
   private isUnfinishedUpload(here: GuideRecord, there: PaintingGuide): boolean {
     if (!here.guide || here.revision !== null || there.finishedImages.length > 0) {return false;}
-    return sameContent({ ...this.cloudFormOf(here.guide).guide, finishedImages: [] }, there);
+    const form = this.cloudFormOf(here.guide).guide;
+    // A guide made here, never seen to reach the cloud, and there without its photos, is
+    // this device's own first save and nothing else: ids are made at random, so no other
+    // device wrote it. Its words may differ, and its revision be later than the last edit
+    // here: Firestore's client keeps a refused write waiting, and one made in the morning
+    // can go through at midnight, after the guide was checked. It is never "newer".
+    if (form.finishedImages.length > 0) {return true;}
+    return sameContent({ ...form, finishedImages: [] }, there);
   }
 
   // --- Changes made here -------------------------------------------------
@@ -347,12 +359,20 @@ class Session {
       updatedAt: now,
     });
     if (!cleaned) {throw new Error('A guide needs a title before it can be saved.');}
+    // Photos the guide had and no longer has were taken off here, by the owner: only
+    // those are ever deleted from the cloud.
+    const still = new Set(cleaned.finishedImages.map((image) => image.id));
+    const removedPhotos = [
+      ...(before?.removedPhotos ?? []),
+      ...(before?.guide?.finishedImages ?? []).map((image) => image.id),
+    ].filter((id, i, all) => !still.has(id) && all.indexOf(id) === i);
     this.change([
       {
         id: cleaned.id,
         guide: cleaned,
         unsynced: true,
         revision: before?.revision ?? null,
+        ...(removedPhotos.length > 0 ? { removedPhotos } : null),
       },
     ]);
     void this.requestPass(false);
@@ -415,7 +435,7 @@ class Session {
     );
   }
 
-  restore(backup: unknown): RestoreResult {
+  restore(backup: unknown, lostPhotos = false): RestoreResult {
     const entries = (backup as { guides?: unknown } | null)?.guides;
     if (!Array.isArray(entries)) {
       throw new Error('This file is not a library backup. Choose one saved with Download Backup.');
@@ -440,7 +460,21 @@ class Session {
         changed.set(guide.id, next);
         result.updated += 1;
       } else {
-        result.kept += 1;
+        // A newer guide here is left as it is. When asked, any photo the backup holds and
+        // the guide lacks is put back: a sync could once cost a guide its photos, and the
+        // backup may be the only place they still are.
+        const here = new Set(existing.guide.finishedImages.map((image) => image.id));
+        const lost = lostPhotos ? guide.finishedImages.filter((image) => !here.has(image.id)) : [];
+        if (lost.length > 0) {
+          changed.set(guide.id, {
+            ...existing,
+            guide: { ...existing.guide, finishedImages: [...existing.guide.finishedImages, ...lost] },
+            unsynced: true,
+          });
+          result.updated += 1;
+        } else {
+          result.kept += 1;
+        }
       }
     }
     this.change([...changed.values()]);
@@ -644,17 +678,24 @@ class Session {
     // The cloud may hold a cut-down copy of what is already here; keep the fuller one.
     const local = replacing?.guide;
     const localForm = local && this.cloudFormOf(local).guide;
-    const merged = () =>
-      local && localForm ? withLocalExtras(guide, local, localForm) : guide;
     const same = localForm && sameContent(localForm, guide);
+    const taken = same || !local ? (local ?? guide) : withLocalExtras(guide, local);
+    // Photos held here that the cloud's copy lacks are never dropped for that. They go
+    // back up, so that every device has them again.
+    await this.shrinkPhotos(taken);
+    if (!this.active) {return;}
+    if (this.records.get(ref.id) !== replacing) {throw new CloudError('conflict');}
+    const inCloud = new Set(guide.finishedImages.map((image) => image.id));
+    const toSend = !same && this.cloudFormOf(taken).guide.finishedImages.some((image) => !inCloud.has(image.id));
     this.change([
       {
         id: ref.id,
-        guide: same ? local : merged(),
-        unsynced: false,
+        guide: taken,
+        unsynced: toSend,
         revision: ref.revision,
       },
     ]);
+    if (toSend) {this.wantPass = true;}
   }
 
   private async upload(record: GuideRecord, expected: string | null) {
@@ -663,7 +704,13 @@ class Session {
     await this.shrinkPhotos(record.guide);
     const form = this.cloudFormOf(record.guide).guide;
     if (expected !== null) {
-      this.uploaded(record, await cloud.save(this.accountId, form, expected), true);
+      const { revision, morePhotos } = await cloud.save(this.accountId, form, expected, record.removedPhotos);
+      // The cloud holds photos this copy never had: counted as behind it, so the next look fetches them.
+      const sent = this.uploaded(record, morePhotos ? expected : revision, true);
+      if (morePhotos && sent) {
+        this.wantPass = true;
+        this.wantFullPass = true;
+      }
       return;
     }
 
@@ -702,6 +749,8 @@ class Session {
       guide: now.guide && id !== now.id ? { ...now.guide, id } : now.guide,
       unsynced: !(untouched && complete),
       revision,
+      // Taken out of the cloud with this save, when it was the whole of one.
+      removedPhotos: untouched && complete ? undefined : now.removedPhotos,
     };
     if (id !== record.id) {this.forget(record.id);}
     this.change([next]);

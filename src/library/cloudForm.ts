@@ -146,16 +146,20 @@ export function sameContent(a: PaintingGuide, b: PaintingGuide): boolean {
 }
 
 /**
- * The cloud's version of a guide, plus whatever this device has that the cloud had no room
- * for, so an edit made elsewhere never costs this device its extra paints, steps or photos.
+ * The cloud's version of a guide, plus whatever this device has that the cloud's copy
+ * lacks, so an edit made elsewhere never costs this device its paints, steps or photos.
+ *
+ * Every photo held here is kept. A photo this device had sent and the cloud's copy no
+ * longer listed used to be dropped as "deleted elsewhere"; but the cloud's copy also lacks
+ * photos when it was written by a device that never had them, or when the cloud refused
+ * them part-way, and then the drop destroyed the only copies. A photo is the one thing
+ * that exists nowhere else, and a removal cannot yet be told from an absence, so it stays.
  */
 export function withLocalExtras(
   cloud: PaintingGuide,
-  local: PaintingGuide,
-  localForm: PaintingGuide
+  local: PaintingGuide
 ): PaintingGuide {
   const inCloud = new Set(cloud.finishedImages.map((img) => img.id));
-  const sent = new Set(localForm.finishedImages.map((img) => img.id));
   const originals = new Map(local.finishedImages.map((img) => [safeId(img.id), img.dataUrl]));
   return sanitizeGuide({
     ...cloud,
@@ -167,9 +171,7 @@ export function withLocalExtras(
         ...img,
         dataUrl: originals.get(img.id) ?? img.dataUrl,
       })),
-      ...local.finishedImages.filter(
-        (img) => !sent.has(safeId(img.id)) && !inCloud.has(safeId(img.id))
-      ),
+      ...local.finishedImages.filter((img) => !inCloud.has(safeId(img.id))),
     ],
   });
 }
