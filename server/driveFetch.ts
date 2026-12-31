@@ -89,9 +89,10 @@ export function noRoomFor(bytes: number, free: number | null, about: { count?: n
   if (free === null || bytes + ROOM_TO_SPARE_BYTES <= free) {return null;}
   const count = Math.max(1, Math.round(about.count ?? 1));
   const these = count === 1 ? 'this video' : `these ${count} videos`;
+  const then = count === 1 ? 'Free some space and try again.' : 'Free some space, or choose fewer videos.';
   if (about.unsized) {
-    return `This computer has ${gb(free)} GB free, which may not hold ${these}. Free some space, or choose fewer videos.`;
+    return `This computer has ${gb(free)} GB free, which may not hold ${these}. ${then}`;
   }
   const need = count === 1 ? 'This video needs' : `These ${count} videos need`;
-  return `${need} about ${gb(bytes)} GB and this computer has ${gb(free)} GB free. Free some space, or choose fewer videos.`;
+  return `${need} about ${gb(bytes)} GB and this computer has ${gb(free)} GB free. ${then}`;
 }
