@@ -338,7 +338,14 @@ class Session {
   /** The page closed after this guide was created in the cloud but before its photos followed. */
   private isUnfinishedUpload(here: GuideRecord, there: PaintingGuide): boolean {
     if (!here.guide || here.revision !== null || there.finishedImages.length > 0) {return false;}
-    return sameContent({ ...this.cloudFormOf(here.guide).guide, finishedImages: [] }, there);
+    const form = this.cloudFormOf(here.guide).guide;
+    // A guide made here, never seen to reach the cloud, and there without its photos, is
+    // this device's own first save and nothing else: ids are made at random, so no other
+    // device wrote it. Its words may differ, and its revision be later than the last edit
+    // here: Firestore's client keeps a refused write waiting, and one made in the morning
+    // can go through at midnight, after the guide was checked. It is never "newer".
+    if (form.finishedImages.length > 0) {return true;}
+    return sameContent({ ...form, finishedImages: [] }, there);
   }
 
   // --- Changes made here -------------------------------------------------

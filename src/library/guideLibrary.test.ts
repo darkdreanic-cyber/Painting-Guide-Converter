@@ -839,3 +839,41 @@ test('a backup gives a guide back the photos it has lost, and leaves its newer w
   // The same backup again changes nothing.
   expect(library.restore(backup, { lostPhotos: true })).toMatchObject({ updated: 0, kept: 1 });
 });
+
+test('a first save that the cloud takes hours late does not undo the guide it was the start of', async () => {
+  const cloud = new MemoryCloud();
+  // The cloud at its limit, as Firestore's own client meets it: the write is not refused
+  // but kept waiting, and goes through when the cloud takes writes again.
+  const waiting: Array<() => Promise<string>> = [];
+  let atLimit = true;
+  const held = Object.assign(Object.create(cloud) as MemoryCloud, {
+    create: async (accountId: string, sent: PaintingGuide) => {
+      if (!atLimit) {return cloud.create(accountId, sent);}
+      waiting.push(() => cloud.create(accountId, sent));
+      throw new CloudError('slow');
+    },
+  });
+  const library = await browser(held).open();
+  library.save(guide('g', { title: 'as made', finishedImages: [photo('one'), photo('two')] }));
+  await library.sync();
+  expect(cloud.guidesOf('ann')).toEqual([]);
+
+  // The owner checks the guide. That save waits too.
+  await later();
+  edit(library, 'checked by the owner');
+  await library.sync();
+
+  // Midnight: the cloud takes writes again, and the first save of all goes through, hours old.
+  await later();
+  atLimit = false;
+  await waiting[0]();
+  expect(cloud.guidesOf('ann')[0]).toMatchObject({ title: 'as made', finishedImages: [] });
+
+  await library.sync();
+  const [kept] = library.getState().guides;
+  expect(kept.finishedImages.map((image) => image.id)).toEqual(['one', 'two']);
+  expect(kept.title).toBe('checked by the owner');
+  expect(library.getState().unsyncedCount).toBe(0);
+  expect(cloud.guidesOf('ann')[0]).toMatchObject({ title: 'checked by the owner' });
+  expect(cloud.guidesOf('ann')[0].finishedImages).toHaveLength(2);
+});
