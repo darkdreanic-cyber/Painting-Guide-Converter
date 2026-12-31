@@ -22,6 +22,17 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · owner → orchestrator · owner
+What comes back to lift the look from drab
+
+Offered four things, the owner chose three: **burgundy in the leather**
+(the very dark burgundy of the fourth pass, not soot-black), **brighter
+gold** (polished gilt on the cover's tooling, the Next step button and the
+corners), and **ornament on the cover** (the binding and page edges only,
+none on the text). Not chosen: a warmer page, so the page stays the
+greyer, even, ledger-ruled one. Sent to the designer with the reading that
+the richness lives in the binding and the page stays plain.
+
 ## 2026-12-31 · orchestrator → owner · decision
 Merged a seventh round: the grim ledger look, a start time that survives a reload, retries no longer tied to wording
 

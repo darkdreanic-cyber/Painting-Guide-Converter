@@ -40,13 +40,15 @@ a session is doing. Find the sessions by title with `list_sessions`.
 
 ## What the owner wants (31 December 2026)
 
-- **Look:** a grimdark codex: grim, dark and worn, never high fantasy. A
-  book of calm, light parchment pages (never busy or dark behind the
-  leaves) in a thick binding of very dark burgundy leather. Each guide is a
-  book plate. Ornament frames and never interrupts: none on anything that
-  is read, and no vine filigree round instructions. Blackletter sets only
-  the app's name and step numbers. At the bench, seeing more of the guide
-  beats atmosphere. Body text stays easy to read at arm's length, and paint
+- **Look:** a grim codex. The page is calm and plain: an even grey-cream
+  ledger page, never busy, dark or warm-and-storybook, with no ornament on
+  anything that is read and no filigree round instructions. The richness
+  lives in the binding: thick, very dark burgundy leather, tooled and
+  ornamented in bright gilt. Two known edges: vines and berries on the page
+  were "too high fantasy"; taking the gold and burgundy off the cover was
+  "too drab". Each guide is a book plate. Blackletter sets only the app's
+  name and step numbers. At the bench, seeing more of the guide beats
+  atmosphere. Body text stays easy to read at arm's length, and paint
   swatches show their true colour. DESIGN.md holds the detail.
 - **Motion:** rich, as part of the feel, always with a reduced-motion form.
 - **What comes first:** the workbench and organising videos, together.
