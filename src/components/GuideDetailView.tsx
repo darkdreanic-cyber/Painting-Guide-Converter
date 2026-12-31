@@ -512,7 +512,7 @@ export function GuideDetailView({
 
         <div className="illuminated stand min-w-0 rounded-md bg-surface p-7 sm:p-11">
         <h1
-          className="text-4xl sm:text-5xl font-bold leading-none text-slate-900"
+          className="font-display text-4xl sm:text-5xl font-bold leading-none text-slate-900"
           style={{ textWrap: 'balance' }}
         >
           {guide.title}

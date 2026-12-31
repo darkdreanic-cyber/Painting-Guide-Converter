@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Mic, MicOff, Timer, Volume2, VolumeX } from 'lucide-react';
 import { useVoiceCommands } from '../hooks/useVoiceCommands';
 import { getServerInfo } from '../services/analysisMode';
@@ -47,6 +48,10 @@ interface BenchToolsProps {
   onBack: () => void;
   onShowPaints: () => void;
   onWatch?: () => void;
+  /** Asked for by voice: the whole guide, or one step at a time. */
+  onView?: (view: 'whole' | 'one') => void;
+  /** Set at the end of the row: the switch between the two views. */
+  children?: ReactNode;
 }
 
 /**
@@ -54,7 +59,7 @@ interface BenchToolsProps {
  * the app on this computer can hear, a few spoken commands ("next", "repeat", "timer two
  * minutes").
  */
-export function BenchTools({ step, place, onNext, onBack, onShowPaints, onWatch }: BenchToolsProps) {
+export function BenchTools({ step, place, onNext, onBack, onShowPaints, onWatch, onView, children }: BenchToolsProps) {
   const [readsAloud, setReadsAloud] = useState(() => {
     try {
       return window.localStorage.getItem(READ_KEY) === '1';
@@ -117,6 +122,7 @@ export function BenchTools({ step, place, onNext, onBack, onShowPaints, onWatch 
       if (command.kind === 'repeat') {speak(words);}
       if (command.kind === 'paints') {onShowPaints();}
       if (command.kind === 'watch') {onWatch?.();}
+      if (command.kind === 'view') {onView?.(command.view);}
       if (command.kind === 'timer') {startTimer(command.seconds);}
       if (command.kind === 'stop') {
         window.speechSynthesis?.cancel();
@@ -124,7 +130,7 @@ export function BenchTools({ step, place, onNext, onBack, onShowPaints, onWatch 
         setIsUp(false);
       }
     },
-    [onBack, onNext, onShowPaints, onWatch, startTimer, words]
+    [onBack, onNext, onShowPaints, onView, onWatch, startTimer, words]
   );
   const voice = useVoiceCommands(listens && canHear, obey);
 
@@ -186,9 +192,10 @@ export function BenchTools({ step, place, onNext, onBack, onShowPaints, onWatch 
           {listens ? 'Listening' : 'Voice'}
         </button>
       )}
-      <p aria-live="polite" className="min-w-0 truncate text-[13px] text-slate-600">
+      <p aria-live="polite" className="min-w-0 flex-1 truncate text-[13px] text-slate-600">
         {voice.problem ?? (listens && canHear ? heard || 'Say “next”, “back”, “repeat”, “what paints”, “timer two minutes”.' : '')}
       </p>
+      {children}
     </div>
   );
 }

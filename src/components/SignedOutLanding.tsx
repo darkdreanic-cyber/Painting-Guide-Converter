@@ -44,7 +44,7 @@ export function SignedOutLanding({
       <main className="flex-1 flex items-center">
         <div className="w-full max-w-6xl mx-auto px-6 py-10 lg:py-14 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12 lg:items-center">
           <div className="rise illuminated stand rounded-md bg-surface p-8 sm:p-12">
-            <h1 className="text-[2.5rem] sm:text-6xl font-bold leading-[0.98] text-slate-900 text-balance">
+            <h1 className="font-display text-[2.5rem] sm:text-6xl font-bold leading-[0.98] text-slate-900 text-balance">
               Turn your painting videos into guides you can paint from
             </h1>
             <p className="mt-5 max-w-[58ch] text-base sm:text-lg leading-relaxed text-slate-700">

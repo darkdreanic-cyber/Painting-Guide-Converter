@@ -114,6 +114,9 @@
     --color-brass-pale: #e6cc85;
     --color-brass-deep: #8a6a1e;
     --color-rubric: #8a1c14;
+    /* The leather of the binding, and its shadow. */
+    --color-leather: #3a1315;
+    --color-leather-deep: #270b0d;
 
     /* The one filled action is sealing wax: rubric red with pale lettering. */
     --color-accent: #8a1c14;
@@ -175,37 +178,36 @@
   }
 
   /*
-   * The margin: the rail, the head and foot of the step view, and the caption block of a
-   * plate. A deeper parchment with the same inks, so components need no second set of
-   * colours. Names written here are rubricated: `brass-pale` lettering reads as red.
+   * The binding: burgundy leather, tooled in gilt. The rail is the book's spine, the head
+   * and foot of the step view are its covers, and a rim of it shows round every page. The
+   * same classes read as pale lettering on leather, so components need no second set.
    */
   .on-plinth {
-    --color-surface: #cfbb88;
-    --color-raised: #dccb9f;
-    --color-link: #1a3566;
-    --color-link-strong: #10244a;
-    --color-brass-pale: #7d1710;
-    --color-slate-50: #c9b480;
-    --color-slate-100: #c2ac76;
-    --color-slate-200: #b09a62;
-    --color-slate-300: #6b5a3e;
-    --color-slate-400: #4f4029;
-    --color-slate-500: #433521;
-    --color-slate-600: #3a2d1c;
-    --color-slate-700: #322617;
-    --color-slate-800: #281e11;
-    --color-slate-900: #1d150b;
-    --color-blue-50: #dcc88f;
-    --color-blue-100: #e3cf90;
-    --color-blue-200: #a8872f;
-    --color-amber-100: #e9c98f;
-    --color-amber-500: #8a4f08;
-    --color-amber-900: #4a2a04;
-    --color-emerald-600: #0e3d21;
-    --color-emerald-700: #0e3d21;
-    --color-red-50: #e3bfae;
-    --color-red-600: #7a0f0f;
-    --color-red-700: #6a0d0d;
+    --color-surface: #3a1315;
+    --color-raised: #4a1b1d;
+    --color-link: #e6cc85;
+    --color-link-strong: #f3e2ae;
+    --color-slate-50: #43181a;
+    --color-slate-100: #4c1d1f;
+    --color-slate-200: #5f2a2b;
+    --color-slate-300: #9a6f62;
+    --color-slate-400: #c4a898;
+    --color-slate-500: #d0b9a8;
+    --color-slate-600: #dccbb9;
+    --color-slate-700: #e8dccb;
+    --color-slate-800: #f0e7d8;
+    --color-slate-900: #f6eedd;
+    --color-blue-50: #4e2c1c;
+    --color-blue-100: #5f3b20;
+    --color-blue-200: #8a6a2a;
+    --color-amber-100: #5a3d1c;
+    --color-amber-500: #e0a04a;
+    --color-amber-900: #f3d9a4;
+    --color-emerald-600: #8ad6ac;
+    --color-emerald-700: #8ad6ac;
+    --color-red-50: #5a2220;
+    --color-red-600: #f3a096;
+    --color-red-700: #f7b6ad;
     color: var(--color-slate-900);
   }
 }
@@ -270,28 +272,22 @@
     font-optical-sizing: auto;
   }
 
-  /* Headings are lettered; the titles of small things (h3) stay in the book face. */
-  h1,
-  h2 {
-    font-family: var(--font-display);
-  }
-
-  /* Blackletter needs size to be read: a small heading is set in the book face instead. */
-  :is(h1, h2):is(.text-xs, .text-sm, .text-base, .text-lg, .text-\[13px\], .text-\[15px\]):not(.plate) {
-    font-family: var(--font-sans);
-  }
+  /*
+   * Headings are in the book face. Blackletter is asked for by name (`font-display`,
+   * `plate`) and kept for the title of a thing: the book, a guide, a model, a step.
+   */
 
   /*
    * Tracking and leading depend on size: large type is tightened, small type is left
    * open. Set by element so a heading gets the right pair without remembering classes.
    */
   h1 {
-    letter-spacing: 0;
+    letter-spacing: -0.012em;
     line-height: 1.1;
   }
 
   h2 {
-    letter-spacing: 0;
+    letter-spacing: -0.008em;
     line-height: 1.2;
   }
 
@@ -578,6 +574,15 @@
   letter-spacing: 0.01em;
 }
 
+/* The name of a place or a part of a page: the book face in small tracked capitals, rubricated. */
+.label-caps {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--color-rubric);
+}
+
 /*
  * The caption under a plate: the model's name lettered in red between two ruled lines,
  * with a gilt lozenge at each end of the rules.
@@ -769,15 +774,31 @@
 
 .dropcap::first-letter {
   float: left;
-  margin: 0.06em 0.1em 0 0;
+  margin: 0.08em 0.16em 0 0;
   font-family: var(--font-display);
-  font-size: 3.1em;
+  font-size: 2.7em;
   font-weight: 800;
   line-height: 0.82;
-  color: var(--color-rubric);
-  text-shadow:
-    1px 1px 0 var(--color-brass-pale),
-    2px 2px 0 color-mix(in srgb, var(--color-brass-deep) 60%, transparent);
+  /* An illuminated initial: gilt on a lapis ground, in a gilt frame. */
+  color: #f0dc98;
+  background: linear-gradient(160deg, #2a4f8f, #162c57);
+  padding: 0.12em 0.14em 0.06em;
+  border: 2px solid var(--color-brass);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--color-plinth);
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+}
+
+/* In the whole guide, the step in hand: the same leaf, marked down its spine in red. */
+.leaf-here {
+  border-left: 4px solid var(--color-rubric);
+  animation: rise-in 420ms var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaf-here {
+    animation: none;
+  }
 }
 
 /* A flourish: a ruled line broken by a gilt lozenge, under a heading or between parts. */
@@ -785,7 +806,6 @@
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  color: var(--color-brass-deep);
 }
 
 .flourish::before,
@@ -992,22 +1012,41 @@
   border: 1px solid color-mix(in srgb, var(--color-plinth) 62%, transparent);
   box-shadow:
     inset 0 0 0 3px var(--color-surface),
-    inset 0 0 0 4px color-mix(in srgb, var(--color-brass-deep) 55%, transparent),
+    inset 0 0 0 5px color-mix(in srgb, var(--color-brass) 80%, transparent),
+    inset 0 0 0 6px color-mix(in srgb, var(--color-plinth) 35%, transparent),
     0 1px 1px rgb(60 40 10 / 0.22),
     0 12px 24px -10px rgb(60 40 10 / 0.5);
 }
 
 /* A leaf given the full border: gilt cornerpieces, for the page being read and the masthead. */
 @media screen {
+  /*
+   * The full border: cornerpieces, and between them a vine of gilt leaves with red and
+   * lapis berries running along all four edges.
+   */
   .illuminated {
-    background-image: var(--corner-tl), var(--corner-tr), var(--corner-bl), var(--corner-br);
-    background-repeat: no-repeat;
+    background-image:
+      var(--corner-tl), var(--corner-tr), var(--corner-bl), var(--corner-br),
+      var(--vine-x), var(--vine-x), var(--vine-y), var(--vine-y);
+    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat-x, repeat-x, repeat-y, repeat-y;
     background-position:
       7px 7px,
       calc(100% - 7px) 7px,
       7px calc(100% - 7px),
-      calc(100% - 7px) calc(100% - 7px);
-    background-size: 34px 34px;
+      calc(100% - 7px) calc(100% - 7px),
+      6px 8px,
+      6px calc(100% - 8px),
+      8px 6px,
+      calc(100% - 8px) 6px;
+    background-size:
+      40px 40px, 40px 40px, 40px 40px, 40px 40px,
+      44px 12px, 44px 12px, 12px 44px, 12px 44px;
+    background-clip: border-box;
+  }
+
+  :root {
+    --vine-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 12'%3E%3Cpath d='M0 6c7-6 15-6 22 0s15 6 22 0' fill='none' stroke='%238a6a1e' stroke-width='1.1'/%3E%3Cpath d='M9 3.2c3-2 5-1.4 6 .6-2.6 1.6-4.6 1.2-6-.6zM31 8.8c3 2 5 1.4 6-.6-2.6-1.6-4.6-1.2-6 .6z' fill='%23b08a2e' stroke='%231d150b' stroke-width='.4'/%3E%3Ccircle cx='22' cy='6' r='1.7' fill='%238a1c14'/%3E%3Ccircle cx='0' cy='6' r='1.5' fill='%231f3d73'/%3E%3Ccircle cx='44' cy='6' r='1.5' fill='%231f3d73'/%3E%3C/svg%3E");
+    --vine-y: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 44'%3E%3Cg transform='matrix(0 1 1 0 0 0)'%3E%3Cpath d='M0 6c7-6 15-6 22 0s15 6 22 0' fill='none' stroke='%238a6a1e' stroke-width='1.1'/%3E%3Cpath d='M9 3.2c3-2 5-1.4 6 .6-2.6 1.6-4.6 1.2-6-.6zM31 8.8c3 2 5 1.4 6-.6-2.6-1.6-4.6-1.2-6 .6z' fill='%23b08a2e' stroke='%231d150b' stroke-width='.4'/%3E%3Ccircle cx='22' cy='6' r='1.7' fill='%238a1c14'/%3E%3Ccircle cx='0' cy='6' r='1.5' fill='%231f3d73'/%3E%3Ccircle cx='44' cy='6' r='1.5' fill='%231f3d73'/%3E%3C/g%3E%3C/svg%3E");
   }
 
   :root {
@@ -1017,33 +1056,93 @@
     --corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cg transform='matrix(-1 0 0 -1 34 34)'%3E%3Cpath d='M2 32V8a6 6 0 0 1 6-6h24' fill='none' stroke='%238a6a1e' stroke-width='1.5'/%3E%3Cpath d='M6 26V12a6 6 0 0 1 6-6h14' fill='none' stroke='%238a1c14' stroke-width='1'/%3E%3Cpath d='M10 10c5 0 8 3 8 8-5 0-8-3-8-8z' fill='%23b08a2e' stroke='%231d150b' stroke-width='.6'/%3E%3Ccircle cx='21' cy='9' r='1.6' fill='%238a1c14'/%3E%3Ccircle cx='9' cy='21' r='1.6' fill='%231f3d73'/%3E%3C/g%3E%3C/svg%3E");
   }
 
-  /* The margin beside the page: ruled off from it by a double line, as a gutter is. */
-  .margin-rule {
-    border-right: 1px solid color-mix(in srgb, var(--color-plinth) 55%, transparent);
-    box-shadow:
-      inset -3px 0 0 var(--color-surface),
-      inset -4px 0 0 color-mix(in srgb, #8a1c14 70%, transparent);
+  /*
+   * Leather: a grain, a little light on its upper edge, and a line of gilt tooling set
+   * in from the edge that meets the page.
+   */
+  .margin-rule,
+  .head-rule,
+  .foot-rule,
+  .on-plinth.plinth-face {
+    background-image:
+      radial-gradient(120% 60% at 30% 0%, rgb(255 220 200 / 0.09), transparent 60%),
+      linear-gradient(var(--color-leather), var(--color-leather-deep));
   }
 
-  /* The head and foot of the step view: the same margin, ruled along the edge that meets the page. */
+  .margin-rule {
+    box-shadow:
+      inset -1px 0 0 #1a0607,
+      inset -5px 0 0 var(--color-leather),
+      inset -6px 0 0 color-mix(in srgb, var(--color-brass) 85%, transparent),
+      inset -8px 0 0 var(--color-leather),
+      inset -9px 0 0 color-mix(in srgb, var(--color-brass) 45%, transparent),
+      6px 0 14px -6px rgb(30 8 8 / 0.6);
+  }
+
   .head-rule {
-    border-bottom: 1px solid color-mix(in srgb, var(--color-plinth) 55%, transparent);
-    box-shadow: 0 6px 14px -8px rgb(60 40 10 / 0.5);
+    box-shadow:
+      inset 0 -1px 0 #1a0607,
+      inset 0 -5px 0 var(--color-leather-deep),
+      inset 0 -6px 0 color-mix(in srgb, var(--color-brass) 85%, transparent),
+      0 8px 16px -8px rgb(30 8 8 / 0.65);
   }
 
   .foot-rule {
-    border-top: 1px solid color-mix(in srgb, var(--color-plinth) 55%, transparent);
     box-shadow:
-      inset 0 3px 0 var(--color-surface),
-      inset 0 4px 0 color-mix(in srgb, #8a1c14 70%, transparent),
-      0 -6px 14px -8px rgb(60 40 10 / 0.5);
+      inset 0 1px 0 #1a0607,
+      inset 0 5px 0 var(--color-leather),
+      inset 0 6px 0 color-mix(in srgb, var(--color-brass) 85%, transparent),
+      0 -8px 16px -8px rgb(30 8 8 / 0.65);
+  }
+
+  /*
+   * The rim: the cover showing round the page, on every screen. It lies over the edge
+   * of the page and takes no room from it; nothing in it can be pressed.
+   */
+  #root::after,
+  .bound::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    pointer-events: none;
+    border: 7px solid var(--color-leather);
+    box-shadow:
+      inset 0 0 0 1px #1a0607,
+      inset 0 0 0 2px color-mix(in srgb, var(--color-brass) 80%, transparent),
+      inset 0 0 22px rgb(40 20 5 / 0.45);
+  }
+
+  .bound::after {
+    position: absolute;
+    z-index: 5;
+  }
+
+  /* Beside the spine the leather is already there: the rim runs along the other three sides. */
+  @media (min-width: 1024px) {
+    #root:has(> div > aside.margin-rule)::after {
+      border-left-width: 0;
+    }
+  }
+
+  @media (min-width: 640px) {
+    #root::after,
+    .bound::after {
+      border-width: 12px;
+    }
+  }
+
+  /* With a mouse the page's own scrollbar is the rim's right-hand side, in leather and gilt. */
+  @media (hover: hover) and (pointer: fine) {
+    html {
+      scrollbar-color: #8a6a1e var(--color-leather);
+    }
   }
 
   .on-plinth.plinth-face {
     box-shadow:
-      inset 0 -3px 0 var(--color-surface),
-      inset 0 -4px 0 color-mix(in srgb, #8a1c14 70%, transparent);
-    border-bottom: 1px solid color-mix(in srgb, var(--color-plinth) 55%, transparent);
+      inset 0 0 0 4px var(--color-leather),
+      inset 0 0 0 5px color-mix(in srgb, var(--color-brass) 80%, transparent);
   }
 }
 

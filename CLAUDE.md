@@ -44,9 +44,9 @@ a session is doing. Find the sessions by title with `list_sessions`.
   book: aged paper, dark ink, heavy headings, decorated borders, drop
   capitals, wax seals for status. Each guide is a book plate (the model's
   photo in an inked frame with a lettered caption); brass survives as gilt.
-  The page sits in a dark leather binding, burgundy or black, round its
-  edges. More ornate than the first pass, but the lettering must not go
-  overboard. This replaces the grey display table and its plinths. Body text must stay
+  The page sits in a thick binding of very dark burgundy leather. Ornate,
+  but blackletter sets only the app's name and step numbers; everything
+  else, guide names and step titles included, is the plain reading face. This replaces the grey display table and its plinths. Body text must stay
   easy to read at the bench. DESIGN.md holds the detail once rewritten.
 - **Motion:** rich, as part of the feel, always with a reduced-motion form.
 - **What comes first:** the workbench and organising videos, together.
@@ -57,7 +57,8 @@ a session is doing. Find the sessions by title with `list_sessions`.
   at the cost of allowance and time.
 - **The bench:** used on a tablet, by tap and by voice, by someone who reads
   ahead. It offers a whole-guide view with the current step lit and a
-  one-step view, with a switch that remembers.
+  one-step view, with a switch that remembers. In the whole-guide view
+  photos are small (tap to enlarge) so the next steps show without scrolling.
 - **The cloud:** anyone may sign in, with limits on what an account stores.
   AI Studio hosting is no longer used.
 - **Ask.** When a choice turns on the owner's taste or priorities, ask them
