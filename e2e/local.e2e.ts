@@ -218,7 +218,8 @@ test('a checked guide saved as an answer key scores its own video with bun run e
   const gemini = await fakeGeminiServer(ports.gemini);
   stops.push(gemini.close);
   gemini.respond = agreeableGemini();
-  const cases = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_cases_'));
+  // A folder of its own for the answer keys and what is kept beside them.
+  const cases = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_eval_')), 'cases');
   const results = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_results_'));
   const app = await startLocalApp(ports, { env: { EVAL_CASES_DIR: cases } });
   stops.push(app.stop);
@@ -306,6 +307,8 @@ test('owned paints are read off a photo of the shelf, and confirmed before they 
 
   await page.getByRole('button', { name: /Paint Index/ }).first().click();
   const mine = page.getByRole('region', { name: 'My paints' });
+  // Folded until opened, so the paints being looked up come first.
+  await mine.getByRole('button', { name: /^My paints/ }).click();
   await mine.locator('input[aria-label="Photo of your paints"]').setInputFiles(photo);
   const read = mine.getByRole('group', { name: 'Paints read from the photo' });
   await expect(read).toContainText('3 paints read by qwen3-vl:8b-instruct');
@@ -396,4 +399,66 @@ test('which model writes, stands in and makes the second look is chosen in the l
   await page.getByRole('button', { name: 'Gemini models' }).first().click();
   await expect(page.getByRole('dialog').getByLabel('Makes the second look')).toHaveValue('gemini-flash-lite-latest');
   await expect(page.getByRole('dialog').getByLabel('Videos at a time')).toHaveValue('3');
+});
+
+test('the app is scored against an answer key from its own Accuracy page, and the next scoring shows what changed', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  stops.push(gemini.close);
+  gemini.respond = agreeableGemini();
+  const cases = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork_e2e_accuracy_')), 'cases');
+  const app = await startLocalApp(ports, { env: { EVAL_CASES_DIR: cases } });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+
+  // Nothing to score yet.
+  await page.getByRole('button', { name: /Accuracy/ }).first().click();
+  const accuracy = page.locator('[data-accuracy]');
+  await expect(accuracy).toContainText('None yet.');
+  await expect(accuracy.getByRole('button', { name: 'Score the app against them' })).toBeDisabled();
+
+  // A guide is made, and as it stands saved as the answer key for its video.
+  await page.getByRole('button', { name: /Add Videos/ }).first().click();
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await page.getByRole('button', { name: /^More actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Save as answer key' }).click();
+  await expect(page.getByText(/Saved as an answer key/)).toBeVisible();
+
+  // Listed, but its video cannot be found until the folder is named.
+  await page.getByRole('button', { name: /Accuracy/ }).first().click();
+  await expect(accuracy).toContainText('primaris-captain-in-blue-and-gold');
+  await expect(accuracy).toContainText('video not found in the folder below');
+  await accuracy.getByLabel('Folder the videos are in').fill('/no/such/folder');
+  await accuracy.getByRole('button', { name: 'Use this folder' }).click();
+  await expect(accuracy.getByRole('alert')).toContainText('There is no folder at /no/such/folder');
+  await accuracy.getByLabel('Folder the videos are in').fill(FIXTURES);
+  await accuracy.getByRole('button', { name: 'Use this folder' }).click();
+  await expect(accuracy).not.toContainText('video not found');
+  await expect(accuracy).toContainText('This reads 1 video twice: about 2 requests on your Gemini key.');
+
+  // Scoring asks first, saying what it will spend, and then shows the score.
+  const before = gemini.asked.filter((ask) => ask.kind === 'guide').length;
+  await accuracy.getByRole('button', { name: 'Score the app against them' }).click();
+  const asking = page.getByRole('dialog', { name: 'Score the app now?' });
+  await expect(asking).toContainText('about 2 requests on your Gemini key');
+  await asking.getByRole('button', { name: 'Score them' }).click();
+  const results = accuracy.getByRole('table');
+  await expect(accuracy.getByRole('heading', { name: 'The last scoring' })).toBeVisible({ timeout: 90_000 });
+  await expect(results.getByRole('row', { name: /primaris-captain-in-blue-and-gold/ })).toContainText('100.0');
+  await expect(results.getByRole('row', { name: /Average/ })).toContainText('100.0');
+  expect(gemini.asked.filter((ask) => ask.kind === 'guide').length - before).toBe(2);
+
+  // The app does worse next time: the fall is shown, with what went missing; and it is still there after a reload.
+  gemini.respond = (ask) => (ask.kind === 'guide' ? answer({ ...GUIDE, steps: [GUIDE.steps[0]], faction: { name: 'Unknown' } }) : agreeableGemini()(ask));
+  await accuracy.getByRole('button', { name: 'Score the app against them' }).click();
+  await asking.getByRole('button', { name: 'Score them' }).click();
+  const row = results.getByRole('row', { name: /primaris-captain-in-blue-and-gold/ });
+  await expect(row).toContainText(/\(-\d+\.\d\)/, { timeout: 90_000 });
+  await expect(row).toContainText('Steps missed: Shade');
+  await expect(row).toContainText('Wrong: faction');
+  await page.reload();
+  await expect(page.locator('[data-accuracy]').getByRole('row', { name: /primaris-captain-in-blue-and-gold/ })).toContainText('Steps missed: Shade');
 });

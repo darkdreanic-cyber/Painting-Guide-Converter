@@ -81,12 +81,15 @@ export async function runCase(
   evalCase: EvalCase,
   onProgress?: (message: string) => void,
   /** The models to make it with, for this run alone. The app's own settings when left out. */
-  models: { writer?: string; secondLook?: string } = {}
+  models: { writer?: string; secondLook?: string } = {},
+  /** Stops the run when it fires: the video then being made is abandoned. */
+  signal?: AbortSignal
 ): Promise<CaseResult> {
   const started = Date.now();
   try {
     const res = await fetch(`${appUrl}/api/analyze-uploaded-video`, {
       method: 'POST',
+      signal,
       headers: {
         'Content-Type': VIDEO_TYPES[path.extname(videoPath).toLowerCase()] ?? 'video/mp4',
         'X-Progress': 'stream',

@@ -1491,6 +1491,14 @@ input[type='search']::-webkit-search-cancel-button {
   }
 }
 
+/* On paper a leaf is just the page: no cast shadow, and a plain hairline where it had an inked edge. */
+@media print {
+  .stand {
+    box-shadow: none !important;
+    border-color: #c8c8c8 !important;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;

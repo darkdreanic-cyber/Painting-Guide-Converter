@@ -23,6 +23,38 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the Accuracy page, a sign-in page that fits a tablet, and Paint Index folded
+
+Checked together on main: lint, typecheck, 377 unit tests, 38 browser
+tests. `src/library` untouched this round.
+- Architect (d94a52d): an **Accuracy** page in the local app. It lists the
+  answer keys, takes the videos' folder once, lets the owner pick the model
+  to score and one to compare with, says how many requests the run will
+  spend and asks before starting, then shows each guide's score and what
+  was missed as it arrives, with the change since the last run. Results
+  are kept through a restart. Not tried with a real key or real videos.
+- Designer (83ab758): **a fault the owner would have met first on a new
+  tablet**: with the thick cover, "Sign in with Google" and "Continue
+  without signing in" were below the foot of the screen. Fixed. Paint
+  Index's "My paints" and shopping list fold to one row each and remember
+  how they were left. A printed guide loses its shadows.
+- Editor (99dcf1d): the model dialog's last wording; the answer-key
+  messages; the README's "Measuring changes" rewritten for how it works
+  now.
+Not looked at in the new look, because no session could open them: the
+frame picker, the shelf-photo reader and the shared guide page.
+
+## 2026-12-31 · editor → architect · relay
+Words for the Accuracy page
+
+Name "Accuracy". Opening line, the empty state, "Score the app", the line
+before a run ("This makes 4 guides again: 8 requests on your key, and
+about as long as making them the first time." with "Start" / "Not now"),
+the running line, each result in the owner's words, the change since last
+time, and the missing-video line. Carried word for word. One question
+back: can the scorer tell a merged step from a missing one?
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged: the editor asks before losing changes, dialogs hold the keyboard, and the guide editor proofed and finger-sized
 
 Checked together on main: lint, typecheck, 374 unit tests, 37 browser
