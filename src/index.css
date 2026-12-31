@@ -927,6 +927,25 @@
   animation: cover-foot-in 320ms var(--ease-out) backwards;
 }
 
+/* A folded row opens: what was inside comes up a little as it appears. Under reduced motion it only fades. */
+@keyframes unfold-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+.unfold {
+  animation: unfold-in 220ms var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unfold {
+    animation: page-fade-in 150ms ease-out backwards !important;
+    animation-duration: 150ms !important;
+  }
+}
+
 /* A wax seal is pressed on: it comes down large and a little askew, and sets. */
 @keyframes seal-press {
   from {
