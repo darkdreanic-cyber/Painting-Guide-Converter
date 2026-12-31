@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import type { CSSProperties } from 'react';
 import { PaintSwatch } from '../PaintSwatch';
 import { Play } from 'lucide-react';
 import type { PaintColor, PaintingGuide } from '../../types/paintingGuide';
@@ -68,7 +69,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
   if (!lead) {
     if (recent.length === 0) {return null;}
     return (
-      <section aria-labelledby="recent-heading" className="stand bg-surface rounded-md p-3">
+      <section aria-labelledby="recent-heading" className="rise stand bg-surface rounded-md p-3">
         <h2 id="recent-heading" className="plate px-1.5 pt-1 pb-1.5 text-xs text-slate-700">
           Recently opened
         </h2>
@@ -98,7 +99,7 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
         On the bench
       </h2>
 
-      <div ref={plinthRef} className="flex flex-col max-sm:mx-auto max-sm:w-full max-sm:max-w-72">
+      <div ref={plinthRef} className="rise flex flex-col max-sm:mx-auto max-sm:w-full max-sm:max-w-72">
         <div className="mx-5 aspect-4/3 overflow-hidden rounded-t-xs bg-slate-200">
           <GuideThumb guide={lead} />
         </div>
@@ -111,21 +112,31 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
         </div>
       </div>
 
-      <div className="stand flex min-w-0 flex-col rounded-md bg-surface">
-        <div className="flex-1 px-5 pt-5 pb-5 sm:px-6">
-          <p className="text-2xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[1.75rem] text-balance">
-            {step ? step.title : lead.title}
-          </p>
-          {step ? (
-            <p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-slate-700 line-clamp-3">
-              {step.instruction}
-            </p>
-          ) : (
-            <p className="mt-1.5 text-[15px] text-slate-700">Every step is done.</p>
-          )}
+      <div className="rise stand flex min-w-0 flex-col rounded-md bg-surface" style={{ '--i': 1 } as CSSProperties}>
+        <div className="flex-1 px-5 pt-5 pb-5 sm:px-7 sm:pt-6">
+          <div className="flex items-start gap-4 sm:gap-5">
+            {step && next !== null && (
+              // The number of the step in hand, cut large: what the eye finds first from across the bench.
+              <span aria-hidden="true" className="step-numeral shrink-0 pt-1 text-5xl sm:text-6xl">
+                {String(next).padStart(2, '0')}
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="text-2xl font-bold leading-[1.1] tracking-tight text-slate-900 sm:text-[2rem] text-balance">
+                {step ? step.title : lead.title}
+              </p>
+              {step ? (
+                <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-slate-700 line-clamp-3">
+                  {step.instruction}
+                </p>
+              ) : (
+                <p className="mt-2 text-[15px] text-slate-700">Every step is done.</p>
+              )}
+            </div>
+          </div>
 
           {paints.length > 0 && (
-            <ul aria-label="Paints for this step" className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+            <ul aria-label="Paints for this step" className="paint-tray mt-5 flex flex-wrap gap-x-7 gap-y-3 rounded-md px-4 py-3.5">
               {paints.slice(0, 4).map((paint) => (
                 <li key={paint.name} className="flex min-w-0 items-center gap-3">
                   <PaintSwatch paint={paint} size="lg" />
@@ -167,10 +178,10 @@ export function ResumeStrip({ inProgress, recent, onOpen, onResume }: ResumeStri
                 aria-valuemin={0}
                 aria-valuemax={total}
                 aria-valuenow={done}
-                className="h-1.5 rounded-full bg-slate-200 overflow-hidden"
+                className="h-2 rounded-full bg-slate-200 overflow-hidden"
               >
                 <div
-                  className="h-full rounded-full bg-plinth transition-[width] duration-300 ease-out"
+                  className="h-full rounded-full bg-brass-deep transition-[width] duration-500 ease-out"
                   style={{ width: total > 0 ? `${(done / total) * 100}%` : '0%' }}
                 />
               </div>

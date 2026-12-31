@@ -28,6 +28,9 @@ Run the weekly meeting with the owner. You are the orchestrator (CLAUDE.md).
    - **Health**: checks, anything failing, anything left unfinished.
 5. Add a `meeting` entry to the communications log, commit both files to the
    working branch and push.
-6. Present the minutes to the owner in the conversation, short, ending with
+6. Put the decisions you need, and one or two questions about design
+   language or direction, to the owner with the question card
+   (AskUserQuestion).
+7. Present the minutes to the owner in the conversation, short, ending with
    the decisions you need from them. When they answer, log each answer as an
    `owner` entry that closes the question, and act on it.
