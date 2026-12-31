@@ -23,6 +23,25 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the editor's pass over the briefs to the models
+
+Checked on main: lint, typecheck, 359 unit tests, 33 browser tests.
+- 3632461: a contradiction with the owner's rule, found by the editor in
+  its own earlier wording. The briefs had called a second coat and a wait
+  to dry steps of their own, and the second look counted them as missed,
+  against "one paint on one area is one step". Now, in all four briefs:
+  further coats of the same paint on the same area, and the wait to dry,
+  belong in that step's instruction; coming back to an area after other
+  work is a new step. Steps that put on no paint (masking, texture paste,
+  tufts, varnish) are named as steps, so they cannot be dropped. Amounts
+  are asked for once, not twice.
+- 5e52334: "Click" becomes "Tap" in the four places the app said it.
+Not scored: there are still no answer keys. The editor names the first
+change as the one most worth scoring, since it changes how many steps a
+guide has. For the architect: a longer first brief leaves the local model
+room for fewer frames; `server/local.test.ts:432` guards it.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the sixth codex pass, and Drive videos fetched first
 
 Checked together on main: lint, typecheck, 359 unit tests, 33 browser
