@@ -23,6 +23,29 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged: the Accuracy page tells a merged step from a missing one, in the editor's words
+
+Checked together on main: lint, typecheck, 378 unit tests, 40 browser
+tests. `src/library` untouched.
+- Architect (402575f): the scorer now says "merged" when a step in the
+  answer key has no step of its own but another step carries all its
+  paints and more; otherwise "missing". It cannot see a merge that leaves
+  no trace in the paints, so "missing" sometimes hides one, and "merged"
+  is never wrongly said. The Accuracy page carries the editor's words,
+  results as sentences. `bun run screens` starts the app with stand-ins so
+  the frame picker, the shelf-photo reader and the shared guide page can
+  be opened without a key.
+- Designer: a browser test that the sign-in page shows both ways in on a
+  tablet; DESIGN.md on tables of results.
+- Editor (3497211): Answer key in the glossary; Recipe Book, Projects and
+  Backups proofed; the Backups page calls stored things by the names they
+  have on the guide page.
+Two sessions rewrote `AccuracyView.tsx` at once: the architect its
+results and words, the designer the look of the version before. The
+architect's was kept whole and the designer restyles it; its ledger
+styling of the old markup is not on main.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged folding steps in the guide editor
 
 Checked together on main: lint, typecheck, 377 unit tests, 39 browser
