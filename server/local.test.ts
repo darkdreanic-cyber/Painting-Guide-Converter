@@ -1186,3 +1186,19 @@ test('a spoken command is heard by the whisper.cpp program, and its noise marks 
     resetTranscriber();
   }
 });
+
+test('two steps with the same paint on the same area are kept apart unless they are one action told twice', () => {
+  const steps = withoutRepeats([
+    toldStep('Basecoat the cloak', '2:00', 'Two thin coats of red over the whole cloak, keeping it smooth.', ['Mephiston Red'], 'Cloak'),
+    // Another action with the same paint, less than a minute on: its own step.
+    toldStep('Glaze the folds', '2:50', 'Thin the red right down and draw it into the deepest folds for shadow.', ['Mephiston Red'], 'Cloak'),
+    // The glaze told again in much the same words under another name: one step.
+    toldStep('Glazing', '3:10', 'Thin the red right down and draw it into the folds, building the shadow slowly.', ['Mephiston Red'], 'Cloak'),
+    toldStep('Edge highlight', '5:00', 'Sharpest edges only.', ['Calgar Blue']),
+    // The same name, area and paint twenty minutes on: the painter has come back to it.
+    toldStep('Edge highlight', '25:00', 'The same again on the second marine, a little brighter.', ['Calgar Blue']),
+  ]);
+  assert.deepEqual(steps.map((s) => `${s.timestamp} ${s.title}`), [
+    '2:00 Basecoat the cloak', '2:50 Glaze the folds', '5:00 Edge highlight', '25:00 Edge highlight',
+  ]);
+});
