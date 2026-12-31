@@ -10,6 +10,66 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+Choosing which Gemini model does what, and measuring them side by side (the engine)
+
+The first half of the models item: everything but the screen where the choice is
+made, which I have left until the orchestrator says how it should sit beside the
+designer's work on the dialogs. Lint, typecheck, 367 unit tests and 33 browser tests
+pass. NOT tried against the owner's key: there is none here, and the model ids for the
+Gemini 4 models are still not known to me, so nothing names them.
+
+- *Asking the key what it can use.* `src/services/geminiModelList.ts` asks Gemini for
+  the key's models and keeps those that answer questions (not the picture, speech and
+  embedding ones). The local app serves it at `/api/gemini-models`, with what it is set
+  to use. What Gemini reports of a model: its id, its name and how much it can read at
+  once. It does NOT report a key's allowance for it, nor its price, nor whether it
+  takes video: those are only on AI Studio's own pages. So the app can show the names
+  and say where the allowances are; it cannot show the allowances.
+- *Who writes, who stands in, who checks.* `ModelPlan`: the writer, the stand-ins in
+  order (none, if the list is empty), and the model for the second look. Set in `.env`
+  for the local app (`GEMINI_MODEL`, `GEMINI_STAND_INS`, `GEMINI_SECOND_LOOK_MODEL`) or
+  kept on the device and sent with each video; in the browser-only site, kept on the
+  device. Defaults are exactly today's: Helium writes, the two Flash models stand in,
+  and the writer makes the second look.
+- *A cheaper model for the second look* is a choice, off until chosen. The guide is
+  still the writer's: a lighter model checking the steps does not mark the guide as a
+  stand-in's.
+- *A model the key cannot use falls out with a note*, for the writer and for the second
+  look alike, and the batch goes on: "X is not a model this API key can use, so Y did
+  the work. Choose another under Gemini API key."
+- *`bun run eval` can name models.* `--model X` makes every answer key with X alone,
+  nothing standing in, so the score is X's own. `--compare X,Y,Z` does it for each and
+  prints them side by side, the best on each line marked, with averages and time per
+  video. `--second-look W` gives the second look to W. Nothing in the app's settings is
+  changed by a run. This is the tool for "do the Gemini 4 models write better guides
+  than Helium on my videos": it needs the owner's answer keys and their key.
+
+Also: a Drive video taken out of the queue after it was fetched has its copy cleared
+at once (`/api/discard-drive-video`). Closes: a fetched copy kept for a day and a half.
+
+**Proposal only, on running more than one video at a time** (the owner's call). The
+queue already runs up to two at once and drops to one when Gemini rate-limits it
+(`parallelRef`). With a paid key at a thousand requests a minute, Gemini is not what
+holds a batch back: this computer is. Each video is compressed with ffmpeg, then its
+photos captured with ffmpeg, and those take most of the minutes. So I would not raise
+the number blindly. What I propose: make it a setting, "Videos at a time", one to
+four, default two as now, with a line saying more is faster only if the computer
+keeps up; and let the second look of one video overlap the compression of the next,
+which costs nothing. Waits between requests are only ever those Gemini asks for.
+
+**For the screen, when it is built** (words for the editor, placement for the
+designer): under "Gemini API key", three choices from the key's own list: "Writes
+guides", "Stands in" (an ordered list, may be empty), "Makes the second look"
+(default "The same model"). Beside the last, that each video is two requests and a
+lighter model here is what makes a guide cheaper. A line that allowances and prices are
+on AI Studio's rate-limit page, with the link.
+
+Wording added, for the editor: the unavailable-model note above; the comments in
+`.env.example`; the last line of the comparison ("* the best on that line. A point or
+two between models is within what one run varies by: look at the steps and paints
+missed, above.").
+
+## 2026-12-31 · architect → orchestrator · report
 The Drive batch in the editor's words
 
 The editor's lines are in, as written. Lint, typecheck, 359 unit tests and 33 browser

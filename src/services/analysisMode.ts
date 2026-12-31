@@ -42,6 +42,57 @@ export function saveGeminiSettings(apiKey: string, model: string): void {
   }
 }
 
+const STAND_INS_STORAGE = 'brushwork_codex_gemini_stand_ins';
+const SECOND_LOOK_STORAGE = 'brushwork_codex_gemini_second_look';
+const MODEL_ID = /^[\w.-]{1,80}$/;
+
+/** Which models do what, as chosen on this device. Anything not chosen is left out, and is then as the app has always done it. */
+export interface StoredModelPlan {
+  /** Writes the guide. Left out while it is the app's usual model. */
+  writer?: string;
+  /** Stand in, in this order, when the writer cannot answer. */
+  standIns?: Array<string>;
+  /** Makes the second look for missed or merged steps. */
+  secondLook?: string;
+}
+
+/** The model plan kept on this device. */
+export function getStoredModelPlan(): StoredModelPlan {
+  try {
+    const writer = window.localStorage.getItem(GEMINI_MODEL_STORAGE) ?? '';
+    const standIns = window.localStorage.getItem(STAND_INS_STORAGE);
+    const secondLook = window.localStorage.getItem(SECOND_LOOK_STORAGE) ?? '';
+    return {
+      writer: MODEL_ID.test(writer) ? writer : undefined,
+      standIns: standIns === null ? undefined : standIns.split(',').map((each) => each.trim()).filter((each) => MODEL_ID.test(each)),
+      secondLook: MODEL_ID.test(secondLook) ? secondLook : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps who stands in and who makes the second look. Undefined puts either back to the app's usual way. */
+export function saveModelPlan(plan: Pick<StoredModelPlan, 'standIns' | 'secondLook'>): void {
+  try {
+    if (plan.standIns === undefined) {window.localStorage.removeItem(STAND_INS_STORAGE);}
+    else {window.localStorage.setItem(STAND_INS_STORAGE, plan.standIns.join(','));}
+    if (plan.secondLook) {window.localStorage.setItem(SECOND_LOOK_STORAGE, plan.secondLook);}
+    else {window.localStorage.removeItem(SECOND_LOOK_STORAGE);}
+  } catch {
+    // Private browsing: the choice lasts for this visit only where it can.
+  }
+}
+
+/** The plan as headers for the app on this computer, which otherwise goes by its own settings. */
+export function modelPlanHeaders(plan: StoredModelPlan = getStoredModelPlan()): { [header: string]: string } {
+  return {
+    ...(plan.writer ? { 'X-Gemini-Model': plan.writer } : null),
+    ...(plan.standIns ? { 'X-Gemini-Stand-Ins': plan.standIns.join(',') } : null),
+    ...(plan.secondLook ? { 'X-Second-Look-Model': plan.secondLook } : null),
+  };
+}
+
 export interface ServerInfo {
   /** The Express backend (which holds its own Gemini key) is reachable. */
   available: boolean;

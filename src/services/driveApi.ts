@@ -12,7 +12,7 @@ import {
 import type { JsonValue } from '../library/cleanGuide';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import { describeDriveVideoRefusal, parseGoogleApiError } from './googleApiError';
-import { hasAnalysisServer } from './analysisMode';
+import { hasAnalysisServer, modelPlanHeaders } from './analysisMode';
 import type { PdfGuideDraft } from './pdfExtraction';
 import { GeminiRateLimitError } from './geminiRetry';
 import { HeldWork, isResumableFailure } from './heldWork';
@@ -530,6 +530,7 @@ export async function analyzeDriveVideoOnServer(
       'Content-Type': 'application/json',
       'X-Progress': 'stream',
       Authorization: `Bearer ${params.accessToken}`,
+      ...modelPlanHeaders(),
     },
     body: JSON.stringify({
       fileId: params.video.id,
@@ -576,6 +577,7 @@ export async function analyzeLocalVideoOnServer(
         ? params.file.type
         : 'video/mp4',
       'X-Progress': 'stream',
+      ...modelPlanHeaders(),
       'X-File-Name': encodeURIComponent(params.file.name),
       ...(params.folderPath
         ? { 'X-Folder-Path': encodeURIComponent(params.folderPath) }
@@ -710,4 +712,14 @@ export async function fetchDriveVideoAhead(params: {
   if (res.status === 401) {throw new DriveAuthError();}
   const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
   throw new Error(typeof data?.error === 'string' && data.error ? data.error : `Could not fetch this video from Google Drive (${res.status}).`);
+}
+
+/** Tells the app on this computer that a Drive video fetched ahead is not wanted after all, so its copy can go. */
+export function discardDriveVideoAhead(fileId: string): void {
+  void fetch('/api/discard-drive-video', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileId }),
+    // Nothing waits on it: a copy not cleared now is cleared when it grows old.
+  }).catch(() => {});
 }

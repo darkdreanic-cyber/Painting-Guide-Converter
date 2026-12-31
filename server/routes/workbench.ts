@@ -2,18 +2,37 @@
 // the library, a guide opened on a tablet, and commands spoken at the workbench.
 import express from 'express';
 import path from 'node:path';
-import { isAbortError } from '../../src/services/guideExtraction.ts';
+import { describeGeminiError, isAbortError } from '../../src/services/guideExtraction.ts';
+import { listUsableModels } from '../../src/services/geminiModelList.ts';
+import { extractionModels } from '../../src/services/geminiModels.ts';
 import { shareGuide } from '../share.ts';
 import { ASK_SCHEMA, ASK_SYSTEM } from '../../src/services/askLibrary.ts';
 import { askGeminiJson } from '../../src/services/smallAsk.ts';
 import { askLocalModel } from '../localModel.ts';
 import { canHearCommands, findTranscriber, hearClip } from '../transcript.ts';
-import { IS_LOCAL_APP, LOCAL_MODEL_MODE, PORT, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, shortText } from '../appState.ts';
+import { modelsFor, IS_LOCAL_APP, LOCAL_MODEL_MODE, PORT, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, shortText } from '../appState.ts';
 import { asyncHandler, failureBody, whenClosed } from '../replies.ts';
 
 import type { Express } from 'express';
 
 export function workbenchRoutes(app: Express): void {
+  // The models the key in .env may call, and which the app is set to use. Asked for
+  // where the model is chosen; the list costs nothing.
+  app.get('/api/gemini-models', asyncHandler(async (_req, res) => {
+    const plan = modelsFor();
+    const using = { writer: plan.writer, standIns: extractionModels(plan.writer, plan.standIns).slice(1), secondLook: plan.secondLook ?? null };
+    if (!process.env.GEMINI_API_KEY) {
+      res.json({ models: [], using, problem: 'No Gemini key is set up on this computer.' });
+      return;
+    }
+    try {
+      res.json({ models: await listUsableModels(createGeminiClient()), using });
+    } catch (error) {
+      const told = describeGeminiError(error, plan.writer, 'Check GEMINI_API_KEY in your .env file and restart the app.');
+      res.json({ models: [], using, problem: told.message });
+    }
+  }));
+
   app.get('/api/health', asyncHandler(async (_req, res) => {
     // The model on this computer that stands in when Gemini cannot be used today, if any.
     const { model } = await getLocalModelStatus();

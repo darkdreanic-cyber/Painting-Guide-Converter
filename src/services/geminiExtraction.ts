@@ -17,7 +17,7 @@ import {
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
 import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
-import { askFirstAvailable, extractionModels, standInNote } from './geminiModels.ts';
+import { askFirstAvailable, extractionModels, standInNote, unavailableNote } from './geminiModels.ts';
 import { HeldWork, isResumableFailure } from './heldWork.ts';
 import type { HeldStorage } from './heldWork.ts';
 import { withMaker } from '../utils/guideMaker.ts';
@@ -124,6 +124,10 @@ export interface GeminiExtractionOptions extends AnalysisCallbacks {
    * key carries on from it instead of uploading again.
    */
   resumeKey?: string;
+  /** The models that stand in when `model` cannot answer, in order. The two lighter models when left out. */
+  standIns?: Array<string>;
+  /** The model that makes the second look. Whichever wrote the guide when left out. */
+  secondLookModel?: string;
   /**
    * Also keep the upload when the attempt is cancelled. For the server, where a
    * cancelled request may only mean that the browser was closed mid-video.
@@ -222,6 +226,8 @@ export async function extractGuideWithGemini({
   lowDetail: startLowDetail = false,
   pollIntervalMs = 1000,
   resumeKey,
+  standIns,
+  secondLookModel,
   keepOnCancel = false,
 }: GeminiExtractionOptions): Promise<PaintingGuide> {
   let uploadedName: string | undefined;
@@ -290,7 +296,7 @@ export async function extractGuideWithGemini({
   let preferred = model;
   // Once a video has had to be watched at low detail, the second look watches it that way too.
   let lowDetail = startLowDetail;
-  const askGemini = async (videoInput: VideoInput, about: { system: string; text: string; schema: object }) => {
+  const askGemini = async (videoInput: VideoInput, about: { system: string; text: string; schema: object; secondLook?: boolean }) => {
     const send = async () => {
       try {
         return await withTuning((tuned) =>
@@ -344,11 +350,20 @@ export async function extractGuideWithGemini({
         onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
       });
     // Each model has its own daily allowance: when one is used up, the next carries on.
-    const choice = await askFirstAvailable(extractionModels(preferred), (candidate) => {
+    // The second look may have a model of its own; whoever wrote the guide stands behind it.
+    const own = about.secondLook ? secondLookModel : undefined;
+    const chain = extractionModels(preferred, standIns);
+    const choice = await askFirstAvailable(own ? [own, ...chain.filter((each) => each !== own)] : chain, (candidate) => {
       usedModel = candidate;
       return ask();
     });
+    if (own) {
+      // Its own model not being there is worth a word; which model checked the steps is otherwise nobody's concern.
+      if (choice.reason === 'unavailable' && choice.model !== own) {onWarning?.(unavailableNote(choice.model, own));}
+      return choice.value;
+    }
     if (choice.reason === 'unavailable') {
+      if (!about.secondLook) {onWarning?.(unavailableNote(choice.model, preferred));}
       onModelReplaced(choice.model);
       preferred = choice.model;
     }
@@ -390,7 +405,7 @@ export async function extractGuideWithGemini({
       onProgress?.(SECOND_PASS_PROGRESS, 'check');
       rawJson = await withSecondPass(
         firstJson,
-        async (text) => (await askGemini(videoInput, { system: SECOND_PASS_SYSTEM, text, schema: SECOND_PASS_SCHEMA })).output_text,
+        async (text) => (await askGemini(videoInput, { system: SECOND_PASS_SYSTEM, text, schema: SECOND_PASS_SCHEMA, secondLook: true })).output_text,
         { signal, onWarning }
       );
       if (resumeKey) {heldAnswers.put(resumeKey, { first: firstJson, final: rawJson, standIn: madeByStandIn });}
