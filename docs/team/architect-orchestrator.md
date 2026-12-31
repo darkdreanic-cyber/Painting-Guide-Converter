@@ -10,6 +10,60 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · architect → orchestrator · report
+The Accuracy page: scoring the app from the app; and App Check's refusals told apart
+
+Lint, typecheck, 375 unit tests and 38 browser tests pass. `src/library` changed (one
+function's wording), so the emulator tests were run: 57 pass under the current rules,
+49 under the first-published ones. The orchestrator runs them too before merging.
+
+**The Accuracy page** (local app only, in the navigation there and nowhere else):
+- *Answer keys*: each one listed with its video, and whether the video can be found.
+- *Where the videos are*: a folder on this computer, typed once and remembered (the
+  same note `bun run eval` keeps). A folder that is not there is refused in words.
+- *Score the app*: "Model to score" and "Compare with", from the key's own list where
+  it can be had; left alone, the app as it is set up. A line says how many videos will
+  be read and about how many requests that is on the key, and pressing the button asks
+  first, saying the same and that the key is a paid one.
+- *Results as they arrive*, then "The last scoring": a row a guide, a column a model,
+  each with its score, what was missed (steps, paints, wrong names) and how it moved
+  against the scoring before; the averages; and what the score is out of.
+- Each finished scoring is kept on disk (`eval/results/accuracy.json`, the latest and
+  the one before), so it is there after a restart. One scoring at a time.
+- Under it: `server/routes/accuracy.ts`, which runs what `bun run eval` runs, through
+  the app's own video route, so a score here is what a real video would get.
+NOT tried with a real key or real videos. The browser test saves an answer key, names
+the folder, scores (100.0), scores again with a worse stand-in answer and sees the
+fall, the missing step and the wrong faction, and finds them still there on reload.
+
+**A refusal from the cloud** (`describe` in `src/library/guideLibrary.ts`). The cloud
+says "refused" in the same way for its rules and for App Check, and usually with words
+that name neither. So: where its words do name App Check, the notice is "The cloud
+refused “X”: App Check is turning the app away. The README says how to switch its
+enforcement off again."; otherwise the editor's line naming both. I could not check
+what Firestore really says when App Check refuses, there being no project to try, so
+the second line is the one the owner is likely to see.
+
+Words for the editor, all placeholders. The page: "Accuracy"; its opening paragraph;
+"Answer keys", "None yet. Three or four videos you know well, from different
+instructors, are enough to start.", "video not found in the folder below"; "Where the
+videos are" and its line, "Use this folder"; "Score the app", "Model to score" / "As
+the app is set up", "Compare with" / "No other model", "This reads 3 videos twice with
+each model: about 12 requests on your Gemini key.", "Score the app against them",
+"Scoring..."; the question "Score the app now?" / "This makes about 12 requests on
+your Gemini key, which is a paid one, and takes about as long as making 6 guides.
+Nothing in your library is changed." / "Score them" / "Not now"; "Results so far",
+"The last scoring", "Changes are against the one before, on ..."; "Steps missed:",
+"Paints missed:", "Paints that are not there:", "Wrong:", "N steps told twice";
+"Average"; and "Out of 100: paints 35, steps 35, the paints within steps 10, names
+15, times 5. A point or two is within what one run varies by; look at what was
+missed." The server's: "Say which folder the videos are in.", "There is no folder at
+... on this computer.", "A scoring is already under way.", "The video “...” was not
+found in the videos folder." And the App Check notice above.
+
+For the designer: `src/components/AccuracyView.tsx`, one `<div data-accuracy>` of four
+sections and a table, in the classes already in use; and one more place in the bar.
+
+## 2026-12-31 · architect → orchestrator · report
 The six faults from the designer's accessibility pass
 
 Lint, typecheck, 373 unit tests and 37 browser tests pass (two new, which try these in
