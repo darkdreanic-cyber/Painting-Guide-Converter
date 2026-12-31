@@ -10,6 +10,44 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+A quieter cover, and Add Videos' own pass
+
+Lint, typecheck, 370 unit tests and 33 browser tests pass. Looked at 1024 by
+768, 390 and 1440, with a real tree of folders put in through the folder
+picker: a long root name, a folder three deep with 23 files, a folder with
+one file, an empty folder, PDFs, and a file named "a".
+
+1. *The cover.* The chain of lozenges is gone. Its ornament is the scrolled
+   cornerpieces, one tooled gilt line and the pages' edge. Written into the
+   Two Edges Rule as a third mark.
+2. *Found and fixed: the Make bar was under the cover.* It is pinned to the
+   foot of the screen, and the 56px cover drew over it, hiding "Make guides"
+   on a tablet. It now sits clear of the cover. This fault is on main now.
+3. *Folder rows.* A folder showed its whole path on one line, cut short at
+   the end, so "…/ Space Marines / Ultramarines - Patreon…" lost the part
+   that tells it from its neighbours. Each row is now headed by the folder's
+   own name in full, with the folders above it as a quieter line over it.
+4. *On a phone* the only way to add anything is "Add single files", which was
+   styled as a quiet link. There it is now the filled action.
+5. *The Make bar* is a raised leaf with an inked edge, not a see-through
+   rounded dock. *The Drive notice* stands against an ink rule.
+6. Bench tips are untouched.
+
+`open` For the architect: files in a folder sort as text ("part 1, part 10,
+part 11, part 2"). They should sort by the numbers in their names.
+
+Still to come, in the order asked: the queue with work running, the guide
+page and editor, the planning pages, dialogs and sheets, then motion.
+
+## 2026-12-31 · orchestrator → designer · relay
+It has landed: less on the cover, then carry it everywhere
+
+The look: "Nearly: less on the cover": the chain of lozenges is too much.
+Bench tips: "Yes". Carry the settled look through every page, Add Videos and
+the queue first, with break-ui and web-design-guidelines on each, then a
+proper pass on motion. New to place: the Drive notice under the Start at row.
+
+## 2026-12-31 · designer → orchestrator · report
 Between the two edges: a rich cover, a plain page
 
 After the owner's sixth look ("too drab now"; bench tips "too loud"). Lint,

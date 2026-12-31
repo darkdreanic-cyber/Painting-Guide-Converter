@@ -1106,14 +1106,10 @@
   }
 
   /*
-   * The cover is tooled: a chain of gilt lozenges strung along the line down its middle,
-   * and a gilt cornerpiece at each foot. Laid over the leather, never over the page.
+   * A gilt cornerpiece at each foot of the cover. With the one tooled line and the pages'
+   * edge, that is all the ornament the cover carries: the owner found a running chain
+   * of lozenges along it too much.
    */
-  :root {
-    --tool-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 14'%3E%3Cpath d='M18 2l5 5-5 5-5-5z' fill='none' stroke='%23c9a23c' stroke-width='1.2'/%3E%3Ccircle cx='18' cy='7' r='1.3' fill='%23c9a23c'/%3E%3Ccircle cx='0' cy='7' r='1.6' fill='%23c9a23c'/%3E%3Ccircle cx='36' cy='7' r='1.6' fill='%23c9a23c'/%3E%3Cpath d='M4 7h6M26 7h6' stroke='%23c9a23c' stroke-width='1'/%3E%3C/svg%3E");
-    --tool-y: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 36'%3E%3Cpath d='M2 18l5-5 5 5-5 5z' fill='none' stroke='%23c9a23c' stroke-width='1.2'/%3E%3Ccircle cx='7' cy='18' r='1.3' fill='%23c9a23c'/%3E%3Ccircle cx='7' cy='0' r='1.6' fill='%23c9a23c'/%3E%3Ccircle cx='7' cy='36' r='1.6' fill='%23c9a23c'/%3E%3Cpath d='M7 4v6M7 26v6' stroke='%23c9a23c' stroke-width='1'/%3E%3C/svg%3E");
-  }
-
   #root::before {
     content: '';
     position: fixed;
@@ -1123,24 +1119,6 @@
     background:
       var(--cover-corner-bl) left bottom / var(--rim) var(--rim) no-repeat,
       var(--cover-corner-br) right bottom / var(--rim) var(--rim) no-repeat;
-  }
-
-  @media (min-width: 768px) {
-    #root::before {
-      background:
-        var(--cover-corner-bl) left bottom / var(--rim) var(--rim) no-repeat,
-        var(--cover-corner-br) right bottom / var(--rim) var(--rim) no-repeat,
-        var(--tool-x) left calc(var(--rim) + 8px) bottom calc(var(--rim) / 2 - 7px) / 36px 14px repeat-x,
-        var(--tool-y) right calc(var(--rim) / 2 - 7px) top 8px / 14px 36px repeat-y;
-    }
-
-    div.rim::before,
-    div.rim::after {
-      background-image: var(--tool-y), linear-gradient(var(--color-leather), var(--color-leather-deep));
-      background-size: 14px 36px, auto;
-      background-repeat: repeat-y, no-repeat;
-      background-position: center top, 0 0;
-    }
   }
 
   /* The header is the head of the cover, so it runs the screen's whole width over the page's padding. */
@@ -1198,6 +1176,13 @@
     width: var(--rim);
     pointer-events: none;
     background: linear-gradient(var(--color-leather), var(--color-leather-deep));
+  }
+
+  .rim::before,
+  .rim::after {
+    background-image:
+      linear-gradient(90deg, transparent calc(50% - 0.5px), color-mix(in srgb, var(--color-brass) 55%, transparent) calc(50% - 0.5px), color-mix(in srgb, var(--color-brass) 55%, transparent) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+      linear-gradient(var(--color-leather), var(--color-leather-deep));
   }
 
   .rim::before {
