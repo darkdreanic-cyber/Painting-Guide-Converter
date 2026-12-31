@@ -73,7 +73,7 @@ export function StageBar({ job, title }: { job: ExtractionJob; title: string }) 
             />
           </div>
           <span
-            className={`mt-1 block truncate text-xs transition-colors max-sm:hidden ${
+            className={`mt-1 block text-xs leading-tight text-balance transition-colors max-sm:hidden ${
               i === current ? 'text-slate-900' : 'text-slate-500'
             }`}
           >
