@@ -1208,6 +1208,7 @@ test('in the editor each step is a row until it is opened, and a step at fault o
   await expect(editor.getByRole('button', { name: 'Move step 1 up' })).toBeDisabled();
   await expect(editor.getByRole('button', { name: 'Move step 3 down' })).toBeDisabled();
   await editor.getByRole('button', { name: 'Move step 3 up' }).click();
+  await expect(editor.locator('[data-step-moved]')).toHaveText('Step 3 is now step 2.');
   await expect(rows.nth(1)).toContainText('Shade the recesses');
   await expect(rows.nth(1)).toContainText('02');
   await expect(rows.nth(2)).toHaveAttribute('aria-expanded', 'true');

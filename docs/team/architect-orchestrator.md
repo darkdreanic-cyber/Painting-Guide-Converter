@@ -11,6 +11,21 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**A moved step is announced; progress at the bench does not follow a step.**
+
+- After a move a polite live region says "Step 3 is now step 2." (the editor's words).
+- Asked by the editor whether a tick moves with its step: there are no ticks. Progress is
+  one number, "the last step finished", so steps 1 to N count as done by position. Moving
+  a step across that line in a guide being painted changes which steps count as done.
+  Photos do follow the step (they are tied by its timestamp). Making progress follow the
+  step means storing which steps are done, a change to what a guide holds: for the owner.
+
+Checks: lint, typecheck, 386 unit pass, 40 e2e pass.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **The transcript-and-frames path brought level with the video path.**
 
 - Its second look falls back to the writer when the model chosen for it is not there, and
