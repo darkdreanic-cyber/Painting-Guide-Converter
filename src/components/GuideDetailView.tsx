@@ -499,7 +499,7 @@ export function GuideDetailView({
           </div>
           <div className="flex-1 px-3.5 pt-3.5 pb-4">
             <div className="nameplate rounded-xs px-3 py-2 text-center">
-              <p className="plate text-2xl leading-[1.05]">{guide.model.name}</p>
+              <p className="plate text-xl leading-tight">{guide.model.name}</p>
               <p className="mt-0.5 text-xs uppercase tracking-[0.08em]">
                 {guide.faction.subfaction
                   ? `${guide.faction.name} · ${guide.faction.subfaction}`
@@ -512,7 +512,7 @@ export function GuideDetailView({
 
         <div className="illuminated stand min-w-0 rounded-md bg-surface p-7 sm:p-11">
         <h1
-          className="font-display text-4xl sm:text-5xl font-bold leading-none text-slate-900"
+          className="text-3xl sm:text-[2.5rem] font-bold leading-[1.08] tracking-tight text-slate-900"
           style={{ textWrap: 'balance' }}
         >
           {guide.title}
