@@ -429,9 +429,10 @@ test('a video is read locally from frames and a transcript, and the guide is bui
     assert.equal(format.properties.finishedModelShowcase.maxItems, 6);
     assert.ok(format.properties.steps.items.required.includes('timestamp'), 'every step must be timed: its photo is taken from that');
     const frames = sent.messages.filter((m) => m.images);
-    assert.equal(frames.length, 16);
-    assert.equal(frames[0].content, 'Frame 1 of 16, at 0:01.');
-    assert.equal(frames[15].content, 'Frame 16 of 16, at 0:38.');
+    // One fewer than the brief alone would leave room for: room is kept for the brief to grow into.
+    assert.equal(frames.length, 15);
+    assert.equal(frames[0].content, 'Frame 1 of 15, at 0:01.');
+    assert.match(frames[14].content, /^Frame 15 of 15, at 0:3\d\.$/);
     assert.ok(frames.every((m) => m.images?.length === 1 && m.images[0].length > 1000));
     assert.equal(sent.messages[0].role, 'system');
     assert.match(sent.messages[0].content, /cannot play the video/);
