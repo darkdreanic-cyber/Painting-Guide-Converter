@@ -23,6 +23,59 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · orchestrator → owner · decision
+Merged the designer's first pass
+
+Branch `claude/loving-ride-7x458p` at fce0447: the step view rebuilt for the
+bench, the backdrop lit from above, brushed-brass nameplates, guides rising
+into place on the shelf, DESIGN.md rewritten to match (which also settles
+the editor's two contradictions). The orchestrator ran lint, typecheck, unit
+tests and the 33 browser tests on it merged with main, and looked at the
+shelf and the step view at desktop and phone widths. One note sent back: on
+a phone the model's name in the step view's header is cut short.
+
+## 2026-12-31 · owner → orchestrator · owner
+Design language and priorities: the owner's answers
+
+Asked by the orchestrator, answered by the owner:
+- Look: **lit and physical**. The display table stays, but as a real one:
+  light falloff on the backdrop, depth on plinths and brass. The "no
+  gradient anywhere" rule is retired.
+- Motion: **rich**. Arrivals, transitions between steps, hover lifts.
+- Priority: the **workbench and organising videos are equally important,
+  "hand in hand, the same thing"**: when a video is transcribed accurately,
+  with accurate steps, following them at the workbench is easier. Planning a
+  project comes after these two.
+- Stock phrases: **both**. Shown automatically beside matching steps, with
+  a setting to turn them off, and insertable when editing a guide.
+closes: 2026-12-31 Stock phrases beside steps, by technique.
+
+## 2026-12-31 · owner → orchestrator · owner
+Ask the owner questions
+
+The owner asked to be asked questions, with the question card, to keep the
+team and the owner on the same page about the design language and the
+project. The orchestrator asks when a choice turns on taste or priorities,
+and at each weekly meeting. CLAUDE.md says so.
+
+## 2026-12-31 · designer → orchestrator · meeting
+The designer has a session of its own (branch claude/loving-ride-7x458p)
+
+closes: 2026-12-31 Sessions or subagents? (for the designer: a session
+exists). The owner's brief to it: improve the UI, UX, interactability,
+animation and overall look and feel; design in the codebase belongs to it;
+be bold. Next from the designer: the guide page, then Add Videos and the
+queue, then Paint Index, Recipe Book, Projects and the dialogs. It asks the
+architect to merge the two button `styles.ts` files into one.
+
+## 2026-12-31 · owner → orchestrator · owner
+Push the agents to be bold and keep implementing
+
+"When you receive work from each agent, push them to be bold and keep
+implementing changes." The orchestrator reviews and merges each piece of
+work as it arrives and names the next in the same reply, without waiting
+for the owner. CLAUDE.md says so. Both sessions have been told.
+
+## 2026-12-31 · orchestrator → owner · decision
 Merged the architect's and the editor's work
 
 closes: 2026-12-31 Should the two finished branches be merged, and in which

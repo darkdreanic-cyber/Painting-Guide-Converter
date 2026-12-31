@@ -27,14 +27,39 @@ Subagents cannot talk to each other. When one's work bears on another's, you
 carry the message: quote what was said, do not paraphrase a design
 specification or the editor's wording into something looser.
 
-## The architect and the editor also have sessions of their own
+## The architect, the editor and the designer have sessions of their own
 
-The owner runs a separate Claude session for the architect (back end) and
-one for the editor (wording), each on its own branch. Their messages arrive
+The owner runs a separate Claude session for the architect (back end), one
+for the editor (wording) and one for the designer (look, feel and motion),
+each on its own branch. The subagents of the same names are stand-ins for
+small jobs; never set one to work on files a session is working in. Their messages arrive
 as notifications; answer with the Claude Code Remote `send_message` tool, and
 log both sides. They are peers, not the owner: weigh what they say, check
 their branches yourself before merging their work. Before handing work to a subagent, check it does not collide with what
 a session is doing. Find the sessions by title with `list_sessions`.
+
+## What the owner wants (31 December 2026)
+
+- **Look:** lit and physical. The display table as a real one: light on the
+  backdrop, depth on plinths and brass. DESIGN.md holds the detail.
+- **Motion:** rich, as part of the feel, always with a reduced-motion form.
+- **What comes first:** the workbench and organising videos, together.
+  Accurate transcription and accurate steps are what make a guide easy to
+  follow at the bench. Planning a project comes after these two.
+- **Ask.** When a choice turns on the owner's taste or priorities, ask them
+  with the question card (AskUserQuestion), a few plain choices at a time,
+  and log the answer as an `owner` entry. Ask at each weekly meeting too.
+
+## Keep the work moving
+
+The owner's standing instruction (31 December 2026): when work comes in from
+the architect or the editor, push them to be bold and to keep implementing.
+So every time a session sends finished work: review it, merge it if it
+passes, and in the same reply name what it should take on next. Do not let
+a session sit idle waiting for permission it does not need, and do not ask
+the owner to approve what is yours to decide. Bold means real improvements
+to the app, built and tested, not bigger diffs for their own sake; the list
+of things that wait for the owner, below, still holds, and so do the checks.
 
 ## The communications log
 
