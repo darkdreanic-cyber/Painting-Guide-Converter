@@ -213,7 +213,7 @@ export function MakeGuidesBar({
               ? `${count(nowCount, 'guide')} will be made${driveBlockedCount > 0 ? ' now' : ''}`
               : `Guides will be made from ${count(nowCount, pdfCount === selectedCount ? 'PDF' : 'file')}`}
             {folderCount > 1 && driveBlockedCount === 0 ? `, from ${folderCount} folders` : ''}, and{' '}
-            {nowCount === 1 ? 'joins' : 'join'} the queue at the top of this page.
+            {nowCount === 1 && pdfCount === 0 ? 'joins' : 'join'} the queue at the top of this page.
             {pdfCount > 0 && ' A PDF becomes one guide for each scheme inside it.'}
             {skipCount > 0 &&
               ` ${skipCount} already ${skipCount === 1 ? 'has a guide and is' : 'have guides and are'} left out.`}
@@ -252,7 +252,7 @@ export function MakeGuidesBar({
                 onClick={onConnectDrive}
                 className={driveBlockedCount === selectedCount ? primaryButton : secondaryButton}
               >
-                Connect Drive
+                Connect Google Drive
               </button>
               {driveBlockedCount < selectedCount && (
                 <button type="button" onClick={onMakeWithoutDrive} disabled={isOpeningFiles} className={primaryButton}>

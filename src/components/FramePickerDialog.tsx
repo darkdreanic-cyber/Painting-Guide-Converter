@@ -138,7 +138,7 @@ export function FramePickerDialog({ guide, step, onPick, findVideo, onClose }: F
             <div className="rounded-md bg-page/40 px-6 py-10 text-center">
               <Film className="mx-auto size-8 text-slate-500" aria-hidden="true" />
               <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-600">
-                Videos are not kept once a guide is made, so choose it from this device again
+                Videos are not kept once a guide is made, so choose the video from this device again
                 {made ? (
                   <>
                     : <span className="font-medium text-slate-900">{made}</span>

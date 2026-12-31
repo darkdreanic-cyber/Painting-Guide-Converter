@@ -227,7 +227,7 @@ export async function listVideosRecursivelyInFolder(
         const detail = await parseGoogleApiError(res);
         throw new DrivePermissionError(
           detail.message
-            ? `Google Drive declined folder scan (${detail.reason || '403'}): ${detail.message}`
+            ? `Google Drive declined the folder scan (${detail.reason || '403'}): ${detail.message}`
             : 'Google Drive has not given permission to look through your folders. Sign in to Google again and tick the Drive box.',
           detail.reason
         );

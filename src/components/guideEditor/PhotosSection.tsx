@@ -170,7 +170,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
 
       {draft.finishedImages.length === 0 ? (
         <p className="text-xs text-slate-500">
-          No finished model images attached yet. Videos analyzed from
+          No finished model images attached yet. Videos analysed from
           Google Drive automatically capture finished showcase frames, and
           you can upload photos here at any time.
         </p>
@@ -207,7 +207,7 @@ export function PhotosSection({ draft, setDraft, errors, accessToken }: EditorSe
                           caption: e.target.value,
                         })
                       }
-                      placeholder="e.g. Finished front armor and shoulder heraldry"
+                      placeholder="e.g. Finished front armour and shoulder heraldry"
                       className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                     />
                   </div>

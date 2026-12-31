@@ -95,7 +95,7 @@ export function describeProgress(guide: PaintingGuide): string {
   const next = nextStepNumber(guide);
   if (total === 0) {return 'Started';}
   if (next === null) {return `All ${total} steps done`;}
-  return next === 1 ? `Not started · ${total} steps` : `Step ${next} of ${total}`;
+  return next === 1 ? `Not started · ${total} ${total === 1 ? 'step' : 'steps'}` : `Step ${next} of ${total}`;
 }
 
 const RECENT_KEY = 'brushwork.recentGuides';

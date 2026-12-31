@@ -474,7 +474,7 @@ async function startServer() {
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
       res.status(401).json({
-        error: 'Missing Google Drive authorization token. Please sign in again.',
+        error: 'Missing Google Drive authorisation token. Please sign in again.',
       });
       return;
     }
@@ -595,7 +595,7 @@ async function startServer() {
       if (report.signal.aborted || isAbortError(error)) {return;}
       console.error('Drive video analysis failed:', error);
       finishedWithDownload = !isResumableFailure(error);
-      report.fail(500, failureBody(error, 'Failed to analyze painting video.'));
+      report.fail(500, failureBody(error, 'Failed to analyse painting video.'));
     } finally {
       // Kept only while it is on record; an early refusal from Drive leaves nothing to keep.
       if (finishedWithDownload || heldDownloads.get(resumeKey) !== tmpFilePath) {
@@ -653,7 +653,7 @@ async function startServer() {
       } catch (error) {
         if (report.signal.aborted || isAbortError(error)) {return;}
         console.error('Uploaded video analysis failed:', error);
-        report.fail(500, failureBody(error, 'Failed to analyze uploaded video.'));
+        report.fail(500, failureBody(error, 'Failed to analyse uploaded video.'));
       } finally {
         await fs.promises.unlink(tmpFilePath).catch(() => {});
       }

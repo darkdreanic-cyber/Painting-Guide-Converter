@@ -198,7 +198,7 @@ export function PaintsSection({ draft, setDraft, errors }: EditorSectionProps) {
                   onChange={(e) =>
                     updatePaint(idx, { areaApplied: e.target.value })
                   }
-                  placeholder="e.g. Power armor panels"
+                  placeholder="e.g. Power armour panels"
                   className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-surface"
                 />
               </div>
