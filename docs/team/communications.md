@@ -23,6 +23,15 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2026-12-31 · owner → orchestrator · owner
+Editor is the wording editor; the architect writes the code
+
+The owner corrected the roles: the editor edits wording, not code, and the
+architect does the coding as well as the planning. The agent files and
+CLAUDE.md now say so. The designer no longer writes wording, and the
+orchestrator reviews the architect's code, since the architect cannot review
+its own. closes: 2026-12-31 What "editor" means here
+
+## 2026-12-31 · owner → orchestrator · owner
 Weekly meeting time
 
 Saturday morning, US Pacific time. A scheduled task named "Weekly team

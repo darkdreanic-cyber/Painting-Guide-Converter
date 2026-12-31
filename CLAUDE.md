@@ -13,18 +13,19 @@ owner is not asked to relay anything.
 
 | Agent | File | Does | Does not |
 | --- | --- | --- | --- |
-| **architect** | `.claude/agents/architect.md` | Plans changes, weighs trade-offs, writes ADRs, reviews the editor's work | Edit app code |
-| **editor** | `.claude/agents/editor.md` | Writes the code and tests, runs the checks | Decide structure or appearance alone |
-| **designer** | `.claude/agents/designer.md` | Decides how things look, read and move, using the `impeccable` skill and DESIGN.md | Change data, sync or server code |
+| **architect** | `.claude/agents/architect.md` | Plans each change and writes the code and tests, runs the checks, writes ADRs | Decide appearance or wording alone |
+| **editor** | `.claude/agents/editor.md` | Writes and checks every word the owner reads: labels, messages, errors, README, GLOSSARY.md | Change how the code behaves |
+| **designer** | `.claude/agents/designer.md` | Decides how things look and move, using the `impeccable` skill and DESIGN.md | Write the wording, or change data, sync or server code |
 
-How a change normally goes: architect plans, designer specifies anything the
-owner will see, editor builds, architect and designer review, you check the
-result yourself and commit. Skip a stage only when it has nothing to say
-(a one-line fix needs no plan).
+How a change normally goes: designer specifies anything the owner will see,
+editor writes its words, architect plans and builds, designer and editor
+check the result, you review the architect's diff yourself and commit. Skip
+a stage only when it has nothing to say (a fix with no visible change needs
+neither designer nor editor).
 
 Subagents cannot talk to each other. When one's work bears on another's, you
 carry the message: quote what was said, do not paraphrase a design
-specification into something looser.
+specification or the editor's wording into something looser.
 
 ## The communications log
 
