@@ -78,7 +78,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
     <section className="space-y-4">
       <div className="flex items-center justify-between pb-2 border-b border-slate-200">
         <h3 className="text-sm font-semibold text-slate-900">
-          03. Step-by-Step Instructions *
+          03. Steps *
         </h3>
         <button
           type="button"
