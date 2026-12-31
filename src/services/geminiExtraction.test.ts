@@ -457,19 +457,20 @@ test('a model chosen that the key cannot use falls out with a note, and the work
   const noCheap = namedGemini(['cheap']);
   await noCheap.make({ secondLookModel: 'cheap' });
   assert.deepEqual(noCheap.asked, ['write m', 'check cheap', 'check m']);
-  assert.deepEqual(noCheap.warnings, ['cheap is not a model this API key can use, so m did the work. Choose another under Gemini API key.']);
+  assert.deepEqual(noCheap.warnings, ['“cheap” is not a model this API key can use, so “m” did the work. Choose another under Gemini API key in the sidebar.']);
 
   // The writer is not there: the first that stands in writes, and says so once.
   const noWriter = namedGemini(['m']);
   const replaced: Array<string> = [];
-  await noWriter.make({ standIns: ['second', 'third'], onModelReplaced: (model) => replaced.push(model) });
+  // In the local app the button is called something else, and the note names it.
+  await noWriter.make({ standIns: ['second', 'third'], modelsChosenUnder: 'Gemini models', onModelReplaced: (model) => replaced.push(model) });
   assert.deepEqual(noWriter.asked, ['write m', 'write second', 'check second']);
   assert.deepEqual(replaced, ['second']);
-  assert.deepEqual(noWriter.warnings, ['m is not a model this API key can use, so second did the work. Choose another under Gemini API key.']);
+  assert.deepEqual(noWriter.warnings, ['“m” is not a model this API key can use, so “second” did the work. Choose another under Gemini models in the sidebar.']);
 });
 
 test('who stands in is as chosen, and with nobody chosen nobody does', async () => {
   const alone = namedGemini(['m']);
-  await assert.rejects(alone.make({ standIns: [] }), /is not available for this API key/);
+  await assert.rejects(alone.make({ standIns: [] }), /^Error: “m” is not a model this API key can use, and no other was set to take over\. Choose another under Gemini API key in the sidebar\.$/);
   assert.deepEqual(alone.asked, ['write m'], 'no other model was tried');
 });

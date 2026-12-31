@@ -208,14 +208,14 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
           {listProblem && <p className="mt-1.5 text-xs text-red-700" role="alert">{listProblem}</p>}
           {server && (
             <p className="mt-1.5 text-xs text-slate-600" data-env-says>
-              This computer’s .env file says: {server.using.writer} writes guides
-              {server.using.standIns.length > 0 ? `, ${server.using.standIns.join(' then ')} ${server.using.standIns.length === 1 ? 'stands' : 'stand'} in` : ', nobody stands in'}
-              {server.using.secondLook ? `, ${server.using.secondLook} makes the second look` : ''}. A choice made here is used instead, from this browser.
+              The app’s settings file (.env) says: {server.using.writer} writes the guide
+              {server.using.standIns.length > 0 ? `, ${server.using.standIns.join(' then ')} ${server.using.standIns.length === 1 ? 'takes' : 'take'} over` : ', no model takes over'}
+              {server.using.secondLook ? `, ${server.using.secondLook} makes the second look` : ''}. A choice made here is used instead, in this browser.
             </p>
           )}
 
           <label className="mt-4 block text-xs font-semibold text-slate-700">
-            Writes guides
+            Writes the guide
             {listed.length > 0 ? (
               <select value={model} onChange={(e) => setModel(e.target.value)} className={inputClass}>
                 {choices(model).map((each) => (
@@ -235,19 +235,18 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
           </label>
 
           <div className="mt-4 text-xs font-semibold text-slate-700">
-            Stands in
-            <p className="mt-1 font-normal text-slate-600">When the model that writes guides cannot answer, these are asked, in this order.</p>
+            Takes over if it cannot answer
             {Array.from({ length: Math.min(STAND_IN_PLACES, standIns.length + 1) }, (_, place) => (
               <label key={place} className="mt-1.5 flex items-center gap-2 font-normal">
                 <span className="w-10 shrink-0 text-slate-600">{place === 0 ? 'First' : 'Then'}</span>
                 {listed.length > 0 ? (
                   <select
-                    aria-label={`Stands in, ${place === 0 ? 'first' : `place ${place + 1}`}`}
+                    aria-label={`Takes over, ${place === 0 ? 'first' : `place ${place + 1}`}`}
                     value={standIns[place] ?? NOBODY}
                     onChange={(e) => setStandIn(place, e.target.value)}
                     className={inputClass}
                   >
-                    <option value={NOBODY}>Nobody</option>
+                    <option value={NOBODY}>No model</option>
                     {choices(standIns[place] ?? NOBODY).map((each) => (
                       <option key={each.id} value={each.id}>{each.name === each.id ? each.id : `${each.name} (${each.id})`}</option>
                     ))}
@@ -255,16 +254,17 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
                 ) : (
                   <input
                     type="text"
-                    aria-label={`Stands in, ${place === 0 ? 'first' : `place ${place + 1}`}`}
+                    aria-label={`Takes over, ${place === 0 ? 'first' : `place ${place + 1}`}`}
                     value={standIns[place] ?? ''}
                     onChange={(e) => setStandIn(place, e.target.value.trim())}
                     spellCheck={false}
-                    placeholder="Nobody"
+                    placeholder="No model"
                     className={inputClass}
                   />
                 )}
               </label>
             ))}
+            <p className="mt-1.5 font-normal text-slate-600">In this order. Leave empty and a video waits for the first model instead.</p>
           </div>
 
           <label className="mt-4 block text-xs font-semibold text-slate-700">
@@ -287,20 +287,21 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
               />
             )}
             <span className="mt-1.5 block font-normal text-slate-600">
-              Every video is gone through twice, so it is two requests to Gemini. A lighter model for the second look is what makes a guide cheaper.
+              Each video is read twice, once to write the guide and once for the second look, so each is two requests on your key. A lighter model for the second look is what makes a guide cost less.
             </span>
           </label>
 
           <p className="mt-3 text-xs text-slate-600">
-            Gemini does not tell the app what each model costs or how much of it this key may use.{' '}
+            Your key lists model names only. Their limits and prices are on{' '}
             <a
-              href="https://ai.google.dev/gemini-api/docs/rate-limits"
+              href="https://aistudio.google.com/rate-limit"
               target="_blank"
               rel="noreferrer"
               className="font-medium text-link hover:underline"
             >
-              See the limits for your key
+              Google AI Studio’s rate limit page
             </a>
+            .
           </p>
         </fieldset>
 
@@ -313,7 +314,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
               ))}
             </select>
             <span className="mt-1.5 block font-normal text-slate-600">
-              More at once is quicker only if this computer keeps up: each video is compressed and photographed here. If Gemini slows the key down, the app drops to one by itself.
+              More at once is quicker, but works this computer harder. Two suits most. On this computer only.
             </span>
           </label>
         )}

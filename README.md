@@ -322,6 +322,13 @@ step 4 before step 5 most of all.
    key of the *Website* kind. Under domains, add the address the site is served from
    (`darkdreanic-cyber.github.io`) and `localhost`, so the app on this computer is
    covered too. You will be shown a *site key*, a long string beginning `6L`. Copy it.
+   **Before you create it, read the price shown on that page.** reCAPTCHA is Google's
+   and Google can charge for it. As far as we know there is a free allowance each
+   month (ten thousand checks, when this was written) and a charge only beyond it, and
+   one person using this app makes a handful of checks an hour, nowhere near that. But
+   nobody who worked on the app could open Google's price list to confirm it, for
+   Enterprise or for the older "v3" kind, so go by what the page tells you on the day,
+   and if it asks for more than you expect, stop and ask.
 2. **Tell Firebase about it.** In the [Firebase console](https://console.firebase.google.com/),
    open the project, then *App Check* (under Build, or Security). On the *Apps* tab,
    choose the web app, pick *reCAPTCHA Enterprise*, paste the site key, and save.
