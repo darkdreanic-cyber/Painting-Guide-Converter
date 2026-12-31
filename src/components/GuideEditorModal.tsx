@@ -633,7 +633,7 @@ export function GuideEditorModal({
                       },
                     }))
                   }
-                  placeholder="Sub-assembly guidance, decals, matte varnish finish..."
+                  placeholder="Sub-assembly guidance, decals, matt varnish finish..."
                   className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-surface"
                 />
               </div>
