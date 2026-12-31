@@ -37,7 +37,7 @@ export function PotRow({ paints, label }: PotRowProps) {
           </li>
         ))}
       </ul>
-      <p aria-live="polite" className="mt-1 min-h-5 text-center text-[13px] leading-5 text-slate-700">
+      <p aria-live="polite" className="no-print mt-1 min-h-5 text-center text-[13px] leading-5 text-slate-700">
         {shown ? (
           <>
             <span className="font-semibold text-slate-900">{shown.name}</span>
