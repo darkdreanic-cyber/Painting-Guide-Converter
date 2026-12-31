@@ -203,7 +203,7 @@ export const GUIDE_EXTRACTION_SCHEMA = {
           },
           title: {
             type: 'string',
-            description: 'Short clear title for this step.',
+            description: 'Short clear title for this step: the action and the area, starting with the verb.',
           },
           timestamp: {
             type: 'string',
@@ -305,8 +305,12 @@ PAINTS
 - Mixes: list each paint in the mix separately, and give the ratio in the step.
 
 STEPS
-- One action per step, in the order done: one paint or mix, one area, one technique.
-- instruction: what to do, where, how much, and what it should look like when right. Write it as a direction, not a description of the video.
+- One paint on one area is one step, in the order done. A different paint (or mix), or a different part of the model, starts a new step. Never join two paints, or two areas, into one step, however briefly the video shows them.
+- Leave no action out. A second coat, a wait for paint to dry and the tidying of a mistake are steps the painter must do too; give them when the video shows or says them.
+- title: the action and the area, starting with the verb ("Basecoat the armour", "Shade the recesses").
+- instruction: what to do, where, how much, and what it should look like when right. Write it as a direction to the painter, starting with the verb ("Basecoat the armour panels with..."), never as a description of the video ("The instructor applies...").
+- Amounts, whenever shown or said: how many coats, how much paint on the brush, the ratio of a mix, how long to let it dry.
+- Each step is read on its own at the workbench: name the paint and the area again rather than writing "the same colour" or "as before".
 - timestamp: when the step starts.
 - photoTimestamp: when to photograph the step: the miniature in view, with this step's paint on it. Tutorials cut to the palette or the paint pot between steps; never choose one of those moments. Usually late in the step, before the next paint is picked up.
 - thinningRatio, technique, brush or tool: fill in whenever stated or plainly shown.
@@ -395,12 +399,16 @@ export function buildShowcaseCandidates(
   const candidates: Array<ShowcaseCandidate> = [];
 
   if (Array.isArray(showcaseList)) {
-    for (const item of showcaseList.slice(0, MAX_SHOWCASE_MOMENTS)) {
+    for (const item of showcaseList) {
+      // Only moments that can be used count towards the most taken.
+      if (candidates.length >= MAX_SHOWCASE_MOMENTS) {break;}
       if (!item || typeof item !== 'object') {continue;}
       const rec = item as UncheckedShowcaseItem;
       const tsStr = typeof rec.timestamp === 'string' ? rec.timestamp.trim() : '';
       const sec = parseTimestampToSeconds(tsStr);
-      if (sec !== null) {
+      // A moment after the video has ended was never in it. Moved back to the end it
+      // would show the end card, and stop the closing shot being looked for instead.
+      if (sec !== null && (duration === null || sec <= duration)) {
         const clampedSec =
           duration !== null ? Math.min(Math.max(0, sec), Math.max(0, duration - 0.5)) : sec;
         candidates.push({
@@ -628,10 +636,21 @@ export function isModelNotFoundError(err: unknown): boolean {
   );
 }
 
-/** Rate limits and temporary overloads: worth waiting and trying again. */
+/**
+ * A connection that dropped, as each browser and Node word it (Chrome's "Failed to
+ * fetch", Firefox's "NetworkError when attempting to fetch resource", Safari's "Load
+ * failed", Node's "fetch failed" and "terminated"), and the app's own word for its
+ * connection to the browser closing. Only Chrome's was recognised, so a moment without
+ * Wi-Fi elsewhere failed the video for good and threw away its download and upload.
+ */
+const DROPPED_CONNECTION =
+  /network ?error|failed to fetch|fetch failed|load failed|\bterminated\b|connection[^.]{0,40}closed|socket hang up|ECONNRESET|ETIMEDOUT|EAI_AGAIN|EPIPE/i;
+
+/** Rate limits, temporary overloads and dropped connections: worth waiting and trying again. */
 export function isRetryableErrorMessage(message: string): boolean {
-  return /\b(429|500|502|503|504)\b|rate.?limit|quota|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded|try again later|network error|failed to fetch/i.test(
-    message
+  return (
+    /\b(429|500|502|503|504)\b|rate.?limit|quota|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded|try again later|timed out waiting for Gemini/i.test(message) ||
+    DROPPED_CONNECTION.test(message)
   );
 }
 

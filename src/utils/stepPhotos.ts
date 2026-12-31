@@ -37,6 +37,12 @@ export interface StepMoment {
 const PART_WAY = 0.65;
 /** A step's result may still be on screen a little after the next step is said to begin. */
 const AFTER_NEXT_SECONDS = 8;
+/**
+ * The longest the last step is taken to run when nobody has said where to photograph it.
+ * After it the video goes on to the finished model, the sign-off and the end card, and
+ * part-way to the end of all that is no longer the step.
+ */
+const LAST_STEP_SECONDS = 90;
 
 /**
  * When to photograph each step. The moment the guide's author picked out, if it gave
@@ -57,11 +63,15 @@ export function stepPhotoMoments(steps: unknown, duration: number | null): Array
   }
   const end = duration === null ? null : Math.max(0, duration - 1);
   const moments = timed.map(({ timestamp, start, chosen }, i): StepMoment => {
-    const next = timed.slice(i + 1).find((t) => t.start > start)?.start;
+    // The step that begins soonest after this one, wherever it is written: a guide's steps
+    // are grouped by area, and so not always in the order they were filmed.
+    const later = timed.flatMap((t) => (t.start > start ? [t.start] : []));
+    const next = later.length > 0 ? Math.min(...later) : undefined;
     // The last step runs to the end of the video, or about half a minute where that is not known.
     const until = next ?? end ?? start + 30;
     const withinStep = chosen !== null && chosen >= start && chosen <= until + (next === undefined ? 0 : AFTER_NEXT_SECONDS);
-    const wanted = withinStep ? chosen : Math.max(start + 1, start + (until - start) * PART_WAY);
+    const span = next === undefined ? Math.min(until - start, LAST_STEP_SECONDS) : until - start;
+    const wanted = withinStep ? chosen : Math.max(start + 1, start + span * PART_WAY);
     return { timestamp, seconds: Math.round((end === null ? wanted : Math.min(wanted, end)) * 10) / 10 };
   });
   if (moments.length <= MAX_STEP_PHOTOS) {return moments;}

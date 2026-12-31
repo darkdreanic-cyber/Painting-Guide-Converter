@@ -353,6 +353,15 @@ The guide page opens as the bench does: the finished photo, inset, above a black
 ### Paint rack
 Paint Index shows paints as pots grouped by colour family: each tile an entry card with a swatch, the name, brand and finish, the hex, an Owned tick and a link to the guides that use it.
 
+### The queue
+On Add Videos, what is being made is the one live thing on the page, so its heading stands on black like the bench: the state in Pale Brass at 1.25rem, the count beneath, and a 6px Brass progress track (the warning mark when some failed). Its rows are Card White beneath, and come up into place in turn. The stage under way is a band of Bronze Ink passing along its track every 1.8s; with motion turned down it stands half-filled.
+
+### Steps on the guide page
+Each step opens with its number as a 1.5rem engraved numeral in Deep Brass, faded once the step is done. The step to do next is washed in Brass Wash with a 3px Brass rule down its left edge. An instructor's note stands against a 2px Brass rule, as it does in the step view. From 1024px the paints list stays in view beside the steps.
+
+### Stock phrases (specified, not yet built)
+A standing line for a technique, shown with a step that uses it. It must never be mistaken for the instructor's words: the instructor's tip keeps its Brass rule and "Tip from" label; a stock phrase has no rule, sits last, and is set in Quiet Ink beside a small open-book mark. The full specification is in `docs/team/designer-orchestrator.md`.
+
 ### Folder rows and the options fold
 On Add Videos, folders are rows of one panel, with a progress line only once work has started. In the Make guides bar, settings that rarely change sit behind an "Options" fold that says which are on.
 

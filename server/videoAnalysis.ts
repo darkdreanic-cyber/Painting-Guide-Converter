@@ -1,0 +1,259 @@
+// Making a guide from a video file on this computer: with Gemini, or with the local
+// model when Gemini cannot be used today, carrying on from an earlier attempt's work.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { GuideSourceParams } from '../src/services/guideExtraction.ts';
+import { extractGuideWithGemini, hasHeldUpload, persistHeldUploads, videoMimeType } from '../src/services/geminiExtraction.ts';
+import { HeldWork, isResumableFailure } from '../src/services/heldWork.ts';
+import type { HeldStorage } from '../src/services/heldWork.ts';
+import type { AnalysisCallbacks } from '../src/services/geminiExtraction.ts';
+import type { PaintingGuide } from '../src/types/paintingGuide.ts';
+import { allSpent, extractionModels } from '../src/services/geminiModels.ts';
+import { GeminiRateLimitError } from '../src/services/geminiRetry.ts';
+import { compressVideoForUpload } from './videoCompression.ts';
+import { captureStepFrames, extractFinishedModelFrames } from './videoFrames.ts';
+import { NoTranscriptError, extractGuideFromFramesWithGemini } from './geminiFrames.ts';
+import { extractGuideWithLocalModel } from './localExtraction.ts';
+import { isOwnTempFile } from './tempFiles.ts';
+import type { LocalModel } from './localModel.ts';
+import { DAILY_LIMIT_NOTE, INLINE_VIDEO_LIMIT_BYTES, LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, localTurnBusy } from './appState.ts';
+
+type VideoAnalysisParams = GuideSourceParams & AnalysisCallbacks & {
+  filePath: string;
+  /** Names this video across attempts, so a retry can carry on from work already done. */
+  resumeKey?: string;
+};
+
+const removeFile = (file: string) => {
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    // Already gone.
+  }
+};
+/** How long a video's files are kept for another attempt at it. */
+const FILE_HOLD_MS = 6 * 60 * 60 * 1000;
+/**
+ * Compressed copies in hand, by resume key. Recorded as soon as one exists and removed
+ * when its guide is made, so an attempt that fails for a passing reason, or is cut
+ * short by the app closing, is carried on from rather than started over.
+ */
+const heldCompressed = new HeldWork<{ path: string; size: number }>(FILE_HOLD_MS, 6, (copy) => removeFile(copy.path));
+/** Videos downloaded from Drive, kept the same way so the next attempt need not download again. */
+export const heldDownloads = new HeldWork<string>(FILE_HOLD_MS, 4, removeFile);
+
+// The record of what is in hand is kept on disk, so it is still there after a restart.
+const KEPT_WORK_FILE = process.env.BRUSHWORK_KEPT_FILE || path.join(os.tmpdir(), 'brushwork_kept_work.json');
+/** One list of entries per kind of kept work. */
+interface KeptWorkFile {
+  compressed?: unknown;
+  downloads?: unknown;
+  uploads?: unknown;
+}
+function readKeptWork(): KeptWorkFile {
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(KEPT_WORK_FILE, 'utf8'));
+    return typeof parsed === 'object' && parsed !== null ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+/**
+ * `ours` says whether a kept value is one the app could have written. The file sits in
+ * the temporary folder, and what it names is later read or deleted: an entry naming
+ * anything but the app's own working files is left out.
+ */
+function keptWorkStorage<T>(section: keyof KeptWorkFile, ours: (value: unknown) => boolean = () => true): HeldStorage<T> {
+  return {
+    load: () => {
+      const entries = readKeptWork()[section];
+      if (!Array.isArray(entries)) {return [];}
+      return (entries as Array<unknown>).filter((entry): entry is [string, { value: T; until: number }] => {
+        if (!Array.isArray(entry) || typeof entry[0] !== 'string') {return false;}
+        const held = entry[1] as { value?: unknown; until?: unknown } | null;
+        return typeof held?.until === 'number' && ours(held.value);
+      });
+    },
+    save: (entries) => {
+      fs.writeFileSync(KEPT_WORK_FILE, JSON.stringify({ ...readKeptWork(), [section]: entries }));
+    },
+  };
+}
+heldCompressed.attach(keptWorkStorage('compressed', (copy) => isOwnTempFile((copy as { path?: unknown } | null)?.path)));
+heldDownloads.attach(keptWorkStorage('downloads', isOwnTempFile));
+persistHeldUploads(keptWorkStorage('uploads'));
+
+/** The finished-model frames, and a small frame for each step, captured side by side. */
+async function captureGuidePhotos(filePath: string, showcaseList: unknown, steps: unknown) {
+  const [stills, stepFrames] = await Promise.all([
+    extractFinishedModelFrames(filePath, showcaseList),
+    // Step photos are a bonus: a guide is never held up or failed for want of them.
+    captureStepFrames(filePath, steps).catch(() => []),
+  ]);
+  return { ...stills, images: [...stills.images, ...stepFrames] };
+}
+
+/** Makes the guide with Gemini, or with the model on this computer when Gemini cannot be used today. */
+export async function analyzeVideoFile(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  const readLocally = (model: LocalModel, because: string) => {
+    const { filePath, signal, onProgress: report, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
+    // From here on the progress bar should name the local model, not Gemini.
+    const onProgress: typeof report = (message, stage) => report?.(message, stage, 'local');
+    if (localTurnBusy()) {onProgress?.('Waiting for the local model to finish another video...', 'extract');}
+    return inLocalTurn(async () =>
+      extractGuideWithLocalModel({
+        model,
+        // Looked up again rather than passed in: it only matters once photos are checked.
+        photoModel: (await getLocalModelStatus()).photoModel,
+        filePath,
+        source: { ...source, mimeType: videoMimeType(source.mimeType) },
+        because,
+        captureStills: (showcaseList, steps) => captureGuidePhotos(filePath, showcaseList, steps),
+        onProgress,
+        onWarning,
+        signal,
+      })
+    );
+  };
+
+  const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY);
+  // Known in advance that Gemini cannot help: skip the compression and upload entirely.
+  const geminiOut = !hasGeminiKey || allSpent(extractionModels(activeGemini.model));
+  if (LOCAL_MODEL_MODE === 'always' || geminiOut) {
+    const { model } = await getLocalModelStatus();
+    if (model) {
+      return readLocally(model, LOCAL_MODEL_MODE === 'always' || !hasGeminiKey ? '' : DAILY_LIMIT_NOTE);
+    }
+  }
+  try {
+    return await analyzeVideoFileWithGemini(params);
+  } catch (error) {
+    if (!isDailyLimit(error) || params.signal?.aborted) {throw error;}
+    const { model } = await getLocalModelStatus();
+    if (!model) {throw error;}
+    return readLocally(model, DAILY_LIMIT_NOTE);
+  }
+}
+
+/**
+ * How Gemini is given a video: "video" (default) sends the video itself; "frames" sends
+ * a transcript made here and a few dozen frames, which is far lighter on its limits.
+ */
+const GEMINI_READS_FRAMES = /^frames$/i.test(process.env.GEMINI_READS || '');
+
+/** Gemini reading a transcript and frames in place of the video. */
+function analyzeFramesWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  const { filePath, signal, onProgress, onWarning, lowDetail: _lowDetail, resumeKey: _resumeKey, ...source } = params;
+  return extractGuideFromFramesWithGemini({
+    ai: createGeminiClient(),
+    model: activeGemini.model,
+    onModelReplaced: (model) => {
+      activeGemini.model = model;
+    },
+    whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+    filePath,
+    source: { ...source, mimeType: videoMimeType(source.mimeType) },
+    captureStills: (showcaseList, steps) => captureGuidePhotos(filePath, showcaseList, steps),
+    onProgress,
+    onWarning,
+    signal,
+  });
+}
+
+/** True when Gemini refused a video for being too much to take in within a minute. */
+const isTooLargeForTheMinute = (error: unknown) =>
+  error instanceof GeminiRateLimitError && error.info.tokens && !error.info.daily;
+
+async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  if (GEMINI_READS_FRAMES) {
+    try {
+      return await analyzeFramesWithGemini(params);
+    } catch (error) {
+      // Nothing said to send: the video itself is the only way.
+      if (!(error instanceof NoTranscriptError)) {throw error;}
+    }
+  }
+  try {
+    return await sendVideoToGemini(params);
+  } catch (error) {
+    if (!isTooLargeForTheMinute(error) || params.signal?.aborted) {throw error;}
+    // Too much video for this key's per-minute allowance, even at low detail: the
+    // lighter way round fits where the video did not.
+    params.onProgress?.('This video is too large for the key’s per-minute allowance. Sending Gemini a transcript and frames instead...', 'compress');
+    try {
+      return await analyzeFramesWithGemini(params);
+    } catch (framesError) {
+      throw framesError instanceof NoTranscriptError ? error : framesError;
+    }
+  }
+}
+
+async function sendVideoToGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
+  const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, ...source } = params;
+  const ai = createGeminiClient();
+
+  // Gemini gets the compressed copy; finished-model frames still come from the original.
+  // A video already small enough to send in one request gains nothing from the wait.
+  const alreadySmall = source.fileSize <= INLINE_VIDEO_LIMIT_BYTES;
+  // An earlier attempt at this video may have left its compressed copy, or its upload.
+  const earlier = heldCompressed.get(resumeKey);
+  const earlierCopy = earlier && fs.existsSync(earlier.path) ? earlier : null;
+  const skipCompression = alreadySmall || earlierCopy !== null || hasHeldUpload(resumeKey);
+  if (earlierCopy) {onProgress?.('Carrying on from the earlier attempt...', 'compress');}
+  else if (!skipCompression) {onProgress?.('Compressing video...', 'compress');}
+  const compressed =
+    earlierCopy ??
+    (skipCompression ? null : await compressVideoForUpload(filePath, source.fileSize, { signal }));
+  // On record from now: whatever stops this attempt, the next can carry on from the copy.
+  if (compressed && resumeKey) {heldCompressed.put(resumeKey, compressed);}
+  let finishedWith = true;
+  const mimeType = videoMimeType(source.mimeType);
+  const upload = compressed
+    ? { ...compressed, mimeType: 'video/mp4' }
+    : { path: filePath, size: source.fileSize, mimeType };
+
+  try {
+    return await extractGuideWithGemini({
+      ai,
+      model: activeGemini.model,
+      onModelReplaced: (model) => {
+        console.warn(
+          `Gemini model "${activeGemini.model}" is not available; using "${model}" from now on.`
+        );
+        activeGemini.model = model;
+      },
+      whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+      source: { ...source, mimeType },
+      video:
+        upload.size <= INLINE_VIDEO_LIMIT_BYTES
+          ? {
+              mimeType: upload.mimeType,
+              data: await fs.promises.readFile(upload.path, 'base64'),
+            }
+          : {
+              mimeType: upload.mimeType,
+              file: upload.path,
+              sizeBytes: upload.size,
+            },
+      captureStills: (showcaseList, steps) => captureGuidePhotos(filePath, showcaseList, steps),
+      onProgress,
+      onWarning,
+      signal,
+      lowDetail,
+      resumeKey,
+      // A cancelled request may only mean the browser was closed mid-video.
+      keepOnCancel: true,
+    });
+  } catch (error) {
+    // Overloaded, rate limited, a dropped connection, or stopped partway: the copy
+    // stays for the next attempt. Only a failure that will not pass makes it useless.
+    finishedWith = !(resumeKey && (signal?.aborted || isResumableFailure(error)));
+    throw error;
+  } finally {
+    if (compressed && finishedWith) {
+      heldCompressed.take(resumeKey);
+      await fs.promises.unlink(compressed.path).catch(() => {});
+    }
+  }
+}

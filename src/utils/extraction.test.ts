@@ -92,10 +92,15 @@ test('sparse model JSON falls back to safe defaults instead of throwing', () => 
   assert.throws(() => buildGuideFromModelJson('not json', { fileName: 'x', mimeType: 'video/mp4', fileSize: 1 }, []));
 });
 
-test('showcase timestamps are clamped, capped at six, and fall back to a closing frame', () => {
+test('showcase timestamps are kept within the video, capped at six, and fall back to a closing frame', () => {
   const many = Array.from({ length: 9 }, (_, i) => ({ timestamp: `0:0${i}`, angle: 'Front', caption: 'c' }));
   assert.equal(buildShowcaseCandidates(many, 60).length, 6);
-  assert.equal(buildShowcaseCandidates([{ timestamp: '5:00', angle: '', caption: '' }], 60)[0].seconds, 59.5);
+  // Ones that cannot be read do not use up the six.
+  assert.equal(buildShowcaseCandidates([{ timestamp: 'soon' }, null, { timestamp: '9:99:99:99x' }, ...many], 60).length, 6);
+  assert.equal(buildShowcaseCandidates([{ timestamp: '1:00', angle: '', caption: '' }], 60)[0].seconds, 59.5);
+  // A moment after the end was never in the video: the closing shot is looked for instead of the end card.
+  const pastTheEnd = buildShowcaseCandidates([{ timestamp: '5:00', angle: '', caption: '' }], 100);
+  assert.deepEqual(pastTheEnd.map((c) => c.seconds), [92]);
   const fallback = buildShowcaseCandidates([{ timestamp: 'at the end' }], 100);
   assert.equal(fallback.length, 1);
   assert.equal(fallback[0].seconds, 92);
@@ -109,6 +114,15 @@ test('timestamps written loosely by a model still parse', () => {
   assert.equal(parseTimestampToSeconds('~0:07.5'), 7.5);
   assert.equal(parseTimestampToSeconds('near the end'), null);
   assert.equal(parseTimestampToSeconds(''), null);
+  // A time written as a clock is taken before another number beside it.
+  assert.equal(parseTimestampToSeconds('Frame 12 of 40, at 4:35'), 275);
+  assert.equal(parseTimestampToSeconds('Part 2, 1:02:05'), 3725);
+  // Time spelt out.
+  assert.equal(parseTimestampToSeconds('4m35s'), 275);
+  assert.equal(parseTimestampToSeconds('4 min 35 sec'), 275);
+  assert.equal(parseTimestampToSeconds('1h 2m 5s'), 3725);
+  assert.equal(parseTimestampToSeconds('12 minutes in'), 720);
+  assert.equal(parseTimestampToSeconds('12 models'), 12);
 });
 
 const err = (status: number, body = '') =>
@@ -341,4 +355,23 @@ test('what the model says each step paints is kept with the guide, out of sight,
   assert.deepEqual(recipesOf(guide).map((recipe) => `${recipe.section}: ${recipe.subject}`), ['Details: gold', 'Tidy up: other']);
   assert.deepEqual(GUIDE_EXTRACTION_SCHEMA.properties.steps.items.properties.part.enum.slice(-2), ['finishing', 'other']);
   assert.match(SYSTEM_INSTRUCTION, /part: what the step paints/);
+});
+
+test('a dropped connection is worth another try, however the browser words it', () => {
+  for (const said of [
+    'Failed to fetch',
+    'NetworkError when attempting to fetch resource.',
+    'Load failed',
+    'fetch failed',
+    'terminated',
+    'The connection to the app closed before the guide was finished.',
+    'read ECONNRESET',
+    'Timed out waiting for Gemini to process the uploaded video.',
+    '503 Service Unavailable',
+  ]) {
+    assert.equal(isRetryableErrorMessage(said), true, said);
+  }
+  for (const said of ['API key not valid.', 'The video could not be read.', 'This guide was determinated early']) {
+    assert.equal(isRetryableErrorMessage(said), false, said);
+  }
 });

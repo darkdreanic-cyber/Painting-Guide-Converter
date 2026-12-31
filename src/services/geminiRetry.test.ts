@@ -236,3 +236,10 @@ test('if Gemini stays overloaded, it gives up quickly and says so, in words the 
   );
   assert.equal(calls, 2);
 });
+
+test('a wait given in minutes and seconds is read whole', () => {
+  assert.equal(parseRateLimit(new Error('RESOURCE_EXHAUSTED. Please retry in 1m12.5s.'))?.retryAfterMs, 72_500);
+  assert.equal(parseRateLimit(new Error('RESOURCE_EXHAUSTED. Please retry in 2m.'))?.retryAfterMs, 120_000);
+  assert.equal(parseRateLimit(new Error('RESOURCE_EXHAUSTED. Please retry in 1h0m3s.'))?.retryAfterMs, 3_603_000);
+  assert.equal(parseRateLimit(new Error('RESOURCE_EXHAUSTED. Please retry in a while.'))?.retryAfterMs, undefined);
+});

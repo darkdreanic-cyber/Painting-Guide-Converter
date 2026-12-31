@@ -185,7 +185,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
             <X className="size-5" aria-hidden="true" />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="plate truncate text-sm text-brass-pale sm:text-base">{guide.model.name}</p>
+            <p className="plate text-xs leading-snug text-brass-pale line-clamp-2 sm:text-base sm:line-clamp-1">{guide.model.name}</p>
             <p className="text-[13px] text-slate-600 tabular-nums" aria-live="polite">
               Step {place} of {path.length}
               <span className="max-sm:hidden">
@@ -208,7 +208,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
             <img
               src={finished.dataUrl}
               alt={`The finished ${guide.model.name}`}
-              className="h-12 w-16 shrink-0 rounded-xs object-cover lg:hidden"
+              className="h-11 w-14 shrink-0 rounded-xs object-cover max-[22rem]:hidden lg:hidden"
             />
           )}
         </header>

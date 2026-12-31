@@ -143,7 +143,7 @@ function StepBody({
     </button>
   );
   return (
-    <div className="mt-2.5 flex flex-col gap-3 pl-7 sm:flex-row sm:items-start">
+    <div className="mt-2.5 flex flex-col gap-3 pl-11 sm:flex-row sm:items-start">
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-relaxed text-slate-700">{step.instruction}</p>
         {!photo && pick && <div className="-ml-2 mt-1.5">{pick}</div>}
@@ -677,7 +677,7 @@ export function GuideDetailView({
 
         {activeImage ? (
           <div className="p-6 space-y-4">
-            <div className="relative w-full h-[300px] sm:h-[420px] rounded-sm overflow-hidden bg-page flex items-center justify-center">
+            <div className="relative w-full h-[260px] sm:h-[340px] rounded-sm overflow-hidden bg-page flex items-center justify-center">
               <img
                 src={activePicture ?? activeImage.dataUrl}
                 alt={`${guide.model.name} — ${activeImage.caption}`}
@@ -839,7 +839,9 @@ export function GuideDetailView({
               <article
                 id={`guide-step-${step.stepNumber}`}
                 hidden={isHidden}
-                className={`p-6 scroll-mt-20 items-start gap-4 ${isHidden ? '' : 'flex'}`}
+                className={`relative p-6 scroll-mt-20 items-start gap-4 ${isHidden ? '' : 'flex'} ${
+                  guide.progress && step.stepNumber === nextStep ? 'bg-blue-50/60 shadow-[inset_3px_0_0_var(--color-brass)]' : ''
+                }`}
               >
                 {guide.progress && (
                   <button
@@ -875,11 +877,13 @@ export function GuideDetailView({
                   </button>
                 )}
                 <div className="min-w-0 flex-1">
-                <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-baseline gap-x-0">
-                  <span className="text-sm font-semibold text-slate-500 tabular-nums">
+                <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-baseline gap-x-0">
+                  <span
+                    className={`step-numeral text-2xl ${guide.progress && step.stepNumber <= stepsDone ? 'opacity-50' : ''}`}
+                  >
                     {String(step.stepNumber).padStart(2, '0')}
                   </span>
-                  <h3 className="text-base font-semibold text-slate-900">
+                  <h3 className="text-lg font-semibold text-slate-900">
                     {step.title}
                     <span className="ml-2 text-[13px] font-normal text-slate-500">{sectionLabel(step.section)}</span>
                   </h3>
@@ -892,7 +896,7 @@ export function GuideDetailView({
                   onPickPhoto={isFromVideo && step.timestamp?.trim() ? () => setFramePick({ step }) : undefined}
                 />
 
-                <div className="mt-3 pl-7 space-y-2">
+                <div className="mt-3 pl-11 space-y-2">
                   {step.paintsUsed.length > 0 && (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
                       <span className="text-slate-500 font-medium">Paints:</span>
@@ -941,7 +945,7 @@ export function GuideDetailView({
                   )}
 
                   {step.instructorTip && (
-                    <div className="mt-2.5 p-3 rounded-md bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+                    <div className="mt-2.5 border-l-2 border-brass py-0.5 pl-3 text-[13px] text-slate-700 leading-relaxed">
                       <span className="font-semibold text-slate-900">
                         Instructor note:{' '}
                       </span>
@@ -985,7 +989,7 @@ export function GuideDetailView({
           )}
         </div>
 
-        <aside className="lg:col-span-4 space-y-6">
+        <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:-m-4 lg:p-4">
           <section className="bg-surface rounded-md stand overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">

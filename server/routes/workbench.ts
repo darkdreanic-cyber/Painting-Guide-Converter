@@ -1,0 +1,130 @@
+// What the app asks while it is being used: what this computer can do, questions about
+// the library, a guide opened on a tablet, and commands spoken at the workbench.
+import express from 'express';
+import path from 'node:path';
+import { isAbortError } from '../../src/services/guideExtraction.ts';
+import { shareGuide } from '../share.ts';
+import { ASK_SCHEMA, ASK_SYSTEM } from '../../src/services/askLibrary.ts';
+import { askGeminiJson } from '../../src/services/smallAsk.ts';
+import { askLocalModel } from '../localModel.ts';
+import { canHearCommands, findTranscriber, hearClip } from '../transcript.ts';
+import { IS_LOCAL_APP, LOCAL_MODEL_MODE, PORT, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, shortText } from '../appState.ts';
+import { asyncHandler, failureBody, whenClosed } from '../replies.ts';
+
+import type { Express } from 'express';
+
+export function workbenchRoutes(app: Express): void {
+  app.get('/api/health', asyncHandler(async (_req, res) => {
+    // The model on this computer that stands in when Gemini cannot be used today, if any.
+    const { model } = await getLocalModelStatus();
+    res.json({
+      ok: true,
+      local: IS_LOCAL_APP,
+      localModel: model
+        ? { name: model.name, hearsSpeech: (await findTranscriber()) !== null }
+        : null,
+      // Spoken commands at the workbench, heard by Whisper on this computer.
+      hearsCommands: await canHearCommands(),
+    });
+  }));
+
+  // A question about the library, answered from the steps the browser found for it. The
+  // model on this computer answers when there is one: it costs none of Gemini's allowance.
+  app.post(
+    '/api/ask-library',
+    express.json({ limit: '2mb' }),
+    asyncHandler(async (req, res) => {
+      const message = shortText((req.body as { message?: unknown } | null)?.message, 80_000);
+      if (!message) {
+        res.status(400).json({ error: 'No question was sent.' });
+        return;
+      }
+      const gone = whenClosed(res);
+      const local = LOCAL_MODEL_MODE === 'off' ? null : (await getLocalModelStatus()).model;
+      try {
+        if (local) {
+          try {
+            const answer = await inLocalTurn(() =>
+              askLocalModel({
+                model: local,
+                messages: [{ role: 'system', content: ASK_SYSTEM }, { role: 'user', content: message }],
+                schema: ASK_SCHEMA,
+                contextTokens: 16_384,
+                answerTokens: 1500,
+                signal: gone,
+              })
+            );
+            res.json({ reply: JSON.parse(answer) as unknown, by: local.name });
+            return;
+          } catch (error) {
+            if (gone.aborted || !process.env.GEMINI_API_KEY) {throw error;}
+            // The local model could not answer: Gemini is asked instead.
+          }
+        }
+        if (!process.env.GEMINI_API_KEY) {
+          res.status(500).json({ error: 'There is no model to answer with: add a Gemini key, or install a local model.' });
+          return;
+        }
+        const reply = await askGeminiJson({
+          ai: createGeminiClient(),
+          model: activeGemini.model,
+          whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
+          system: ASK_SYSTEM,
+          parts: [{ type: 'text', text: message }],
+          schema: ASK_SCHEMA,
+          signal: gone,
+        });
+        res.json({ reply, by: 'Gemini' });
+      } catch (error) {
+        if (gone.aborted || isAbortError(error)) {return;}
+        res.status(500).json(failureBody(error, 'The question could not be answered.'));
+      }
+    })
+  );
+
+  // Opens a guide on a tablet on the same Wi-Fi: the guide is handed to a second, small
+  // server the network can reach. Only this computer can ask for that.
+  app.post(
+    '/api/share-guide',
+    express.json({ limit: '80mb' }),
+    asyncHandler(async (req, res) => {
+      const guide = (req.body as { guide?: unknown } | null)?.guide;
+      if (!IS_LOCAL_APP || !guide || typeof guide !== 'object') {
+        res.status(400).json({ error: 'A guide can only be shared from the app running on this computer.' });
+        return;
+      }
+      const shared = await shareGuide(guide, path.resolve(process.cwd(), 'dist'), PORT + 1);
+      if (shared.urls.length === 0) {
+        res.status(500).json({ error: 'This computer is not on a network a tablet could reach it over.' });
+        return;
+      }
+      res.json(shared);
+    })
+  );
+
+  // A few words spoken at the workbench, as a short WAV: what was said.
+  app.post(
+    '/api/hear-command',
+    express.raw({ type: ['audio/wav', 'audio/x-wav'], limit: '4mb' }),
+    asyncHandler(async (req, res) => {
+      if (!Buffer.isBuffer(req.body) || req.body.length < 100) {
+        res.status(400).json({ error: 'No sound was sent.' });
+        return;
+      }
+      const gone = whenClosed(res);
+      let heard: string | null;
+      try {
+        heard = await hearClip(req.body, { signal: gone });
+      } catch (error) {
+        // Nobody is listening for the answer any more.
+        if (gone.aborted) {return;}
+        throw error;
+      }
+      if (heard === null) {
+        res.status(501).json({ error: 'No speech-to-text program is installed on this computer.' });
+        return;
+      }
+      res.json({ heard });
+    })
+  );
+}

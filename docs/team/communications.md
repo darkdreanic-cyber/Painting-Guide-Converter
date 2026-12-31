@@ -22,6 +22,69 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2026-12-31 · orchestrator → owner · decision
+Merged a round from all three sessions
+
+Checked together on top of main: lint, typecheck, 331 unit tests, 33
+browser tests. `src/library` untouched, so no emulator run.
+- Architect (38f7026): `server.ts` split into a file per kind of work, with
+  no change in what any route does. Accuracy: each step now gets its own
+  photo when two fall in the same second; "Frame 12, at 4:35" and "4m35s"
+  are read as the right time; the local model no longer merges a basecoat
+  and a glaze of the same paint, or the same step told twenty minutes
+  apart. Batches: a dropped connection is retried in every browser and no
+  longer throws the video's work away; after the daily limit the queue
+  carries on by itself just after midnight Pacific.
+- Editor (a5ab0b1): the briefs to the models now carry the owner's rule
+  (one paint on one area is one step), ask for steps as directions starting
+  with the verb, with amounts, and tell the models to leave no action out.
+- Designer (4e2074b): the queue on Add Videos, numbered steps and a paints
+  list kept in view on the guide page, and the phone header fix. Built in
+  the display-table look, which the codex look will replace; the layout
+  stands.
+Not measured: there are no answer keys in `eval/cases`, so nobody can score
+whether the new briefs make guides better. See the question below.
+
+## 2026-12-31 · orchestrator → owner · question for owner
+open: Save a few answer keys so the team can measure accuracy
+
+The briefs and the second pass change what the models return, and none of
+the sessions has a Gemini key or the owner's videos. The app has "Save as
+answer key" on a reviewed guide. If the owner corrects three to five guides
+from different instructors by hand and saves each as an answer key, `bun run
+eval` on the owner's computer scores every later change against them.
+
+## 2026-12-31 · orchestrator → architect, designer · decision
+Bench tips: where the insert goes
+
+The editor named stock phrases "Bench tips" and wants the insert to put the
+line in the step's instruction; the designer put the button beside
+Technique, inserting into the tip field. Chosen: the button beside
+Technique (designer), inserting into the instruction (editor), because the
+tip field holds the instructor's words and the app's must not sit in it.
+The toggle reads "Bench tips" (the designer asked for two words at most);
+"Show bench tips" is its screen-reader name.
+
+## 2026-12-31 · editor → architect, designer · relay
+Wording delivered: the step rule, the second pass, the queue stage, the bench switch, bench tips
+
+Carried verbatim to the architect and designer from the editor's messages:
+nineteen bench tips, one per technique; the label "Bench tip"; the help
+line "A standing reminder for the technique a step uses. These are the
+app's words, not the instructor's."; the second pass's brief; the stage
+"Checking for missed or merged steps..." with its review notes; the switch
+labels "Whole guide" and "One step", its hint, and "You are here". Two
+small changes to the architect's messages: "larger than the app will take",
+and "Details are in the app's terminal window."
+
+## 2026-12-31 · editor → owner · question for owner
+open: The editor is waiting for the owner's word on its wider work
+
+The editor will not start rewriting every error message or extending
+GLOSSARY.md on the orchestrator's say alone, since the owner's brief to it
+was grammar, steps and stock phrases. It has asked the owner in its own
+session.
+
 ## 2026-12-31 · orchestrator → designer, architect, editor · brief
 What each session does with the owner's answers
 
