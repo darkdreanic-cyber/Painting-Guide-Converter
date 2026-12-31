@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import type { PaintingGuide } from '../types/paintingGuide';
 import { cleanGuide } from './cleanGuide';
-import { createGuideLibrary, describe, DRIVE_PREVIEW_CHARS, sameStored } from './guideLibrary';
+import { createGuideLibrary, describe, DRIVE_PREVIEW_CHARS, quotaNote, sameStored } from './guideLibrary';
 import type { GuideLibrary } from './guideLibrary';
 import { MemoryCloud, MemoryDevice } from './memoryStores';
 import { CloudError, UNCLAIMED } from './ports';
@@ -729,7 +729,8 @@ test('once the cloud says it has reached its limit it is left alone, and nothing
   await library.sync();
   // The first refusal is the last request: the other guides are not sent to be refused too.
   expect(attempts).toBe(1);
-  expect(library.getState().syncProblem).toMatch(/^The cloud has reached its limit for today\. Nothing is lost: guides not yet sent stay on this device and go up by themselves when the cloud takes them again\. It is tried again at about .+, when the cloud’s day begins afresh\.$/);
+  expect(library.getState().syncProblem).toMatch(/^The cloud has taken all it will for today, so “(One|Two|Three)” has not been sent\. Nothing is lost: it stays on this device and goes up by itself when the cloud takes guides again, at about .+ (this|tomorrow) (morning|afternoon|evening)\.$/);
+  expect(quotaNote(null)).toBe('The cloud has taken all it will for today. Nothing is lost: guides not yet sent stay on this device, and go up by themselves when it takes them again, about midnight Pacific time.');
   expect(library.getState().unsyncedCount).toBe(3);
 
   // Coming back to the tab, or saving another guide, asks nothing of the cloud meanwhile.
