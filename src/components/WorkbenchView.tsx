@@ -448,10 +448,13 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
           </button>
           <div className="min-w-0 flex-1">
             <p className="plate text-base leading-tight text-brass-pale line-clamp-2 sm:text-xl sm:line-clamp-1">{guide.model.name}</p>
-            <p className="text-[13px] text-slate-600 tabular-nums" aria-live="polite">
-              Step {place} of {path.length}
-              <span className="max-sm:hidden">
-                <span aria-hidden="true"> · </span>
+            <p className="flex min-w-0 text-[13px] text-slate-600 tabular-nums" aria-live="polite">
+              <span className="shrink-0">
+                Step {place} of {path.length}
+              </span>
+              {/* The guide's own title gives way first: a long one is cut short, never the count of steps. */}
+              <span className="min-w-0 truncate max-sm:hidden">
+                <span aria-hidden="true">&nbsp;· </span>
                 {guide.title}
               </span>
             </p>

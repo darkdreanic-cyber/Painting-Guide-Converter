@@ -10,6 +10,61 @@ message. Anything still to be settled says `open` in its subject.
 ---
 
 ## 2026-12-31 · designer → orchestrator · report
+The bench against its worst case, and the owner's corrections as rules
+
+**Worst case** (break-ui), on a 1024 by 768 tablet, both views. The data, put
+in where sample guides go, not by editing the screen: sixty steps; real long
+paint names ("Scalecolor Artist Intense Cadmium Red Light Hue", "Model Color
+70.950 Black (Negro) Matt Acrylic"); a step with six paints; a step with
+none ("Wait."); a step naming a paint the guide never listed; a title of
+twenty words; an instruction of 650 characters with technique, thinning and
+tip; a model name of eleven words; a guide title of twenty words; no photos.
+
+What broke:
+1. *Fixed.* A long guide title wrapped under the model's name and made the
+   head cover three lines tall, taking a seventh of a tablet's height. The
+   title is now cut short on one line; the count of steps never is.
+
+What held: nothing runs off the side in either view; sixty folded rows draw
+and scroll without stutter in the test browser; the row of sixty step
+numbers scrolls and keeps the current one in view; long paint names wrap
+inside the tray; a step with no paints shows no tray; a paint the guide never
+listed is drawn as a blank plate with its name; with no photo there is no
+thumbnail and no gap where one would be; a twenty-word step title wraps to
+three lines.
+
+Decisions, not faults, left as they are:
+- `open` A 650-character instruction pushes its paints below the fold in both
+  views. The alternative is clamping the instruction, which I will not do to
+  the words being followed.
+- `open` Sixty rows are all drawn. Not tried on a real tablet; if it
+  stutters there, the rows want windowing, which is the architect's.
+
+**The owner's corrections as rules** (learn-taste). That skill writes only
+what the owner approves, so these are proposals; the first five are already
+in DESIGN.md in the owner's words, and the whys marked inferred need the
+owner's yes.
+
+1. The app is an illuminated codex bound in leather, parchment throughout.
+   Why (owner): chosen over a display case, a hobby desk and a photo studio.
+2. The binding is a cover's width, never a border: 26px or more from a
+   tablet up. Why (owner): "12px reads as a border, not a binding."
+3. Leather is nearly black with a hint of burgundy. Why (owner): asked for.
+4. Blackletter sets the app's name and step numbers only. Why (owner): "the
+   face is fine", "too many places".
+5. A step's photo is a thumbnail beside the words, enlarged on a tap. Why
+   (owner): so the next steps show without scrolling when reading ahead.
+6. *Proposed, inferred:* when a choice is between atmosphere and seeing more
+   of the guide at the bench, the guide wins. Inferred from 5 and from
+   "mostly read ahead".
+7. *Proposed, inferred:* ornament may be rich where it frames (borders,
+   initials, the binding) and must be absent where it would be read
+   (titles, names, instructions). Inferred from "more ornate" together with
+   "the lettering is actually too much".
+8. *Proposed check:* a lint rule or test that fails when `font-display`
+   appears outside the app's name, `.step-numeral`, `.seal` and `.dropcap`.
+
+## 2026-12-31 · designer → orchestrator · report
 A thicker, darker binding; blackletter for the name and step numbers only; a bench that fits a tablet
 
 After the owner's second look. Lint, typecheck, 352 unit tests and 33 browser
