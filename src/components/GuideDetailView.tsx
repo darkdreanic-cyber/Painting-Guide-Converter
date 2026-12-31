@@ -304,7 +304,7 @@ export function GuideDetailView({
         const data = (await res.json()) as { count?: number; error?: string };
         if (!res.ok) {throw new Error(data.error || 'The answer key could not be saved.');}
         const count = data.count ?? 1;
-        onNotice?.('success', `Saved as an answer key. ${count === 1 ? 'It is the first' : `There are ${count} now`}: “bun run eval” scores the app against them.`);
+        onNotice?.('success', `Saved as an answer key. ${count === 1 ? 'It is the first: “bun run eval” scores the app against it.' : `There are ${count} now: “bun run eval” scores the app against them.`}`);
       })
       .catch((error: unknown) => onNotice?.('error', error instanceof Error ? error.message : 'The answer key could not be saved.'));
   };
