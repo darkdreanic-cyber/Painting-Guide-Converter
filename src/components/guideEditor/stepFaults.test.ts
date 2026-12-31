@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepNeeds, stepsNeedingAttention, withStepMoved } from './stepFaults.ts';
+import { crossesProgress, stepNeeds, stepsNeedingAttention, withStepMoved } from './stepFaults.ts';
 
 const step = (title: string, instruction: string, stepNumber = 0) => ({ title, instruction, stepNumber });
 
@@ -28,4 +28,16 @@ test('a step is moved up or down by changing places with its neighbour, and all 
   assert.equal(withStepMoved(steps, 0, -1), steps);
   assert.equal(withStepMoved(steps, 2, 3), steps);
   assert.equal(steps[0].title, 'A', 'the list given is left as it was');
+});
+
+test('a move is across the place painting has reached only when it swaps a done step with one not done', () => {
+  // Three of five steps done: places 2 and 3 (counting from 0) sit either side of the line.
+  assert.equal(crossesProgress(3, 5, 2, 3), true);
+  assert.equal(crossesProgress(3, 5, 3, 2), true);
+  assert.equal(crossesProgress(3, 5, 1, 2), false);
+  assert.equal(crossesProgress(3, 5, 3, 4), false);
+  // Not being painted, not started, or finished: there is no line to cross.
+  assert.equal(crossesProgress(undefined, 5, 2, 3), false);
+  assert.equal(crossesProgress(0, 5, 0, 1), false);
+  assert.equal(crossesProgress(5, 5, 3, 4), false);
 });

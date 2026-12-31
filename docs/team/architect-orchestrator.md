@@ -11,6 +11,34 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**A guide either way; the part-painted warning; "All N steps done."**
+
+- The second look is come back for twice from the kept first answer; the third time it
+  fails the guide is made as first written with the "skipped" note. Video path and frames
+  path. The queue allows three retries, so the owner always ends with a guide.
+- Moving a step across the place painting has reached shows, once and in place, the
+  placeholder "This guide is part-painted. Moving a step across the place you have reached
+  changes which steps count as done." The move goes ahead. (`data-step-crossed-progress`.)
+- After "Finished" the guide page says "All 14 steps done." beside the painting button
+  (`data-all-steps-done`), the library card's words with a full stop.
+
+Asked: can a guide in progress be made again or second-looked?
+- Second-looked: no. The second look happens only while a guide is being made; nothing
+  looks again at a guide in the library.
+- Made again: yes (a backup model's guide, once the main model is back, or by hand). The
+  new guide REPLACES the old one and starts with no progress at all: the old guide and its
+  place are deleted. So the effect is not steps shifting under a tick but the place being
+  lost. Carrying the number across would be wrong as often as right (the new guide may
+  have more steps before that place). For the owner with the per-step ticks question.
+- Same family: editing a part-painted guide and adding or removing a step before the
+  place reached shifts what counts as done, as a move does. No warning there yet.
+
+Checks: lint, typecheck, 390 unit pass, 41 e2e pass.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **The orchestrator's seven, done.** (Its ranking of what the read found, 06:11.)
 
 1. A second look stopped by a rate limit or an overload now fails the video as a passing

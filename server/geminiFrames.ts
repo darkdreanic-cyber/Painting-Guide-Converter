@@ -2,7 +2,7 @@
 // on this computer and a few dozen frames. That is a small fraction of the data, so it
 // is far less likely to hit a per-minute limit or an overloaded model, and Gemini still
 // does the reading. It sees less than it would watching the video.
-import { SECOND_PASS_PROGRESS, SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, SECOND_PASS_TIMES_SHOWN, withSecondPass } from '../src/services/secondPass.ts';
+import { SECOND_LOOK_COME_BACKS, SECOND_PASS_PROGRESS, SECOND_PASS_SCHEMA, SECOND_PASS_SYSTEM, SECOND_PASS_TIMES_SHOWN, withSecondPass } from '../src/services/secondPass.ts';
 import {
   buildContextPrompt,
   buildGuideFromModelJson,
@@ -107,6 +107,8 @@ interface HeldFramesAnswer {
   standIn: boolean;
   asked: string;
   notes: Array<string>;
+  /** How many times the second look has been set about. */
+  looks?: number;
 }
 const heldFramesAnswers = new HeldWork<HeldFramesAnswer>(24 * 60 * 60 * 1000, 8);
 
@@ -216,6 +218,9 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
       if (resumeKey) {heldFramesAnswers.put(resumeKey, { first: firstJson, writer, standIn, asked, notes: [...notes] });}
     }
     const first = firstJson;
+    // After a few second looks that failed, the guide stands as first written: the owner is never left with nothing.
+    const looks = (earlier?.looks ?? 0) + 1;
+    if (resumeKey && earlier?.final === undefined) {heldFramesAnswers.put(resumeKey, { first, writer, standIn, asked, notes: [...notes], looks });}
 
     if (earlier?.final === undefined) {onProgress?.(SECOND_PASS_PROGRESS, 'check');}
     // The same frames and transcript, with the steps found so far in place of the request for a guide.
@@ -240,7 +245,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
         return checked.value.output_text;
       },
       // An overload or a rate limit will pass: the next attempt makes only this look. A day's allowance gone will not.
-      { signal, onWarning, comeBackFor: (error) => Boolean(resumeKey) && !parseRateLimit(error)?.daily && isResumableFailure(describeGeminiError(error, usedModel, whereToFixKey)) }
+      { signal, onWarning, comeBackFor: (error) => Boolean(resumeKey) && looks <= SECOND_LOOK_COME_BACKS && !parseRateLimit(error)?.daily && isResumableFailure(describeGeminiError(error, usedModel, whereToFixKey)) }
     );
     if (resumeKey) {heldFramesAnswers.put(resumeKey, { first, final: rawJson, writer, standIn, asked, notes: [...notes] });}
 
