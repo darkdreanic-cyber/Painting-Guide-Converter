@@ -233,7 +233,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
           <legend className="text-sm font-semibold text-slate-900">Keys</legend>
           <p className="mt-1.5 text-xs text-slate-600">
             The backup key takes over by itself when the main key is refused or reaches its limit. Requests on either key cost money when the key is a paid one.
-            {usesServerKey ? ' A key typed here is kept on this computer only, and is sent only to Google.' : ' Both are stored only in this browser and sent only to Google.'}
+            {usesServerKey ? ' A key typed here is kept on this computer, in the app’s folder, and is sent only to Google.' : ' Both are stored only in this browser and sent only to Google.'}
           </p>
           {usesServerKey && (
             <div className="mt-3">
@@ -242,9 +242,9 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
                 Use a different main key
                 <input type="password" value={otherMainKey} onChange={(e) => setOtherMainKey(e.target.value)} autoComplete="off" spellCheck={false} placeholder="AIza..." className={inputClass} />
               </label>
-              {serverKeys?.main.from === 'typed' && serverKeys.main.inSettingsFile && !forget.main && (
+              {serverKeys?.main.from === 'typed' && !forget.main && (
                 <button type="button" onClick={() => setForget((was) => ({ ...was, main: true }))} className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-link hover:underline">
-                  Go back to the settings file’s key
+                  Forget this key, and go back to the settings file’s
                 </button>
               )}
             </div>
@@ -257,7 +257,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
             </label>
             {usesServerKey && serverKeys?.backup.from === 'typed' && !forget.backup && (
               <button type="button" onClick={() => setForget((was) => ({ ...was, backup: true }))} className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-link hover:underline">
-                {serverKeys.backup.inSettingsFile ? 'Go back to the settings file’s backup key' : 'Remove the backup key'}
+                {serverKeys.backup.inSettingsFile ? 'Forget this key, and go back to the settings file’s' : 'Forget this key'}
               </button>
             )}
           </div>

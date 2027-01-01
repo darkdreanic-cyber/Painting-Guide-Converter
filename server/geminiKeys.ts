@@ -7,8 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { KeyName } from '../src/services/geminiKeys.ts';
 
-/** Where keys typed into the app are kept. Listed in .gitignore. */
-const keysFile = () => path.resolve(process.cwd(), process.env.GEMINI_KEYS_FILE || '.gemini-keys.json');
+/** The file keys typed into the app are kept in, in the app's folder. Named for what it is, and listed in .gitignore. */
+export const KEYS_FILE_NAME = '.gemini-keys.secret.json';
+
+/** Where keys typed into the app are kept. */
+const keysFile = () => path.resolve(process.cwd(), process.env.GEMINI_KEYS_FILE || KEYS_FILE_NAME);
 
 const ENV: Record<KeyName, string> = { main: 'GEMINI_API_KEY', backup: 'GEMINI_BACKUP_API_KEY' };
 
@@ -56,6 +59,12 @@ export function setTypedKey(name: KeyName, value: string | null): void {
     return;
   }
   fs.writeFileSync(keysFile(), `${JSON.stringify(keys, null, 2)}\n`, { mode: 0o600 });
+  // The mode above only counts when the file is made: set again, for one that was already there.
+  try {
+    fs.chmodSync(keysFile(), 0o600);
+  } catch {
+    // A system without such permissions: the file is in the app's own folder, as .env is.
+  }
 }
 
 export interface KeyShown {

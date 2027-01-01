@@ -11,6 +11,26 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**The typed key, under the orchestrator's three conditions.**
+
+1. The file is `.gemini-keys.secret.json`, in .gitignore (a test reads .gitignore for
+   it), written readable by this user only where the system has such a thing.
+2. The dialog says a typed key is kept "on this computer, in the app's folder", and each
+   typed key has "Forget this key", which removes it from memory and the file (the file
+   itself goes when no typed key is left).
+3. The route is behind the request guard: a browser test posts to it with another site's
+   Origin and is refused (403). No route returns a key, only its last four characters.
+Also tested: with both keys refused, the local model writes the guide, each key asked once.
+A library backup is the guides alone; keys were never part of it.
+
+Placeholders changed: "A key typed here is kept on this computer, in the app's folder,
+and is sent only to Google."; "Forget this key"; "Forget this key, and go back to the
+settings file's".
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **A second Gemini API key, and a key typed into the app.** (The owner's request.)
 
 - Order of falling over, one rule: the chosen writer and its take-over models on the main

@@ -157,6 +157,9 @@ test('a backup key takes over when the main key is refused, and a key typed into
   await expect(page.getByRole('dialog').locator('[data-backup-key]')).toHaveText('Backup key: typed here, ending …6789.');
   await expect(page.getByRole('dialog').getByLabel('Use this backup key')).toHaveValue('');
   expect(JSON.stringify(await (await fetch(`${app.url}/api/gemini-keys`)).json())).not.toContain(typed);
+  // Another site's page cannot set a key here, or be told of one: the app answers its own pages only.
+  const foreign = await fetch(`${app.url}/api/gemini-keys`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://elsewhere.example' }, body: JSON.stringify({ backup: null }) });
+  expect(foreign.status).toBe(403);
   await page.keyboard.press('Escape');
 
   await makeGuidesFrom(page, SMALL_VIDEO);
@@ -168,6 +171,29 @@ test('a backup key takes over when the main key is refused, and a key typed into
 
   // And nothing of the key is in what the app printed.
   expect(app.output()).not.toContain(typed);
+});
+
+test('with both keys refused, the model on this computer writes the guide', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  gemini.respond = () => ({ status: 429, error: { code: 429, message: 'Your prepayment credits are depleted.', status: 'RESOURCE_EXHAUSTED' } });
+  const app = await startLocalApp(ports, { ollama: true, env: { GEMINI_BACKUP_API_KEY: 'backup-test-key' } });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+
+  const row = await finishedRow(page);
+  expect(row).toContain('Gemini went on refusing this API key (it said: “Your prepayment credits are depleted.”). Made on this computer with qwen3-vl:8b-instruct');
+  // Each key asked once, in order, and neither again.
+  expect(gemini.asked.flatMap((ask) => (ask.kind === 'guide' ? [ask.key] : []))).toEqual(['test-key', 'backup-test-key']);
+  expect(ollama.asked[0]).toBe('guide from 16 frames');
+
+  // What the app will say of its keys holds neither of them, and nor does anything it printed.
+  const shown = await page.evaluate(() => fetch('/api/gemini-keys').then((res) => res.text()));
+  expect(shown).not.toContain('backup-test-key');
+  expect(app.output()).not.toContain('backup-test-key');
 });
 
 test('with Gemini spent for the day, a PDF is read by the model on this computer from pages the browser draws', async ({ page }, testInfo) => {
