@@ -14,7 +14,12 @@ import type { LocalModel, LocalModelStatus } from './localModel.ts';
 export const PORT = Number(process.env.PORT) || 3000;
 /** Longest library summary accepted from the browser. */
 export const LIBRARY_CONTEXT_LIMIT = 2500;
-export const INLINE_VIDEO_LIMIT_BYTES = 14 * 1024 * 1024; // 14 MB inline threshold; larger files use Gemini Files API
+/**
+ * A video up to this size goes to Gemini inside the request; a larger one is uploaded
+ * first. 14 MB. BRUSHWORK_INLINE_LIMIT_BYTES sets another, for tests that must upload a
+ * small video.
+ */
+export const INLINE_VIDEO_LIMIT_BYTES = Number(process.env.BRUSHWORK_INLINE_LIMIT_BYTES) > 0 ? Number(process.env.BRUSHWORK_INLINE_LIMIT_BYTES) : 14 * 1024 * 1024;
 
 export function createGeminiClient(key: KeyName = 'main'): GoogleGenAI {
   const apiKey = geminiKey(key);
