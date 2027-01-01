@@ -3,15 +3,16 @@ import express from 'express';
 import { isAbortError } from '../../src/services/guideExtraction.ts';
 import { locateModels, repairGlare } from '../../src/services/photoGemini.ts';
 import type { PhotoInput } from '../../src/services/photoGemini.ts';
-import { allSpent, photoModels } from '../../src/services/geminiModels.ts';
+import { photoModels } from '../../src/services/geminiModels.ts';
 import { locateModelsLocally } from '../localExtraction.ts';
 import { askGeminiJson } from '../../src/services/smallAsk.ts';
 import { SHELF_MESSAGE, SHELF_SCHEMA, SHELF_SYSTEM } from '../../src/services/shelfPhoto.ts';
 import { askLocalModel } from '../localModel.ts';
 import type { LocalModel } from '../localModel.ts';
-import { LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, photoJudge, hasGeminiKey } from '../appState.ts';
+import { LOCAL_MODEL_MODE, activeGemini, getLocalModelStatus, inLocalTurn, isGeminiOut, photoJudge, hasGeminiKey } from '../appState.ts';
 import { asPhotoInput, asyncHandler, failureBody, whenClosed } from '../replies.ts';
 
+import { geminiIsOut, onEachKey } from '../geminiTurn.ts';
 import type { Express } from 'express';
 
 export function photoRoutes(app: Express): void {
@@ -34,7 +35,7 @@ export function photoRoutes(app: Express): void {
         locateModelsLocally({ model, photos: photos as Array<PhotoInput>, subject, signal: gone })
       );
     try {
-      const geminiOut = !hasGeminiKey() || allSpent(photoModels(activeGemini.model));
+      const geminiOut = geminiIsOut(photoModels(activeGemini.model));
       const local = LOCAL_MODEL_MODE === 'always' || geminiOut ? photoJudge(await getLocalModelStatus()) : null;
       if (local) {
         res.json({ located: await locally(local) });
@@ -42,16 +43,17 @@ export function photoRoutes(app: Express): void {
       }
       let located;
       try {
-        located = await locateModels({
-          ai: createGeminiClient(),
+        located = await onEachKey((ai) => locateModels({
+          ai,
           model: activeGemini.model,
           whereToFixKey,
           photos: photos as Array<PhotoInput>,
           subject,
           signal: gone,
-        });
+        }), gone);
       } catch (error) {
-        const fallback = isDailyLimit(error) ? photoJudge(await getLocalModelStatus()) : null;
+        // Out for the day, or refused in a way no short wait clears: the model on this computer looks instead.
+        const fallback = isGeminiOut(error) && LOCAL_MODEL_MODE !== 'off' ? photoJudge(await getLocalModelStatus()) : null;
         if (!fallback) {throw error;}
         located = await locally(fallback);
       }
@@ -72,7 +74,7 @@ export function photoRoutes(app: Express): void {
     // Closing the page, or moving on from the photo, stops the repair: it is the costliest thing asked of Gemini.
     const gone = whenClosed(res);
     try {
-      res.json({ photo: await repairGlare({ ai: createGeminiClient(), whereToFixKey, photo, signal: gone }) });
+      res.json({ photo: await onEachKey((ai) => repairGlare({ ai, whereToFixKey, photo, signal: gone }), gone) });
     } catch (error) {
       if (gone.aborted || isAbortError(error)) {return;}
       console.error('Glare repair failed:', error);
@@ -114,15 +116,15 @@ export function photoRoutes(app: Express): void {
         res.status(500).json({ error: 'There is no model to read the photo with: add a Gemini key, or install a local model.' });
         return;
       }
-      const read = await askGeminiJson({
-        ai: createGeminiClient(),
+      const read = await onEachKey((ai) => askGeminiJson({
+        ai,
         model: activeGemini.model,
         whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
         system: SHELF_SYSTEM,
         parts: [{ type: 'image', mime_type: photo.mimeType, data: photo.data }, { type: 'text', text: SHELF_MESSAGE }],
         schema: SHELF_SCHEMA,
         signal: gone,
-      });
+      }), gone);
       res.json({ read, by: 'Gemini' });
     } catch (error) {
       if (gone.aborted || isAbortError(error)) {return;}

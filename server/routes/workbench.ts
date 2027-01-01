@@ -16,6 +16,7 @@ import { resetKeyRests } from '../../src/services/geminiKeys.ts';
 import { modelsFor, IS_LOCAL_APP, LOCAL_MODEL_MODE, PORT, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, shortText, hasGeminiKey } from '../appState.ts';
 import { asyncHandler, failureBody, whenClosed } from '../replies.ts';
 
+import { onEachKey } from '../geminiTurn.ts';
 import type { Express } from 'express';
 
 export function workbenchRoutes(app: Express): void {
@@ -136,15 +137,15 @@ export function workbenchRoutes(app: Express): void {
           res.status(500).json({ error: 'There is no model to answer with: add a Gemini key, or install a local model.' });
           return;
         }
-        const reply = await askGeminiJson({
-          ai: createGeminiClient(),
+        const reply = await onEachKey((ai) => askGeminiJson({
+          ai,
           model: activeGemini.model,
           whereToFixKey: 'Check GEMINI_API_KEY in your .env file and restart the app.',
           system: ASK_SYSTEM,
           parts: [{ type: 'text', text: message }],
           schema: ASK_SCHEMA,
           signal: gone,
-        });
+        }), gone);
         res.json({ reply, by: 'Gemini' });
       } catch (error) {
         if (gone.aborted || isAbortError(error)) {return;}

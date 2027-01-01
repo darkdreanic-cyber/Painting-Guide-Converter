@@ -11,6 +11,71 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**What the recovery screen and the README say, checked; the room photos take.**
+
+- Restore: confirmed. A guide missing here is added; a guide here that is older than the
+  backup's, and differs, is replaced by the backup's; a guide here that is newer is left
+  alone. So the editor's sentence is true for words. (Photos alone can be put back from
+  a backup without touching words: "Put back photos from a backup".) Later idea, not
+  built: restoring one chosen guide's words from a backup on purpose.
+- The Drive button now says how many guides it passed over for sharing a title, in the
+  editor's words, and counts a title shared with ANY guide in the library, not only with
+  another damaged one: before, a damaged guide sharing its title with a whole one would
+  have taken both guides' photos.
+- README, "When guides lost their photos": the three preventions are true as written. One
+  sentence above them is not quite: the first save of a guide is not "from before its
+  photos were added"; a guide's first save never carries photos, which always follow in
+  a second step. Suggested: "Among them was the first save of each guide, which carries
+  no photos (they follow in a second step), from before it was checked."
+- Backups says how much room the photos take on this device and, signed in, about how
+  much of the cloud's 1 GB they take: an estimate, which cannot see documents left by
+  guides deleted while the cloud was refusing. ADR 0003 has how the Drive figure is
+  worked out (about 2.5 MB a guide, by estimate).
+- firestoreCloud.ts and steppedCloud.ts each carry a note at the top: change both in one
+  commit.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
+**Item 5: test gaps from the audit.**
+
+- Quick scan is checked on the second look as well as the first.
+- What counts as a kept answer (`isHeldAnswer`) is tested against the shapes storage
+  could hold.
+- A kept answer outlasting the app being closed: saved, read back, the video known not to
+  need sending, nothing asked again, and cleared once its guide is made.
+- A browser test renamed to what it checks.
+
+Left, said plainly: the choice in server/videoAnalysis.ts between compressing, reusing a
+kept copy and going to the local model has no unit test of its own (it needs ffmpeg and a
+stand-in Gemini at the server level; the browser tests pass through it). The stand-in
+Gemini still answers an upload with nothing, so the local app's upload-and-resume path
+runs only in unit tests.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
+**Item 4: one rule for every request to Gemini.**
+
+PDFs, photo checks (finding the model in a photo, glare repair), questions of the library
+and the shelf photo now go the way videos do: the main key, then the backup key when the
+main one is refused for its limit; and where a local model can do the job (PDFs, photo
+checks), it takes over when Gemini is out for any reason a short wait will not clear, not
+only the daily limit. Each key's own count of used-up models and its own "not before"
+apply to these requests too. Questions and the shelf photo already ask the local model
+first, so for them only the second key is new.
+
+Not covered: glare repair has no local stand-in (it makes a picture); with both keys
+refused it fails with Gemini's words, as before.
+
+Checks: lint, typecheck, 420 unit pass (twice), 47 e2e pass. src/library untouched.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **Item 3: the bench numbered one way; the move warning; the README facts; the retry gate.**
 
 - The bench numbers everything along the way taken. The chips in the one-step view and

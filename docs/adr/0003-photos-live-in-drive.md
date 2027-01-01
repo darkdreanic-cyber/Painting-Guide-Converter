@@ -93,6 +93,27 @@ the move is finished. Rules are published by the owner, separately from the site
 must therefore work under the old rules and the new: it already does this for `progress`
 and `collections`, by sending a guide without the fields the cloud refuses.
 
+## How much room the photos take in Drive
+
+Worked out from what a guide holds. The sizes are estimates, not measured on the owner’s library; the Backups page gives the real figure.
+
+- A guide made from a video keeps up to six finished photos and a sheet for every four
+  step photos, at most fifteen sheets. A typical guide of twelve steps is six photos and
+  three sheets: nine files.
+- A finished photo is a JPEG cropped to the model, perhaps 150 to 400 KB. A sheet is
+  four frames of 640 pixels side by side, perhaps 150 to 350 KB. The cloud refuses
+  anything over 450 KB of text today (about 340 KB of picture), and the app shrinks a
+  photo to fit; in Drive that limit goes and a photo is kept at the size it was taken.
+- So a typical guide is 2 to 3 MB, and N guides need about N x 2.5 MB: 100 guides about
+  250 MB, 400 guides about 1 GB. A guide with photos added by hand takes more, by the
+  size of those photos.
+
+A free Google account has 15 GB, shared with Gmail and Google Photos. The library is
+small beside that, but the owner should know the figure before the move: the Backups
+page now says how much room the library's photos take on this device, and about how much
+of the app's own cloud (1 GB on its free plan) they take today. The first number is what
+Drive would be asked to hold.
+
 ## How a device knows which photos a guide has
 
 It reads the guide's document: `photos` is the truth. For each entry:

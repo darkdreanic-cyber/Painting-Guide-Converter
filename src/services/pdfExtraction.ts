@@ -10,7 +10,8 @@ import {
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
 import type { AnalysisCallbacks, GeminiClient } from './geminiExtraction.ts';
-import { SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
+import { clientScope } from './geminiKeys.ts';
+import { rateLimitGate, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
 import { askFirstAvailable, extractionModels, standInNote } from './geminiModels.ts';
 import { CAREFUL, withTuning } from './geminiTuning.ts';
 import type { GenerationTuning } from './geminiTuning.ts';
@@ -284,6 +285,7 @@ export async function scanPdfForGuides({
     // A rate limit is waited out here, and only this request is sent again.
     const ask = () =>
       withRateLimitRetry(send, {
+        gate: rateLimitGate(clientScope(ai)),
         signal,
         onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
       });
@@ -291,7 +293,7 @@ export async function scanPdfForGuides({
     const choice = await askFirstAvailable(extractionModels(model), (candidate) => {
       usedModel = candidate;
       return ask();
-    });
+    }, Date.now, clientScope(ai));
     if (choice.reason === 'unavailable') {onModelReplaced(choice.model);}
     if (choice.reason === 'daily-limit' || choice.reason === 'busy') {
       onWarning?.(standInNote(choice.model, model, choice.reason));

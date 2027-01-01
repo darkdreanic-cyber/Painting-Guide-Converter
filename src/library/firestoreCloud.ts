@@ -1,3 +1,6 @@
+// KEEP IN STEP: steppedCloud.ts is a stand-in for this file that the every-refusal test runs
+// the library against. When what is read, written or deleted here changes, or the order,
+// change steppedCloud.ts in the same commit.
 // The cloud seam over Firestore. Must satisfy firestore.rules: listed fields
 // only, server timestamps, and photos only under a guide that already exists.
 import { collection, deleteField, doc, getDocFromServer, getDocsFromServer, limit, query, runTransaction, serverTimestamp, startAfter, Timestamp, where } from 'firebase/firestore';

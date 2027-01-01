@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useMemo } from 'react';
 import { CloudSyncPanel } from './CloudSyncPanel';
 import type { LibraryState } from '../library/guideLibrary';
 import { finishedPhotos } from '../utils/stepPhotos';
 import type { PhotoDamage } from '../utils/missingPhotos';
+import { CLOUD_ROOM_BYTES, photoRoom } from '../utils/photoRoom';
 import { REMIND_AFTER_MS, roomTaken } from '../services/localBackups';
 import type { BackupsStanding } from '../services/localBackups';
 import {
@@ -131,6 +132,7 @@ export function SchemaView({
   };
 
   const totalPaints = guides.reduce((sum, g) => sum + g.paints.length, 0);
+  const room = useMemo(() => photoRoom(guides), [guides]);
   const totalSteps = guides.reduce((sum, g) => sum + g.steps.length, 0);
   const totalImages = guides.reduce(
     (sum, g) => sum + finishedPhotos(g).length,
@@ -276,6 +278,14 @@ export function SchemaView({
           Your library holds {guides.length} {guides.length === 1 ? 'guide' : 'guides'}, {totalSteps}{' '}
           steps, {totalPaints} paint entries and {totalImages} photos.
         </p>
+        {room.photos > 0 && (
+          <p className="text-sm text-slate-700 tabular-nums" data-photo-room>
+            The photos take {roomTaken(room.deviceBytes)} on this device.
+            {cloud.library.usesCloud
+              ? ` In the app’s cloud they take about ${roomTaken(room.cloudBytes)}, which is ${Math.max(1, Math.round((room.cloudBytes / CLOUD_ROOM_BYTES) * 100))}% of the 1 GB its free plan allows. That is an estimate: the cloud may also hold photos of guides deleted while it was refusing.`
+              : ''}
+          </p>
+        )}
         <p className="text-[13px] text-slate-600 tabular-nums" data-build-mark>Version {__BUILD_MARK__}.</p>
 
         <div role="group" aria-labelledby="drive-photos-title" className="border-t border-slate-200 pt-4">

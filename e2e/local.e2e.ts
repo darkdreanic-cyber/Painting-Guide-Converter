@@ -260,6 +260,28 @@ test('with Gemini spent for the day, a PDF is read by the model on this computer
   await expect(page.getByText('Primaris Captain in blue and gold').first()).toBeVisible();
 });
 
+test('a PDF goes to the model on this computer when both keys are refused for something that is not the daily limit', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  gemini.respond = () => ({ status: 429, error: { code: 429, message: 'Your project has exceeded its monthly spending cap.', status: 'RESOURCE_EXHAUSTED' } });
+  const app = await startLocalApp(ports, { ollama: true, env: { GEMINI_BACKUP_API_KEY: 'backup-test-key' } });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+
+  const pdf = path.join(os.tmpdir(), `brushwork_e2e_${ports.app}_capped.pdf`);
+  fs.writeFileSync(pdf, tinyPdf(['Primaris Captain painting guide, in blue and gold', 'Basecoat with Macragge Blue, in two thin coats', 'Shade the recesses with Nuln Oil, then tidy up']));
+  await page.locator('input[aria-label="Videos on this device"]').setInputFiles(pdf);
+  await page.getByRole('button', { name: /^Make/ }).click();
+
+  const row = await finishedRow(page);
+  expect(row).toContain('Read by the model on this computer (qwen3-vl:8b-instruct)');
+  // Each key was asked once for the PDF, the main one first, and neither again.
+  expect(gemini.asked.flatMap((ask) => (ask.kind === 'guide' ? [ask.key] : []))).toEqual(['test-key', 'backup-test-key']);
+  expect(ollama.asked[0]).toBe('pdf in 3 pictures');
+});
+
 test('a scanned PDF has its text read off the page before the local model sees it, and is shown enlarged', async ({ page, browser }, testInfo) => {
   const ports = portsFor(testInfo);
   const gemini = await fakeGeminiServer(ports.gemini);
@@ -507,7 +529,7 @@ test('a guide is opened on a tablet over the network: a code on the computer, th
   await tablet.close();
 });
 
-test('which model writes, stands in and makes the second look is chosen in the local app, over what .env says', async ({ page }, testInfo) => {
+test('the model that makes the second look, and how many videos are made at a time, are chosen in the local app', async ({ page }, testInfo) => {
   const ports = portsFor(testInfo);
   const gemini = await fakeGeminiServer(ports.gemini);
   stops.push(gemini.close);

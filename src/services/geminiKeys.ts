@@ -29,6 +29,18 @@ export const restingRefusal = (key: KeyName, now = Date.now()): GeminiRateLimitE
 /** Where each key's own count of what its models have used up is kept: see askFirstAvailable. */
 export const keyScope = (key: KeyName): string => (key === 'main' ? '' : key);
 
+/** Which key each client talks with, so that what asks through it counts against the right key. */
+const clientKeys = new WeakMap<object, KeyName>();
+
+/** Notes which key a client was made for. */
+export function markClient<T extends object>(client: T, key: KeyName): T {
+  clientKeys.set(client, key);
+  return client;
+}
+
+/** The scope of the key a client was made for: '' for the main key, and for a client nobody marked. */
+export const clientScope = (client: object): string => keyScope(clientKeys.get(client) ?? 'main');
+
 /** For tests, and for a person saying "try now": every key is tried afresh. */
 export function resetKeyRests(): void {
   resting.clear();
