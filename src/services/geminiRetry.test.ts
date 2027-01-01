@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BUSY_WAITS_MS,
@@ -10,6 +10,10 @@ import {
   resetRateLimitGate,
   withRateLimitRetry,
 } from './geminiRetry';
+
+// A request told to wait leaves a "not before" time behind. Tests that use the real clock
+// would otherwise hold up whichever test file runs next.
+afterEach(() => resetRateLimitGate());
 
 const QUOTA_BODY = (quotaId: string, delay = '34s') =>
   JSON.stringify({
@@ -40,12 +44,15 @@ function fakeClock() {
   };
 }
 
+/** What a refusal was read as, without Gemini's own words. */
+const read = (error: unknown) => {
+  const { said: _said, ...info } = parseRateLimit(error) ?? {};
+  return info;
+};
+
 test("a refusal is read for how long to wait and what kind of limit it is", () => {
-  assert.deepEqual(parseRateLimit(refusal()), { retryAfterMs: 34_000, daily: false, tokens: false });
-  assert.deepEqual(
-    parseRateLimit(refusal('GenerateRequestsPerDayPerProjectPerModel-FreeTier')),
-    { retryAfterMs: 34_000, daily: true, tokens: false }
-  );
+  assert.deepEqual(read(refusal()), { retryAfterMs: 34_000, daily: false, tokens: false });
+  assert.deepEqual(read(refusal('GenerateRequestsPerDayPerProjectPerModel-FreeTier')), { retryAfterMs: 34_000, daily: true, tokens: false });
   assert.equal(parseRateLimit(refusal('GenerateContentInputTokensPerModelPerMinute-FreeTier'))?.tokens, true);
   // No delay in the body: fall back to the sentence, then to nothing.
   assert.equal(parseRateLimit(new Error('RESOURCE_EXHAUSTED. Please retry in 7.2s.'))?.retryAfterMs, 7200);
@@ -242,4 +249,41 @@ test('a wait given in minutes and seconds is read whole', () => {
   assert.equal(parseRateLimit(new Error('RESOURCE_EXHAUSTED. Please retry in 2m.'))?.retryAfterMs, 120_000);
   assert.equal(parseRateLimit(new Error('RESOURCE_EXHAUSTED. Please retry in 1h0m3s.'))?.retryAfterMs, 3_603_000);
   assert.equal(parseRateLimit(new Error('RESOURCE_EXHAUSTED. Please retry in a while.'))?.retryAfterMs, undefined);
+});
+
+test('a refusal about money is told from a minute\'s limit, and Gemini\'s own words are kept', async () => {
+  // Told when to try again: an ordinary limit, though the words mention billing as every quota refusal does.
+  assert.equal(parseRateLimit(refusal())?.out, undefined);
+  const capped = Object.assign(new Error('{"error":{"code":429,"message":"Your project has exceeded its monthly spending cap.","status":"RESOURCE_EXHAUSTED"}}'), { status: 429 });
+  assert.deepEqual(parseRateLimit(capped), { retryAfterMs: undefined, daily: false, tokens: false, out: true, said: 'Your project has exceeded its monthly spending cap.' });
+  const unpaid = Object.assign(new Error('{"error":{"code":403,"message":"Billing is not enabled for this project. Enable billing to continue.","status":"PERMISSION_DENIED"}}'), { status: 403 });
+  assert.equal(parseRateLimit(unpaid)?.out, true);
+  // Some other refusal for another reason is not a limit at all.
+  assert.equal(parseRateLimit(Object.assign(new Error('API key not valid. Please pass a valid API key.'), { status: 400 })), null);
+
+  // Out is not waited on: the first refusal is the last request.
+  resetRateLimitGate();
+  let calls = 0;
+  await assert.rejects(
+    withRateLimitRetry(async () => {
+      calls += 1;
+      throw capped;
+    }, { sleep: async () => {} }),
+    (error: unknown) => error instanceof GeminiRateLimitError && error.info.out === true && /spending cap/.test(error.message)
+  );
+  assert.equal(calls, 1);
+
+  // Refused through every wait and never told when to try again: counted as out.
+  resetRateLimitGate();
+  const silent = Object.assign(new Error('Too many requests'), { status: 429 });
+  await assert.rejects(
+    withRateLimitRetry(async () => { throw silent; }, { sleep: async () => {}, maxWaits: 2 }),
+    (error: unknown) => error instanceof GeminiRateLimitError && error.info.out === true
+  );
+  // Told when, each time: still an ordinary limit when the waits run out.
+  resetRateLimitGate();
+  await assert.rejects(
+    withRateLimitRetry(async () => { throw refusal(); }, { sleep: async () => {}, maxWaits: 2 }),
+    (error: unknown) => error instanceof GeminiRateLimitError && error.info.out === undefined
+  );
 });

@@ -9,6 +9,39 @@ message. Anything still to be settled says `open` in its subject.
 
 ---
 
+## 2027-01-01 · architect → orchestrator · report
+
+**When Gemini goes on refusing, the model on this computer writes the guides.**
+
+The owner's paid key was refused all night for something that did not say "per day", so
+the local model, which only took over for the daily limit, was never asked.
+
+- A refusal is read as "Gemini is out for now" when it is about money (spending cap,
+  credit, billing; 429, 403 or 400) and gives no time to try again, or when a request is
+  refused through every wait without once being told when. Out is not waited on. The
+  words for money are my best reading, not checked against a real refusal of each kind.
+- The local app hands a video to the local model when Gemini is out, as it did for the
+  daily limit, and the guide's note carries Gemini's own words: "Gemini went on refusing
+  this API key (it said: “…”). Made on this computer with …". They go to the terminal too.
+- When the queue has held five times (about an hour) and a local model is ready, it no
+  longer stops: the waiting videos go to the local model for the next hour, then Gemini is
+  tried once more. With no local model it stops and waits for "Try now", as before.
+- While the queue holds, its notice shows what Gemini said.
+- The owner confirmed the cause of the lost photos: affected guides "show as not checked
+  again". It may not be the only thing that happened.
+
+Backups also gained "Put back photos from a backup" (6680064).
+
+Placeholders: "Gemini went on refusing this API key.", "(it said: “…”)", "Gemini is
+refusing this API key, and waiting a few minutes will not change that. It said: “…”",
+"Gemini went on refusing this API key, so <model> on this computer will write this
+guide.", "Gemini said: “…”", "Put back photos from a backup" and its help line, the
+sentence about guides going back to how they were first written.
+
+Checks: lint, typecheck, 401 unit pass, 43 e2e pass. src/library unchanged since 9d9a7e9.
+
+---
+
 ## 2026-12-31 · architect → orchestrator · report
 
 **ADR 0003, proposed: photos live in Google Drive, and only there in the cloud.**

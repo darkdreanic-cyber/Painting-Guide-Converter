@@ -223,6 +223,7 @@ export function SchemaView({
           Your library holds {guides.length} {guides.length === 1 ? 'guide' : 'guides'}, {totalSteps}{' '}
           steps, {totalPaints} paint entries and {totalImages} photos.
         </p>
+        <p className="text-[13px] text-slate-600 tabular-nums" data-build-mark>Version {__BUILD_MARK__}.</p>
 
         <div role="group" aria-labelledby="drive-photos-title" className="border-t border-slate-200 pt-4">
           <h3 id="drive-photos-title" className="text-sm font-semibold text-slate-900">Photos in Google Drive</h3>
