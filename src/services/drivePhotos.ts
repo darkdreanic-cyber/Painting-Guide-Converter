@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { DRIVE_PREVIEW_CHARS } from '../library/guideLibrary';
 import type { FinishedModelImage, PaintingGuide } from '../types/paintingGuide';
+import { generateId } from '../utils/guideDb';
 import { downloadDriveImageAsBlob, driveFetch } from './driveApi';
 
 const SETTING = 'brushwork_codex_photos_in_drive';
@@ -69,8 +70,11 @@ async function uploadPhoto(accessToken: string, folderId: string, name: string, 
   return id;
 }
 
+/** The part of a photo's file name that says which guide it is of. */
+const titlePart = (guide: Pick<PaintingGuide, 'title'>) => guide.title.replaceAll(/[^\p{L}\p{N} _-]+/gu, ' ').trim().slice(0, 60) || 'Guide';
+
 const fileName = (guide: PaintingGuide, image: FinishedModelImage, index: number) =>
-  `${guide.title.replaceAll(/[^\p{L}\p{N} _-]+/gu, ' ').trim().slice(0, 60) || 'Guide'} - ${String(index + 1).padStart(2, '0')} ${image.caption.split('|')[0].slice(0, 40)}.jpg`;
+  `${titlePart(guide)} - ${String(index + 1).padStart(2, '0')} ${image.caption.split('|')[0].slice(0, 40)}.jpg`;
 
 /**
  * The guide with each of its photos that was not in Drive copied there, and marked with
@@ -92,6 +96,124 @@ export async function copyGuidePhotosToDrive(
     options.onPhoto?.();
   }
   return { ...guide, finishedImages: images };
+}
+
+// --- Putting photos back into guides that have lost them ------------------------------
+
+/** A photo file in the Drive folder. */
+export interface DrivePhotoFile {
+  id: string;
+  name: string;
+  /** When Drive was given it, ISO. */
+  createdTime: string;
+}
+
+/** Every photo in the Drive folder. Empty when there is no folder. */
+export async function listDrivePhotos(accessToken: string, signal?: AbortSignal): Promise<Array<DrivePhotoFile>> {
+  const folderQuery = new URLSearchParams({
+    q: `name = '${PHOTO_FOLDER}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+    fields: 'files(id)',
+    pageSize: '10',
+  });
+  const found = await driveFetch(`https://www.googleapis.com/drive/v3/files?${folderQuery.toString()}`, accessToken, { signal });
+  if (!found.ok) {throw new Error(`Could not look for the photo folder in Google Drive (${found.status}).`);}
+  const folders = ((await found.json()) as { files?: Array<{ id?: string }> }).files ?? [];
+  const files: Array<DrivePhotoFile> = [];
+  for (const folder of folders) {
+    let pageToken: string | undefined;
+    do {
+      const query = new URLSearchParams({
+        q: `'${folder.id ?? ''}' in parents and trashed = false`,
+        fields: 'nextPageToken, files(id, name, createdTime)',
+        pageSize: '1000',
+        ...(pageToken ? { pageToken } : null),
+      });
+      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?${query.toString()}`, accessToken, { signal });
+      if (!res.ok) {throw new Error(`Could not list the photos in Google Drive (${res.status}).`);}
+      const page = (await res.json()) as { nextPageToken?: string; files?: Array<Partial<DrivePhotoFile>> };
+      for (const file of page.files ?? []) {
+        if (file.id && file.name) {files.push({ id: file.id, name: file.name, createdTime: file.createdTime ?? '' });}
+      }
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+  }
+  return files;
+}
+
+/** A sheet of step photos, by what its file is called. */
+const isSheet = (file: { caption: string }) => file.caption === 'Step photos';
+
+export interface DrivePhotosForGuide {
+  guide: PaintingGuide;
+  /** Photos of the finished model and photos the owner added, in the order they had. */
+  photos: Array<DrivePhotoFile & { caption: string }>;
+  /** Sheets of step photos in Drive. Not put back: which step is in which cell is not in the file. */
+  sheets: number;
+}
+
+/**
+ * Which files in the Drive folder are photos these guides no longer hold. A file is a
+ * guide's when its name begins with the guide's title as it was written there, and Drive
+ * was given it after the guide was made (the folder also holds the photos of guides since
+ * deleted and made again under the same title). A title two guides share is left alone:
+ * there is no telling whose a photo is.
+ */
+export function drivePhotosToPutBack(guides: Array<PaintingGuide>, files: Array<DrivePhotoFile>): Array<DrivePhotosForGuide> {
+  const shared = new Set<string>();
+  const seen = new Set<string>();
+  for (const guide of guides) {
+    const title = titlePart(guide);
+    if (seen.has(title)) {shared.add(title);}
+    seen.add(title);
+  }
+  return guides.flatMap((guide) => {
+    const title = titlePart(guide);
+    if (shared.has(title)) {return [];}
+    const held = new Set(guide.finishedImages.flatMap((image) => (image.driveFileId ? [image.driveFileId] : [])));
+    // A minute's grace: the guide's own time and Drive's are from different clocks.
+    const madeAt = (Date.parse(guide.createdAt) || 0) - 60_000;
+    // The same name twice is the same photo copied twice: the later is kept.
+    const byName = new Map<string, DrivePhotoFile & { caption: string; order: number }>();
+    for (const file of files) {
+      if (!file.name.startsWith(`${title} - `) || held.has(file.id)) {continue;}
+      const [, order, caption] = /^(\d{2,}) (.*)\.jpg$/i.exec(file.name.slice(title.length + 3)) ?? [];
+      if (order === undefined || (Date.parse(file.createdTime) || 0) < madeAt) {continue;}
+      const before = byName.get(file.name);
+      if (!before || before.createdTime < file.createdTime) {byName.set(file.name, { ...file, caption: caption.trim(), order: Number(order) });}
+    }
+    const mine = [...byName.values()].sort((a, b) => a.order - b.order);
+    const photos = mine.filter((file) => !isSheet(file)).map(({ order: _order, ...file }) => file);
+    const sheets = mine.filter(isSheet).length;
+    return photos.length > 0 || sheets > 0 ? [{ guide, photos, sheets }] : [];
+  });
+}
+
+const asDataUrl = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('The photo could not be read.'));
+    reader.readAsDataURL(blob);
+  });
+
+/**
+ * The guide with these photos from Drive added to it, each marked with the file it came
+ * from. Nothing the guide has is replaced. A photo that could not be fetched is left out.
+ */
+export async function putBackDrivePhotos(
+  accessToken: string,
+  found: DrivePhotosForGuide,
+  options: { signal?: AbortSignal; onPhoto?: () => void } = {}
+): Promise<PaintingGuide> {
+  const added: Array<FinishedModelImage> = [];
+  for (const file of found.photos) {
+    if (options.signal?.aborted) {break;}
+    const blob = await downloadDriveImageAsBlob(accessToken, file.id);
+    const dataUrl = await asDataUrl(blob.type.startsWith('image/') ? blob : new Blob([blob], { type: 'image/jpeg' }));
+    added.push({ id: generateId('frame'), dataUrl, caption: file.caption || 'Finished model', source: 'drive', driveFileId: file.id });
+    options.onPhoto?.();
+  }
+  return { ...found.guide, finishedImages: [...found.guide.finishedImages, ...added] };
 }
 
 // --- Full-size photos on a device that has only the preview --------------------------

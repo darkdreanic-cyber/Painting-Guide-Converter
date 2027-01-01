@@ -11,6 +11,37 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**Getting lost photos back: step photos from the video, finished and added photos from Drive.**
+
+- Backups has a "Missing photos" section when any guide made from a video has timed steps
+  without photos, or no finished photo. It says how many.
+- "Take step photos again": for every such guide whose video is in a folder the app
+  remembers, a frame is taken for each step that has a time and no photo, where a new
+  guide's would be. Nothing a guide has is replaced. Guides whose video is not found are
+  counted; on such a guide's own page "Take N missing step photos from the video" asks for
+  the file.
+- "Put photos back from Google Drive": lists the "Brushwork Codex photos" folder and puts
+  back, into guides that are missing photos, the files named for that guide's title that
+  Drive was given after the guide was made and the guide no longer holds. Sheets of step
+  photos are counted and left: the file does not say which step is in which cell. Guides
+  sharing a title are skipped.
+- Not checked against a real Drive (none here): the listing and fetching are untested
+  beyond the matching rule. A browser test covers retaking from the video.
+- Gone for good: a step frame the owner picked by hand (only in a sheet); any photo never
+  copied to Drive.
+
+Strings are placeholders for the editor: "Missing photos", the paragraph under it, "Take
+step photos again", "Put photos back from Google Drive", "Connect Google Drive, in Add
+Videos, to put photos back from it.", the two results, "Take N missing step photos from
+the video", "Choose this guide's video", "Taking step photos: 3 of 12", "No step photo
+could be taken from that video. Is it this guide's video?".
+
+Checks: lint, typecheck, 400 unit pass, 42 e2e pass. src/library unchanged since 9d9a7e9.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **Lost photos on one device: the route, and two more guards.**
 
 The owner used one browser store (the local app). Ids are random, so nothing deleted

@@ -534,6 +534,55 @@ function storedPhotoColours(page: Page): Promise<Array<{ caption: string; colour
   });
 }
 
+/** Takes every photo out of the guides in this browser's storage, as the lost-photos fault did. */
+function stripStoredPhotos(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('brushwork_codex_library_v1');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('records', 'readwrite');
+          const store = tx.objectStore('records');
+          const all = store.getAll();
+          all.onsuccess = () => {
+            for (const stored of all.result as Array<{ record?: { guide?: { finishedImages?: Array<unknown> } } }>) {
+              if (stored.record?.guide) {stored.record.guide.finishedImages = [];}
+              store.put(stored);
+            }
+          };
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      })
+  );
+}
+
+test('a guide that has lost its photos has its step photos taken again from the video', async ({ page }, testInfo) => {
+  await fakeGeminiInBrowser(page);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await stripStoredPhotos(page);
+  await page.reload();
+
+  // Backups says what is missing.
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  await expect(page.locator('[data-mend-photos]')).toContainText('1 guide is missing photos: 2 step photos, and 1 guide has no photo of the finished model.');
+
+  // On the guide's own page the video is asked for, since no folder is remembered here.
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Take 2 missing step photos from the video' })).toBeVisible();
+  await page.locator('input[aria-label="Choose this guide’s video"]').setInputFiles(SMALL_VIDEO);
+  await expect(page.getByText('Took 2 step photos again from the video.')).toBeVisible();
+  await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
+  await expect(page.locator('[data-retake-step-photos]')).toHaveCount(0);
+  expect(await storedSheetSizes(page)).toEqual(['Step photos|2|640x360|0:05,0:12 at 1280x360']);
+});
+
 /** Each sheet of step photos in this browser's storage: how it says it is laid out, and its real size. */
 function storedSheetSizes(page: Page): Promise<Array<string>> {
   return page.evaluate(async () => {

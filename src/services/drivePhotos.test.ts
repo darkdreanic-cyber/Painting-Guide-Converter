@@ -75,3 +75,32 @@ test('a photo Drive will not take stops the copying, and the guide is left as it
   await assert.rejects(copyGuidePhotosToDrive('token', 'folder-1', guide), /Google Drive did not take the photo \(500\)/);
   assert.equal(guide.finishedImages[0].driveFileId, undefined);
 });
+
+const file = (id: string, name: string, createdTime = '2026-12-30T11:00:00.000Z') => ({ id, name, createdTime });
+
+test('photos in Drive are matched to the guides that lost them, by title and by when they were copied', async () => {
+  const { drivePhotosToPutBack } = await import('./drivePhotos');
+  const made = '2026-12-30T10:00:00.000Z';
+  const captain = { id: 'g', title: 'Captain: blue & gold?', createdAt: made, finishedImages: [image('kept', { driveFileId: 'still-here' })] } as PaintingGuide;
+  const twinA = { id: 'a', title: 'Intercessor', createdAt: made, finishedImages: [] as PaintingGuide['finishedImages'] } as PaintingGuide;
+  const twinB = { ...twinA, id: 'b' };
+  const found = drivePhotosToPutBack([captain, twinA, twinB], [
+    file('two', 'Captain  blue   gold - 02 Back.jpg'),
+    file('one', 'Captain  blue   gold - 01 Front.jpg'),
+    // Copied twice: the later is the one.
+    file('one-again', 'Captain  blue   gold - 01 Front.jpg', '2026-12-30T12:00:00.000Z'),
+    // Still on the guide.
+    file('still-here', 'Captain  blue   gold - 03 Side.jpg'),
+    // Of a guide of the same title that was deleted before this one was made.
+    file('old', 'Captain  blue   gold - 04 Old.jpg', '2026-12-28T09:00:00.000Z'),
+    // Sheets are counted, not put back.
+    file('sheet', 'Captain  blue   gold - 05 Step photos.jpg'),
+    // Another guide's, and two guides' that cannot be told apart.
+    file('other', 'Captain  blue   gold and friends - 01 Front.jpg'),
+    file('twin', 'Intercessor - 01 Front.jpg'),
+  ]);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].guide.id, 'g');
+  assert.deepEqual(found[0].photos.map((photo) => [photo.id, photo.caption]), [['one-again', 'Front'], ['two', 'Back']]);
+  assert.equal(found[0].sheets, 1);
+});
