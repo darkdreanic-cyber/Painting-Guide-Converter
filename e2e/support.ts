@@ -68,7 +68,7 @@ const sendJson = (res: http.ServerResponse, body: object, status = 200) => {
 
 /** What Gemini is asked: to read a video, or to judge a set of photos. */
 export type GeminiAsk =
-  | { kind: 'guide'; model: string; prompt: string; /** The second look at a video, not the writing of its guide. */ secondLook: boolean }
+  | { kind: 'guide'; model: string; prompt: string; /** The second look at a video, not the writing of its guide. */ secondLook: boolean; /** The API key the request was made with, where the stand-in can see it. */ key?: string }
   | { kind: 'photos'; model: string; count: number };
 
 /** A reply from the stand-in Gemini: an answer, an error, or silence until `release` is called. */
@@ -239,7 +239,9 @@ export async function fakeGeminiServer(port: number): Promise<FakeGemini & { clo
         sendJson(res, {}, 200);
         return;
       }
-      const ask = readAsk(JSON.parse(raw) as InteractionBody);
+      const read = readAsk(JSON.parse(raw) as InteractionBody);
+      const sentKey = req.headers['x-goog-api-key'];
+      const ask = read.kind === 'guide' && typeof sentKey === 'string' ? { ...read, key: sentKey } : read;
       fake.asked.push(ask);
       const reply = fake.respond(ask);
       if ('hang' in reply) {hanging.push(() => res.destroy());}
@@ -335,6 +337,9 @@ export async function startLocalApp(
       OLLAMA_MODEL: '',
       LOCAL_MODEL: options.ollama ? 'fallback' : 'off',
       BRUSHWORK_KEPT_FILE: options.keptWorkFile ?? path.join(os.tmpdir(), `brushwork_e2e_kept_${ports.app}_${Date.now()}.json`),
+      // Keys typed into the app in a test are kept out of the project's own folder.
+      GEMINI_KEYS_FILE: path.join(os.tmpdir(), `brushwork_e2e_keys_${ports.app}_${Date.now()}.json`),
+      GEMINI_BACKUP_API_KEY: '',
       ...options.env,
     },
     detached: true,

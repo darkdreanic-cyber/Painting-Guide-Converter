@@ -23,6 +23,57 @@ export function getStoredGeminiKey(): string {
   }
 }
 
+const GEMINI_BACKUP_KEY_STORAGE = 'brushwork_codex_gemini_backup_api_key';
+
+/** The backup key kept in this browser, for the site: it takes over when the main key is refused. Empty when there is none. */
+export function getStoredBackupKey(): string {
+  try {
+    return window.localStorage.getItem(GEMINI_BACKUP_KEY_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveBackupKey(apiKey: string): void {
+  const key = apiKey.trim();
+  if (key) {window.localStorage.setItem(GEMINI_BACKUP_KEY_STORAGE, key);}
+  else {window.localStorage.removeItem(GEMINI_BACKUP_KEY_STORAGE);}
+}
+
+/** What the app on this computer will say of a key it holds: never the key. */
+export interface KeyShown {
+  from: 'typed' | 'settings file' | 'none';
+  /** Its last four characters. */
+  ends: string;
+  inSettingsFile: boolean;
+}
+export interface ServerKeys {
+  main: KeyShown;
+  backup: KeyShown;
+}
+
+/** Asks the app on this computer which keys it holds. Null when it cannot be asked. */
+export async function getServerKeys(): Promise<ServerKeys | null> {
+  try {
+    const res = await fetch('/api/gemini-keys');
+    return res.ok ? ((await res.json()) as ServerKeys) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gives the app on this computer a key to use, or with null has it forget one, so the
+ * settings file's is used again. The key goes to this computer only. Throws with the
+ * app's own words when it will not take it.
+ */
+export async function saveServerKeys(change: { main?: string | null; backup?: string | null }): Promise<ServerKeys> {
+  const res = await fetch('/api/gemini-keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change) });
+  const data = (await res.json().catch(() => null)) as (ServerKeys & { error?: string }) | null;
+  if (!res.ok || !data) {throw new Error(data?.error ?? 'The key could not be saved on this computer.');}
+  return data;
+}
+
 export function getStoredGeminiModel(): string {
   try {
     return window.localStorage.getItem(GEMINI_MODEL_STORAGE) || DEFAULT_GEMINI_MODEL;

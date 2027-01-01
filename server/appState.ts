@@ -5,6 +5,8 @@ import type { ModelPlan } from '../src/services/geminiModels.ts';
 import { GoogleGenAI } from '@google/genai';
 import { DEFAULT_GEMINI_MODEL } from '../src/services/guideExtraction.ts';
 import { GeminiRateLimitError } from '../src/services/geminiRetry.ts';
+import type { KeyName } from '../src/services/geminiKeys.ts';
+import { geminiKey } from './geminiKeys.ts';
 import { findLocalModel } from './localModel.ts';
 import type { LocalModel, LocalModelStatus } from './localModel.ts';
 
@@ -13,8 +15,8 @@ export const PORT = Number(process.env.PORT) || 3000;
 export const LIBRARY_CONTEXT_LIMIT = 2500;
 export const INLINE_VIDEO_LIMIT_BYTES = 14 * 1024 * 1024; // 14 MB inline threshold; larger files use Gemini Files API
 
-export function createGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+export function createGeminiClient(key: KeyName = 'main'): GoogleGenAI {
+  const apiKey = geminiKey(key);
   if (!apiKey) {
     throw new Error(
       'No Gemini key is set up on this computer. Add GEMINI_API_KEY to the .env file in the app’s folder and start the app again.'
@@ -23,6 +25,9 @@ export function createGeminiClient(): GoogleGenAI {
   return new GoogleGenAI({ apiKey });
 }
 
+
+/** True when there is a main Gemini key to use. */
+export const hasGeminiKey = (): boolean => geminiKey('main') !== '';
 
 export const IS_LOCAL_APP = process.argv.includes('--local');
 // Switches to the fallback once if the configured model turns out not to exist.
