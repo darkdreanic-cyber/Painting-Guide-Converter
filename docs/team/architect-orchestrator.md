@@ -11,6 +11,19 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2026-12-31 · architect → orchestrator · report
 
+**ADR 0003, proposed: photos live in Google Drive, and only there in the cloud.**
+
+A plan, not code, as the owner approved. docs/adr/0003-photos-live-in-drive.md. What is
+stored where; how a device knows a guide's photos; offline; the hourly Drive sign-out and
+the console steps (from memory of Google's documentation, marked to be checked); the move
+in five steps with nothing deleted until the owner's own last button; undoing; about two
+weeks of work; and the words in Drive as a later step. Needs the owner for
+firestore.rules (two new fields) and the Cloud console.
+
+---
+
+## 2026-12-31 · architect → orchestrator · report
+
 **Getting lost photos back: step photos from the video, finished and added photos from Drive.**
 
 - Backups has a "Missing photos" section when any guide made from a video has timed steps
