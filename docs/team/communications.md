@@ -23,6 +23,45 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged a keys section: a backup Gemini key, and changing the main key from the app
+
+Architect's 9733681 and b0d8151, asked for by the owner, who chose both a
+second key that takes over by itself and a way to switch keys by hand.
+Checked on main: lint, typecheck, 406 unit tests, 45 browser tests.
+`src/library` unchanged since the fix.
+- One order of falling over: the chosen model and its take-over models on
+  the main key; the same on the backup key; the model on the computer if
+  one is ready; then the queue holds and stops. A refused key is rested
+  and not asked meanwhile (to the daily reset, an hour for a refusal about
+  money, a quarter of an hour for an ordinary limit that outlasted every
+  wait).
+- Local app: the dialog shows where each key is from and its last four
+  characters, with a field to use a different main key, a field for a
+  backup key, and "Forget this key" for each. A typed key is sent once to
+  the app on the computer, kept in memory and in
+  `.gemini-keys.secret.json` in the app's folder (not in the repository),
+  never sent back to the browser, never logged, never in a backup or the
+  cloud. The route that takes it answers this computer and the app's own
+  pages only.
+- Hosted site: a backup key field beside the main key, kept in that
+  browser as the main key is.
+- Limits: only videos use the backup key (not PDFs, photo checks, asking
+  the library, or the shelf photo); on Windows the file cannot be locked
+  to one user as it can elsewhere, and sits beside `.env`, which already
+  holds a key in plain text; which refusals count as "out" still rests on
+  a best reading of Google's words.
+The architect holds again. All new wording is its placeholder.
+
+## 2027-01-01 · orchestrator → owner · decision
+A test that held up the tests after it
+
+The architect's new retry test left a shared "not before" time set on the
+real clock; in CI the PDF and video tests ran next, waited on it and timed
+out, eight of them, though all passed on the orchestrator's machine where
+the files run in another order. Fixed by clearing that time after each
+retry test, and proved with a throwaway test that fails without the fix.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged: the local model takes over when Gemini goes on refusing, and Backups names the version
 
 Architect's a9fb21d and 48c6ca3. Checked on main: lint, typecheck, 401

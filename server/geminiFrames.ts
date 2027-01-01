@@ -88,6 +88,8 @@ export interface FramesExtractionOptions extends AnalysisCallbacks {
   modelsChosenUnder?: string;
   /** Names this video across attempts, so a retry carries on from what Gemini has already answered. */
   resumeKey?: string;
+  /** Which key is asking: '' for the main key. */
+  keyScope?: string;
   /** Quick scan was asked for: half the frames, and less thought before answering. */
   quick?: boolean;
   filePath: string;
@@ -203,7 +205,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
           signal,
           onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
         });
-      });
+      }, Date.now, options.keyScope ?? '');
       if (choice.reason === 'unavailable') {
         onWarning(unavailableNote(choice.model, model, options.modelsChosenUnder));
         onModelReplaced(choice.model);
@@ -240,7 +242,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
             signal,
             onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
           });
-        });
+        }, Date.now, options.keyScope ?? '');
         if (own && checked.reason === 'unavailable' && checked.model !== own) {onWarning(unavailableNote(checked.model, own, options.modelsChosenUnder));}
         return checked.value.output_text;
       },

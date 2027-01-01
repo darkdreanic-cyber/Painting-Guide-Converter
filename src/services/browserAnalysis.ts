@@ -2,6 +2,7 @@
 // Express server in server.ts is not available. Talks to Gemini directly with
 // an API key the user stores in this browser only.
 import { GoogleGenAI } from '@google/genai';
+import { BACKUP_KEY_NOTE, keyScope, withKeyInTurn } from './geminiKeys';
 import type { FinishedModelImage, PaintingGuide } from '../types/paintingGuide';
 import type { GuideSourceParams } from './guideExtraction';
 import {
@@ -17,6 +18,7 @@ import { extractGuideWithGemini, isHeldAnswer, persistHeldAnswers, persistHeldUp
 import type { AnalysisCallbacks } from './geminiExtraction';
 import {
   GeminiKeyMissingError,
+  getStoredBackupKey,
   getStoredGeminiKey,
   getStoredGeminiModel,
   getStoredModelPlan,
@@ -145,12 +147,16 @@ export async function analyzeVideoInBrowser(
   if (!apiKey) {throw new GeminiKeyMissingError();}
 
   const mimeType = videoMimeType(source.mimeType || video.type);
-  return extractGuideWithGemini({
+  // The main key first; when it is refused for its limit, the backup key, if one is kept here.
+  const keys = { main: apiKey, backup: getStoredBackupKey() };
+  const held = (['main', 'backup'] as const).filter((name) => keys[name] !== '');
+  return withKeyInTurn(held, (key) => extractGuideWithGemini({
     onProgress,
     onWarning,
     signal,
     lowDetail,
-    ai: new GoogleGenAI({ apiKey }),
+    ai: new GoogleGenAI({ apiKey: keys[key] }),
+    keyScope: keyScope(key),
     model: getStoredGeminiModel(),
     standIns: getStoredModelPlan().standIns,
     secondLookModel: getStoredModelPlan().secondLook,
@@ -170,7 +176,7 @@ export async function analyzeVideoInBrowser(
               'No finished-model photos: this browser could not play the video to capture frames. MP4 (H.264) and WebM work best.',
           };
     },
-  });
+  }), { signal, onTakeOver: () => onWarning?.(BACKUP_KEY_NOTE) });
 }
 
 /** The models a key may call that could write a guide, asked of Gemini from this browser. */

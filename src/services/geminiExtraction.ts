@@ -129,6 +129,8 @@ export interface GeminiExtractionOptions extends AnalysisCallbacks {
   standIns?: Array<string>;
   /** The model that makes the second look. Whichever wrote the guide when left out. */
   secondLookModel?: string;
+  /** Which key is asking, for the count of what its models have used up: '' for the main key. */
+  keyScope?: string;
   /** What the button where models are chosen is called here: "Gemini API key" on the site, "Gemini models" in the local app. */
   modelsChosenUnder?: string;
   /**
@@ -241,6 +243,7 @@ export async function extractGuideWithGemini({
   standIns,
   secondLookModel,
   modelsChosenUnder = 'Gemini API key',
+  keyScope = '',
   keepOnCancel = false,
 }: GeminiExtractionOptions): Promise<PaintingGuide> {
   let uploadedName: string | undefined;
@@ -377,7 +380,7 @@ export async function extractGuideWithGemini({
     const choice = await askFirstAvailable(own ? [own, ...chain.filter((each) => each !== own)] : chain, (candidate) => {
       usedModel = candidate;
       return ask();
-    });
+    }, Date.now, keyScope);
     if (own) {
       // Its own model not being there is worth a word; which model checked the steps is otherwise nobody's concern.
       if (choice.reason === 'unavailable' && choice.model !== own) {onWarning(unavailableNote(choice.model, own, modelsChosenUnder));}

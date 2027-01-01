@@ -11,7 +11,9 @@ import { ASK_SCHEMA, ASK_SYSTEM } from '../../src/services/askLibrary.ts';
 import { askGeminiJson } from '../../src/services/smallAsk.ts';
 import { askLocalModel } from '../localModel.ts';
 import { canHearCommands, findTranscriber, hearClip } from '../transcript.ts';
-import { modelsFor, IS_LOCAL_APP, LOCAL_MODEL_MODE, PORT, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, shortText } from '../appState.ts';
+import { keyShown, looksLikeKey, setTypedKey } from '../geminiKeys.ts';
+import { resetKeyRests } from '../../src/services/geminiKeys.ts';
+import { modelsFor, IS_LOCAL_APP, LOCAL_MODEL_MODE, PORT, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, shortText, hasGeminiKey } from '../appState.ts';
 import { asyncHandler, failureBody, whenClosed } from '../replies.ts';
 
 import type { Express } from 'express';
@@ -40,7 +42,7 @@ export function workbenchRoutes(app: Express): void {
   app.get('/api/gemini-models', asyncHandler(async (_req, res) => {
     const plan = modelsFor();
     const using = { writer: plan.writer, standIns: extractionModels(plan.writer, plan.standIns).slice(1), secondLook: plan.secondLook ?? null };
-    if (!process.env.GEMINI_API_KEY) {
+    if (!hasGeminiKey()) {
       res.json({ models: [], using, problem: 'No Gemini key is set up on this computer.' });
       return;
     }
@@ -51,6 +53,37 @@ export function workbenchRoutes(app: Express): void {
       res.json({ models: [], using, problem: told.message });
     }
   }));
+
+  // Which Gemini keys the app holds: where each comes from and its last four characters.
+  // Never the key itself, which the browser has no need of.
+  app.get('/api/gemini-keys', (_req, res) => {
+    res.json({ main: keyShown('main'), backup: keyShown('backup') });
+  });
+
+  // A key typed into the app, to use in place of the settings file's or as the backup; or
+  // null, to forget it. Only in the app on this computer, which answers this computer alone.
+  app.post('/api/gemini-keys', express.json({ limit: '10kb' }), (req, res) => {
+    const body = (req.body ?? {}) as { main?: unknown; backup?: unknown };
+    if (!IS_LOCAL_APP) {
+      res.status(403).json({ error: 'Keys are set in the app on your own computer.' });
+      return;
+    }
+    for (const name of ['main', 'backup'] as const) {
+      const value = body[name];
+      if (value === undefined) {continue;}
+      if (value !== null && !looksLikeKey(typeof value === 'string' ? value.trim() : value)) {
+        res.status(400).json({ error: 'That does not look like a Gemini API key. Copy it again from Google AI Studio.' });
+        return;
+      }
+    }
+    for (const name of ['main', 'backup'] as const) {
+      const value = body[name];
+      if (value !== undefined) {setTypedKey(name, typeof value === 'string' ? value.trim() : null);}
+    }
+    // A key just put in is tried at once, whatever the one before it was refused for.
+    resetKeyRests();
+    res.json({ main: keyShown('main'), backup: keyShown('backup') });
+  });
 
   app.get('/api/health', asyncHandler(async (_req, res) => {
     // The model on this computer that stands in when Gemini cannot be used today, if any.
@@ -95,11 +128,11 @@ export function workbenchRoutes(app: Express): void {
             res.json({ reply: JSON.parse(answer) as unknown, by: local.name });
             return;
           } catch (error) {
-            if (gone.aborted || !process.env.GEMINI_API_KEY) {throw error;}
+            if (gone.aborted || !hasGeminiKey()) {throw error;}
             // The local model could not answer: Gemini is asked instead.
           }
         }
-        if (!process.env.GEMINI_API_KEY) {
+        if (!hasGeminiKey()) {
           res.status(500).json({ error: 'There is no model to answer with: add a Gemini key, or install a local model.' });
           return;
         }

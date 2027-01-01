@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, X } from 'lucide-react';
 import {
+  getServerKeys,
   getServerModels,
+  getStoredBackupKey,
   getStoredGeminiKey,
   getStoredGeminiModel,
   getStoredModelPlan,
   getVideosAtATime,
   MOST_AT_A_TIME,
+  saveBackupKey,
   saveGeminiSettings,
   saveModelPlan,
+  saveServerKeys,
   saveVideosAtATime,
 } from '../services/analysisMode';
-import type { ServerModels } from '../services/analysisMode';
+import type { KeyShown, ServerKeys, ServerModels } from '../services/analysisMode';
 import { GEMINI_LITE_MODEL } from '../services/geminiModels';
 import { DEFAULT_GEMINI_MODEL, GEMINI_FALLBACK_MODEL } from '../services/guideExtraction';
 
@@ -22,6 +26,14 @@ const STAND_IN_PLACES = 3;
 const NOBODY = '';
 const sameList = (a: Array<string>, b: Array<string>) => a.length === b.length && a.every((each, i) => each === b[i]);
 import { usePresenceOpen } from './Presence';
+
+/** What is said of a key the app on this computer holds: where it is from and how it ends, never the key. */
+function describeKey(key: KeyShown | undefined, forgetting: boolean): string {
+  if (!key) {return 'not known yet.';}
+  if (forgetting) {return key.inSettingsFile ? 'the settings file’s, once this is saved.' : 'none, once this is saved.';}
+  if (key.from === 'none') {return 'none.';}
+  return `${key.from === 'typed' ? 'typed here' : 'from the settings file'}, ending …${key.ends}.`;
+}
 
 interface GeminiKeyDialogProps {
   /** The app on this computer holds the key (in its .env file): there is none to enter here, only models to choose. */
@@ -36,6 +48,14 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
   const [standIns, setStandIns] = useState<Array<string>>(() => getStoredModelPlan().standIns ?? USUAL_STAND_INS);
   const [secondLook, setSecondLook] = useState(() => getStoredModelPlan().secondLook ?? NOBODY);
   const [atATime, setAtATime] = useState(getVideosAtATime);
+  /** The backup key: for the site, as kept in this browser; for the local app, one newly typed (what it holds is never sent here). */
+  const [backupKey, setBackupKey] = useState(() => (usesServerKey ? '' : getStoredBackupKey()));
+  /** The local app: a key typed to use in place of the settings file's. */
+  const [otherMainKey, setOtherMainKey] = useState('');
+  /** The local app: which keys it holds, and any to be forgotten when this is saved. */
+  const [serverKeys, setServerKeys] = useState<ServerKeys | null>(null);
+  const [forget, setForget] = useState<{ main: boolean; backup: boolean }>({ main: false, backup: false });
+  const [keyProblem, setKeyProblem] = useState('');
   /** The models the key may call, once asked for. */
   const [listed, setListed] = useState<Array<{ id: string; name: string }>>([]);
   const [listProblem, setListProblem] = useState('');
@@ -48,6 +68,9 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
   useEffect(() => {
     if (!usesServerKey) {return;}
     let wanted = true;
+    void getServerKeys().then((keys) => {
+      if (wanted) {setServerKeys(keys);}
+    });
     void getServerModels().then((found) => {
       if (!wanted || !found) {return;}
       setServer(found);
@@ -89,8 +112,18 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
       // In order, without gaps or the same model twice.
       return next.filter((each, i) => each && next.indexOf(each) === i);
     });
+  /** The local app's keys as changed here. Throws with the app's words when it will not take one. */
+  const saveKeysOnThisComputer = async () => {
+    const change: { main?: string | null; backup?: string | null } = {};
+    if (otherMainKey.trim()) {change.main = otherMainKey.trim();}
+    else if (forget.main) {change.main = null;}
+    if (backupKey.trim()) {change.backup = backupKey.trim();}
+    else if (forget.backup) {change.backup = null;}
+    if (Object.keys(change).length > 0) {await saveServerKeys(change);}
+  };
   const save = () => {
     const writer = model.trim() || DEFAULT_GEMINI_MODEL;
+    if (!usesServerKey) {saveBackupKey(backupKey);}
     if (usesServerKey) {
       // Kept only where it differs from what this computer's own settings say.
       saveGeminiSettings(apiKey, server && writer === server.using.writer ? DEFAULT_GEMINI_MODEL : writer);
@@ -128,9 +161,15 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
         className="dialog-panel stand max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg bg-surface p-6 md:max-w-3xl"
         onSubmit={(e) => {
           e.preventDefault();
-          save();
-          onSaved();
-          onClose();
+          setKeyProblem('');
+          void (usesServerKey ? saveKeysOnThisComputer() : Promise.resolve()).then(
+            () => {
+              save();
+              onSaved();
+              onClose();
+            },
+            (error: unknown) => setKeyProblem(error instanceof Error ? error.message : 'The key could not be saved on this computer.')
+          );
         }}
       >
         <div className="flex items-start justify-between gap-4">
@@ -189,6 +228,41 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
             />
           </label>
         )}
+
+        <fieldset className="mt-5" data-gemini-keys>
+          <legend className="text-sm font-semibold text-slate-900">Keys</legend>
+          <p className="mt-1.5 text-xs text-slate-600">
+            The backup key takes over by itself when the main key is refused or reaches its limit. Requests on either key cost money when the key is a paid one.
+            {usesServerKey ? ' A key typed here is kept on this computer, in the app’s folder, and is sent only to Google.' : ' Both are stored only in this browser and sent only to Google.'}
+          </p>
+          {usesServerKey && (
+            <div className="mt-3">
+              <p className="text-xs text-slate-800" data-main-key>Main key: {describeKey(serverKeys?.main, forget.main)}</p>
+              <label className="mt-2 block text-xs font-semibold text-slate-700">
+                Use a different main key
+                <input type="password" value={otherMainKey} onChange={(e) => setOtherMainKey(e.target.value)} autoComplete="off" spellCheck={false} placeholder="AIza..." className={inputClass} />
+              </label>
+              {serverKeys?.main.from === 'typed' && !forget.main && (
+                <button type="button" onClick={() => setForget((was) => ({ ...was, main: true }))} className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-link hover:underline">
+                  Forget this key, and go back to the settings file’s
+                </button>
+              )}
+            </div>
+          )}
+          <div className="mt-3">
+            {usesServerKey && <p className="text-xs text-slate-800" data-backup-key>Backup key: {describeKey(serverKeys?.backup, forget.backup)}</p>}
+            <label className="mt-2 block text-xs font-semibold text-slate-700">
+              {usesServerKey ? 'Use this backup key' : 'Backup API key (optional)'}
+              <input type="password" value={backupKey} onChange={(e) => setBackupKey(e.target.value)} autoComplete="off" spellCheck={false} placeholder="AIza..." className={inputClass} />
+            </label>
+            {usesServerKey && serverKeys?.backup.from === 'typed' && !forget.backup && (
+              <button type="button" onClick={() => setForget((was) => ({ ...was, backup: true }))} className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-link hover:underline">
+                {serverKeys.backup.inSettingsFile ? 'Forget this key, and go back to the settings file’s' : 'Forget this key'}
+              </button>
+            )}
+          </div>
+          {keyProblem && <p className="mt-2 text-xs text-red-700" role="alert">{keyProblem}</p>}
+        </fieldset>
 
         <fieldset className="mt-5 md:grid md:grid-cols-2 md:items-start md:gap-x-8" data-model-plan>
           <legend className="text-sm font-semibold text-slate-900">Which model does what</legend>

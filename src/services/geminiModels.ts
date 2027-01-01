@@ -97,23 +97,26 @@ export interface ModelChoice<T> {
 export async function askFirstAvailable<T>(
   models: Array<string>,
   ask: (model: string) => PromiseLike<T>,
-  now: () => number = Date.now
+  now: () => number = Date.now,
+  /** Which API key is asking: each key has allowances of its own, so what one has used up says nothing of another. */
+  scope = ''
 ): Promise<ModelChoice<T>> {
+  const on = (model: string) => `${scope}\n${model}`;
   let reason: ModelChoice<T>['reason'];
   let notFound: Error | undefined;
   let anySpent = false;
   let busy: GeminiBusyError | undefined;
   // An overloaded model is passed over only while another can answer: with none left, it is asked anyway.
-  const resting = (model: string) => (busyUntil.get(model) ?? 0) > now();
+  const resting = (model: string) => (busyUntil.get(on(model)) ?? 0) > now();
   const awake = models.filter(
-    (model) => !unavailable.has(model) && (spentUntil.get(model) ?? 0) <= now() && !resting(model)
+    (model) => !unavailable.has(on(model)) && (spentUntil.get(on(model)) ?? 0) <= now() && !resting(model)
   );
   for (const model of models) {
-    if (unavailable.has(model)) {
+    if (unavailable.has(on(model))) {
       reason ??= 'unavailable';
       continue;
     }
-    if ((spentUntil.get(model) ?? 0) > now()) {
+    if ((spentUntil.get(on(model)) ?? 0) > now()) {
       anySpent = true;
       reason = 'daily-limit';
       continue;
@@ -126,15 +129,15 @@ export async function askFirstAvailable<T>(
       return { value: await ask(model), model, reason };
     } catch (error) {
       if (isModelNotFoundError(error)) {
-        unavailable.add(model);
+        unavailable.add(on(model));
         notFound = error instanceof Error ? error : new Error(String(error));
         reason ??= 'unavailable';
       } else if (error instanceof GeminiRateLimitError && error.info.daily) {
-        spentUntil.set(model, nextDailyReset(now()));
+        spentUntil.set(on(model), nextDailyReset(now()));
         anySpent = true;
         reason = 'daily-limit';
       } else if (error instanceof GeminiBusyError) {
-        busyUntil.set(model, now() + BUSY_REST_MS);
+        busyUntil.set(on(model), now() + BUSY_REST_MS);
         busy = error;
         reason ??= 'busy';
       } else {
@@ -151,9 +154,10 @@ export async function askFirstAvailable<T>(
 }
 
 /** True when every one of these models is known to be out of daily allowance, so asking is pointless. */
-export function allSpent(models: Array<string>, now: number = Date.now()): boolean {
-  const usable = models.filter((model) => !unavailable.has(model));
-  return usable.length > 0 && usable.every((model) => (spentUntil.get(model) ?? 0) > now);
+export function allSpent(models: Array<string>, now: number = Date.now(), scope = ''): boolean {
+  const on = (model: string) => `${scope}\n${model}`;
+  const usable = models.filter((model) => !unavailable.has(on(model)));
+  return usable.length > 0 && usable.every((model) => (spentUntil.get(on(model)) ?? 0) > now);
 }
 
 /** What to tell the user when another model stood in. */
