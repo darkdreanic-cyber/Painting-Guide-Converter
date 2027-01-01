@@ -248,7 +248,7 @@ export function SchemaView({
 
         <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between" data-restore-photos>
           <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
-            Adds photos a backup has and a guide here lacks. Words and steps are left as they are.
+            Choose a backup file saved before the photos were lost. Any photo it holds that a guide here lacks is added; the guides’ words and steps are left as they are. A photo you took off on purpose since that backup comes back too.
           </p>
           <input
             ref={photosInputRef}
@@ -260,7 +260,7 @@ export function SchemaView({
               e.target.value = '';
             }}
             className="hidden"
-            aria-label="Put back photos from a library backup file"
+            aria-label="Put photos back from a library backup file"
           />
           <button
             type="button"
@@ -268,7 +268,7 @@ export function SchemaView({
             className="inline-flex min-h-11 items-center gap-2 px-4 text-sm font-medium text-slate-800 bg-surface border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             <Upload className="w-3.5 h-3.5" />
-            Put back photos from a backup
+            Put photos back from a backup file
           </button>
         </div>
 
@@ -322,14 +322,17 @@ export function SchemaView({
               <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-slate-600 tabular-nums">
                 {mend.damaged.length} {mend.damaged.length === 1 ? 'guide is' : 'guides are'} missing photos: {stepsLost} step{' '}
                 {stepsLost === 1 ? 'photo' : 'photos'}, and {withoutFinished} {withoutFinished === 1 ? 'guide has' : 'guides have'} no photo of
-                the finished model. Step photos can be taken again from the videos, at each step’s time. Finished photos and photos you added
-                can be put back from Google Drive if they were copied there.
+                the finished model. Two things get them back, and both only add photos: nothing in a guide is changed or taken away, so
+                either can be run more than once. Take step photos again takes each step’s photo from its video, at that step’s time.
+                Put photos back from Google Drive brings back photos of the finished model, and photos you added yourself, if they were
+                being copied to Drive.
               </p>
             )}
             {mend.damaged.length > 0 && (
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
-                These guides went back to how they were first written: corrections you made may be gone as well as the photos,
-                and a guide you had checked shows as not checked again.
+                These guides went back to how they were first written. Corrections you made to them may be gone as well as the
+                photos, and a guide you had checked shows as not checked again. Neither button brings those back. A backup
+                made before the loss still holds them, but Restore leaves a newer guide alone, so they have to be put right by hand.
               </p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -353,7 +356,7 @@ export function SchemaView({
                         Put photos back from Google Drive
                       </button>
                     ) : (
-                      <p className="text-sm text-slate-700">Connect Google Drive, in Add Videos, to put photos back from it.</p>
+                      <p className="text-sm text-slate-700">Google Drive is not connected. Connect it in Add Videos, then come back here to put photos back from it.</p>
                     )
                   )}
                 </>

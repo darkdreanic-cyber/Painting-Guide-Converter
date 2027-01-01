@@ -424,7 +424,7 @@ export function useExtractionQueue(options: QueueOptions) {
                 // the guides for the next hour, and Gemini is tried again after that.
                 giveGeminiUp();
                 patchJob(next.id, {
-                  message: `Gemini went on refusing this API key, so ${localModelRef.current} on this computer will write this guide.${
+                  message: `Gemini kept refusing this API key, so ${localModelRef.current} on this computer will write this guide.${
                     error.info.said ? ` Gemini said: “${error.info.said}”` : ''
                   }`,
                 });

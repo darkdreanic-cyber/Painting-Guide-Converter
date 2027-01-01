@@ -114,4 +114,4 @@ export function outNote(error: unknown): string {
   return said ? `${GEMINI_REFUSING_NOTE.slice(0, -1)} (it said: “${said}”).` : GEMINI_REFUSING_NOTE;
 }
 
-export const GEMINI_REFUSING_NOTE = 'Gemini went on refusing this API key.';
+export const GEMINI_REFUSING_NOTE = 'Gemini kept refusing this API key.';

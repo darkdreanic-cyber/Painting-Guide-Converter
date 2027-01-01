@@ -960,11 +960,11 @@ export default function App() {
       }
       setMended(
         `Took ${taken} step ${taken === 1 ? 'photo' : 'photos'} again in ${mendedGuides} ${mendedGuides === 1 ? 'guide' : 'guides'}.${
-          unfound > 0 ? ` ${unfound} ${unfound === 1 ? 'guide’s video was' : 'guides’ videos were'} not found in the folders this app remembers: open such a guide and choose its video there.` : ''
+          unfound > 0 ? ` ${unfound} ${unfound === 1 ? 'guide’s video was' : 'guides’ videos were'} not found in the folders the app remembers. Open each of those guides and tap “Take missing step photos from the video” to choose its video yourself.` : ''
         }`
       );
     } catch (error) {
-      setMendProblem(error instanceof Error ? error.message : 'The step photos could not be taken again.');
+      setMendProblem(error instanceof Error ? error.message : 'The step photos could not be taken again. Nothing was changed; try again.');
     } finally {
       setMending(null);
     }
@@ -1001,12 +1001,12 @@ export default function App() {
       }
       setMended(
         `Put back ${photos} ${photos === 1 ? 'photo' : 'photos'} from Google Drive in ${done} ${done === 1 ? 'guide' : 'guides'}.${
-          sheets > 0 ? ` ${sheets} ${sheets === 1 ? 'sheet' : 'sheets'} of step photos in Drive ${sheets === 1 ? 'was' : 'were'} left there: take step photos again from the videos.` : ''
+          sheets > 0 ? ` Step photos cannot be put back from Drive (${sheets} ${sheets === 1 ? 'sheet of them is' : 'sheets of them are'} there, but not which step each is): use Take step photos again for those.` : ''
         }`
       );
     } catch (error) {
       if (error instanceof DriveAuthError) {handleAuthExpired();}
-      else if (!abort.signal.aborted) {setMendProblem(error instanceof Error ? error.message : 'The photos could not be fetched from Google Drive.');}
+      else if (!abort.signal.aborted) {setMendProblem(error instanceof Error ? error.message : 'The photos could not be fetched from Google Drive. Nothing was changed; try again.');}
     } finally {
       setMending(null);
     }
@@ -1085,7 +1085,7 @@ export default function App() {
       // The library as it stands is kept first, on this computer.
       void backUpHere(true);
       const result = library.restore(backup, { lostPhotos });
-      showToast('success', lostPhotos ? `Photos put back in ${result.updated} ${result.updated === 1 ? 'guide' : 'guides'}; ${result.added} added.` : describeRestore(result));
+      showToast('success', lostPhotos ? `Photos put back in ${result.updated} ${result.updated === 1 ? 'guide' : 'guides'}. ${result.added} ${result.added === 1 ? 'guide that was missing was' : 'guides that were missing were'} added too.` : describeRestore(result));
     } catch (error) {
       showToast(
         'error',
