@@ -16,7 +16,7 @@ import {
   fetchDriveVideoAhead,
   noRoomToFetchAhead,
 } from '../services/driveApi';
-import { GeminiKeyMissingError, getServerInfo, getVideosAtATime, hasAnalysisServer } from '../services/analysisMode';
+import { GeminiKeyMissingError, getServerInfo, getVideosAtATime, giveGeminiUp, hasAnalysisServer, isGeminiGivenUp, tryGeminiAgain } from '../services/analysisMode';
 import { analyzePdf } from '../services/pdfAnalysis';
 import { isWorthRetrying } from '../services/guideExtraction';
 import { nextDailyReset } from '../services/geminiModels';
@@ -36,6 +36,7 @@ import {
   isLikelyVideoFile,
   isPdfFile,
   MAX_AUTO_RETRIES,
+  MOST_RATE_LIMIT_HOLDS,
   rateLimitHoldMs,
   plannedStages,
   retryDelayMs,
@@ -160,11 +161,16 @@ export function useExtractionQueue(options: QueueOptions) {
    */
   const onServerRef = useRef(false);
   const rateLimitedRef = useRef(false);
+  /** The model on this computer that can take over from Gemini, by name, if one is ready. */
+  const localModelRef = useRef<string | null>(null);
   /** How many videos may be in hand at once, right now. The number chosen under "Videos at a time" is read each time, so a change takes hold at once. */
   const atOnce = () => (onServerRef.current && !rateLimitedRef.current ? getVideosAtATime() : 1);
   useEffect(() => {
     void hasAnalysisServer().then((onServer) => {
       onServerRef.current = onServer;
+    });
+    void getServerInfo().then((info) => {
+      localModelRef.current = info.localModel?.name ?? null;
     });
   }, []);
   useEffect(() => {
@@ -396,9 +402,10 @@ export function useExtractionQueue(options: QueueOptions) {
               attempts: attempt - 1,
               stages,
               stage: undefined,
-              message: error.info.daily
-                ? 'Waiting for Gemini’s daily limit to reset.'
-                : 'Waiting for Gemini’s rate limit to clear.',
+              // Gemini's own words go with it, so it can be told which limit this is.
+              message: `${error.info.daily ? 'Waiting for Gemini’s daily limit to reset.' : 'Waiting for Gemini’s rate limit to clear.'}${
+                error.info.said ? ` Gemini said: “${error.info.said}”` : ''
+              }`,
             });
             rateLimitedRef.current = true;
             if (error.info.daily) {
@@ -409,7 +416,20 @@ export function useExtractionQueue(options: QueueOptions) {
               setResumeAt(at);
               resumeTimerRef.current = window.setTimeout(() => resumeRef.current(), at - Date.now());
             } else if (pausedRef.current !== 'rate-limit') {
+              // A refusal that no wait will clear is not held for: that is an hour of asking for nothing.
+              if (error.info.out) {rateLimitStrikesRef.current = MOST_RATE_LIMIT_HOLDS;}
               const holdMs = rateLimitHoldMs(rateLimitStrikesRef.current);
+              if (holdMs === null && localModelRef.current && !isGeminiGivenUp()) {
+                // Gemini has gone on refusing and there is a model on this computer: it writes
+                // the guides for the next hour, and Gemini is tried again after that.
+                giveGeminiUp();
+                patchJob(next.id, {
+                  message: `Gemini went on refusing this API key, so ${localModelRef.current} on this computer will write this guide.${
+                    error.info.said ? ` Gemini said: “${error.info.said}”` : ''
+                  }`,
+                });
+                return;
+              }
               rateLimitStrikesRef.current += 1;
               pause('rate-limit');
               if (holdMs === null) {
@@ -878,6 +898,7 @@ export function useExtractionQueue(options: QueueOptions) {
   /** Told to try by a person: the count of holds starts again. */
   const resumeByHand = useCallback(() => {
     rateLimitStrikesRef.current = 0;
+    tryGeminiAgain();
     resume();
   }, [resume]);
 

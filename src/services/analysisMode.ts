@@ -84,9 +84,25 @@ export function saveModelPlan(plan: Pick<StoredModelPlan, 'standIns' | 'secondLo
   }
 }
 
+/** Until when Gemini is given up on (epoch ms), after it went on refusing through every hold. */
+let givenUpUntil = 0;
+/** How long videos go to the model on this computer before Gemini is tried again. */
+export const GIVEN_UP_FOR_MS = 60 * 60_000;
+
+/** Gemini has gone on refusing: for a while, the app on this computer is asked to use its own model. */
+export function giveGeminiUp(now = Date.now()): void {
+  givenUpUntil = now + GIVEN_UP_FOR_MS;
+}
+/** Asked to try Gemini by hand, or it answered: it is no longer given up on. */
+export function tryGeminiAgain(): void {
+  givenUpUntil = 0;
+}
+export const isGeminiGivenUp = (now = Date.now()): boolean => now < givenUpUntil;
+
 /** The plan as headers for the app on this computer, which otherwise goes by its own settings. */
 export function modelPlanHeaders(plan: StoredModelPlan = getStoredModelPlan()): { [header: string]: string } {
   return {
+    ...(isGeminiGivenUp() ? { 'X-Gemini-Given-Up': '1' } : null),
     ...(plan.writer ? { 'X-Gemini-Model': plan.writer } : null),
     ...(plan.standIns ? { 'X-Gemini-Stand-Ins': plan.standIns.join(',') } : null),
     ...(plan.secondLook ? { 'X-Second-Look-Model': plan.secondLook } : null),

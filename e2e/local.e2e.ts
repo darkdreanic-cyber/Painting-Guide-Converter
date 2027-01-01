@@ -111,6 +111,25 @@ test('with Gemini spent for the day, the model on this computer makes the guide'
   await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
 });
 
+test('a paid key refused for its spending cap hands the video to the model on this computer, and says what Gemini said', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  // Not a daily limit, and no word of when to try again: waiting would never clear it.
+  gemini.respond = () => ({ status: 429, error: { code: 429, message: 'Your project has exceeded its monthly spending cap.', status: 'RESOURCE_EXHAUSTED' } });
+  const app = await startLocalApp(ports, { ollama: true });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+
+  const row = await finishedRow(page);
+  expect(row).toContain('Gemini went on refusing this API key (it said: “Your project has exceeded its monthly spending cap.”). Made on this computer with qwen3-vl:8b-instruct');
+  // Asked once, refused, and not asked again: nothing was waited for.
+  expect(gemini.asked.filter((ask) => ask.kind === 'guide')).toHaveLength(1);
+  expect(ollama.asked[0]).toBe('guide from 16 frames');
+});
+
 test('with Gemini spent for the day, a PDF is read by the model on this computer from pages the browser draws', async ({ page }, testInfo) => {
   const ports = portsFor(testInfo);
   const gemini = await fakeGeminiServer(ports.gemini);

@@ -1,11 +1,26 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {defineConfig} from 'vite';
 
+/** Which version this is: the commit it was built from and when, so it can be read off the page. */
+function buildMark(): string {
+  const when = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  try {
+    const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore']}).toString().trim();
+    return `${commit}, built ${when} UTC`;
+  } catch {
+    return `built ${when} UTC`;
+  }
+}
+
 export default defineConfig(() => {
   return {
+    define: {
+      __BUILD_MARK__: JSON.stringify(buildMark()),
+    },
     // Relative asset URLs so the build works from any sub-path (e.g. GitHub Pages /<repo>/).
     base: './',
     plugins: [
