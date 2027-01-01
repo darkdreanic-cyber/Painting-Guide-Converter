@@ -21,7 +21,7 @@ const ENV: Record<KeyName, string> = { main: 'GEMINI_API_KEY', backup: 'GEMINI_B
  * "AIza", then ones beginning "AQ." with a full stop in them) and will again. Whether a
  * key is a good one is for Google to say when it is used.
  */
-export const looksLikeKey = (value: unknown): value is string => typeof value === 'string' && /^[\x21-\x7E]{20,500}$/.test(value);
+export const looksLikeKey = (value: unknown): value is string => typeof value === 'string' && /^[!-~]{20,500}$/.test(value);
 
 let typed: Partial<Record<KeyName, string>> | null = null;
 
