@@ -1,3 +1,6 @@
+// KEEP IN STEP: this mirrors firestoreCloud.ts, request for request. When that file changes
+// what it reads, writes or deletes, or the order, change this one in the same commit: a
+// difference between the two is a hole in what the every-refusal test proves.
 // A cloud for tests that works in the same small steps as the real one over Firestore:
 // a guide's document and each photo's document read, written and deleted one request at
 // a time, in the same order. Any one of those requests can be made to fail, either

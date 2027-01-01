@@ -11,6 +11,33 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**What the recovery screen and the README say, checked; the room photos take.**
+
+- Restore: confirmed. A guide missing here is added; a guide here that is older than the
+  backup's, and differs, is replaced by the backup's; a guide here that is newer is left
+  alone. So the editor's sentence is true for words. (Photos alone can be put back from
+  a backup without touching words: "Put back photos from a backup".) Later idea, not
+  built: restoring one chosen guide's words from a backup on purpose.
+- The Drive button now says how many guides it passed over for sharing a title, in the
+  editor's words, and counts a title shared with ANY guide in the library, not only with
+  another damaged one: before, a damaged guide sharing its title with a whole one would
+  have taken both guides' photos.
+- README, "When guides lost their photos": the three preventions are true as written. One
+  sentence above them is not quite: the first save of a guide is not "from before its
+  photos were added"; a guide's first save never carries photos, which always follow in
+  a second step. Suggested: "Among them was the first save of each guide, which carries
+  no photos (they follow in a second step), from before it was checked."
+- Backups says how much room the photos take on this device and, signed in, about how
+  much of the cloud's 1 GB they take: an estimate, which cannot see documents left by
+  guides deleted while the cloud was refusing. ADR 0003 has how the Drive figure is
+  worked out (about 2.5 MB a guide, by estimate).
+- firestoreCloud.ts and steppedCloud.ts each carry a note at the top: change both in one
+  commit.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **Item 5: test gaps from the audit.**
 
 - Quick scan is checked on the second look as well as the first.
