@@ -22,6 +22,23 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2027-01-01 · orchestrator → owner · decision
+Merged the recovery screen in the editor's words
+
+Editor's ea0c057, strings only. Checked on main: lint, typecheck, 406 unit
+tests run twice, 45 browser tests.
+The Missing photos section now says that both buttons only add and can be
+run more than once; what each brings back; that the guides went back to
+how they were first written, so corrections and the check are gone and
+neither button returns them; what to do when Drive is not connected or a
+video is not found; and that step photos cannot be put back from Drive.
+"Put photos back from a backup file" beside Restore.
+Sent to the architect from the editor: whether Restore really leaves a
+newer guide alone (if so there is no way in the app to get corrections
+back from an earlier backup, and the screen now says so); and a count of
+guides passed over by the Drive button because two share a title, so the
+screen can report them.
+
 ## 2027-01-01 · owner → orchestrator · owner
 The architect and the editor are to work on improvements meanwhile
 
