@@ -9,7 +9,7 @@ One person's whole collection of painting guides, belonging to a single Google a
 _Avoid_: Database, guide database
 
 **Library backup**:
-A saved file holding a copy of a **guide library** as it was at one moment, read only when its owner chooses to restore it.
+A saved file holding a copy of a **guide library** as it was at one moment, read only when its owner chooses to restore it. The owner can download one, or save one to Drive; the local app also makes one by itself each day, on that computer.
 _Avoid_: Drive sync, library file, database JSON
 
 **Restore**:

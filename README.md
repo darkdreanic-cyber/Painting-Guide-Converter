@@ -356,6 +356,18 @@ Everything the app does, by where you meet it.
   backup holds that a guide lacks. All three only add photos: a guide's words
   and steps are left as they are, and corrections that were lost are not
   brought back.
+- **Backups on this computer.** The local app writes the whole library, photos
+  included, to a file on this computer once a day while it is open in a
+  browser tab, and again before a restore, before guides are deleted and
+  before photos are put back. It keeps the last seven and one a week for five
+  weeks. The Backups page shows when the last was made, how many there are,
+  the room they take and their folder, with *Back up now* and *Open the
+  folder*. They are ordinary backup files, so *Restore from File* or *Put
+  photos back from a backup file* reads one. A backup is not made if it would
+  leave the disk with under 1 GB free. They are on that computer only and
+  would be lost with it, so *Download Backup*, kept somewhere else, still
+  matters. On the site, where there is no disk to keep them on, the Backups
+  page reminds you when no backup file has been downloaded for a week.
 - **Which version is running.** The Backups page ends its line about your
   library with the version and when it was built, for when you need to say
   which one you have.
