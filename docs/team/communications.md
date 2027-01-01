@@ -23,6 +23,28 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged: the local model takes over when Gemini goes on refusing, and Backups names the version
+
+Architect's a9fb21d and 48c6ca3. Checked on main: lint, typecheck, 401
+unit tests, 43 browser tests. `src/library` unchanged since the fix.
+- Gemini is taken to be out when a refusal is about money and gives no
+  time to try again, or when a request is refused through every wait
+  without being told when to retry. The local app then hands the video to
+  the model on the computer, and the guide's note quotes Gemini's words.
+- After about an hour of ordinary rate limits, with a local model ready,
+  waiting videos go to it; Gemini is tried once an hour. With none ready
+  the queue stops and waits for "Try now".
+- The queue's notice shows Gemini's own words while it holds.
+- The architect does not know Google's exact words for a spending cap or
+  used-up credit; the patterns are a best reading, which is why the words
+  are now shown. PDFs and photo checks still fall back only on the daily
+  limit.
+- Backups ends its library line with the version and when it was built.
+In hand with the architect, then it holds: a keys section in the Gemini
+dialog (a backup key that takes over, and switching the main key by hand),
+with a typed key kept on the computer only, never logged or backed up.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged the backup button for photos, and the plan for photos in Drive
 
 Architect's 6680064 and d9c2bf6. Checked on main: lint, typecheck, unit
