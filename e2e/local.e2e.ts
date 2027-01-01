@@ -325,26 +325,20 @@ test('lost step photos are taken again by the app on this computer, each chosen 
   gemini.asked.length = 0;
   await expect(page.getByRole('button', { name: 'Take 2 missing step photos from the video' })).toBeVisible();
   await page.locator('input[aria-label="Choose this guide’s video"]').setInputFiles(SMALL_VIDEO);
-  await expect(page.getByText('Took 2 step photos again from the video, chosen by qwen3-vl:8b-instruct.')).toBeVisible();
+  // One retake: the step photos, and the finished model's too, since the guide had no photo of it.
+  await expect(page.getByText(/Took 2 step photos and \d+ photos? of the finished model again from the video, chosen by qwen3-vl:8b-instruct\./)).toBeVisible();
   await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
   expect(ollama.asked.slice(asked).filter((each) => each === 'step photo')).toHaveLength(2);
+  expect(ollama.asked.slice(asked)).toContain('photo');
   // Nothing was asked of Gemini: it costs the key nothing.
   expect(gemini.asked).toEqual([]);
   const [sheet] = await storedSheetSizes(page);
   expect(sheet).toMatch(/^Step photos\|2\|640x360\|0:05,0:12\|[\d.]+r,[\d.]+r at 1280x360$/);
 
-  // The finished model's photos went too. The local model finds it at the close of the video; Gemini is still not asked.
-  await expect(page.getByText('4 reference photos')).toHaveCount(0);
-  await expect(page.locator('[data-retake-finished]')).toBeVisible();
-  await page.locator('input[aria-label="Choose this guide’s video, to find the finished model in"]').setInputFiles(SMALL_VIDEO);
-  await expect(page.getByText(/Added \d+ photos? of the finished model from the video\./)).toBeVisible();
-  await expect(page.locator('[data-retake-finished]')).toHaveCount(0);
-  expect(ollama.asked.slice(asked)).toContain('photo');
-  expect(gemini.asked).toEqual([]);
-
   // What a retake took, a better retake may take again; it is offered now, and needs no asking twice.
   await page.getByRole('button', { name: 'Take better step photos' }).click();
-  await expect(page.getByText('Took 2 step photos again from the video, chosen by qwen3-vl:8b-instruct.')).toHaveCount(1);
+  // The finished model has its photos now, so this time only the step photos are taken.
+  await expect(page.getByText('Took 2 step photos again from the video, chosen by qwen3-vl:8b-instruct.')).toBeVisible();
   await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
 });
 

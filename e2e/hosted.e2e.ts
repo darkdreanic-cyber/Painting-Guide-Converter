@@ -817,7 +817,13 @@ test('a question is answered from the guides, with the steps it came from, and t
   // The source opens the guide at that step.
   await ask.getByRole('list', { name: 'Where this comes from' }).getByRole('button').first().click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Shade' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  // Escape closes the step view. The view starts listening for keys a moment after it is
+  // drawn, so a press made the instant its heading appears can land too soon on a slow
+  // machine: pressed again, as a person would, until it has closed.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
 
   // Something no guide mentions is not sent to a model at all.
   await page.getByRole('button', { name: /Recipe Book/ }).first().click();

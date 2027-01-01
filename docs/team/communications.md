@@ -23,6 +23,36 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+A browser test that pressed Escape too soon
+
+PR #83 failed in CI on one test, "a question is answered from the
+guides", in a part the merge does not touch. The test opens a step and
+presses Escape the instant the step's heading appears; the step view
+starts listening for keys a moment after it is drawn, and on the slower CI
+machine the press sometimes lands first, leaving the view open and the
+next click blocked. It passed six times running on the orchestrator's
+machine. The test now presses Escape until the view has closed, and still
+asserts that Escape closes it. For the architect when work resumes: have
+the step view listen for Escape from the moment it is drawn, so a very
+quick press is not lost.
+
+## 2027-01-01 · orchestrator → owner · decision
+Merged: one retake takes the step photos and the finished-model photo together
+
+Architect's 8611956, which arrived after PR #81 was cut. Checked on main:
+lint, typecheck, 430 unit tests run twice, 52 browser tests. `src/library`
+unchanged.
+As the owner asked, a retake on a guide takes its step photos and, where
+the guide has no photo of the finished model at all, that too, found at
+the close of the video by the local model. One button on the guide's page
+and one on Backups for all; the result reports both. A finished model
+that cannot be found does not undo the step photos. The separate bulk
+button for finished photos is gone; on a guide with every step photo and
+no finished photo the button reads "Find the finished model in the video".
+Nothing is asked of Gemini.
+Both sessions are on hold. Nothing is unmerged.
+
+## 2027-01-01 · orchestrator → owner · decision
 Fixed: a new Gemini key was turned away for its shape
 
 Reported by the owner: a key copied straight from Google AI Studio,
