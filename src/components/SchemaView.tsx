@@ -294,9 +294,10 @@ export function SchemaView({
         {cloud.library.usesCloud && guides.length > 0 && (
           <p className="text-sm text-slate-700 tabular-nums" data-look-cost>
             Each look at the cloud reads every guide once: {guides.length.toLocaleString()} {guides.length === 1 ? 'read' : 'reads'}. The app looks
-            when it opens, when you tap to sync, and when you come back to it after a quarter of an hour away. Google’s free plan allows about{' '}
-            {FREE_READS_A_DAY.toLocaleString()} reads a day, which is about {Math.floor(FREE_READS_A_DAY / guides.length).toLocaleString()} looks.
-            Fetching a guide’s photos on a device that lacks them costs a read for each photo as well.
+            when it opens, when you tap to sync, and when you come back to it after a quarter of an hour away. Fetching a guide’s photos on a
+            device that lacks them costs one more read for each photo. Google’s free plan allowed about{' '}
+            {FREE_READS_A_DAY.toLocaleString()} reads a day when this was written, a figure nobody working on the app could confirm; at that
+            figure, about {Math.floor(FREE_READS_A_DAY / guides.length).toLocaleString()} looks a day.
           </p>
         )}
         <p className="text-[13px] text-slate-600 tabular-nums" data-build-mark>Version {__BUILD_MARK__}.</p>
