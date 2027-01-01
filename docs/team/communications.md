@@ -22,6 +22,48 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2027-01-01 · owner → orchestrator · owner
+The recovery, run on the owner's library
+
+The Backups page showed: "29 guides are missing photos: 351 step photos,
+and 4 guides have no photo of the finished model." The owner's report:
+- Drive was never connected, so although "Keep full-size photos in Google
+  Drive" was on, nothing was ever copied there. Nothing can come back from
+  Drive. The app never said the setting was doing nothing.
+- "Take step photos again" at first took none: "29 guides' videos were not
+  found in the folders the app remembers." The owner had to find the
+  folder again.
+- After that it took photos, "of lesser quality than those extracted by
+  gemini".
+Asked how to mend the quality, the owner chose the local model, "to save
+tokens", and doubted step photos were ever cropped. They were not: only
+finished photos are; the orchestrator had said otherwise and corrected it.
+What the originals had: the moment Gemini chose for each step's photo,
+used once and never stored, and a check that swapped a frame not showing
+the miniature.
+
+## 2027-01-01 · orchestrator → architect · brief
+Mend the retake, and three faults the recovery showed
+
+1. Retake step photos with the local model choosing, among several frames
+   across each step, the one that best shows the miniature; tried on one
+   guide first; able to replace a frame this tool took earlier, never one
+   the guide had or the owner picked. And store the moment a step's photo
+   was taken from, so it is not lost again.
+2. Say when a remembered folder needs the browser's leave again, and ask
+   for it, where the tool had said the videos were not found.
+3. Say plainly and persistently when the Drive photos setting is on and
+   photos are not being copied.
+4. A way to take finished-model photos again from the video, for the four
+   guides that have none.
+
+## 2027-01-01 · orchestrator → owner · decision
+Merged the softened line about the cloud's room
+
+Editor's ff112fb (PR #79): the room figure on Backups is this device's
+count and the Firebase console's is the only true one; guides deleted
+while the cloud was refusing may reappear once.
+
 ## 2027-01-01 · orchestrator → owner · decision
 Merged "Check this computer" in the editor's words, and a browser test of upload and resume
 
