@@ -23,6 +23,34 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged: a backup no longer has to fit in one piece of the browser's memory
+
+Architect's bd8624c and the editor's 41e54c2. Checked on main: lint,
+typecheck, 428 unit tests run twice, 47 browser tests. `src/library`
+untouched.
+- **A limit nobody had said:** a backup was built as one text in the
+  browser, and a browser allows a single text about half a gigabyte. A
+  library much past that could not be backed up on this computer, could
+  not be downloaded with Download Backup, and a file that size could not
+  be restored; it would simply have failed. Now a backup is built a guide
+  at a time and written as it arrives, and a large backup file is read
+  back a batch of guides at a time. Still one ordinary backup file; old
+  ones restore as before. Not tried with a real library of that size.
+- A backup is dated by its newest guide, so the same library really is
+  not written twice.
+- On the hosted site, PDFs, photo checks, questions of the library and the
+  shelf photo use the backup key too. Found on the way and fixed: the
+  site's PDF path, handed the backup key, would have saved it over the
+  main key when a missing model was replaced.
+- Editor: above 80% of the cloud's free room, Backups says it is nearly
+  full and that waiting will not help; the README's account corrected;
+  ADR 0003's summary carries the figure for Drive.
+Asked of the architect, from the editor: whether deleting guides reliably
+frees the cloud's room, or whether photos of guides deleted while the
+cloud was refusing can be stranded; if so, to propose and not build a way
+to clear them.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged: one rule for every request to Gemini, a hole closed in the Drive put-back, and the room the photos take
 
 Checked together on main: lint, typecheck, 424 unit tests run twice, 47
