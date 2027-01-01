@@ -124,7 +124,7 @@ test('a paid key refused for its spending cap hands the video to the model on th
   await makeGuidesFrom(page, SMALL_VIDEO);
 
   const row = await finishedRow(page);
-  expect(row).toContain('Gemini went on refusing this API key (it said: “Your project has exceeded its monthly spending cap.”). Made on this computer with qwen3-vl:8b-instruct');
+  expect(row).toContain('Gemini kept refusing this API key (it said: “Your project has exceeded its monthly spending cap.”). Made on this computer with qwen3-vl:8b-instruct');
   // Asked once, refused, and not asked again: nothing was waited for.
   expect(gemini.asked.filter((ask) => ask.kind === 'guide')).toHaveLength(1);
   expect(ollama.asked[0]).toBe('guide from 16 frames');
@@ -185,7 +185,7 @@ test('with both keys refused, the model on this computer writes the guide', asyn
   await makeGuidesFrom(page, SMALL_VIDEO);
 
   const row = await finishedRow(page);
-  expect(row).toContain('Gemini went on refusing this API key (it said: “Your prepayment credits are depleted.”). Made on this computer with qwen3-vl:8b-instruct');
+  expect(row).toContain('Gemini kept refusing this API key (it said: “Your prepayment credits are depleted.”). Made on this computer with qwen3-vl:8b-instruct');
   // Each key asked once, in order, and neither again.
   expect(gemini.asked.flatMap((ask) => (ask.kind === 'guide' ? [ask.key] : []))).toEqual(['test-key', 'backup-test-key']);
   expect(ollama.asked[0]).toBe('guide from 16 frames');
@@ -194,6 +194,42 @@ test('with both keys refused, the model on this computer writes the guide', asyn
   const shown = await page.evaluate(() => fetch('/api/gemini-keys').then((res) => res.text()));
   expect(shown).not.toContain('backup-test-key');
   expect(app.output()).not.toContain('backup-test-key');
+});
+
+test('the local app keeps backups of the library on this computer, and makes one before guides are deleted', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  stops.push(gemini.close);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'brushwork-e2e-backups-'));
+  const app = await startLocalApp(ports, { env: { BRUSHWORK_BACKUPS_DIR: folder } });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  const backups = page.locator('[data-local-backups]');
+  // The guide just made has been backed up already, without being asked for.
+  await expect(backups.locator('[data-local-backups-standing]')).toContainText(/Last backup: .+\. 1 backup, \d+(\.\d)? (KB|MB)\./);
+  await expect(backups).toContainText(folder);
+  await page.waitForTimeout(1100);
+  await backups.getByRole('button', { name: 'Back up now' }).click();
+  await expect(backups.locator('[data-local-backups-standing]')).toContainText('2 backups');
+  const [first] = fs.readdirSync(folder).sort();
+  expect(first).toMatch(/^brushwork-library-\d{4}-\d{2}-\d{2}-\d{6}\.json$/);
+  // The whole library, photos included.
+  const kept = JSON.parse(fs.readFileSync(path.join(folder, first), 'utf8')) as { guides: Array<{ title: string; finishedImages: Array<{ dataUrl: string }> }> };
+  expect(kept.guides.map((guide) => guide.title)).toEqual(['Primaris Captain in blue and gold']);
+  expect(kept.guides[0].finishedImages.length).toBeGreaterThan(0);
+  expect(kept.guides[0].finishedImages[0].dataUrl).toMatch(/^data:image\//);
+
+  // Deleting every guide makes another first, with the guides still in it.
+  await page.waitForTimeout(1100);
+  await page.getByRole('button', { name: 'Delete All Guides' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Delete/ }).click();
+  await expect.poll(() => fs.readdirSync(folder).filter((name) => name.endsWith('.json')).length).toBe(3);
+  const last = fs.readdirSync(folder).filter((name) => name.endsWith('.json')).sort().at(-1) ?? '';
+  expect((JSON.parse(fs.readFileSync(path.join(folder, last), 'utf8')) as { guides: Array<unknown> }).guides).toHaveLength(1);
 });
 
 test('with Gemini spent for the day, a PDF is read by the model on this computer from pages the browser draws', async ({ page }, testInfo) => {

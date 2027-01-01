@@ -3,6 +3,8 @@ import { CloudSyncPanel } from './CloudSyncPanel';
 import type { LibraryState } from '../library/guideLibrary';
 import { finishedPhotos } from '../utils/stepPhotos';
 import type { PhotoDamage } from '../utils/missingPhotos';
+import { REMIND_AFTER_MS, roomTaken } from '../services/localBackups';
+import type { BackupsStanding } from '../services/localBackups';
 import {
   Check,
   ChevronDown,
@@ -46,6 +48,15 @@ interface SchemaViewProps {
     onCopy: () => void;
     onStop: () => void;
   };
+  /** Backups the app on this computer keeps by itself. Null on the site, where there is no disk to keep them on. */
+  localBackups: {
+    standing: BackupsStanding | null;
+    working: boolean;
+    onBackUp: () => void;
+    onOpen: () => void;
+  } | null;
+  /** When a backup file was last downloaded in this browser, epoch ms; null when never. */
+  downloadedAt: number | null;
   /** Putting back photos that guides have lost. */
   mend: {
     damaged: Array<PhotoDamage>;
@@ -71,8 +82,15 @@ export function SchemaView({
   onDeleteAll,
   drivePhotos,
   mend,
+  localBackups,
+  downloadedAt,
   cloud,
 }: SchemaViewProps) {
+  /** When this page was opened: the time "now" is reckoned from. */
+  const [openedAt] = useState(() => Date.now());
+  const kept = localBackups?.standing ?? null;
+  // On the site a backup is only ever a file downloaded by hand: said when that was long ago, or never.
+  const downloadIsOld = !localBackups && guides.length > 0 && (downloadedAt === null || openedAt - downloadedAt > REMIND_AFTER_MS);
   const stepsLost = mend.damaged.reduce((sum, each) => sum + each.steps, 0);
   const withoutFinished = mend.damaged.filter((each) => each.noFinishedPhoto).length;
   const [schemaFormat, setSchemaFormat] = useState<'tables' | 'sql' | 'json'>(
@@ -192,6 +210,41 @@ export function SchemaView({
             </button>
           </div>
         </div>
+
+        {downloadIsOld && (
+          <p role="status" className="border-t border-slate-200 pt-4 text-sm text-amber-900" data-backup-reminder>
+            {downloadedAt === null
+              ? 'No backup file has been downloaded in this browser. Download one now and keep it somewhere safe: it is the only copy that does not depend on this browser or the cloud.'
+              : `The last backup file was downloaded ${Math.floor((openedAt - downloadedAt) / (24 * 60 * 60 * 1000))} days ago. Download a new one.`}
+          </p>
+        )}
+
+        {localBackups && (
+          <div role="group" aria-labelledby="local-backups-title" className="border-t border-slate-200 pt-4" data-local-backups>
+            <h3 id="local-backups-title" className="text-sm font-semibold text-slate-900">Backups on this computer</h3>
+            <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-slate-600">
+              The whole library, photos included, is written to a file on this computer once a day, and before a restore, before guides are deleted
+              and before photos are put back. The last seven are kept, and one a week for a month. Restore from File brings one back.
+            </p>
+            <p className="mt-2 text-sm text-slate-800 tabular-nums" data-local-backups-standing>
+              {kept === null
+                ? 'Looking for backups...'
+                : kept.lastAt === null
+                  ? 'No backup has been made yet.'
+                  : `Last backup: ${new Date(kept.lastAt).toLocaleString()}. ${kept.count} ${kept.count === 1 ? 'backup' : 'backups'}, ${roomTaken(kept.bytes)}.`}
+            </p>
+            {kept && <p className="mt-0.5 break-all font-mono text-[13px] text-slate-600">{kept.folder}</p>}
+            {kept?.error && <p role="alert" className="mt-1 text-sm text-red-700">{kept.error}</p>}
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <button type="button" disabled={localBackups.working || guides.length === 0} onClick={localBackups.onBackUp} className="inline-flex min-h-11 items-center rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-60">
+                {localBackups.working ? 'Backing up...' : 'Back up now'}
+              </button>
+              <button type="button" onClick={localBackups.onOpen} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                Open the folder
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between" data-restore-photos>
           <p className="max-w-2xl text-sm leading-relaxed text-slate-600">

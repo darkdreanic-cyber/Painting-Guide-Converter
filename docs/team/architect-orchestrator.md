@@ -11,6 +11,72 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**The guards proved harder: every request to the cloud failed in turn. Nothing found.**
+
+Tests only; src/library's behaviour is unchanged.
+
+- `steppedCloud.ts` (a test double): a cloud that works in the real one's small steps, a
+  guide's document and each photo's document read, written and deleted one request at a
+  time in the same order, with the same photos mark and the same rules for what a save
+  may delete. Any request can fail in three ways: refused; done with the answer lost; or
+  given up on and done by the cloud later (what Firestore's client did with a refused
+  write). And either that request alone, or it and every one after (a cloud at its limit).
+- `everyRefusal.test.ts`: eight things a person does (a new guide saved; saved and then
+  checked before the cloud has it; words changed; a photo added; a photo taken off; both
+  devices changing the words; looking at the cloud after the other device changed it; the
+  guide deleted), each run with every one of its requests failing in each of the six ways.
+  After each: no device has lost a photo it held; once the cloud is well, it names every
+  photo any device holds; the device has nothing left unsent and no problem showing.
+- It passes on main's library. With two of the guards taken out by hand (never dropping a
+  held photo; a guide's own late first save) it fails, with the original fault: "request 2
+  of 13 lands-late and all after: this device lost photo one, two, three (holds [])". The
+  guards were put back; the tree is clean.
+
+What it does not prove: the double is my reading of firestoreCloud.ts, not Firestore. The
+emulator tests cover the real client, but cannot fail a single request.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
+**An automatic backup of the library on this computer.**
+
+- The local app writes the whole library, photos included, to a dated file in
+  `library-backups/` beside the app (in .gitignore): once a day (on opening if the last is
+  a day old, looked at each hour), as soon as a batch of guides is made, and before a
+  restore (file or Drive), "Delete all guides", and both photo-recovery buttons. "Back up
+  now" makes one on request.
+- The last seven are kept, and of older ones the newest of each week for five weeks. A
+  library identical to the last backup is not written again unless asked for by hand.
+- Written under a working name and renamed when whole, so a half-written file is never
+  taken for a backup. Refused, with words, when the disk would be left with under 1 GB or
+  is full; nothing else waits on it or fails with it. The text is taken before the risky
+  act and written behind it.
+- Backups shows when the last was made, how many, the room they take, the folder, "Back
+  up now" and "Open the folder". A backup is an ordinary library backup file: Restore from
+  File brings it back.
+- The site has no disk: Backups reminds when no backup file has been downloaded in this
+  browser, or the last was over a week ago.
+- src/library untouched. Nothing written to Drive.
+
+Honest limits: the browser holds the library, so a backup is made only while the app is
+open in a browser. It holds the library as it is: a damaged library is backed up damaged
+(the older files remain for the week and the month). "Open the folder" is not tested on
+Windows.
+
+Placeholders: "Backups on this computer"; its paragraph; "Looking for backups...";
+"No backup has been made yet."; "Last backup: <date>. 3 backups, 41 MB."; "Back up now";
+"Backing up..."; "Open the folder"; "There is not enough room on this computer's disk for
+a backup of the library."; "This computer's disk is full, so the library could not be
+backed up."; "The library could not be backed up to <folder>."; the two reminders on the
+site.
+
+Checks: lint, typecheck, 410 unit pass, 46 e2e pass.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **The typed key, under the orchestrator's three conditions.**
 
 1. The file is `.gemini-keys.secret.json`, in .gitignore (a test reads .gitignore for

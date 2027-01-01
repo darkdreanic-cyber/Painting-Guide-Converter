@@ -7,6 +7,7 @@ import { IS_LOCAL_APP, PORT } from './server/appState.ts';
 import { lastResort } from './server/replies.ts';
 import { localAppGuard } from './server/requestGuard.ts';
 import { accuracyRoutes } from './server/routes/accuracy.ts';
+import { backupRoutes } from './server/routes/backups.ts';
 import { pdfRoutes } from './server/routes/pdfs.ts';
 import { photoRoutes } from './server/routes/photos.ts';
 import { videoRoutes } from './server/routes/videos.ts';
@@ -26,6 +27,7 @@ async function startServer() {
   photoRoutes(app);
   pdfRoutes(app);
   accuracyRoutes(app);
+  backupRoutes(app);
 
   const httpServer = http.createServer(app);
 

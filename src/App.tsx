@@ -1,5 +1,5 @@
 import { useDialogFocus } from './hooks/useDialogFocus';
-import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import type { User } from 'firebase/auth';
 import {
   BookOpen,
@@ -73,6 +73,8 @@ import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDeviceFolders } from './hooks/useDeviceFolders';
 import { openDeviceFile } from './services/deviceFolders';
 import { findGuideVideo } from './services/guideVideo';
+import { backupDownloadedAt, backupIsDue, getLocalBackups, noteBackupDownloaded, openLocalBackups, writeLocalBackup } from './services/localBackups';
+import type { BackupsStanding } from './services/localBackups';
 import { retakeStepPhotos } from './services/retakeStepPhotos';
 import { guidesMissingPhotos } from './utils/missingPhotos';
 import { nextTimeOfDay } from './utils/schedule';
@@ -371,6 +373,40 @@ export default function App() {
   const [libraryState, library] = useGuideLibrary(
     isCheckingAuth || isSignedOut ? undefined : (user?.uid ?? null)
   );
+
+  // --- Backups on this computer (the local app) ---------------------------------------
+  const [localBackups, setLocalBackups] = useState<BackupsStanding | null>(null);
+  const [backingUp, setBackingUp] = useState(false);
+  const [backupDownloadedOn, setBackupDownloadedOn] = useState(backupDownloadedAt);
+  /**
+   * Writes the library as it is now to the backups folder on this computer. The text is
+   * taken at once, so what follows (a restore, a delete) cannot change what is kept; the
+   * writing goes on behind. Never throws, and does nothing on the site or with no guides.
+   */
+  const backUpHere = useCallback(
+    async (always: boolean) => {
+      if (!isLocalApp || library.getState().guides.length === 0) {return;}
+      const text = library.makeBackup();
+      setBackingUp(true);
+      const standing = await writeLocalBackup(text, always);
+      if (standing) {setLocalBackups(standing);}
+      setBackingUp(false);
+    },
+    [isLocalApp, library]
+  );
+  const libraryOpen = libraryState.open;
+  // Once a day, without being asked: on opening if the last is a day old, and looked at each hour after.
+  useEffect(() => {
+    if (!isLocalApp || !libraryOpen) {return undefined;}
+    const daily = async () => {
+      const standing = await getLocalBackups();
+      if (standing) {setLocalBackups((was) => (was?.error ? { ...standing, error: was.error } : standing));}
+      if (backupIsDue(standing)) {await backUpHere(false);}
+    };
+    void daily();
+    const timer = window.setInterval(() => void daily(), 60 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [isLocalApp, libraryOpen, backUpHere]);
   const { guides } = libraryState;
 
   useEffect(() => {
@@ -415,6 +451,7 @@ export default function App() {
     setIsUsingDriveBackup(true);
     try {
       const backup = await loadLibraryBackupFromDrive(token);
+      if (backup) {void backUpHere(true);}
       showToast(
         'success',
         backup
@@ -505,6 +542,8 @@ export default function App() {
     onDriveAuthExpired: () => handleAuthExpired(),
     onGeminiKeyMissing: () => setGeminiKeyDialogOpen(true),
     onDrained: ({ succeeded, failed, lastGuide, lastError }) => {
+      // A batch of new guides is worth a backup at once, not at the next daily one.
+      if (succeeded > 0) {void backUpHere(false);}
       if (succeeded + failed === 1) {
         if (lastGuide) {showToast('success', `Made a guide: "${lastGuide.title}".`);}
         else {showToast('error', lastError || 'Could not make a guide from that file.');}
@@ -739,6 +778,8 @@ export default function App() {
       destructive: true,
       onConfirm: () => {
         handleDownloadBackup();
+        // And a copy on this computer, taken before anything is deleted.
+        void backUpHere(true);
         setSelectedGuideId(null);
         const removed = library.removeAll();
         showToast('success', `Deleted ${removed} ${removed === 1 ? 'guide' : 'guides'}. The backup is in your downloads.`);
@@ -893,6 +934,7 @@ export default function App() {
 
   /** Takes missing step photos again for every guide whose video is in a remembered folder. */
   const handleRetakeStepPhotos = async () => {
+    void backUpHere(true);
     const abort = new AbortController();
     mendAbort.current = abort;
     setMendProblem(null);
@@ -934,6 +976,7 @@ export default function App() {
       handleAuthExpired();
       return;
     }
+    void backUpHere(true);
     const abort = new AbortController();
     mendAbort.current = abort;
     setMendProblem(null);
@@ -1039,6 +1082,8 @@ export default function App() {
   const handleRestoreFromFile = async (file: File, lostPhotos = false) => {
     try {
       const backup: unknown = JSON.parse(await file.text());
+      // The library as it stands is kept first, on this computer.
+      void backUpHere(true);
       const result = library.restore(backup, { lostPhotos });
       showToast('success', lostPhotos ? `Photos put back in ${result.updated} ${result.updated === 1 ? 'guide' : 'guides'}. ${result.added} ${result.added === 1 ? 'guide that was missing was' : 'guides that were missing were'} added too.` : describeRestore(result));
     } catch (error) {
@@ -1062,6 +1107,8 @@ export default function App() {
     a.download = DRIVE_DATABASE_FILENAME;
     a.click();
     URL.revokeObjectURL(url);
+    noteBackupDownloaded();
+    setBackupDownloadedOn(Date.now());
   };
 
   const handleClaim = async () => {
@@ -1608,6 +1655,12 @@ export default function App() {
                 onFromDrive: () => void handlePutBackFromDrive(),
                 onStop: () => mendAbort.current?.abort(),
               }}
+              localBackups={
+                isLocalApp
+                  ? { standing: localBackups, working: backingUp, onBackUp: () => void backUpHere(true), onOpen: () => void openLocalBackups() }
+                  : null
+              }
+              downloadedAt={backupDownloadedOn}
             />
           )}
           </Suspense>
