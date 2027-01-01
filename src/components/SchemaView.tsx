@@ -287,7 +287,7 @@ export function SchemaView({
           <p className="text-sm text-slate-700 tabular-nums" data-photo-room>
             Your library’s photos take {roomTaken(room.deviceBytes)} on this device.
             {cloud.library.usesCloud
-              ? ` In the app’s cloud they take about ${roomTaken(room.cloudBytes)}, which is ${Math.max(1, Math.round((room.cloudBytes / CLOUD_ROOM_BYTES) * 100))}% of the 1 GB its free plan allows. This is an estimate and may be low: the cloud can also hold photos of guides deleted while it was refusing.${room.cloudBytes / CLOUD_ROOM_BYTES > 0.8 ? ' That is nearly full. Once it is full the cloud refuses new photos every day, not only today, so waiting does not help. The ways out are Firebase’s paid plan, or deleting guides you no longer need.' : ''}`
+              ? ` In the app’s cloud they take about ${roomTaken(room.cloudBytes)}, which is ${Math.max(1, Math.round((room.cloudBytes / CLOUD_ROOM_BYTES) * 100))}% of the 1 GB its free plan allows. That is this device’s count of what it would send, and the cloud may hold more: guides deleted while it was refusing can still be whole there. The Usage page of Firestore in the Firebase console is the only true figure.${room.cloudBytes / CLOUD_ROOM_BYTES > 0.8 ? ' By this device’s count the cloud may be nearly full. As far as we know, a full cloud goes on refusing new photos day after day, so waiting would not help. The ways out are Firebase’s paid plan, or deleting guides you no longer need: their room is freed once the deletion has reached the cloud, which the sync line shows.' : ''}`
               : ''}
           </p>
         )}
