@@ -324,12 +324,41 @@ Everything the app does, by where you meet it.
   Gemini model's daily allowance is spent, videos are read by a model running
   on this computer through [Ollama](https://ollama.com) instead of waiting for
   tomorrow. See [Backup model](#backup-model-on-your-own-computer).
+- **The local model takes over when Gemini keeps refusing.** In the local app,
+  when a refusal is about money, or a request is refused through every wait,
+  the video goes to the model on this computer and the guide's note quotes
+  what Gemini said. After about an hour of ordinary rate limits the waiting
+  videos go to it too, and Gemini is tried again once an hour. With no local
+  model ready, the queue stops and waits for *Try now*; nothing is lost.
+- **A backup key.** A second Gemini key, entered under *Gemini API key* in the
+  sidebar (*Gemini models* in the local app), takes over by itself when the
+  main key is refused or reaches its limit; a guide it made says so. Only
+  videos use it, not PDFs or photo checks. In the local app the same place
+  shows where each key is from and its last four characters, takes a different
+  main key, and forgets a typed key again. A key typed there is kept on this
+  computer, in the app's folder, and sent only to Google: it is never sent
+  back to the browser, logged, backed up or put in the cloud. On a paid key
+  every request costs money, whichever key makes it.
 
 ### Keeping your guides
 
 - **Photos in Google Drive.** A choice on the Backups page: full-size photos
   are copied to a folder in your Drive and only small previews are kept in
   the app's own cloud.
+- **Getting photos back.** When guides made from videos are missing photos,
+  the Backups page shows *Missing photos* with the counts and two buttons.
+  *Take step photos again* takes each step's photo from its video, at that
+  step's time; where the video is not in a folder the app remembers, the
+  guide's own page has *Take missing step photos from the video*, which asks
+  for it. *Put photos back from Google Drive* brings back photos of the
+  finished model and photos you added, if they were being copied to Drive.
+  Beside *Restore*, *Put photos back from a backup file* adds any photo a
+  backup holds that a guide lacks. All three only add photos: a guide's words
+  and steps are left as they are, and corrections that were lost are not
+  brought back.
+- **Which version is running.** The Backups page ends its line about your
+  library with the version and when it was built, for when you need to say
+  which one you have.
 - **Start again.** *Delete All Guides* on the Backups page clears the whole
   library after asking. A backup file is downloaded first, and *Restore from
   File* brings the guides back.
@@ -474,6 +503,40 @@ Rules are not published by the app or by this repository's workflows. With the f
 rules, guides sync but painting progress and collections stay in the browser. To
 publish the current ones: Firebase console → Firestore → that database → Rules →
 paste `firestore.rules` → Publish.
+
+### The cloud's daily limit
+
+The free Firestore plan allows so many reads and writes a day, and so much stored.
+When the cloud refuses for its limit the app says "The cloud has taken all it will
+for today", leaves the cloud alone until a few minutes past midnight Pacific time,
+and then tries once. Nothing is lost meanwhile: guides not yet sent stay on the
+device and go up by themselves. *Tap to try again* on the sync notice asks at once.
+
+The app cannot tell which limit was reached. If the Usage tab of Firestore in the
+Firebase console shows the stored gigabyte is full, not the day's reads or writes,
+waiting until tomorrow changes nothing: the photos are what fill it.
+
+### When guides lost their photos (31 December 2026)
+
+One night, with the local app left open, several checked guides lost all their
+photos and went back to *Not checked*. What happened: the cloud was at its limit and
+refused the app's saves. Firebase's own code in the open page kept those refused
+saves and sent them hours later, after the limit reset. Among them was the first
+save of each guide, from before its photos were added and before it was checked.
+The app took that old copy, arriving late, for a newer edit and replaced the guide
+with it.
+
+What prevents it now:
+
+- Every save to the cloud is sent so that a refusal is a refusal at once. Nothing
+  waits in the page to arrive hours later.
+- A guide made on a device, never seen to reach the cloud, and found there without
+  its photos is known to be that device's own cut-off save. It is sent again whole,
+  photos, corrections and check included, and never taken in place of the guide.
+- Once the cloud has refused for its limit, it is left alone until after the reset.
+
+The photos can be got back (see *Getting photos back* above). Corrections made to
+those guides, and their checks, could not: they have to be made again.
 
 ### Keeping scripts out of the cloud (App Check)
 

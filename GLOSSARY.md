@@ -99,3 +99,11 @@ _Avoid_: Test case, eval case, golden guide
 **Accuracy**:
 How closely the guides the app makes match the owner's **answer keys**, and the page in the local app that measures it.
 _Avoid_: Eval, benchmark, quality score
+
+**Main key**:
+The Gemini API key the app uses first.
+_Avoid_: Primary key, default key
+
+**Backup key**:
+A second Gemini API key that takes over by itself when the **main key** is refused or reaches its limit.
+_Avoid_: Spare key, fallback key, second key; and not to be confused with a **backup model**
