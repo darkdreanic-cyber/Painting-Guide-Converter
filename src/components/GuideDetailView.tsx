@@ -231,7 +231,7 @@ export function GuideDetailView({
       if (result.taken > 0) {
         onSetImages(guide, result.images, `Took ${result.taken} step ${result.taken === 1 ? 'photo' : 'photos'} again from the video.${result.left > 0 ? ` ${result.left} could not be taken.` : ''}`);
       } else {
-        onNotice?.('error', 'No step photo could be taken from that video. Is it this guide’s video?');
+        onNotice?.('error', 'No step photo could be taken from that video, so nothing was changed. Is it this guide’s video?');
       }
     } catch (error) {
       onNotice?.('error', error instanceof Error ? error.message : 'The step photos could not be taken.');
