@@ -533,7 +533,13 @@ device and go up by themselves. *Tap to try again* on the sync notice asks at on
 
 The app cannot tell which limit was reached. If the Usage tab of Firestore in the
 Firebase console shows the stored gigabyte is full, not the day's reads or writes,
-waiting until tomorrow changes nothing: the photos are what fill it.
+waiting until tomorrow changes nothing: the photos are what fill it. The Backups
+page gives this device's count of the room its photos would take in the cloud; the
+console's figure is the only true one.
+
+Guides deleted while the cloud was refusing may still be whole in the cloud, and may
+appear in the library again once the cloud can be reached. Deleting them again then
+frees their room, once that deletion has reached the cloud.
 
 ### When guides lost their photos (31 December 2026)
 
