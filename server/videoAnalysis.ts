@@ -18,7 +18,7 @@ import { NoTranscriptError, extractGuideFromFramesWithGemini } from './geminiFra
 import { extractGuideWithLocalModel } from './localExtraction.ts';
 import { isOwnTempFile } from './tempFiles.ts';
 import type { LocalModel } from './localModel.ts';
-import { modelsFor, DAILY_LIMIT_NOTE, INLINE_VIDEO_LIMIT_BYTES, LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, localTurnBusy } from './appState.ts';
+import { modelsFor, DAILY_LIMIT_NOTE, GEMINI_REFUSING_NOTE, INLINE_VIDEO_LIMIT_BYTES, LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isGeminiOut, localTurnBusy, outNote } from './appState.ts';
 
 type VideoAnalysisParams = GuideSourceParams & AnalysisCallbacks & {
   filePath: string;
@@ -26,6 +26,11 @@ type VideoAnalysisParams = GuideSourceParams & AnalysisCallbacks & {
   resumeKey?: string;
   /** Which models the browser asked for, for this video alone. */
   models?: ModelPlan;
+  /**
+   * The queue has given Gemini up for now, after holding and trying for about an hour:
+   * the model on this computer is to make the guide, if there is one.
+   */
+  geminiGivenUp?: boolean;
 };
 
 const removeFile = (file: string) => {
@@ -134,19 +139,22 @@ export async function analyzeVideoFile(params: VideoAnalysisParams): Promise<Pai
   const plan = modelsFor(params.models);
   const geminiOut = !hasGeminiKey || allSpent(extractionModels(plan.writer, plan.standIns));
   // Unless Gemini's answer for this video is already in hand: then nothing more is asked of anyone.
-  if ((LOCAL_MODEL_MODE === 'always' || geminiOut) && !hasHeldAnswer(params.resumeKey)) {
+  const givenUp = params.geminiGivenUp === true && LOCAL_MODEL_MODE !== 'off';
+  if ((LOCAL_MODEL_MODE === 'always' || geminiOut || givenUp) && !hasHeldAnswer(params.resumeKey)) {
     const { model } = await getLocalModelStatus();
     if (model) {
-      return readLocally(model, LOCAL_MODEL_MODE === 'always' || !hasGeminiKey ? '' : DAILY_LIMIT_NOTE);
+      return readLocally(model, LOCAL_MODEL_MODE === 'always' || !hasGeminiKey ? '' : geminiOut ? DAILY_LIMIT_NOTE : GEMINI_REFUSING_NOTE);
     }
   }
   try {
     return await analyzeVideoFileWithGemini(params);
   } catch (error) {
-    if (!isDailyLimit(error) || params.signal?.aborted) {throw error;}
+    if (!isGeminiOut(error) || params.signal?.aborted || LOCAL_MODEL_MODE === 'off') {throw error;}
     const { model } = await getLocalModelStatus();
     if (!model) {throw error;}
-    return readLocally(model, DAILY_LIMIT_NOTE);
+    // In the terminal in full, so the owner can read out which limit it was.
+    console.warn('Gemini is out for now; the local model takes this video. Gemini said:', error instanceof GeminiRateLimitError ? (error.info.said ?? error.message) : error);
+    return readLocally(model, outNote(error));
   }
 }
 

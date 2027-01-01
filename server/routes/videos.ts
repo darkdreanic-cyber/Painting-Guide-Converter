@@ -196,6 +196,7 @@ export function videoRoutes(app: Express): void {
         lowDetail: lowDetail === true,
         resumeKey,
         models: modelsAsked(req),
+        geminiGivenUp: req.headers['x-gemini-given-up'] === '1',
       });
 
       report.done(guide);
@@ -249,6 +250,7 @@ export function videoRoutes(app: Express): void {
           lowDetail: req.headers['x-detail'] === 'low',
           resumeKey: `local:${fileName}:${size}`,
           models: modelsAsked(req),
+          geminiGivenUp: req.headers['x-gemini-given-up'] === '1',
         });
         report.done(guide);
       } catch (error) {

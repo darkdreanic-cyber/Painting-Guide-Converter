@@ -92,3 +92,20 @@ export const isDailyLimit = (error: unknown) =>
   error instanceof GeminiRateLimitError && error.info.daily;
 
 export const DAILY_LIMIT_NOTE = 'Gemini’s daily limit is used up.';
+
+/**
+ * Gemini cannot be used for now, and a few minutes' wait will not change it: its daily
+ * limit, or a refusal about money, or refused time after time without saying when.
+ */
+export const isGeminiOut = (error: unknown) =>
+  error instanceof GeminiRateLimitError && (error.info.daily || error.info.out === true);
+
+/** Why the local model wrote a guide, for the note on it. */
+export function outNote(error: unknown): string {
+  if (isDailyLimit(error)) {return DAILY_LIMIT_NOTE;}
+  const said = error instanceof GeminiRateLimitError ? error.info.said : undefined;
+  // Gemini's own words, so it can be told which limit this was.
+  return said ? `${GEMINI_REFUSING_NOTE.slice(0, -1)} (it said: “${said}”).` : GEMINI_REFUSING_NOTE;
+}
+
+export const GEMINI_REFUSING_NOTE = 'Gemini went on refusing this API key.';

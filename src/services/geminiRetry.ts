@@ -9,6 +9,13 @@ export interface RateLimitInfo {
   daily: boolean;
   /** The limit is on how much was sent (tokens), not on how many requests. */
   tokens: boolean;
+  /**
+   * Gemini is out for now and a short wait will not bring it back: a spending cap, credit
+   * used up, billing, or refused time after time without saying when to try again.
+   */
+  out?: boolean;
+  /** What Gemini itself said, shortened: so the owner can tell which limit it was. */
+  said?: string;
 }
 
 /** Thrown once waiting has been tried and Gemini still refuses, or when waiting cannot help. */
@@ -21,6 +28,8 @@ export class GeminiRateLimitError extends Error {
     super(
       info.daily
         ? "Gemini's daily limit for this API key is used up. It resets overnight (Pacific time); a paid key has much higher limits."
+        : info.out
+          ? `Gemini is refusing this API key, and waiting a few minutes will not change that.${info.said ? ` It said: “${info.said}”` : ''}`
         : info.tokens
           ? 'Gemini rate limit reached: this video is too large for the per-minute allowance of this API key, even at low detail. Try a shorter video, or a paid key.'
           : 'Gemini rate limit reached, and it is still busy after waiting. The queue will try again shortly.'
@@ -46,13 +55,30 @@ function errorText(error: unknown): string {
   return `${typeof rec.message === 'string' ? rec.message : String(error)} ${body}`;
 }
 
+/**
+ * Words that mean the key has run out of what was paid for, not of a minute's allowance.
+ * Not checked against a real refusal of each kind: the words Gemini used are kept and
+ * shown (`said`), so one this misses can be read off the screen and added.
+ */
+const MONEY = /spend(?:ing)? (?:cap|limit)|prepa(?:y|id)|credits?\b[^.]{0,40}(?:deplet|exhaust|used up|run out|insufficient)|insufficient (?:credit|balance|funds)|billing (?:is )?(?:not enabled|disabled|account)|enable billing/i;
+
+/** Gemini's own words out of an error, on one line and not too long. */
+function saidBy(text: string): string {
+  const message = /"message"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(text)?.[1]?.replaceAll(String.raw`\n`, ' ');
+  return (message ?? text).replaceAll(/\s+/g, ' ').trim().slice(0, 240);
+}
+
 /** Reads a rate-limit refusal out of a Gemini error, or returns null if it is some other error. */
 export function parseRateLimit(error: unknown): RateLimitInfo | null {
   if (error instanceof GeminiRateLimitError) {return error.info;}
   const status = (error as { status?: unknown } | null)?.status;
   const text = errorText(error);
+  // A refusal about money: no wait clears it, whatever status it comes with.
+  const aboutMoney = MONEY.test(text);
   if (status !== 429 && !/RESOURCE_EXHAUSTED|rate.?limit|exceeded your current quota|\b429\b/i.test(text)) {
-    return null;
+    return aboutMoney && (status === 400 || status === 403 || /PERMISSION_DENIED|FAILED_PRECONDITION/.test(text))
+      ? { daily: false, tokens: false, out: true, said: saidBy(text) }
+      : null;
   }
   const field = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(text)?.[1];
   // In words it can be minutes as well: "retry in 1m12.5s". Read as seconds alone that
@@ -66,6 +92,9 @@ export function parseRateLimit(error: unknown): RateLimitInfo | null {
     retryAfterMs: seconds === undefined ? undefined : Math.ceil(seconds * 1000),
     daily: /PerDay|per day|daily/i.test(text),
     tokens: /InputTokens|input_token|TokensPerMinute|token count/i.test(text),
+    // Told when to try again, it is an ordinary limit, whatever else the words say.
+    ...(aboutMoney && seconds === undefined ? { out: true } : null),
+    said: saidBy(text),
   };
 }
 
@@ -162,6 +191,7 @@ export async function withRateLimitRetry<T>(
   { signal, onWait, maxWaits = MAX_RATE_LIMIT_WAITS, sleep = sleepFor, now = Date.now }: RateLimitRetryOptions = {}
 ): Promise<T> {
   let busyWaits = 0;
+  let toldWhen = false;
   for (let attempt = 1; ; attempt += 1) {
     const hold = quietUntil - now();
     if (hold > 0) {await sleep(hold, signal);}
@@ -180,7 +210,11 @@ export async function withRateLimitRetry<T>(
         await sleep(waitMs, signal);
         continue;
       }
-      if (info.daily || attempt > maxWaits) {throw new GeminiRateLimitError(info);}
+      // Refused through every wait without once being told when to try again: out, not busy.
+      if (info.retryAfterMs !== undefined) {toldWhen = true;}
+      if (info.daily || info.out || attempt > maxWaits) {
+        throw new GeminiRateLimitError(attempt > maxWaits && !toldWhen && !info.daily ? { ...info, out: true } : info);
+      }
       const waitMs = rateLimitWaitMs(info, attempt);
       quietUntil = Math.max(quietUntil, now() + waitMs);
       onWait?.(waitMs, attempt, false);
