@@ -23,6 +23,9 @@ test('a typed key is used in place of the settings file\'s, shown only by its en
 
     const typed = 'AIzaTypedIntoTheApp_abcdefghij9876';
     assert.ok(looksLikeKey(typed));
+    // The newer form, with a full stop in it, which a check of letters and digits alone turned away.
+    assert.ok(looksLikeKey('AQ.Ab8RN6-abcdefghijklmnopqrstuvwxyz_0123456789'));
+    assert.ok(!looksLikeKey('AQ.Ab8RN6 abcdefghijklmnopqrstuvwxyz') && !looksLikeKey('AQ.Ab8RN6\nabcdefghijklmnopqrstuvwxyz'));
     assert.ok(!looksLikeKey('short') && !looksLikeKey('has spaces in it, so it is not a key') && !looksLikeKey(null));
     setTypedKey('main', typed);
     setTypedKey('backup', `${typed}5`);

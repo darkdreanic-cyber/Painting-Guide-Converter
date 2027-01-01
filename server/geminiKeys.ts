@@ -15,8 +15,13 @@ const keysFile = () => path.resolve(process.cwd(), process.env.GEMINI_KEYS_FILE 
 
 const ENV: Record<KeyName, string> = { main: 'GEMINI_API_KEY', backup: 'GEMINI_BACKUP_API_KEY' };
 
-/** A key as Google writes them: no spaces, and long enough to be one. Anything else is not kept. */
-export const looksLikeKey = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{20,200}$/.test(value);
+/**
+ * Whether a value could be a key at all: printable, with no spaces, and long enough to be
+ * one. It says nothing of the key's form: Google has changed that before (keys beginning
+ * "AIza", then ones beginning "AQ." with a full stop in them) and will again. Whether a
+ * key is a good one is for Google to say when it is used.
+ */
+export const looksLikeKey = (value: unknown): value is string => typeof value === 'string' && /^[!-~]{20,500}$/.test(value);
 
 let typed: Partial<Record<KeyName, string>> | null = null;
 

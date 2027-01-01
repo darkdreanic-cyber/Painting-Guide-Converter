@@ -224,7 +224,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
               onChange={(e) => setApiKey(e.target.value)}
               autoComplete="off"
               spellCheck={false}
-              placeholder="AIza..."
+              placeholder="Paste the key"
               className={inputClass}
             />
           </label>
@@ -241,7 +241,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
               <p className="text-xs text-slate-800" data-main-key>Main key: {describeKey(serverKeys?.main, forget.main)}</p>
               <label className="mt-2 block text-xs font-semibold text-slate-700">
                 Use a different main key
-                <input type="password" value={otherMainKey} onChange={(e) => setOtherMainKey(e.target.value)} autoComplete="off" spellCheck={false} placeholder="AIza..." className={inputClass} />
+                <input type="password" value={otherMainKey} onChange={(e) => setOtherMainKey(e.target.value)} autoComplete="off" spellCheck={false} placeholder="Paste the key" className={inputClass} />
               </label>
               {serverKeys?.main.from === 'typed' && !forget.main && (
                 <button type="button" onClick={() => setForget((was) => ({ ...was, main: true }))} className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-link hover:underline">
@@ -254,7 +254,7 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
             {usesServerKey && <p className="text-xs text-slate-800" data-backup-key>Backup key: {describeKey(serverKeys?.backup, forget.backup)}</p>}
             <label className="mt-2 block text-xs font-semibold text-slate-700">
               {usesServerKey ? 'Use this backup key' : 'Backup API key (optional)'}
-              <input type="password" value={backupKey} onChange={(e) => setBackupKey(e.target.value)} autoComplete="off" spellCheck={false} placeholder="AIza..." className={inputClass} />
+              <input type="password" value={backupKey} onChange={(e) => setBackupKey(e.target.value)} autoComplete="off" spellCheck={false} placeholder="Paste the key" className={inputClass} />
             </label>
             {usesServerKey && serverKeys?.backup.from === 'typed' && !forget.backup && (
               <button type="button" onClick={() => setForget((was) => ({ ...was, backup: true }))} className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-link hover:underline">
