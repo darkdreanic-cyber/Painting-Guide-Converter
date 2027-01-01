@@ -75,8 +75,8 @@ interface SchemaViewProps {
     /** Step photos an earlier retake took, which a better one may replace. 0 where there is no local model to choose with. */
     better: number;
     onRetakeBetter: () => void;
-    /** Looks for the finished model at the close of each video that has no photo of it. Null where there is no local model to look. */
-    onRetakeFinished: (() => void) | null;
+    /** The retake also looks for the finished model, in guides with no photo of it: only the app on this computer can. */
+    findsFinished: boolean;
     /** No folder of videos is remembered, so none could be opened. */
     needsFolder: boolean;
     onChooseFolder: () => void;
@@ -397,7 +397,7 @@ export function SchemaView({
                 </>
               ) : (
                 <>
-                  {stepsLost > 0 && (
+                  {(stepsLost > 0 || (mend.findsFinished && withoutFinished > 0)) && (
                     <button type="button" onClick={mend.onRetake} className="inline-flex min-h-11 items-center rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
                       Take step photos again
                     </button>
@@ -405,11 +405,6 @@ export function SchemaView({
                   {mend.better > 0 && (
                     <button type="button" onClick={mend.onRetakeBetter} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
                       Take better step photos ({mend.better})
-                    </button>
-                  )}
-                  {mend.onRetakeFinished && withoutFinished > 0 && (
-                    <button type="button" onClick={mend.onRetakeFinished} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
-                      Find the finished model in {withoutFinished === 1 ? 'its video' : 'the videos'}
                     </button>
                   )}
                   {mend.needsFolder && (

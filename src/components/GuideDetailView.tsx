@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { rememberVideo } from '../services/guideVideo';
-import { retakeStepPhotos, stepsToRetake, unmarkedStepPhotos } from '../services/retakeStepPhotos';
+import { retakeGuidePhotos, stepsToRetake, unmarkedStepPhotos, whatWasTaken } from '../services/retakeStepPhotos';
 import { stepsMissingPhotos } from '../utils/missingPhotos';
 import { namedOnly } from '../utils/naming';
 import { madeBy } from '../utils/guideMaker';
@@ -244,9 +244,14 @@ export function GuideDetailView({
     retakeAbort.current = abort;
     setRetaking('Taking step photos...');
     try {
-      const result = await retakeStepPhotos(guide, video, { better, unmarkedToo: better && wantsUnmarked.current, signal: abort.signal, onStep: (done, of) => setRetaking(`Taking step photos: ${done} of ${of}`) });
-      if (result.taken > 0) {
-        onSetImages(guide, result.images, `Took ${result.taken} step ${result.taken === 1 ? 'photo' : 'photos'} again from the video${result.chosenBy ? `, chosen by ${result.chosenBy}` : ''}.${result.left > 0 ? ` ${result.left} could not be taken.` : ''}`);
+      // One retake: the step photos, and the finished model's where the guide has no photo of it.
+      const result = await retakeGuidePhotos(guide, video, { better, unmarkedToo: better && wantsUnmarked.current, signal: abort.signal, onStep: (done, of) => setRetaking(`Taking step photos: ${done} of ${of}`) });
+      if (result.taken + result.finished > 0) {
+        onSetImages(
+          guide,
+          result.images,
+          `Took ${whatWasTaken(result.taken, result.finished)} again from the video${result.chosenBy ? `, chosen by ${result.chosenBy}` : ''}.${result.left > 0 ? ` ${result.left} step ${result.left === 1 ? 'photo' : 'photos'} could not be taken.` : ''}${result.finishedProblem ? ` ${result.finishedProblem}` : ''}`
+        );
       } else if (abort.signal.aborted) {
         onNotice?.('success', 'Stopped. Nothing was changed.');
       } else {
@@ -769,7 +774,7 @@ export function GuideDetailView({
               </button>
             )}
             {/* A guide with no photo of the finished model at all: the app on this computer looks for it at the close of the video. */}
-            {isFromVideo && onThisComputer && images.length === 0 && (
+            {isFromVideo && onThisComputer && images.length === 0 && missingStepPhotos === 0 && (
               <>
                 <input
                   ref={finishedInputRef}

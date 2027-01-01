@@ -202,3 +202,40 @@ export async function retakeStepPhotos(guide: PaintingGuide, video: Blob, option
   const taken = pictures.length - placed.left;
   return { images: placed.images, taken, left: wanted.length - taken, chosenBy };
 }
+
+export interface GuideRetaken extends Retaken {
+  /** Photos of the finished model added, for a guide that had none. */
+  finished: number;
+  /** Why no finished photo was added, when one was wanted and none was. */
+  finishedProblem?: string;
+}
+
+/**
+ * One retake of a guide from its video: its step photos, and, where it has no photo of
+ * the finished model at all, that too, found at the close of the video by the local
+ * model. The finished photo is only looked for in the app on this computer, and failing
+ * to find one does not undo the step photos.
+ */
+export async function retakeGuidePhotos(guide: PaintingGuide, video: Blob, options: RetakeOptions = {}): Promise<GuideRetaken> {
+  const steps = await retakeStepPhotos(guide, video, options);
+  const { finishedPhotos } = await import('../utils/stepPhotos');
+  const wantsFinished = finishedPhotos(guide).length === 0 && (await getServerInfo()).local && !options.signal?.aborted;
+  if (!wantsFinished) {return { ...steps, finished: 0 };}
+  try {
+    const { retakeFinishedPhotos } = await import('./retakeFinishedPhotos');
+    const found = await retakeFinishedPhotos({ ...guide, finishedImages: steps.images }, video, { signal: options.signal });
+    return { ...steps, images: found.images, finished: found.added };
+  } catch (error) {
+    if (options.signal?.aborted) {return { ...steps, finished: 0 };}
+    return { ...steps, finished: 0, finishedProblem: error instanceof Error ? error.message : 'The finished model could not be found in that video.' };
+  }
+}
+
+/** "12 step photos and 3 photos of the finished model", for saying what a retake took. */
+export function whatWasTaken(steps: number, finished: number): string {
+  const parts = [
+    steps > 0 || finished === 0 ? `${steps} step ${steps === 1 ? 'photo' : 'photos'}` : '',
+    finished > 0 ? `${finished} ${finished === 1 ? 'photo' : 'photos'} of the finished model` : '',
+  ].filter(Boolean);
+  return parts.join(' and ');
+}

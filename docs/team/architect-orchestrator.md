@@ -11,6 +11,35 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**One retake: step photos and the finished model together. The retake brief, finished.**
+
+The owner asked that the retake also take a finished-model photo. The guide's retake and
+the bulk retake on Backups are now one flow each: the step photos, and, where a guide has
+no photo of the finished model at all, that too, found at the close of the video by the
+local model. The result says both ("Took 12 step photos and 3 photos of the finished
+model again from the video, chosen by <model>."). A finished model that cannot be found
+does not undo the step photos: it is said, with a pointer to Pick from Video. The
+separate bulk button for finished photos is gone; on a guide that has every step photo
+and no finished photo, "Find the finished model in the video" remains as the retake.
+
+The whole brief, on the branch: the local-model retake choosing among several frames;
+the finished model; one guide first, then bulk; replacing only what the tool took (or,
+with the owner's confirm on that guide, photos that do not say where they came from);
+the stored photo moment; the folder-permission message; the Drive warning.
+
+src/library's behaviour: unchanged throughout. No rules change.
+Checks: lint, typecheck, 430 unit pass (twice), 52 e2e pass.
+
+Not done today, left clean: Gemini as a costed choice for the retake; one button to
+replace every unmarked step photo across the damaged guides (29 confirms instead);
+copying to Drive by itself when the setting is on.
+
+Holding, on the owner's word.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **Faults 3 and 4: the Drive setting that read as protection, and finished-model photos again.**
 
 3. "Keep full-size photos in Google Drive" was on, Drive was not connected, and nothing
