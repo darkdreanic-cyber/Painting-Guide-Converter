@@ -23,6 +23,26 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged the tools for getting photos back
+
+Architect's 14d967d. Checked on main: lint, typecheck, 400 unit tests, 42
+browser tests. `src/library` unchanged since the fix.
+- Backups shows a "Missing photos" section when a guide made from a video
+  has timed steps without photos or no finished photo, with the counts.
+- "Put photos back from Google Drive": for each such guide, the files in
+  "Brushwork Codex photos" named for its title, received after the guide
+  was made, that the guide no longer holds. Finished photos and the
+  owner's own. Guides sharing a title are skipped. It only adds.
+- "Take step photos again": a frame for each step with a time and no
+  photo, from the guide's video where it is in a remembered folder; else a
+  button on the guide's page asks for the video once.
+Limits: the Drive button has not met a real Drive; step sheets in Drive
+are counted and left, since a file does not say which step is in which
+cell, so a frame the owner picked by hand is gone; retaken frames are not
+checked by Gemini. All wording is the architect's placeholder; the editor
+is archived.
+
+## 2027-01-01 · orchestrator → owner · decision
 The cause of the lost photos, proved and confirmed, and the whole fix merged
 
 Architect's 9d9a7e9, with 807b7e1 and e7fb10c. Checked on main: lint,
