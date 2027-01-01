@@ -51,6 +51,8 @@ interface SchemaViewProps {
     onToggle: (on: boolean) => void;
     onCopy: () => void;
     onStop: () => void;
+    /** Connects Google Drive, from where the setting is. */
+    onConnect: () => void;
   };
   /** Backups the app on this computer keeps by itself. Null on the site, where there is no disk to keep them on. */
   localBackups: {
@@ -70,6 +72,14 @@ interface SchemaViewProps {
     done: string | null;
     problem: string | null;
     onRetake: () => void;
+    /** Step photos an earlier retake took, which a better one may replace. 0 where there is no local model to choose with. */
+    better: number;
+    onRetakeBetter: () => void;
+    /** Looks for the finished model at the close of each video that has no photo of it. Null where there is no local model to look. */
+    onRetakeFinished: (() => void) | null;
+    /** No folder of videos is remembered, so none could be opened. */
+    needsFolder: boolean;
+    onChooseFolder: () => void;
     onFromDrive: () => void;
     onStop: () => void;
   };
@@ -92,6 +102,8 @@ export function SchemaView({
 }: SchemaViewProps) {
   /** When this page was opened: the time "now" is reckoned from. */
   const [openedAt] = useState(() => Date.now());
+  /** Photos the setting is meant to keep in Drive and that are not there, while nothing is copying them. */
+  const notInDrive = drivePhotos.on && !drivePhotos.progress ? drivePhotos.toCopy : 0;
   const kept = localBackups?.standing ?? null;
   // On the site a backup is only ever a file downloaded by hand: said when that was long ago, or never.
   const downloadIsOld = !localBackups && guides.length > 0 && (downloadedAt === null || openedAt - downloadedAt > REMIND_AFTER_MS);
@@ -283,6 +295,12 @@ export function SchemaView({
           Your library holds {guides.length} {guides.length === 1 ? 'guide' : 'guides'}, {totalSteps}{' '}
           steps, {totalPaints} paint entries and {totalImages} photos.
         </p>
+        {notInDrive > 0 && (
+          <p role="alert" className="text-sm text-red-700 tabular-nums" data-drive-not-copied-top>
+            “Keep full-size photos in Google Drive” is on, and {notInDrive.toLocaleString()} {notInDrive === 1 ? 'photo is' : 'photos are'} not in Drive.
+            See Photos in Google Drive, below.
+          </p>
+        )}
         {room.photos > 0 && (
           <p className="text-sm text-slate-700 tabular-nums" data-photo-room>
             Your library’s photos take {roomTaken(room.deviceBytes)} on this device.
@@ -313,6 +331,14 @@ export function SchemaView({
             <input type="checkbox" checked={drivePhotos.on} onChange={(e) => drivePhotos.onToggle(e.target.checked)} className="size-[18px] shrink-0 accent-link" />
             Keep full-size photos in Google Drive
           </label>
+          {/* The setting being on is not the photos being there. Said for as long as it is so. */}
+          {notInDrive > 0 && (
+            <p role="alert" className="mt-1 max-w-2xl text-sm text-red-700" data-drive-not-copied>
+              {notInDrive.toLocaleString()} {notInDrive === 1 ? 'photo is' : 'photos are'} not in Google Drive. This setting keeps a photo there only once
+              it has been copied, and nothing is copied by itself.{' '}
+              {canUseDrive ? 'Tap Copy to send them.' : 'Google Drive is not connected on this device, so none can be copied until it is.'}
+            </p>
+          )}
           {drivePhotos.on && (
             <div className="mt-1 flex flex-wrap items-center gap-3">
               {drivePhotos.progress ? (
@@ -325,7 +351,9 @@ export function SchemaView({
                   </button>
                 </>
               ) : !canUseDrive ? (
-                <p className="text-sm text-slate-700">Connect Google Drive, in Add Videos, to copy photos there.</p>
+                <button type="button" onClick={drivePhotos.onConnect} className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
+                  Connect Google Drive
+                </button>
               ) : drivePhotos.toCopy > 0 ? (
                 <button type="button" onClick={drivePhotos.onCopy} className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
                   <CloudUpload className="size-4" aria-hidden="true" />
@@ -339,7 +367,7 @@ export function SchemaView({
           )}
         </div>
 
-        {(mend.damaged.length > 0 || mend.done || mend.problem) && (
+        {(mend.damaged.length > 0 || mend.better > 0 || mend.done || mend.problem) && (
           <div role="group" aria-labelledby="mend-photos-title" className="border-t border-slate-200 pt-4" data-mend-photos>
             <h3 id="mend-photos-title" className="text-sm font-semibold text-slate-900">Missing photos</h3>
             {mend.damaged.length > 0 && (
@@ -372,6 +400,21 @@ export function SchemaView({
                   {stepsLost > 0 && (
                     <button type="button" onClick={mend.onRetake} className="inline-flex min-h-11 items-center rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
                       Take step photos again
+                    </button>
+                  )}
+                  {mend.better > 0 && (
+                    <button type="button" onClick={mend.onRetakeBetter} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                      Take better step photos ({mend.better})
+                    </button>
+                  )}
+                  {mend.onRetakeFinished && withoutFinished > 0 && (
+                    <button type="button" onClick={mend.onRetakeFinished} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                      Find the finished model in {withoutFinished === 1 ? 'its video' : 'the videos'}
+                    </button>
+                  )}
+                  {mend.needsFolder && (
+                    <button type="button" onClick={mend.onChooseFolder} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                      Choose the videos’ folder
                     </button>
                   )}
                   {mend.damaged.length > 0 && (

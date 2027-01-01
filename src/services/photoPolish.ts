@@ -26,6 +26,7 @@ import {
   isStepSheet,
   sheetGrid,
   STEP_FRAME_WIDTH,
+  stepFrameTaken,
   stepSheetImage,
 } from '../utils/stepPhotos';
 
@@ -42,6 +43,11 @@ const WHERE_TO_FIX_KEY = 'Check it under "Gemini API key" in the sidebar.';
 export interface PolishOptions {
   /** Opt-in: let an image model paint over glare. Those photos get the AI-edited mark. */
   repairGlare: boolean;
+  /**
+   * Have the model on this computer find the miniature in each photo, and never Gemini:
+   * for work the owner wants done at no cost to the key. Fails when there is no such model.
+   */
+  localOnly?: boolean;
 }
 
 export interface PolishResult {
@@ -117,16 +123,18 @@ async function postJson<T>(url: string, body: object, signal?: AbortSignal): Pro
 async function findModels(
   photos: Array<PhotoInput>,
   subject: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  localOnly = false
 ): Promise<Array<LocatedModel>> {
   if (await hasAnalysisServer()) {
     const reply = await postJson<{ located?: Array<LocatedModel> }>(
       '/api/locate-models',
-      { photos, subject },
+      { photos, subject, ...(localOnly ? { localOnly: true } : null) },
       signal
     );
     return reply.located ?? [];
   }
+  if (localOnly) {throw new Error('No local model is ready to look at the photos. Under Gemini models, “Check this computer” says what is missing.');}
   const { locateModels } = await import('./photoGemini');
   const { onEachBrowserKey } = await import('./browserKeys');
   return onEachBrowserKey((ai) => locateModels({
@@ -180,7 +188,7 @@ async function buildStepSheets(frames: Array<FinishedModelImage>): Promise<Array
     await Promise.all(
       frames.map(async (frame) => ({ frame, img: await loadImage(frame.dataUrl).catch(() => null) }))
     )
-  ).flatMap(({ frame, img }) => (img && frame.timestamp ? [{ timestamp: frame.timestamp, img }] : []));
+  ).flatMap(({ frame, img }) => (img && frame.timestamp ? [{ timestamp: frame.timestamp, img, taken: stepFrameTaken(frame) }] : []));
   if (loaded.length === 0) {return [];}
   // Every frame is from the same video, so the first one's shape is everyone's.
   const cellWidth = Math.min(STEP_FRAME_WIDTH, loaded[0].img.naturalWidth);
@@ -204,6 +212,7 @@ async function buildStepSheets(frames: Array<FinishedModelImage>): Promise<Array
         cellWidth,
         cellHeight,
         timestamps: cells.map((cell) => cell.timestamp),
+        taken: cells.map((cell) => cell.taken),
       })
     );
   }
@@ -263,7 +272,8 @@ export async function polishGuidePhotos(
     const found = await findModels(
       asked.map((entry) => entry.photo),
       `${guide.model.name} (${guide.faction.name})`,
-      signal
+      signal,
+      options.localOnly === true
     );
     asked.forEach((entry, i) => {
       // No answer for a photo is the same as not having asked: nothing is known about it.

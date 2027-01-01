@@ -63,6 +63,30 @@ function waitForEvent(
   });
 }
 
+/** Asks for the closing shots of a video in place of moments someone named. */
+const CLOSING_SHOTS = 'closing shots';
+
+/**
+ * Where a tutorial usually shows the finished model: across its last quarter, thickest
+ * near the end. For a guide that has lost its photos, and with them the moments its
+ * author picked out.
+ */
+function closingMoments(duration: number | null): Array<{ timestamp: string; angle: string; caption: string }> {
+  if (duration === null) {return [];}
+  return [0.97, 0.94, 0.9, 0.85, 0.8, 0.74].map((share) => {
+    const seconds = Math.max(0, Math.round(duration * share));
+    return { timestamp: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`, angle: 'Showcase', caption: 'Finished model' };
+  });
+}
+
+/**
+ * Frames from the close of a video, where the finished model is shown, with the stand-in
+ * frames photo clean-up chooses between. Empty when the browser cannot play the video.
+ */
+export function captureClosingFrames(video: Blob): Promise<Array<FinishedModelImage>> {
+  return captureShowcaseFrames(video, CLOSING_SHOTS, []);
+}
+
 /** Grabs finished-model stills with a hidden <video> + canvas. Returns [] if the browser cannot decode the file. */
 async function captureShowcaseFrames(
   video: Blob,
@@ -80,7 +104,7 @@ async function captureShowcaseFrames(
     if (!(await loaded) || !el.videoWidth) {return [];}
 
     const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
-    const candidates = buildShowcaseCandidates(showcaseList, duration);
+    const candidates = buildShowcaseCandidates(showcaseList === CLOSING_SHOTS ? closingMoments(duration) : showcaseList, duration);
     // Captured larger than stored, so cropping to the model keeps detail.
     const scale = Math.min(1, 1600 / el.videoWidth);
     const canvas = document.createElement('canvas');
@@ -126,7 +150,7 @@ async function captureShowcaseFrames(
     for (const moment of smallCtx ? stepPhotoMoments(steps, duration) : []) {
       if (!(await seekTo(moment.seconds))) {continue;}
       smallCtx?.drawImage(el, 0, 0, small.width, small.height);
-      images.push(stepFrameImage(moment.timestamp, small.toDataURL('image/jpeg', 0.92)));
+      images.push(stepFrameImage(moment.timestamp, small.toDataURL('image/jpeg', 0.92), { seconds: moment.seconds, by: moment.chosen ? 'author' : 'reckoned' }));
     }
     return images;
   } catch {

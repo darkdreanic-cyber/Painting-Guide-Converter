@@ -3,6 +3,7 @@
 import type { FinishedModelImage } from '../types/paintingGuide.ts';
 import { generateId } from './guideDb.ts';
 import { FRAMES_PER_SHEET, MAX_STEP_SHEETS, readStepSheet, sheetGrid, STEP_FRAME_WIDTH, stepSheetImage } from './stepPhotos.ts';
+import type { Taken } from './stepPhotos.ts';
 
 /** A photo must fit in the cloud library's document. */
 const MAX_PHOTO_CHARS = 430_000;
@@ -120,7 +121,9 @@ export function finishedPhotoFromFrame(video: HTMLVideoElement): FinishedModelIm
 export async function withStepPhoto(
   images: Array<FinishedModelImage>,
   timestamp: string,
-  picture: Picture
+  picture: Picture,
+  /** The moment the picture was taken from and who chose it, kept with the photo. */
+  taken?: Taken
 ): Promise<Array<FinishedModelImage> | null> {
   const place = stepPhotoPlace(images, timestamp);
   if (place === 'full') {return null;}
@@ -136,7 +139,9 @@ export async function withStepPhoto(
         const { canvas, ctx } = blankCanvas(sheet.naturalWidth, sheet.naturalHeight);
         ctx.drawImage(sheet, 0, 0);
         drawInto(ctx, picture, cellRect(index, layout.timestamps.length, layout.columns, canvas.width, canvas.height));
-        return { ...image, dataUrl: encodeToFit(canvas) };
+        // The cell now shows another moment: what the sheet says of it changes with it.
+        const cells = layout.timestamps.map((_, i) => (i === index ? (taken ?? null) : (layout.taken?.[i] ?? null)));
+        return { ...stepSheetImage(encodeToFit(canvas), { ...layout, taken: cells }), id: image.id };
       })
     );
   }
@@ -153,7 +158,7 @@ export async function withStepPhoto(
     const cellHeight = Math.max(1, Math.round((cellWidth * picture.height) / Math.max(1, picture.width)));
     const { canvas, ctx } = blankCanvas(cellWidth, cellHeight);
     drawInto(ctx, picture, { x: 0, y: 0, width: cellWidth, height: cellHeight });
-    return [...images, stepSheetImage(encodeToFit(canvas), { columns: 1, cellWidth, cellHeight, timestamps: [timestamp] })];
+    return [...images, stepSheetImage(encodeToFit(canvas), { columns: 1, cellWidth, cellHeight, timestamps: [timestamp], taken: [taken ?? null] })];
   }
 
   // The sheet is laid out again with one more cell: its grid may gain a column or a row.
@@ -169,6 +174,72 @@ export async function withStepPhoto(
     ctx.drawImage(sheet, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
   });
   drawInto(ctx, picture, cellRect(timestamps.length - 1, timestamps.length, columns, canvas.width, canvas.height));
-  const relaid = stepSheetImage(encodeToFit(canvas), { columns, cellWidth: layout.cellWidth, cellHeight: layout.cellHeight, timestamps });
+  const relaid = stepSheetImage(encodeToFit(canvas), { columns, cellWidth: layout.cellWidth, cellHeight: layout.cellHeight, timestamps, taken: [...layout.timestamps.map((_, i) => layout.taken?.[i] ?? null), taken ?? null] });
   return images.map((image) => (image === roomy ? { ...relaid, id: roomy.id } : image));
+}
+
+/** A picture for a step, with the moment it was taken from. */
+export interface StepPicture {
+  timestamp: string;
+  picture: Picture;
+  taken?: Taken;
+}
+
+/** A picture from a data: address, as something that can be drawn. */
+export async function pictureFrom(dataUrl: string): Promise<Picture> {
+  const img = await loadImage(dataUrl);
+  return { source: img, width: img.naturalWidth, height: img.naturalHeight };
+}
+
+/**
+ * The guide's images with many step photos put in at once. Put in one at a time, each
+ * photo added made its whole sheet be drawn and saved again, and a sheet of four was a
+ * copy of a copy of a copy. Here a sheet that gains or changes photos is drawn once, and
+ * new photos go on new sheets of four, each drawn once; sheets that do not change are not
+ * touched at all. Photos for which there is no room are left out: `left` says how many.
+ */
+export async function withStepPhotos(images: Array<FinishedModelImage>, pictures: Array<StepPicture>): Promise<{ images: Array<FinishedModelImage>; left: number }> {
+  const byTime = new Map(pictures.map((each) => [each.timestamp, each]));
+  // A step that has a photo keeps its place: its cell is drawn over, once for the whole sheet.
+  let next = await Promise.all(
+    images.map(async (image) => {
+      const layout = readStepSheet(image);
+      const changing = layout ? layout.timestamps.flatMap((timestamp, index) => (byTime.has(timestamp) ? [{ timestamp, index }] : [])) : [];
+      if (!layout || changing.length === 0) {return image;}
+      const sheet = await loadImage(image.dataUrl);
+      const { canvas, ctx } = blankCanvas(sheet.naturalWidth, sheet.naturalHeight);
+      ctx.drawImage(sheet, 0, 0);
+      const cells = layout.timestamps.map((_, i) => layout.taken?.[i] ?? null);
+      for (const { timestamp, index } of changing) {
+        const each = byTime.get(timestamp);
+        if (!each) {continue;}
+        drawInto(ctx, each.picture, cellRect(index, layout.timestamps.length, layout.columns, canvas.width, canvas.height));
+        cells[index] = each.taken ?? null;
+        byTime.delete(timestamp);
+      }
+      return { ...stepSheetImage(encodeToFit(canvas), { ...layout, taken: cells }), id: image.id };
+    })
+  );
+  // The rest are new: on sheets of their own, four to a sheet, while the guide has room for sheets.
+  const fresh = [...byTime.values()];
+  const room = Math.max(0, MAX_STEP_SHEETS - next.filter((image) => readStepSheet(image) !== null).length);
+  const onNewSheets = fresh.slice(0, room * FRAMES_PER_SHEET);
+  for (let start = 0; start < onNewSheets.length; start += FRAMES_PER_SHEET) {
+    const cells = onNewSheets.slice(start, start + FRAMES_PER_SHEET);
+    const [first] = cells;
+    const cellWidth = Math.min(STEP_FRAME_WIDTH, first.picture.width);
+    const cellHeight = Math.max(1, Math.round((cellWidth * first.picture.height) / Math.max(1, first.picture.width)));
+    const { columns, rows } = sheetGrid(cells.length);
+    const { canvas, ctx } = blankCanvas(columns * cellWidth, rows * cellHeight);
+    cells.forEach((cell, i) => drawInto(ctx, cell.picture, cellRect(i, cells.length, columns, canvas.width, canvas.height)));
+    next.push(stepSheetImage(encodeToFit(canvas), { columns, cellWidth, cellHeight, timestamps: cells.map((cell) => cell.timestamp), taken: cells.map((cell) => cell.taken ?? null) }));
+  }
+  // With every sheet the guide may keep in use, the last few go into sheets that have a gap.
+  let left = 0;
+  for (const each of fresh.slice(onNewSheets.length)) {
+    const placed = await withStepPhoto(next, each.timestamp, each.picture, each.taken);
+    if (placed) {next = placed;}
+    else {left += 1;}
+  }
+  return { images: next, left };
 }

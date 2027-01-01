@@ -84,7 +84,8 @@ export function FramePickerDialog({ guide, step, onPick, findVideo, onClose }: F
       if (!step) {
         onPick([...(guide.finishedImages ?? []), finishedPhotoFromFrame(video)], 'Added the frame to the finished model photos.');
       } else {
-        const images = await withStepPhoto(guide.finishedImages ?? [], stepTimestamp, frameOf(video));
+        // Marked as picked by hand, so that no retake ever replaces it.
+        const images = await withStepPhoto(guide.finishedImages ?? [], stepTimestamp, frameOf(video), { seconds: video.currentTime, by: 'hand' });
         if (!images) {
           setProblem('This guide already keeps as many step photos as it can. Change one of the steps that has a photo instead.');
           return;

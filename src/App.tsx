@@ -72,11 +72,11 @@ import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { isRedoCandidate } from './utils/guideMaker';
 import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDeviceFolders } from './hooks/useDeviceFolders';
-import { openDeviceFile } from './services/deviceFolders';
-import { findGuideVideo } from './services/guideVideo';
+import { canReadNow, openDeviceFile } from './services/deviceFolders';
+import { findGuideVideo, isFromVideo, locateGuideVideo } from './services/guideVideo';
 import { backupBlob, backupDownloadedAt, backupIsDue, readBackupFile, getLocalBackups, noteBackupDownloaded, openLocalBackups, writeLocalBackup } from './services/localBackups';
 import type { BackupsStanding } from './services/localBackups';
-import { retakeStepPhotos } from './services/retakeStepPhotos';
+import { retakeStepPhotos, stepsToRetake } from './services/retakeStepPhotos';
 import { guidesMissingPhotos } from './utils/missingPhotos';
 import { nextTimeOfDay } from './utils/schedule';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -321,6 +321,8 @@ export default function App() {
   const [mended, setMended] = useState<string | null>(null);
   const [mendProblem, setMendProblem] = useState<string | null>(null);
   const mendAbort = useRef<AbortController | null>(null);
+  /** The retake could open no video because no folder is remembered: a button to choose one is offered. */
+  const [mendNeedsFolder, setMendNeedsFolder] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
     null
   );
@@ -935,38 +937,127 @@ export default function App() {
   const guideNow = (id: string) => library.getState().guides.find((guide) => guide.id === id);
 
   /** Takes missing step photos again for every guide whose video is in a remembered folder. */
-  const handleRetakeStepPhotos = async () => {
-    void backUpHere(true);
+  /**
+   * Takes step photos again for every guide that wants them and whose video is in a
+   * remembered folder. `better`: also those an earlier retake took, with the local model
+   * choosing each frame.
+   */
+  const handleRetakeStepPhotos = async (better = false) => {
     const abort = new AbortController();
     mendAbort.current = abort;
     setMendProblem(null);
     setMended(null);
-    const damaged = guidesMissingPhotos(guides).filter((each) => each.steps > 0);
-    let [taken, mendedGuides, unfound] = [0, 0, 0];
+    setMendNeedsFolder(false);
+    // First of all, while the tap still counts as one: a folder the browser wants asking
+    // about again is asked about now. Anything slow before this, and the browser no longer
+    // lets the app ask, which is how every video once came to be "not found".
+    for (const folder of device.folders) {
+      if (folder.handle && !(await canReadNow(folder))) {await device.recheck(folder.id);}
+    }
+    void backUpHere(true);
+    const wanting = guides.filter((guide) => isFromVideo(guide) && stepsToRetake(guide, better).length > 0);
+    let [taken, mendedGuides, notThere] = [0, 0, 0];
+    const locked = new Set<string>();
+    let noFolders = false;
+    let chosenBy: string | undefined;
     try {
-      for (const [i, { guide }] of damaged.entries()) {
+      for (const [i, guide] of wanting.entries()) {
         if (abort.signal.aborted) {break;}
-        setMending(`Guide ${i + 1} of ${damaged.length}: ${guide.title}`);
-        const video = await findGuideVideo(guide, device.folders);
+        setMending(`Guide ${i + 1} of ${wanting.length}: ${guide.title}`);
+        const found = await locateGuideVideo(guide, device.folders);
         const now = guideNow(guide.id);
-        if (!video || !now) {
-          unfound += video ? 0 : 1;
+        if (!('file' in found) || !now) {
+          if ('why' in found) {
+            if (found.why === 'no-folders') {noFolders = true;}
+            else if (found.why === 'needs-permission') {locked.add(found.folder);}
+            else {notThere += 1;}
+          }
           continue;
         }
-        const result = await retakeStepPhotos(now, video, { signal: abort.signal }).catch(() => null);
+        const result = await retakeStepPhotos(now, found.file, {
+          better,
+          signal: abort.signal,
+          onStep: (done, of) => setMending(`Guide ${i + 1} of ${wanting.length}: ${guide.title}. Step photo ${done} of ${of}`),
+        }).catch((error: unknown) => {
+          // No local model to choose with: the same for every guide, so said once and stopped.
+          if (error instanceof Error && error.name === 'NoLocalModelError') {throw error;}
+          return null;
+        });
         const latest = guideNow(guide.id);
         if (!result || result.taken === 0 || !latest || latest.finishedImages !== now.finishedImages) {continue;}
+        // Saved guide by guide, so that stopping, or closing the page, keeps what is done.
         library.save({ ...latest, finishedImages: result.images });
         taken += result.taken;
         mendedGuides += 1;
+        chosenBy = result.chosenBy ?? chosenBy;
       }
-      setMended(
-        `Took ${taken} step ${taken === 1 ? 'photo' : 'photos'} again in ${mendedGuides} ${mendedGuides === 1 ? 'guide' : 'guides'}.${
-          unfound > 0 ? ` ${unfound} ${unfound === 1 ? 'guide’s video was' : 'guides’ videos were'} not found in the folders the app remembers. Open each of those guides and use the button there that takes its missing step photos from the video: it asks you for the video.` : ''
-        }`
-      );
+      const said = [
+        `Took ${taken} step ${taken === 1 ? 'photo' : 'photos'} again in ${mendedGuides} ${mendedGuides === 1 ? 'guide' : 'guides'}${chosenBy ? `, each chosen by ${chosenBy}` : ''}.`,
+        abort.signal.aborted ? 'Stopped there: the guides done are saved.' : '',
+        notThere > 0 ? `${notThere} ${notThere === 1 ? 'guide’s video is' : 'guides’ videos are'} not in the folders the app remembers. Open each of those guides and use the button there that takes its step photos from the video: it asks you for the video.` : '',
+      ].filter(Boolean).join(' ');
+      if (taken > 0 || notThere > 0 || abort.signal.aborted) {setMended(said);}
+      // Said as what it is, not as videos gone missing.
+      if (noFolders) {
+        setMendNeedsFolder(true);
+        setMendProblem('No folder of videos is remembered in this browser, so no video could be opened. Choose the folder your videos are in, then tap the button again.');
+      } else if (locked.size > 0) {
+        const names = [...locked].map((name) => `“${name}”`).join(' and ');
+        setMendProblem(`Brushwork Codex needs leave to read ${names} again. Tap the button again and choose Allow when the browser asks.`);
+      }
     } catch (error) {
       setMendProblem(error instanceof Error ? error.message : 'The step photos could not be taken again. Nothing was changed; try again.');
+    } finally {
+      setMending(null);
+    }
+  };
+
+  /** Finds the finished model at the close of the video, for every guide with no photo of it. The local model looks; only adds. */
+  const handleRetakeFinished = async () => {
+    const abort = new AbortController();
+    mendAbort.current = abort;
+    setMendProblem(null);
+    setMended(null);
+    setMendNeedsFolder(false);
+    for (const folder of device.folders) {
+      if (folder.handle && !(await canReadNow(folder))) {await device.recheck(folder.id);}
+    }
+    void backUpHere(true);
+    const wanting = guidesMissingPhotos(guides).flatMap((each) => (each.noFinishedPhoto ? [each.guide] : []));
+    let [added, done, unopened, notFound] = [0, 0, 0, 0];
+    try {
+      const { retakeFinishedPhotos } = await import('./services/retakeFinishedPhotos');
+      for (const [i, guide] of wanting.entries()) {
+        if (abort.signal.aborted) {break;}
+        setMending(`Guide ${i + 1} of ${wanting.length}: ${guide.title}`);
+        const found = await locateGuideVideo(guide, device.folders);
+        const now = guideNow(guide.id);
+        if (!('file' in found) || !now) {
+          unopened += 1;
+          if ('why' in found && found.why === 'no-folders') {setMendNeedsFolder(true);}
+          continue;
+        }
+        const result = await retakeFinishedPhotos(now, found.file, { signal: abort.signal }).catch((error: unknown) => {
+          // No local model: the same for every guide, so said once and stopped.
+          if (error instanceof Error && /No local model/.test(error.message)) {throw error;}
+          return null;
+        });
+        const latest = guideNow(guide.id);
+        if (!result) {notFound += 1;}
+        if (!result || !latest || latest.finishedImages !== now.finishedImages) {continue;}
+        library.save({ ...latest, finishedImages: result.images });
+        added += result.added;
+        done += 1;
+      }
+      setMended(
+        [
+          `Added ${added} ${added === 1 ? 'photo' : 'photos'} of the finished model in ${done} ${done === 1 ? 'guide' : 'guides'}.`,
+          notFound > 0 ? `In ${notFound} ${notFound === 1 ? 'video' : 'videos'} the finished model was not found: open ${notFound === 1 ? 'that guide' : 'those guides'} and use Pick from Video.` : '',
+          unopened > 0 ? `${unopened} ${unopened === 1 ? 'guide’s video' : 'guides’ videos'} could not be opened from the folders the app remembers.` : '',
+        ].filter(Boolean).join(' ')
+      );
+    } catch (error) {
+      setMendProblem(error instanceof Error ? error.message : 'The finished model’s photos could not be taken again. Nothing was changed; try again.');
     } finally {
       setMending(null);
     }
@@ -1655,13 +1746,21 @@ export default function App() {
                 },
                 onCopy: () => void handleCopyPhotosToDrive(),
                 onStop: () => photoCopyAbort.current?.abort(),
+                onConnect: () => void handleLogin(false),
               }}
               mend={{
                 damaged: guidesMissingPhotos(guides),
                 working: mending,
                 done: mended,
                 problem: mendProblem,
-                onRetake: () => void handleRetakeStepPhotos(),
+                onRetake: () => void handleRetakeStepPhotos(false),
+                // Only the app on this computer has a model to choose frames with.
+                better: isLocalApp ? guides.reduce((sum, guide) => sum + (isFromVideo(guide) ? stepsToRetake(guide, true).length - stepsToRetake(guide).length : 0), 0) : 0,
+                onRetakeBetter: () => void handleRetakeStepPhotos(true),
+                // The local model looks for the finished model: only in the app on this computer.
+                onRetakeFinished: isLocalApp ? () => void handleRetakeFinished() : null,
+                needsFolder: mendNeedsFolder,
+                onChooseFolder: () => void device.choose().then(() => setMendNeedsFolder(false)),
                 onFromDrive: () => void handlePutBackFromDrive(),
                 onStop: () => mendAbort.current?.abort(),
               }}
