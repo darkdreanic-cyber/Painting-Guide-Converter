@@ -290,6 +290,12 @@ export async function fakeOllama(
         return res.end(`${JSON.stringify({ done: true })}\n`);
       }
       // A photo of a shelf of paints, to have its labels read.
+      if (body.messages?.[0].content.startsWith('Reply with ready')) {
+        asked.push('test question');
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+        res.write(`${JSON.stringify({ message: { content: '{"ready":true}' } })}\n`);
+        return res.end(`${JSON.stringify({ done: true })}\n`);
+      }
       if (body.messages?.[0].content.startsWith('You read the labels of hobby paint pots')) {
         asked.push('shelf photo');
         res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });

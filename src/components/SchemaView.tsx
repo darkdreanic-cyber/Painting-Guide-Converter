@@ -24,6 +24,9 @@ import {
   getDatabaseSchemaSpec,
 } from '../utils/guideDb';
 
+/** What Google's free plan allows Firestore to read in a day. From Google's published limits as last known to the app's authors: not checked by the app. */
+const FREE_READS_A_DAY = 50_000;
+
 interface SchemaViewProps {
   guides: Array<PaintingGuide>;
   /** How the cloud sync stands, and where the guides are kept. */
@@ -286,6 +289,14 @@ export function SchemaView({
             {cloud.library.usesCloud
               ? ` In the app’s cloud they take about ${roomTaken(room.cloudBytes)}, which is ${Math.max(1, Math.round((room.cloudBytes / CLOUD_ROOM_BYTES) * 100))}% of the 1 GB its free plan allows. This is an estimate and may be low: the cloud can also hold photos of guides deleted while it was refusing.${room.cloudBytes / CLOUD_ROOM_BYTES > 0.8 ? ' That is nearly full. Once it is full the cloud refuses new photos every day, not only today, so waiting does not help. The ways out are Firebase’s paid plan, or deleting guides you no longer need.' : ''}`
               : ''}
+          </p>
+        )}
+        {cloud.library.usesCloud && guides.length > 0 && (
+          <p className="text-sm text-slate-700 tabular-nums" data-look-cost>
+            Each look at the cloud reads every guide once: {guides.length.toLocaleString()} {guides.length === 1 ? 'read' : 'reads'}. The app looks
+            when it opens, when you tap to sync, and when you come back to it after a quarter of an hour away. Google’s free plan allows about{' '}
+            {FREE_READS_A_DAY.toLocaleString()} reads a day, which is about {Math.floor(FREE_READS_A_DAY / guides.length).toLocaleString()} looks.
+            Fetching a guide’s photos on a device that lacks them costs a read for each photo as well.
           </p>
         )}
         <p className="text-[13px] text-slate-600 tabular-nums" data-build-mark>Version {__BUILD_MARK__}.</p>

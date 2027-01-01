@@ -26,6 +26,7 @@ const STAND_IN_PLACES = 3;
 const NOBODY = '';
 const sameList = (a: Array<string>, b: Array<string>) => a.length === b.length && a.every((each, i) => each === b[i]);
 import { usePresenceOpen } from './Presence';
+import { ComputerCheck } from './ComputerCheck';
 
 /** What is said of a key the app on this computer holds: where it is from and how it ends, never the key. */
 function describeKey(key: KeyShown | undefined, forgetting: boolean): string {
@@ -263,6 +264,8 @@ export function GeminiKeyDialog({ usesServerKey = false, onClose, onSaved }: Gem
           </div>
           {keyProblem && <p className="mt-2 text-xs text-red-700" role="alert">{keyProblem}</p>}
         </fieldset>
+
+        {usesServerKey && <ComputerCheck />}
 
         <fieldset className="mt-5 md:grid md:grid-cols-2 md:items-start md:gap-x-8" data-model-plan>
           <legend className="text-sm font-semibold text-slate-900">Which model does what</legend>

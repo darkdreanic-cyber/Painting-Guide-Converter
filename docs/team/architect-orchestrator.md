@@ -11,6 +11,31 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**"Check this computer", and what a look at the cloud costs.**
+
+- In the local app's Gemini dialog, "This computer": "Check this computer" tries ffmpeg
+  (it must make a test picture), looks for Whisper, and asks the local model a test
+  question, and says for each what it is for, what was found and, when missing, how to
+  get it. Free. It says when the local model is switched off in the settings file, and
+  whether it takes over when Gemini is refused.
+- "Check the keys" makes one small request on each key, of the model that writes guides,
+  with no retry, and shows "accepted" or "refused" with Gemini's own words. Only on a
+  tap, and the panel says a paid key is charged for it.
+- Whisper is found, not run: its speech model is a 550 MB download the first time, which
+  a check should not start. The panel says "Not tried on speech here."
+- Backups, signed in: what a look at the cloud costs (one read a guide), when the app
+  looks, and about how many looks the free plan's day allows. The 50,000 is Google's
+  published figure as I remember it, not checked from here.
+
+Placeholders: "This computer"; its paragraph; "Check this computer"; "Checking...";
+"Check the keys"; "Asking Gemini..."; "working" / "not working"; "accepted" / "refused";
+the found, for-what and how-to-get lines in server/computerCheck.ts; the look-cost
+paragraph on Backups.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **A backup of any size; the backup key on the site for everything.**
 
 - The editor was right about the sentence, and the question behind it had a worse answer
