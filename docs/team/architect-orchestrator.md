@@ -11,6 +11,29 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**Item 3: the bench numbered one way; the move warning; the README facts; the retry gate.**
+
+- The bench numbers everything along the way taken. The chips in the one-step view and
+  "Steps …" in All paints counted every step of the guide, while the step's numeral and
+  "Step 3 of 9" counted the way taken; all four now agree, and All paints leaves out the
+  steps of ways not taken. On the guide's own page, where no way need be taken, All
+  paints still counts every step.
+- The editor's words for a move across the place reached, verbatim. Removing a step
+  before the place reached warns too, in matching words of mine: "You have started
+  painting this guide. Removing a step before the one you have reached changes which
+  steps count as done." Adding a step never does it: a new step goes at the end.
+- README, both facts true as written: the Drive batch check keeps 2 GB spare
+  (ROOM_TO_SPARE_BYTES); a model chosen in the app is kept in that browser and sent with
+  each request, so it applies in that browser only.
+- The retry gate can be handed in (`gate`), and there is one for each API key: the backup
+  key was waiting at the main key's "not before". A test brings its own gate.
+
+Checks: lint, typecheck, 420 unit pass (run twice), 46 e2e pass. src/library: tests only.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **The guards proved harder: every request to the cloud failed in turn. Nothing found.**
 
 Tests only; src/library's behaviour is unchanged.

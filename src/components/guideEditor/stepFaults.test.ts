@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crossesProgress, stepNeeds, stepsNeedingAttention, withStepMoved } from './stepFaults.ts';
+import { changesProgress, crossesProgress, stepNeeds, stepsNeedingAttention, withStepMoved } from './stepFaults.ts';
 
 const step = (title: string, instruction: string, stepNumber = 0) => ({ title, instruction, stepNumber });
 
@@ -40,4 +40,13 @@ test('a move is across the place painting has reached only when it swaps a done 
   assert.equal(crossesProgress(undefined, 5, 2, 3), false);
   assert.equal(crossesProgress(0, 5, 0, 1), false);
   assert.equal(crossesProgress(5, 5, 3, 4), false);
+});
+
+test('a step added or removed before the place painting has reached changes what counts as done', () => {
+  // Three steps done: places 0, 1 and 2 are before the line.
+  assert.equal(changesProgress(3, 0), true);
+  assert.equal(changesProgress(3, 2), true);
+  assert.equal(changesProgress(3, 3), false);
+  assert.equal(changesProgress(0, 0), false);
+  assert.equal(changesProgress(undefined, 0), false);
 });

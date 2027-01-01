@@ -7,6 +7,7 @@ import {
   isBusyError,
   MAX_RATE_LIMIT_WAITS,
   parseRateLimit,
+  rateLimitGate,
   resetRateLimitGate,
   withRateLimitRetry,
 } from './geminiRetry';
@@ -286,4 +287,27 @@ test('a refusal about money is told from a minute\'s limit, and Gemini\'s own wo
     withRateLimitRetry(async () => { throw refusal(); }, { sleep: async () => {}, maxWaits: 2 }),
     (error: unknown) => error instanceof GeminiRateLimitError && error.info.out === undefined
   );
+});
+
+test('each key has a gate of its own, and a test can bring one', async () => {
+  resetRateLimitGate();
+  // The main key is told to wait; a request on the backup key is not held by that.
+  const clock = fakeClock();
+  let mainCalls = 0;
+  await withRateLimitRetry(async () => {
+    mainCalls += 1;
+    if (mainCalls === 1) {throw refusal();}
+    return 'ok';
+  }, { sleep: clock.sleep, now: clock.now });
+  assert.ok(rateLimitGate().until > 0);
+  assert.equal(rateLimitGate('backup').until, 0);
+  const waits: Array<number> = [];
+  await withRateLimitRetry(async () => 'ok', { gate: rateLimitGate('backup'), sleep: async (ms) => { waits.push(ms); }, now: () => 0 });
+  assert.deepEqual(waits, [], 'the backup key did not wait for the main key');
+  // A gate of a test's own leaves the shared ones as they were.
+  resetRateLimitGate();
+  const mine = { until: 0 };
+  await assert.rejects(withRateLimitRetry(async () => { throw refusal(); }, { gate: mine, sleep: async () => {}, maxWaits: 1 }));
+  assert.ok(mine.until > 0);
+  assert.equal(rateLimitGate().until, 0);
 });

@@ -7,11 +7,16 @@ import { iconButton } from './styles';
 
 interface PaintsSheetProps {
   guide: PaintingGuide;
+  /**
+   * At the bench: the steps on the way being taken, by their place in the guide. Steps are
+   * then numbered along that way, as the bench numbers them, and the other ways' left out.
+   */
+  path?: Array<number>;
   onClose: () => void;
 }
 
 /** Every pot a guide needs, to lay out on the bench before the first step. */
-export function PaintsSheet({ guide, onClose }: PaintsSheetProps) {
+export function PaintsSheet({ guide, path, onClose }: PaintsSheetProps) {
   const open = usePresenceOpen();
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
@@ -53,8 +58,8 @@ export function PaintsSheet({ guide, onClose }: PaintsSheetProps) {
 
         <ul className="flex-1 divide-y divide-slate-200 overflow-y-auto overscroll-contain">
           {guide.paints.map((paint) => {
-            const steps = guide.steps.flatMap((step, i) =>
-              step.paintsUsed.includes(paint.name) ? [i + 1] : []
+            const steps = (path ?? guide.steps.map((_, i) => i)).flatMap((i, order) =>
+              guide.steps[i]?.paintsUsed.includes(paint.name) ? [order + 1] : []
             );
             return (
               <li key={paint.id} className="flex items-center gap-4 px-5 py-3">
