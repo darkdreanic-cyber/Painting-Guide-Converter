@@ -3,7 +3,6 @@
 import { PassingFailure } from './guideExtraction';
 import type { PaintingGuide } from '../types/paintingGuide';
 import {
-  GeminiKeyMissingError,
   getStoredGeminiKey,
   getStoredGeminiModel,
   hasAnalysisServer,
@@ -86,15 +85,14 @@ async function scanInBrowser(
   { file, folderPath, instructorHint, libraryContext }: PdfSource,
   callbacks: AnalysisCallbacks
 ): Promise<Array<PdfGuideDraft>> {
-  const apiKey = getStoredGeminiKey();
-  if (!apiKey) {throw new GeminiKeyMissingError();}
   // The Gemini SDK is large and only needed when there is no server to do this.
-  const { GoogleGenAI } = await import('@google/genai');
-  return scanPdfForGuides({
+  const { onEachBrowserKey } = await import('./browserKeys');
+  return onEachBrowserKey(async (ai) => scanPdfForGuides({
     ...callbacks,
-    ai: new GoogleGenAI({ apiKey }),
+    ai,
     model: getStoredGeminiModel(),
-    onModelReplaced: (model) => saveGeminiSettings(apiKey, model),
+    // The main key is kept as it is, whichever key is doing the work.
+    onModelReplaced: (model) => saveGeminiSettings(getStoredGeminiKey(), model),
     whereToFixKey: 'Check it under "Gemini API key" in the sidebar.',
     source: {
       fileName: file.name,
@@ -105,7 +103,7 @@ async function scanInBrowser(
       fileSize: file.size,
     },
     pdf: { file, sizeBytes: file.size },
-  });
+  }), callbacks.signal);
 }
 
 /** Every painting guide found in the PDF, with photos of the pages showing the finished model. */

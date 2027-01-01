@@ -2,7 +2,7 @@
 // one (which answers with the model on this computer, at no cost to Gemini's allowance,
 // when one is installed), otherwise straight to Gemini with the user's own key.
 import type { PaintingGuide } from '../types/paintingGuide';
-import { GeminiKeyMissingError, getStoredGeminiKey, getStoredGeminiModel, hasAnalysisServer } from './analysisMode';
+import { getStoredGeminiModel, hasAnalysisServer } from './analysisMode';
 import { ASK_SCHEMA, ASK_SYSTEM, askMessage, readAnswer, retrieveSteps } from './askLibrary';
 import type { LibraryAnswer } from './askLibrary';
 
@@ -28,17 +28,15 @@ export async function askLibrary(guides: Array<PaintingGuide>, question: string,
     if (!res.ok || !data.reply) {throw new Error(data.error || `The question could not be answered (${res.status}).`);}
     return { ...readAnswer(data.reply, hits), by: data.by };
   }
-  const apiKey = getStoredGeminiKey();
-  if (!apiKey) {throw new GeminiKeyMissingError();}
-  const [{ GoogleGenAI }, { askGeminiJson }] = await Promise.all([import('@google/genai'), import('./smallAsk')]);
-  const reply = await askGeminiJson({
-    ai: new GoogleGenAI({ apiKey }),
+  const [{ onEachBrowserKey }, { askGeminiJson }] = await Promise.all([import('./browserKeys'), import('./smallAsk')]);
+  const reply = await onEachBrowserKey((ai) => askGeminiJson({
+    ai,
     model: getStoredGeminiModel(),
     whereToFixKey: 'Check it under "Gemini API key" in the sidebar.',
     system: ASK_SYSTEM,
     parts: [{ type: 'text', text: message }],
     schema: ASK_SCHEMA,
     signal,
-  });
+  }), signal);
   return { ...readAnswer(reply, hits), by: 'Gemini' };
 }

@@ -13,14 +13,13 @@ import {
 } from '../utils/photoQuality';
 import type { ScoredPhoto } from '../utils/photoQuality';
 import {
-  getStoredGeminiKey,
   getStoredGeminiModel,
   hasAnalysisServer,
 } from './analysisMode';
 import type { AnalysisCallbacks } from './geminiExtraction';
 import { isAlternateImage, isSpareImage, promotedSpareId } from './guideExtraction';
 import { madeBy } from '../utils/guideMaker';
-import type { LocatedModel, PhotoGeminiClient, PhotoInput } from './photoGemini';
+import type { LocatedModel, PhotoInput } from './photoGemini';
 import {
   FRAMES_PER_SHEET,
   isStepFrame,
@@ -102,10 +101,6 @@ function draw(
   return { canvas, ctx };
 }
 
-async function browserClient(): Promise<PhotoGeminiClient> {
-  const { GoogleGenAI } = await import('@google/genai');
-  return new GoogleGenAI({ apiKey: getStoredGeminiKey() });
-}
 
 async function postJson<T>(url: string, body: object, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, {
@@ -133,14 +128,15 @@ async function findModels(
     return reply.located ?? [];
   }
   const { locateModels } = await import('./photoGemini');
-  return locateModels({
-    ai: await browserClient(),
+  const { onEachBrowserKey } = await import('./browserKeys');
+  return onEachBrowserKey((ai) => locateModels({
+    ai,
     model: getStoredGeminiModel(),
     whereToFixKey: WHERE_TO_FIX_KEY,
     photos,
     subject,
     signal,
-  });
+  }), signal);
 }
 
 async function paintOverGlare(photo: PhotoInput, signal?: AbortSignal): Promise<PhotoInput | null> {
@@ -149,7 +145,8 @@ async function paintOverGlare(photo: PhotoInput, signal?: AbortSignal): Promise<
     return reply.photo ?? null;
   }
   const { repairGlare } = await import('./photoGemini');
-  return repairGlare({ ai: await browserClient(), whereToFixKey: WHERE_TO_FIX_KEY, photo, signal });
+  const { onEachBrowserKey } = await import('./browserKeys');
+  return onEachBrowserKey((ai) => repairGlare({ ai, whereToFixKey: WHERE_TO_FIX_KEY, photo, signal }), signal);
 }
 
 /**
