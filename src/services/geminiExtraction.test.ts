@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractGuideWithGemini, hasHeldUpload, resetHeldUploads, videoMimeType } from './geminiExtraction';
-import type { GeminiClient, GeminiExtractionOptions } from './geminiExtraction';
+import { extractGuideWithGemini, hasHeldAnswer, hasHeldUpload, isHeldAnswer, persistHeldAnswers, resetHeldUploads, videoMimeType } from './geminiExtraction';
+import type { GeminiClient, GeminiExtractionOptions, HeldAnswer } from './geminiExtraction';
 import { GEMINI_FALLBACK_MODEL } from './guideExtraction';
 import { GEMINI_LITE_MODEL, resetModelState } from './geminiModels';
 import { BACKUP_MODEL_TAG } from '../utils/guideMaker';
@@ -171,10 +171,14 @@ test('quick scan sends the video at low detail from the start', async () => {
   const quick = fakeGemini();
   await run(quick.ai, { lowDetail: true });
   assert.equal((quick.sentVideos[0] as { resolution?: string }).resolution, 'low');
+  // The second look watches it the same way: it is a second request on the same allowance.
+  assert.equal(quick.sentVideos.length, 2);
+  assert.equal((quick.sentVideos[1] as { resolution?: string }).resolution, 'low');
 
   const normal = fakeGemini();
   await run(normal.ai);
   assert.equal((normal.sentVideos[0] as { resolution?: string }).resolution, undefined);
+  assert.equal((normal.sentVideos[1] as { resolution?: string }).resolution, undefined);
 });
 
 test('when the main model’s daily allowance is used up, a lighter model makes the guide and says so', async () => {
@@ -604,4 +608,54 @@ test('who stands in is as chosen, and with nobody chosen nobody does', async () 
   const alone = namedGemini(['m']);
   await assert.rejects(alone.make({ standIns: [] }), /^Error: “m” is not a model this API key can use, and no other was set to take over\. Choose another under Gemini API key in the sidebar\.$/);
   assert.deepEqual(alone.asked, ['write m'], 'no other model was tried');
+});
+
+test('an answer kept on disk or in the browser is only trusted when it is one of the app\'s own', () => {
+  assert.ok(isHeldAnswer({ first: '{}', standIn: false }));
+  assert.ok(isHeldAnswer({ first: '{}', final: '{}', standIn: true, asked: '["m"]', notes: ['A note.'], looks: 1 }));
+  // Anything could have been written where answers are kept.
+  for (const not of [null, 'text', {}, { first: 1, standIn: false }, { first: '{}' }, { first: '{}', standIn: false, final: 7 }, { first: '{}', standIn: false, notes: [1] }, { first: '{}', standIn: false, asked: {} }, { first: '{}', standIn: false, looks: 'two' }]) {
+    assert.equal(isHeldAnswer(not), false, JSON.stringify(not));
+  }
+});
+
+test('an answer outlasts the app being closed, and the video is known not to need sending', async () => {
+  const gemini = countingGemini();
+  // Where the app keeps answers between visits.
+  let saved: Array<[string, { value: HeldAnswer; until: number }]> = [];
+  const storage = { load: () => saved, save: (entries: typeof saved) => { saved = entries; } };
+  persistHeldAnswers(storage);
+  let photosFail = true;
+  const attempt = () =>
+    run(gemini.ai, {
+      resumeKey: 'drive:kept-on-disk',
+      keepOnCancel: true,
+      captureStills: async () => {
+        if (photosFail) {throw new Error('Gemini is temporarily unavailable (503).');}
+        return { images: [] };
+      },
+    });
+  assert.equal(hasHeldAnswer('drive:kept-on-disk'), false);
+  await assert.rejects(attempt(), /503/);
+  // Both looks are in hand: the video need not be compressed or sent again.
+  assert.equal(hasHeldAnswer('drive:kept-on-disk'), true);
+  assert.equal(hasHeldAnswer('drive:another'), false);
+  assert.deepEqual(saved.map(([key]) => key), ['drive:kept-on-disk']);
+  assert.ok(isHeldAnswer(saved[0][1].value) && saved[0][1].value.final !== undefined);
+
+  // The app is closed and opened: what was in memory is gone, what was saved is read back.
+  const kept = structuredClone(saved);
+  resetHeldUploads();
+  assert.equal(hasHeldAnswer('drive:kept-on-disk'), false);
+  saved = kept;
+  persistHeldAnswers(storage);
+  assert.equal(hasHeldAnswer('drive:kept-on-disk'), true);
+  photosFail = false;
+  gemini.calls.length = 0;
+  const guide = await attempt();
+  assert.equal(guide.title, 'Blue Marine');
+  assert.ok(!gemini.calls.includes('ask') && !gemini.calls.includes('check') && !gemini.calls.includes('upload'), 'nothing was asked or sent again');
+  // Made, so no longer kept, on disk either.
+  assert.deepEqual(saved, []);
+  resetHeldUploads();
 });

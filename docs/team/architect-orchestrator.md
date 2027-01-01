@@ -11,6 +11,25 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**Item 5: test gaps from the audit.**
+
+- Quick scan is checked on the second look as well as the first.
+- What counts as a kept answer (`isHeldAnswer`) is tested against the shapes storage
+  could hold.
+- A kept answer outlasting the app being closed: saved, read back, the video known not to
+  need sending, nothing asked again, and cleared once its guide is made.
+- A browser test renamed to what it checks.
+
+Left, said plainly: the choice in server/videoAnalysis.ts between compressing, reusing a
+kept copy and going to the local model has no unit test of its own (it needs ffmpeg and a
+stand-in Gemini at the server level; the browser tests pass through it). The stand-in
+Gemini still answers an upload with nothing, so the local app's upload-and-resume path
+runs only in unit tests.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **Item 4: one rule for every request to Gemini.**
 
 PDFs, photo checks (finding the model in a photo, glare repair), questions of the library

@@ -529,7 +529,7 @@ test('a guide is opened on a tablet over the network: a code on the computer, th
   await tablet.close();
 });
 
-test('which model writes, stands in and makes the second look is chosen in the local app, over what .env says', async ({ page }, testInfo) => {
+test('the model that makes the second look, and how many videos are made at a time, are chosen in the local app', async ({ page }, testInfo) => {
   const ports = portsFor(testInfo);
   const gemini = await fakeGeminiServer(ports.gemini);
   stops.push(gemini.close);
