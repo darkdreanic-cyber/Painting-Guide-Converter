@@ -23,6 +23,40 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged an automatic backup on the owner's computer, and a test that refuses the cloud at every point
+
+Checked together on main: lint, typecheck, 418 unit tests run twice, 46
+browser tests, Firestore emulator tests (74 pass). No behaviour in
+`src/library` changed; two test files were added there.
+- Architect (3b8e287): in the local app the whole library, photos
+  included, is written to a dated file in `library-backups/` beside the
+  app: once a day, after a batch of guides is made, and before a restore,
+  "Delete all guides" and each photo-recovery button. The last seven are
+  kept, and the newest of each week for five weeks. A file is written
+  whole or not at all, and refused in plain words when the disk is short.
+  Backups shows when the last was made, how many, the room they take and
+  the folder, with "Back up now" and "Open the folder". On the hosted
+  site, a reminder when no backup has been downloaded for a week.
+  Limits: a backup is made only while the app is open in a tab; the first
+  ones will be of the library as it is now, damaged; "Open the folder" is
+  not tried on Windows.
+- Architect (f11271a), tests only: a stand-in cloud that works one request
+  at a time and can refuse any of them, lose the answer, or carry it out
+  later, for that request alone or for it and all after. Eight things a
+  person does, each run through every request failing every way: no
+  device loses a photo it holds, and the cloud names every photo any
+  device holds. Nothing found. With two of the guards taken out by hand
+  it fails with the owner's fault exactly. What it does not prove: the
+  stand-in is the architect's reading of the cloud code, not Firestore.
+- Editor (fb24501, f6034dd, ca5b0c5, f32fc84): the keys section and the
+  queue's notices in its words; the README with getting photos back, the
+  backup key, the local model taking over, the cloud's daily limit, and an
+  account of when guides lost their photos; a one-page summary for the
+  owner at the head of ADR 0003.
+A gap the editor found in ADR 0003 and did not fill: no figure for how
+much room the photos will take in the owner's Drive.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged the recovery screen in the editor's words
 
 Editor's ea0c057, strings only. Checked on main: lint, typecheck, 406 unit
