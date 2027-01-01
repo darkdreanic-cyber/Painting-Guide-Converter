@@ -11,6 +11,42 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**A second Gemini API key, and a key typed into the app.** (The owner's request.)
+
+- Order of falling over, one rule: the chosen writer and its take-over models on the main
+  key; the same on the backup key; the model on this computer if one is ready; then the
+  queue holds and stops as before. A key that is refused is rested (to the daily reset,
+  an hour for a refusal about money, a quarter of an hour for an ordinary limit that
+  outlasted every wait) and is not asked meanwhile. Each key keeps its own count of what
+  its models have used up. A video too large for a minute's allowance does not change keys.
+- Local app: the Gemini dialog has a Keys section. It shows where each key comes from and
+  its last four characters. A different main key can be typed, with "Go back to the
+  settings file's key"; a backup key can be typed or removed. Or GEMINI_BACKUP_API_KEY in
+  .env.
+- Where a typed key is kept: sent once to the app on this computer, kept in
+  .gemini-keys.json beside .env (in .gitignore, readable by this user), never sent back
+  to the browser, never logged, never in a backup or the cloud.
+- The site: a backup key field beside the main one, kept in this browser as the main key is.
+- A guide the backup key made says so.
+- Only videos use the backup key. PDFs, photo checks and questions still use the main key.
+- Backups shows the version running (commit and build time), 48c6ca3.
+
+Placeholders: "Keys"; "The backup key takes over by itself when the main key is refused
+or reaches its limit. Requests on either key cost money when the key is a paid one."; "A
+key typed here is kept on this computer only, and is sent only to Google."; "Both are
+stored only in this browser and sent only to Google."; "Main key: from the settings
+file, ending …abcd."; "typed here"; "none."; "Use a different main key"; "Go back to the
+settings file's key"; "Backup key:"; "Use this backup key"; "Backup API key (optional)";
+"Remove the backup key"; "That does not look like a Gemini API key. Copy it again from
+Google AI Studio."; "The main Gemini key was refused, so the backup key made this guide.";
+"Version 48c6ca3, built … UTC."
+
+Checks: lint, typecheck, 404 unit pass, 44 e2e pass. src/library unchanged since 9d9a7e9.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **When Gemini goes on refusing, the model on this computer writes the guides.**
 
 The owner's paid key was refused all night for something that did not say "per day", so

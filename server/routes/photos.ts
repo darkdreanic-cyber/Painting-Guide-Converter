@@ -9,7 +9,7 @@ import { askGeminiJson } from '../../src/services/smallAsk.ts';
 import { SHELF_MESSAGE, SHELF_SCHEMA, SHELF_SYSTEM } from '../../src/services/shelfPhoto.ts';
 import { askLocalModel } from '../localModel.ts';
 import type { LocalModel } from '../localModel.ts';
-import { LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, photoJudge } from '../appState.ts';
+import { LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, photoJudge, hasGeminiKey } from '../appState.ts';
 import { asPhotoInput, asyncHandler, failureBody, whenClosed } from '../replies.ts';
 
 import type { Express } from 'express';
@@ -34,7 +34,7 @@ export function photoRoutes(app: Express): void {
         locateModelsLocally({ model, photos: photos as Array<PhotoInput>, subject, signal: gone })
       );
     try {
-      const geminiOut = !process.env.GEMINI_API_KEY || allSpent(photoModels(activeGemini.model));
+      const geminiOut = !hasGeminiKey() || allSpent(photoModels(activeGemini.model));
       const local = LOCAL_MODEL_MODE === 'always' || geminiOut ? photoJudge(await getLocalModelStatus()) : null;
       if (local) {
         res.json({ located: await locally(local) });
@@ -106,11 +106,11 @@ export function photoRoutes(app: Express): void {
           res.json({ read: JSON.parse(answer) as unknown, by: local.name });
           return;
         } catch (error) {
-          if (gone.aborted || !process.env.GEMINI_API_KEY) {throw error;}
+          if (gone.aborted || !hasGeminiKey()) {throw error;}
           // The local model could not read it: Gemini is asked instead.
         }
       }
-      if (!process.env.GEMINI_API_KEY) {
+      if (!hasGeminiKey()) {
         res.status(500).json({ error: 'There is no model to read the photo with: add a Gemini key, or install a local model.' });
         return;
       }

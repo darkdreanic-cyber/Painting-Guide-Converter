@@ -7,7 +7,7 @@ import { allSpent, extractionModels } from '../../src/services/geminiModels.ts';
 import { scanPdfPagesLocally } from '../localPdf.ts';
 import type { PdfPage } from '../localPdf.ts';
 import { maxPdfBytes, saveStream, tempFile } from '../tempFiles.ts';
-import { INLINE_VIDEO_LIMIT_BYTES, LIBRARY_CONTEXT_LIMIT, LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, localTurnBusy, shortText } from '../appState.ts';
+import { INLINE_VIDEO_LIMIT_BYTES, LIBRARY_CONTEXT_LIMIT, LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, localTurnBusy, shortText, hasGeminiKey } from '../appState.ts';
 import { asyncHandler, createReporter, failureBody, failureStatus, headerText, refusedForSize } from '../replies.ts';
 
 import type { Express } from 'express';
@@ -41,7 +41,7 @@ export function pdfRoutes(app: Express): void {
         }
         // Known in advance that Gemini cannot read it: the model on this computer reads
         // the pages instead, and the browser, which can draw them, is asked for them.
-        const geminiOut = !process.env.GEMINI_API_KEY || allSpent(extractionModels(activeGemini.model));
+        const geminiOut = !hasGeminiKey() || allSpent(extractionModels(activeGemini.model));
         if ((LOCAL_MODEL_MODE === 'always' || geminiOut) && LOCAL_MODEL_MODE !== 'off' && (await getLocalModelStatus()).model) {
           report.send({ pdfNeedsPages: true });
           return;

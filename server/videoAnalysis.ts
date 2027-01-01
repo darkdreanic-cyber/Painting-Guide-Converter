@@ -12,6 +12,9 @@ import type { AnalysisCallbacks } from '../src/services/geminiExtraction.ts';
 import type { PaintingGuide } from '../src/types/paintingGuide.ts';
 import { allSpent, extractionModels } from '../src/services/geminiModels.ts';
 import { GeminiRateLimitError } from '../src/services/geminiRetry.ts';
+import { BACKUP_KEY_NOTE, keyScope, restingRefusal, withKeyInTurn } from '../src/services/geminiKeys.ts';
+import type { KeyName } from '../src/services/geminiKeys.ts';
+import { heldKeys } from './geminiKeys.ts';
 import { compressVideoForUpload } from './videoCompression.ts';
 import { captureStepFrames, extractFinishedModelFrames } from './videoFrames.ts';
 import { NoTranscriptError, extractGuideFromFramesWithGemini } from './geminiFrames.ts';
@@ -31,6 +34,8 @@ type VideoAnalysisParams = GuideSourceParams & AnalysisCallbacks & {
    * the model on this computer is to make the guide, if there is one.
    */
   geminiGivenUp?: boolean;
+  /** Which key does the work. Set here, a key at a time; the main one when left out. */
+  viaKey?: KeyName;
 };
 
 const removeFile = (file: string) => {
@@ -134,20 +139,33 @@ export async function analyzeVideoFile(params: VideoAnalysisParams): Promise<Pai
     );
   };
 
-  const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY);
+  const keys = heldKeys();
+  const hasKey = keys.length > 0;
   // Known in advance that Gemini cannot help: skip the compression and upload entirely.
   const plan = modelsFor(params.models);
-  const geminiOut = !hasGeminiKey || allSpent(extractionModels(plan.writer, plan.standIns));
+  const outOn = (key: KeyName) => {
+    const refusal = restingRefusal(key);
+    return (refusal !== null && isGeminiOut(refusal)) || allSpent(extractionModels(plan.writer, plan.standIns), Date.now(), keyScope(key));
+  };
+  const geminiOut = !hasKey || keys.every(outOn);
   // Unless Gemini's answer for this video is already in hand: then nothing more is asked of anyone.
   const givenUp = params.geminiGivenUp === true && LOCAL_MODEL_MODE !== 'off';
   if ((LOCAL_MODEL_MODE === 'always' || geminiOut || givenUp) && !hasHeldAnswer(params.resumeKey)) {
     const { model } = await getLocalModelStatus();
     if (model) {
-      return readLocally(model, LOCAL_MODEL_MODE === 'always' || !hasGeminiKey ? '' : geminiOut ? DAILY_LIMIT_NOTE : GEMINI_REFUSING_NOTE);
+      const refusal = keys.map((key) => restingRefusal(key)).find((each) => each !== null);
+      return readLocally(model, LOCAL_MODEL_MODE === 'always' || !hasKey ? '' : !geminiOut ? GEMINI_REFUSING_NOTE : refusal ? outNote(refusal) : DAILY_LIMIT_NOTE);
     }
   }
   try {
-    return await analyzeVideoFileWithGemini(params);
+    // The main key first; when it is refused for its limit, the backup key, if there is one.
+    return await withKeyInTurn(hasKey ? keys : ['main'], (key) => analyzeVideoFileWithGemini({ ...params, viaKey: key }), {
+      signal: params.signal,
+      onTakeOver: (key, refusal) => {
+        console.warn(`The main Gemini key was refused; the ${key} key takes this video. Gemini said:`, refusal.info.said ?? refusal.message);
+        params.onWarning?.(BACKUP_KEY_NOTE);
+      },
+    });
   } catch (error) {
     if (!isGeminiOut(error) || params.signal?.aborted || LOCAL_MODEL_MODE === 'off') {throw error;}
     const { model } = await getLocalModelStatus();
@@ -169,7 +187,8 @@ function analyzeFramesWithGemini(params: VideoAnalysisParams): Promise<PaintingG
   const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, models, ...source } = params;
   const plan = modelsFor(models);
   return extractGuideFromFramesWithGemini({
-    ai: createGeminiClient(),
+    ai: createGeminiClient(params.viaKey),
+    keyScope: keyScope(params.viaKey ?? 'main'),
     model: plan.writer,
     standIns: plan.standIns,
     secondLookModel: plan.secondLook,
@@ -223,7 +242,7 @@ async function analyzeVideoFileWithGemini(params: VideoAnalysisParams): Promise<
 async function sendVideoToGemini(params: VideoAnalysisParams): Promise<PaintingGuide> {
   const { filePath, signal, onProgress, onWarning, lowDetail, resumeKey, models, ...source } = params;
   const plan = modelsFor(models);
-  const ai = createGeminiClient();
+  const ai = createGeminiClient(params.viaKey);
 
   // Gemini gets the compressed copy; finished-model frames still come from the original.
   // A video already small enough to send in one request gains nothing from the wait.
@@ -252,6 +271,7 @@ async function sendVideoToGemini(params: VideoAnalysisParams): Promise<PaintingG
       model: plan.writer,
       standIns: plan.standIns,
       secondLookModel: plan.secondLook,
+      keyScope: keyScope(params.viaKey ?? 'main'),
       modelsChosenUnder: 'Gemini models',
       onModelReplaced: (model) => {
         console.warn(`Gemini model "${plan.writer}" is not available; using "${model}"${plan.asked ? ' for this video' : ' from now on'}.`);
