@@ -14,7 +14,7 @@ function describe(result: CarryOnResult): string | null {
   }
   if (result.needPermission > 0) {
     parts.push(
-      `The browser wants your permission for ${count(result.needPermission, 'more file', 'more files')}: press Carry on again.`
+      `The browser wants your permission for ${count(result.needPermission, 'more file', 'more files')}: tap Carry on again.`
     );
   }
   return parts.length > 0 ? parts.join(' ') : null;

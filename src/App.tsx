@@ -81,7 +81,7 @@ import { nextTimeOfDay } from './utils/schedule';
 import firebaseConfig from '../firebase-applet-config.json';
 import { useLatest } from './hooks/useLatest';
 import { nextDailyReset } from './services/geminiModels';
-import { copyGuidePhotosToDrive, drivePhotosToPutBack, ensurePhotoFolder, listDrivePhotos, photosInDrive, photosToCopy, putBackDrivePhotos, setDrivePhotoToken, setPhotosInDrive } from './services/drivePhotos';
+import { copyGuidePhotosToDrive, drivePhotosToPutBack, guidesSharingTitle, ensurePhotoFolder, listDrivePhotos, photosInDrive, photosToCopy, putBackDrivePhotos, setDrivePhotoToken, setPhotosInDrive } from './services/drivePhotos';
 import { alsoMismatchedIn, paintMismatches, withPaintFixedEverywhere, withPaintKeptEverywhere } from './paints/mismatch';
 import type { Paint } from './paints/core';
 import type { DeviceFolder } from './services/deviceFolders';
@@ -960,7 +960,7 @@ export default function App() {
       }
       setMended(
         `Took ${taken} step ${taken === 1 ? 'photo' : 'photos'} again in ${mendedGuides} ${mendedGuides === 1 ? 'guide' : 'guides'}.${
-          unfound > 0 ? ` ${unfound} ${unfound === 1 ? 'guide’s video was' : 'guides’ videos were'} not found in the folders the app remembers. Open each of those guides and tap “Take missing step photos from the video” to choose its video yourself.` : ''
+          unfound > 0 ? ` ${unfound} ${unfound === 1 ? 'guide’s video was' : 'guides’ videos were'} not found in the folders the app remembers. Open each of those guides and use the button there that takes its missing step photos from the video: it asks you for the video.` : ''
         }`
       );
     } catch (error) {
@@ -984,7 +984,9 @@ export default function App() {
     setMending('Looking in Google Drive...');
     try {
       const files = await listDrivePhotos(token, abort.signal);
-      const found = drivePhotosToPutBack(guidesMissingPhotos(guides).map((each) => each.guide), files);
+      const damaged = guidesMissingPhotos(guides).map((each) => each.guide);
+      const found = drivePhotosToPutBack(damaged, files, guides);
+      const alike = guidesSharingTitle(damaged, guides);
       let [photos, sheets, done] = [0, 0, 0];
       for (const each of found) {
         if (abort.signal.aborted) {break;}
@@ -1002,6 +1004,8 @@ export default function App() {
       setMended(
         `Put back ${photos} ${photos === 1 ? 'photo' : 'photos'} from Google Drive in ${done} ${done === 1 ? 'guide' : 'guides'}.${
           sheets > 0 ? ` Step photos cannot be put back from Drive (${sheets} ${sheets === 1 ? 'sheet of them is' : 'sheets of them are'} there, but not which step each is): use Take step photos again for those.` : ''
+        }${
+          alike > 0 ? ` ${alike} ${alike === 1 ? 'guide shares' : 'guides share'} a title with another, so ${alike === 1 ? 'its' : 'their'} photos in Drive could not be told apart and were left.` : ''
         }`
       );
     } catch (error) {

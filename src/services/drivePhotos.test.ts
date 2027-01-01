@@ -79,7 +79,7 @@ test('a photo Drive will not take stops the copying, and the guide is left as it
 const file = (id: string, name: string, createdTime = '2026-12-30T11:00:00.000Z') => ({ id, name, createdTime });
 
 test('photos in Drive are matched to the guides that lost them, by title and by when they were copied', async () => {
-  const { drivePhotosToPutBack } = await import('./drivePhotos');
+  const { drivePhotosToPutBack, guidesSharingTitle } = await import('./drivePhotos');
   const made = '2026-12-30T10:00:00.000Z';
   const captain = { id: 'g', title: 'Captain: blue & gold?', createdAt: made, finishedImages: [image('kept', { driveFileId: 'still-here' })] } as PaintingGuide;
   const twinA = { id: 'a', title: 'Intercessor', createdAt: made, finishedImages: [] as PaintingGuide['finishedImages'] } as PaintingGuide;
@@ -103,4 +103,10 @@ test('photos in Drive are matched to the guides that lost them, by title and by 
   assert.equal(found[0].guide.id, 'g');
   assert.deepEqual(found[0].photos.map((photo) => [photo.id, photo.caption]), [['one-again', 'Front'], ['two', 'Back']]);
   assert.equal(found[0].sheets, 1);
+  // The two that share a title are counted, so the owner can be told they were left.
+  assert.equal(guidesSharingTitle([captain, twinA, twinB]), 2);
+  // A guide that lost photos and shares its title with one that did not is left too: the library is what counts.
+  const whole = { ...captain, id: 'other', finishedImages: [image('kept')] } as PaintingGuide;
+  assert.deepEqual(drivePhotosToPutBack([captain], [file('one', 'Captain  blue   gold - 01 Front.jpg')], [captain, whole]), []);
+  assert.equal(guidesSharingTitle([captain], [captain, whole]), 1);
 });

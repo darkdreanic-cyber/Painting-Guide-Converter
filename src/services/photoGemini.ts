@@ -1,7 +1,8 @@
 // The Gemini side of photo clean-up, shared between the Express server and the browser.
 // Must stay free of Node-only and DOM-only APIs.
 import { describeGeminiError, isModelNotFoundError } from './guideExtraction.ts';
-import { SDK_RETRY_CODES, withRateLimitRetry } from './geminiRetry.ts';
+import { clientScope } from './geminiKeys.ts';
+import { rateLimitGate, SDK_RETRY_CODES, withRateLimitRetry } from './geminiRetry.ts';
 import { askFirstAvailable, photoModels } from './geminiModels.ts';
 import { QUICK, withTuning } from './geminiTuning.ts';
 import type { GenerationTuning } from './geminiTuning.ts';
@@ -231,7 +232,7 @@ async function locateOnce(
         ...(tuned ? { generation_config: { thinking_level: QUICK } } : null),
       },
       { signal, retry_codes: SDK_RETRY_CODES }
-    ), model), { ...PHOTO_RETRY, signal });
+    ), model), { ...PHOTO_RETRY, signal, gate: rateLimitGate(clientScope(ai)) });
 
   let model = options.model;
   try {
@@ -239,7 +240,7 @@ async function locateOnce(
     const { value: answer } = await askFirstAvailable(photoModels(options.model), (candidate) => {
       model = candidate;
       return ask(candidate);
-    });
+    }, Date.now, clientScope(ai));
     const parsed = JSON.parse(answer.output_text?.trim() || '{}') as {
       boxes?: Array<PhotoVerdict | null>;
     } | null;
@@ -282,7 +283,7 @@ export async function repairGlare(
               },
               { signal, retry_codes: SDK_RETRY_CODES }
             ),
-          { ...PHOTO_RETRY, signal }
+          { ...PHOTO_RETRY, signal, gate: rateLimitGate(clientScope(ai)) }
         );
         const image = answer.output_image;
         return image?.data ? { mimeType: image.mime_type || 'image/png', data: image.data } : null;

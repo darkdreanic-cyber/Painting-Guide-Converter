@@ -3,7 +3,8 @@
 // a question from the library, reading the labels on a shelf of paints.
 import { describeGeminiError } from './guideExtraction.ts';
 import { askFirstAvailable, photoModels } from './geminiModels.ts';
-import { SDK_RETRY_CODES, withRateLimitRetry } from './geminiRetry.ts';
+import { clientScope } from './geminiKeys.ts';
+import { rateLimitGate, SDK_RETRY_CODES, withRateLimitRetry } from './geminiRetry.ts';
 
 export type AskPart = { type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string };
 
@@ -46,9 +47,9 @@ export async function askGeminiJson<T>({ ai, model, whereToFixKey, system, parts
             { model: candidate, system_instruction: system, input: parts, response_format: { type: 'text', mime_type: 'application/json', schema }, store: false },
             { signal, retry_codes: SDK_RETRY_CODES }
           ),
-        { signal }
+        { signal, gate: rateLimitGate(clientScope(ai)) }
       );
-    });
+    }, Date.now, clientScope(ai));
     const text = choice.value.output_text?.trim();
     if (!text) {throw new Error('Gemini gave no answer. Try again.');}
     return JSON.parse(text) as T;

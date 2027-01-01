@@ -99,7 +99,7 @@ export async function writeBackup(
   try {
     await fs.promises.mkdir(folder, { recursive: true });
   } catch {
-    throw new BackupProblem(`The backup folder could not be made: ${folder}`);
+    throw new BackupProblem(`No backup was made: the backup folder could not be made at ${folder}.`);
   }
   const free = await freeRoom(folder);
   const partial = path.join(folder, `.writing-${process.pid}-${now.getTime()}.part`);
@@ -110,7 +110,7 @@ export async function writeBackup(
       bytes += chunk.length;
       hash.update(chunk);
       const tooMuch = bytes > MOST_BYTES || (free !== null && bytes + ROOM_TO_SPARE_BYTES > free);
-      done(tooMuch ? new BackupProblem('There is not enough room on this computer’s disk for a backup of the library.') : null, chunk);
+      done(tooMuch ? new BackupProblem('This backup was not made: it would leave this computer’s disk with under 1 GB free. Free some space, then tap Back up now.') : null, chunk);
     },
   });
   try {
@@ -136,7 +136,7 @@ export async function writeBackup(
     const code = (error as { code?: unknown } | null)?.code;
     throw new BackupProblem(
       code === 'ENOSPC'
-        ? 'This computer’s disk is full, so the library could not be backed up.'
+        ? 'This backup was not made: this computer’s disk is full. Free some space, then tap Back up now.'
         : `The library could not be backed up to ${folder}.`
     );
   }

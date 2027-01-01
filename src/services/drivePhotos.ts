@@ -140,6 +140,27 @@ export async function listDrivePhotos(accessToken: string, signal?: AbortSignal)
   return files;
 }
 
+/** The titles, as written in file names, that more than one guide of the library has. */
+function sharedTitles(library: Array<PaintingGuide>): Set<string> {
+  const shared = new Set<string>();
+  const seen = new Set<string>();
+  for (const guide of library) {
+    const title = titlePart(guide);
+    if (seen.has(title)) {shared.add(title);}
+    seen.add(title);
+  }
+  return shared;
+}
+
+/**
+ * How many of these guides share a title with another guide in the library. Their photos
+ * in Drive cannot be told apart by name, so they are passed over, and this says how many.
+ */
+export function guidesSharingTitle(guides: Array<PaintingGuide>, library: Array<PaintingGuide> = guides): number {
+  const shared = sharedTitles(library);
+  return guides.filter((guide) => shared.has(titlePart(guide))).length;
+}
+
 /** A sheet of step photos, by what its file is called. */
 const isSheet = (file: { caption: string }) => file.caption === 'Step photos';
 
@@ -155,17 +176,11 @@ export interface DrivePhotosForGuide {
  * Which files in the Drive folder are photos these guides no longer hold. A file is a
  * guide's when its name begins with the guide's title as it was written there, and Drive
  * was given it after the guide was made (the folder also holds the photos of guides since
- * deleted and made again under the same title). A title two guides share is left alone:
- * there is no telling whose a photo is.
+ * deleted and made again under the same title). A title two guides of the `library` share
+ * is left alone, whether or not both have lost photos: there is no telling whose a photo is.
  */
-export function drivePhotosToPutBack(guides: Array<PaintingGuide>, files: Array<DrivePhotoFile>): Array<DrivePhotosForGuide> {
-  const shared = new Set<string>();
-  const seen = new Set<string>();
-  for (const guide of guides) {
-    const title = titlePart(guide);
-    if (seen.has(title)) {shared.add(title);}
-    seen.add(title);
-  }
+export function drivePhotosToPutBack(guides: Array<PaintingGuide>, files: Array<DrivePhotoFile>, library: Array<PaintingGuide> = guides): Array<DrivePhotosForGuide> {
+  const shared = sharedTitles(library);
   return guides.flatMap((guide) => {
     const title = titlePart(guide);
     if (shared.has(title)) {return [];}

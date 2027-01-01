@@ -3,13 +3,14 @@ import express from 'express';
 import fs from 'node:fs';
 import { isAbortError } from '../../src/services/guideExtraction.ts';
 import { PDF_MIME_TYPE, scanPdfForGuides } from '../../src/services/pdfExtraction.ts';
-import { allSpent, extractionModels } from '../../src/services/geminiModels.ts';
+import { extractionModels } from '../../src/services/geminiModels.ts';
 import { scanPdfPagesLocally } from '../localPdf.ts';
 import type { PdfPage } from '../localPdf.ts';
 import { maxPdfBytes, saveStream, tempFile } from '../tempFiles.ts';
-import { INLINE_VIDEO_LIMIT_BYTES, LIBRARY_CONTEXT_LIMIT, LOCAL_MODEL_MODE, activeGemini, createGeminiClient, getLocalModelStatus, inLocalTurn, isDailyLimit, localTurnBusy, shortText, hasGeminiKey } from '../appState.ts';
+import { INLINE_VIDEO_LIMIT_BYTES, LIBRARY_CONTEXT_LIMIT, LOCAL_MODEL_MODE, activeGemini, getLocalModelStatus, inLocalTurn, isGeminiOut, localTurnBusy, shortText } from '../appState.ts';
 import { asyncHandler, createReporter, failureBody, failureStatus, headerText, refusedForSize } from '../replies.ts';
 
+import { geminiIsOut, onEachKey } from '../geminiTurn.ts';
 import type { Express } from 'express';
 
 /** What the browser sends to have a PDF's pages read by the local model. Unchecked. */
@@ -41,13 +42,13 @@ export function pdfRoutes(app: Express): void {
         }
         // Known in advance that Gemini cannot read it: the model on this computer reads
         // the pages instead, and the browser, which can draw them, is asked for them.
-        const geminiOut = !hasGeminiKey() || allSpent(extractionModels(activeGemini.model));
+        const geminiOut = geminiIsOut(extractionModels(activeGemini.model));
         if ((LOCAL_MODEL_MODE === 'always' || geminiOut) && LOCAL_MODEL_MODE !== 'off' && (await getLocalModelStatus()).model) {
           report.send({ pdfNeedsPages: true });
           return;
         }
-        const pdfGuides = await scanPdfForGuides({
-          ai: createGeminiClient(),
+        const pdfGuides = await onEachKey(async (ai) => scanPdfForGuides({
+          ai,
           model: activeGemini.model,
           onModelReplaced: (model) => {
             console.warn(
@@ -70,14 +71,14 @@ export function pdfRoutes(app: Express): void {
               : { file: tmpFilePath, sizeBytes: size },
           signal: report.signal,
           onProgress: report.progress,
-        });
+        }), report.signal);
         // The browser still holds the PDF, so it adds the page photos itself.
         report.send({ pdfGuides });
       } catch (error) {
         if (report.signal.aborted || isAbortError(error)) {return;}
         console.error('PDF scan failed:', error);
         // With a local model standing in for videos, a PDF must not hold the whole queue.
-        if (isDailyLimit(error) && LOCAL_MODEL_MODE !== 'off' && (await getLocalModelStatus()).model) {
+        if (isGeminiOut(error) && LOCAL_MODEL_MODE !== 'off' && (await getLocalModelStatus()).model) {
           report.send({ pdfNeedsPages: true });
           return;
         }

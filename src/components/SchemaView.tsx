@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useMemo } from 'react';
 import { CloudSyncPanel } from './CloudSyncPanel';
 import type { LibraryState } from '../library/guideLibrary';
 import { finishedPhotos } from '../utils/stepPhotos';
 import type { PhotoDamage } from '../utils/missingPhotos';
+import { CLOUD_ROOM_BYTES, photoRoom } from '../utils/photoRoom';
 import { REMIND_AFTER_MS, roomTaken } from '../services/localBackups';
 import type { BackupsStanding } from '../services/localBackups';
 import {
@@ -131,6 +132,7 @@ export function SchemaView({
   };
 
   const totalPaints = guides.reduce((sum, g) => sum + g.paints.length, 0);
+  const room = useMemo(() => photoRoom(guides), [guides]);
   const totalSteps = guides.reduce((sum, g) => sum + g.steps.length, 0);
   const totalImages = guides.reduce(
     (sum, g) => sum + finishedPhotos(g).length,
@@ -215,7 +217,7 @@ export function SchemaView({
           <p role="status" className="border-t border-slate-200 pt-4 text-sm text-amber-900" data-backup-reminder>
             {downloadedAt === null
               ? 'No backup file has been downloaded in this browser. Download one now and keep it somewhere safe: it is the only copy that does not depend on this browser or the cloud.'
-              : `The last backup file was downloaded ${Math.floor((openedAt - downloadedAt) / (24 * 60 * 60 * 1000))} days ago. Download a new one.`}
+              : `The last backup file was downloaded ${Math.floor((openedAt - downloadedAt) / (24 * 60 * 60 * 1000))} days ago. Download a new one, so there is a copy that depends on neither this browser nor the cloud.`}
           </p>
         )}
 
@@ -223,8 +225,10 @@ export function SchemaView({
           <div role="group" aria-labelledby="local-backups-title" className="border-t border-slate-200 pt-4" data-local-backups>
             <h3 id="local-backups-title" className="text-sm font-semibold text-slate-900">Backups on this computer</h3>
             <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-slate-600">
-              The whole library, photos included, is written to a file on this computer once a day, and before a restore, before guides are deleted
-              and before photos are put back. The last seven are kept, and one a week for a month. Restore from File brings one back.
+              The whole library, photos included, is written to a file on this computer once a day while the app is open in a browser tab,
+              and again before a restore, before guides are deleted and before photos are put back. The last seven are kept, and one a week
+              for five weeks. They are ordinary backup files: Restore from File, or Put photos back from a backup file, reads one. They are
+              on this computer only, so they would be lost with it: now and then use Download Backup and keep that file somewhere else.
             </p>
             <p className="mt-2 text-sm text-slate-800 tabular-nums" data-local-backups-standing>
               {kept === null
@@ -276,6 +280,14 @@ export function SchemaView({
           Your library holds {guides.length} {guides.length === 1 ? 'guide' : 'guides'}, {totalSteps}{' '}
           steps, {totalPaints} paint entries and {totalImages} photos.
         </p>
+        {room.photos > 0 && (
+          <p className="text-sm text-slate-700 tabular-nums" data-photo-room>
+            The photos take {roomTaken(room.deviceBytes)} on this device.
+            {cloud.library.usesCloud
+              ? ` In the app’s cloud they take about ${roomTaken(room.cloudBytes)}, which is ${Math.max(1, Math.round((room.cloudBytes / CLOUD_ROOM_BYTES) * 100))}% of the 1 GB its free plan allows. That is an estimate: the cloud may also hold photos of guides deleted while it was refusing.`
+              : ''}
+          </p>
+        )}
         <p className="text-[13px] text-slate-600 tabular-nums" data-build-mark>Version {__BUILD_MARK__}.</p>
 
         <div role="group" aria-labelledby="drive-photos-title" className="border-t border-slate-200 pt-4">

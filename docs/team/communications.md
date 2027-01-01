@@ -23,6 +23,38 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged: one rule for every request to Gemini, a hole closed in the Drive put-back, and the room the photos take
+
+Checked together on main: lint, typecheck, 424 unit tests run twice, 47
+browser tests. `src/library`: one comment line in two files.
+- Architect (ec6297f): PDFs, photo checks, questions of the library and
+  the shelf photo now go the way videos do in the local app: main key,
+  then backup key, a refused key rested; and the local model takes over
+  for PDFs and finding the model in a photo when Gemini is out for any
+  reason a short wait will not clear. Glare repair has no local stand-in.
+  On the hosted site the backup key still serves videos only.
+- Architect (836df2c): **a hole in "Put photos back from Google Drive",
+  found before the owner used it.** Guides sharing a title were only
+  looked for among the damaged ones, so a damaged guide sharing its title
+  with a whole one would have been given both guides' photos. It is now
+  judged against the whole library, and the result says how many were
+  passed over.
+- Backups says how much room the photos take on this device and, when
+  signed in, roughly what share of the cloud's free 1 GB they take (an
+  estimate: it cannot see leftovers from guides deleted while the cloud
+  was refusing). ADR 0003 says how the figure for Drive is worked out.
+- Confirmed from the code: Restore leaves a newer guide alone; the three
+  preventions in the README are true. One sentence there was not quite
+  true (a guide's first save never carries photos; they follow in a second
+  step) and goes to the editor.
+- Architect (43c0131): tests for the kept answer and quick scan.
+- Editor (d0a5068, 0d6a452): the automatic backup's words, ending on the
+  reminder that those files are on this computer only; the first evening
+  read again.
+The removal warning and the move warning met in `StepsSection.tsx`; both
+kept.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged: the bench numbers steps one way, and the backup key no longer waits on the main key's timer
 
 Architect's 3d1fd50. Checked on main: lint, typecheck, 420 unit tests run
