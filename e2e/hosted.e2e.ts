@@ -890,7 +890,8 @@ test('keeping photos in Google Drive is a choice, off until switched on, and ask
   await expect(choice).not.toBeChecked();
   await expect(drive).not.toContainText('Connect Google Drive');
   await choice.check();
-  await expect(drive).toContainText('Connect Google Drive, in Add Videos, to copy photos there.');
+  // Connecting is offered where the setting is, not as an errand to another page.
+  await expect(drive.getByRole('button', { name: 'Connect Google Drive' })).toBeVisible();
   // The choice is remembered.
   await page.reload();
   await page.getByRole('button', { name: /^Backups/ }).first().click();
