@@ -20,6 +20,8 @@ import {
   GUIDE,
   jobRows,
   makeGuidesFrom,
+  storedSheetSizes,
+  stripStoredPhotos,
   NOT_THE_MODEL,
   openLocalApp,
   overloaded,
@@ -294,6 +296,47 @@ test('a video too large to send inside a request is uploaded once, and a second 
   expect(gemini.uploads).toContain('get');
   // Its guide made, the upload is cleared away.
   expect(gemini.uploads.at(-1)).toBe('delete');
+});
+
+test('lost step photos are taken again by the app on this computer, each chosen by the local model, and a better retake may replace them', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  const app = await startLocalApp(ports, { ollama: true });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await stripStoredPhotos(page);
+  await page.reload();
+
+  // The bulk button, with no folder of videos remembered: it says that, not that videos are missing.
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  const mend = page.locator('[data-mend-photos]');
+  await mend.getByRole('button', { name: 'Take step photos again' }).click();
+  await expect(mend.getByRole('alert')).toContainText('No folder of videos is remembered in this browser, so no video could be opened.');
+  await expect(mend.getByRole('button', { name: 'Choose the videos’ folder' })).toBeVisible();
+
+  // On the guide's page the video is chosen. The app takes the frames and the local model chooses them.
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.getByText('Primaris Captain in blue and gold').first().click();
+  const asked = ollama.asked.length;
+  gemini.asked.length = 0;
+  await expect(page.getByRole('button', { name: 'Take 2 missing step photos from the video' })).toBeVisible();
+  await page.locator('input[aria-label="Choose this guide’s video"]').setInputFiles(SMALL_VIDEO);
+  await expect(page.getByText('Took 2 step photos again from the video, chosen by qwen3-vl:8b-instruct.')).toBeVisible();
+  await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
+  expect(ollama.asked.slice(asked).filter((each) => each === 'step photo')).toHaveLength(2);
+  // Nothing was asked of Gemini: it costs the key nothing.
+  expect(gemini.asked).toEqual([]);
+  const [sheet] = await storedSheetSizes(page);
+  expect(sheet).toMatch(/^Step photos\|2\|640x360\|0:05,0:12\|[\d.]+r,[\d.]+r at 1280x360$/);
+
+  // What a retake took, a better retake may take again; it is offered now, and needs no asking twice.
+  await page.getByRole('button', { name: 'Take better step photos' }).click();
+  await expect(page.getByText('Took 2 step photos again from the video, chosen by qwen3-vl:8b-instruct.')).toHaveCount(1);
+  await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
 });
 
 test('with Gemini spent for the day, a PDF is read by the model on this computer from pages the browser draws', async ({ page }, testInfo) => {

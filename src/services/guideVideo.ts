@@ -37,6 +37,41 @@ export async function findGuideVideo(guide: PaintingGuide, folders: Array<Device
   return null;
 }
 
+/** Why a guide's video could not be opened from the folders the app remembers. */
+export type VideoMissing =
+  /** No folder is remembered in this browser at all. */
+  | { why: 'no-folders' }
+  /** It is in a remembered folder, which the browser will not let the app read until the owner allows it again. */
+  | { why: 'needs-permission'; folder: string }
+  /** No remembered folder lists a file of that name and size. */
+  | { why: 'not-in-folders' };
+
+/**
+ * The guide's video from a remembered folder, or why it could not be had. "Not found"
+ * used to be said for all three reasons, and sent the owner looking for videos that were
+ * where they had always been, in a folder the browser wanted asking about again.
+ * Call it from a click: the browser may ask leave to read the folder.
+ */
+export async function locateGuideVideo(guide: PaintingGuide, folders: Array<DeviceFolder>): Promise<{ file: File } | VideoMissing> {
+  const before = rememberedVideo(guide.id);
+  if (before) {return { file: before };}
+  if (folders.length === 0) {return { why: 'no-folders' };}
+  const { fileName, sizeBytes } = guide.sourceVideo;
+  let locked: string | undefined;
+  for (const folder of folders) {
+    for (const entry of folder.entries) {
+      if (entry.path.at(-1) !== fileName || (sizeBytes && entry.size !== sizeBytes)) {continue;}
+      const file = await openDeviceFile(folder, entry.path).catch(() => 'missing' as const);
+      if (typeof file !== 'string') {
+        rememberVideo(guide.id, file);
+        return { file };
+      }
+      if (file === 'needs-permission') {locked ??= folder.name;}
+    }
+  }
+  return locked === undefined ? { why: 'not-in-folders' } : { why: 'needs-permission', folder: locked };
+}
+
 /** True for a guide that came from a video rather than a PDF. */
 export const isFromVideo = (guide: PaintingGuide): boolean =>
   guide.sourceVideo.mimeType !== 'application/pdf' && !/\.pdf$/i.test(guide.sourceVideo.fileName);

@@ -11,6 +11,59 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**The owner ran the recovery. Faults 1 and 2: better step photos, and the true reason a video could not be opened.**
+
+Why the retaken photos were worse than the originals (found in the code, three causes):
+- taken in the browser from one reckoned moment, where a new guide's frames are taken by
+  ffmpeg, moved clear of the cuts between shots, at best quality;
+- nobody looked at them: no check that the frame shows the miniature;
+- put into the sheet one at a time, each addition drawing and saving the whole sheet
+  again, so a sheet of four was a copy of a copy of a copy.
+
+Now, in the app on this computer:
+- the video goes to the app, which takes up to five moments across each step, clear of
+  cuts, at a new guide's quality, and the local model picks the first that shows the
+  miniature (a doubtful one if none; none at all if every frame is the palette, a pot or
+  a title). What it chose between goes to the terminal. Nothing is asked of Gemini.
+- the photos go into the guide all at once, each sheet drawn once.
+- with no local model ready, missing photos are still taken (the app's frames, unlooked
+  at); "Take better step photos" says no model is ready and points to Check this computer.
+  Gemini as a costed choice is not built.
+- every step photo now carries the moment it was taken from and who chose it (the
+  guide's author, the app's reckoning, a retake, the owner's hand), in the sheet's
+  caption. No rules change, nothing in src/library: a caption is text the cloud already
+  takes. Sheets from before say nothing and read as before.
+- a retake may replace what a retake took, and never a photo picked by hand or one that
+  says it is the guide's own. Photos from before today say nothing, the owner's poor
+  retakes among them: those are replaced only when the owner says so, guide by guide,
+  after a confirm that names what would be replaced.
+- the guide's page has "Take better step photos", progress and Stop; Backups has the
+  same for all, saved guide by guide so that stopping or closing keeps what is done.
+
+"29 guides' videos were not found": three different things were being called that. Now
+told apart: no folder remembered in this browser (with a button to choose one); a folder
+the browser wants asking about again (named, and asked in the same tap); the video not in
+any remembered folder. The likely cause of the owner's case: the tool began by building a
+backup of the whole library, and by the time it asked the browser for leave to read the
+folder, the tap no longer counted. Leave is now asked for first.
+
+Not proved: which of the three the owner met; that a real local model chooses well (the
+stand-in says "miniature" to everything).
+
+Placeholders: "Take better step photos"; "Stop"; "Taking step photos: 3 of 12"; "Took 12
+step photos again from the video, chosen by <model>."; "Stopped. Nothing was changed.";
+the confirm ("Take this guide's step photos again?", its paragraph, "Replace them",
+"Leave them"); "No local model is ready to choose the frames. Under Gemini models, “Check
+this computer” says what is missing."; "No folder of videos is remembered in this
+browser, so no video could be opened. Choose the folder your videos are in, then tap the
+button again."; "Choose the videos' folder"; "Brushwork Codex needs leave to read “X”
+again. Tap the button again and choose Allow when the browser asks."; "Take better step
+photos (N)"; "Stopped there: the guides done are saved."
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **(c): upload and resume in the local app, in a browser test.**
 
 The stand-in Gemini now takes a file the way Gemini's own client sends one (a start

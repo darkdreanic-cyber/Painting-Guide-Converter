@@ -70,6 +70,12 @@ interface SchemaViewProps {
     done: string | null;
     problem: string | null;
     onRetake: () => void;
+    /** Step photos an earlier retake took, which a better one may replace. 0 where there is no local model to choose with. */
+    better: number;
+    onRetakeBetter: () => void;
+    /** No folder of videos is remembered, so none could be opened. */
+    needsFolder: boolean;
+    onChooseFolder: () => void;
     onFromDrive: () => void;
     onStop: () => void;
   };
@@ -339,7 +345,7 @@ export function SchemaView({
           )}
         </div>
 
-        {(mend.damaged.length > 0 || mend.done || mend.problem) && (
+        {(mend.damaged.length > 0 || mend.better > 0 || mend.done || mend.problem) && (
           <div role="group" aria-labelledby="mend-photos-title" className="border-t border-slate-200 pt-4" data-mend-photos>
             <h3 id="mend-photos-title" className="text-sm font-semibold text-slate-900">Missing photos</h3>
             {mend.damaged.length > 0 && (
@@ -372,6 +378,16 @@ export function SchemaView({
                   {stepsLost > 0 && (
                     <button type="button" onClick={mend.onRetake} className="inline-flex min-h-11 items-center rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
                       Take step photos again
+                    </button>
+                  )}
+                  {mend.better > 0 && (
+                    <button type="button" onClick={mend.onRetakeBetter} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                      Take better step photos ({mend.better})
+                    </button>
+                  )}
+                  {mend.needsFolder && (
+                    <button type="button" onClick={mend.onChooseFolder} className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-surface px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                      Choose the videos’ folder
                     </button>
                   )}
                   {mend.damaged.length > 0 && (

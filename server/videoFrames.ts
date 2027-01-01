@@ -346,5 +346,9 @@ export async function captureStepFrames(
   // Each frame goes to the step it was taken for. Told apart by their place in the list,
   // not their time: two steps can be photographed at the same second, and the second of
   // them used to be given the first one's name and go without a photo of its own.
-  return frames.map((frame) => stepFrameImage(moments[frame.index].timestamp, `data:image/jpeg;base64,${frame.data}`));
+  return frames.map((frame) => {
+    const moment = moments[frame.index];
+    // With the moment it was taken from and who chose it, so a photo lost later can be taken again from the same place.
+    return stepFrameImage(moment.timestamp, `data:image/jpeg;base64,${frame.data}`, { seconds: moment.seconds, by: moment.chosen ? 'author' : 'reckoned' });
+  });
 }

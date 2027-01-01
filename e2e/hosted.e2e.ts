@@ -7,6 +7,8 @@ import type { Page } from '@playwright/test';
 import { FIXTURES, LARGE_VIDEO, SMALL_VIDEO } from './globalSetup';
 import {
   answer,
+  storedSheetSizes,
+  stripStoredPhotos,
   chooseFolderWith,
   dailyLimit,
   expectClearOfCover,
@@ -303,7 +305,8 @@ test('a better frame is picked from the video by hand, for a step and for the fi
   await expect(page.getByText('4 reference photos')).toBeVisible();
 
   // Step photos are kept full size: two of 640 pixels side by side, not squeezed to fit.
-  expect(await storedSheetSizes(page)).toEqual(['Step photos|2|640x360|0:05,0:12 at 1280x360']);
+  // Each photo says the moment it was taken from, and that the app reckoned it (a), so it can be taken again from there.
+  expect(await storedSheetSizes(page)).toEqual(['Step photos|2|640x360|0:05,0:12|9.6a,23.1a at 1280x360']);
 
   // A step's photo: the video is asked for once, opens at the step, and can be nudged.
   await page.getByRole('button', { name: 'Change photo for step 1' }).click();
@@ -323,6 +326,8 @@ test('a better frame is picked from the video by hand, for a step and for the fi
   await expect.poll(() => stepPhoto.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe(before);
   await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
   await expect(page.getByText('4 reference photos')).toBeVisible();
+  // Marked as picked by hand (h), at the moment picked: no retake will ever replace it.
+  expect(await storedSheetSizes(page)).toEqual(['Step photos|2|640x360|0:05,0:12|10h,23.1a at 1280x360']);
 
   // A photo of the finished model: the video is remembered, and opens near its end.
   await page.getByRole('button', { name: 'Pick from Video' }).click();
@@ -534,31 +539,6 @@ function storedPhotoColours(page: Page): Promise<Array<{ caption: string; colour
   });
 }
 
-/** Takes every photo out of the guides in this browser's storage, as the lost-photos fault did. */
-function stripStoredPhotos(page: Page): Promise<void> {
-  return page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        const open = indexedDB.open('brushwork_codex_library_v1');
-        open.onsuccess = () => {
-          const tx = open.result.transaction('records', 'readwrite');
-          const store = tx.objectStore('records');
-          const all = store.getAll();
-          all.onsuccess = () => {
-            for (const stored of all.result as Array<{ record?: { guide?: { finishedImages?: Array<unknown> } } }>) {
-              if (stored.record?.guide) {stored.record.guide.finishedImages = [];}
-              store.put(stored);
-            }
-          };
-          tx.oncomplete = () => {
-            open.result.close();
-            resolve();
-          };
-        };
-      })
-  );
-}
-
 test('a guide that has lost its photos has its step photos taken again from the video', async ({ page }, testInfo) => {
   await fakeGeminiInBrowser(page);
   await openHostedSite(page, portsFor(testInfo).site);
@@ -580,35 +560,10 @@ test('a guide that has lost its photos has its step photos taken again from the 
   await expect(page.getByText('Took 2 step photos again from the video.')).toBeVisible();
   await expect(page.getByRole('img', { name: /The model after step/ })).toHaveCount(2);
   await expect(page.locator('[data-retake-step-photos]')).toHaveCount(0);
-  expect(await storedSheetSizes(page)).toEqual(['Step photos|2|640x360|0:05,0:12 at 1280x360']);
+  // Marked as taken again (r), so that a better retake may take their place.
+  expect(await storedSheetSizes(page)).toEqual(['Step photos|2|640x360|0:05,0:12|9.6r,23.1r at 1280x360']);
 });
 
-/** Each sheet of step photos in this browser's storage: how it says it is laid out, and its real size. */
-function storedSheetSizes(page: Page): Promise<Array<string>> {
-  return page.evaluate(async () => {
-    const images = await new Promise<Array<{ caption: string; dataUrl: string }>>((resolve) => {
-      const open = indexedDB.open('brushwork_codex_library_v1');
-      open.onsuccess = () => {
-        const all = open.result.transaction('records').objectStore('records').getAll();
-        all.onsuccess = () => {
-          const [first] = all.result as Array<{ record?: { guide?: { finishedImages?: Array<{ caption: string; dataUrl: string }> } } }>;
-          open.result.close();
-          resolve(first?.record?.guide?.finishedImages ?? []);
-        };
-      };
-    });
-    return Promise.all(
-      images
-        .filter((image) => image.caption.startsWith('Step photos|'))
-        .map(async ({ caption, dataUrl }) => {
-          const img = new Image();
-          img.src = dataUrl;
-          await img.decode();
-          return `${caption} at ${img.naturalWidth}x${img.naturalHeight}`;
-        })
-    );
-  });
-}
 
 test('a part shown painted two ways stays two ways, in the guide, at the workbench and in the recipe book', async ({ page }, testInfo) => {
   const gemini = await fakeGeminiInBrowser(page);

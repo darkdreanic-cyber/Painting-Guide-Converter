@@ -537,3 +537,56 @@ export function makePdf(pages: Array<TestPdfPage>): Buffer {
 
 /** A small PDF of text alone, one page for each text. */
 export const tinyPdf = (pageTexts: Array<string>): Buffer => makePdf(pageTexts.map((text) => ({ text })));
+
+/** Takes every photo out of the guides in this browser's storage, as the lost-photos fault did. */
+export function stripStoredPhotos(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('brushwork_codex_library_v1');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('records', 'readwrite');
+          const store = tx.objectStore('records');
+          const all = store.getAll();
+          all.onsuccess = () => {
+            for (const stored of all.result as Array<{ record?: { guide?: { finishedImages?: Array<unknown> } } }>) {
+              if (stored.record?.guide) {stored.record.guide.finishedImages = [];}
+              store.put(stored);
+            }
+          };
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      })
+  );
+}
+
+
+/** Each sheet of step photos in this browser's storage: how it says it is laid out, and its real size. */
+export function storedSheetSizes(page: Page): Promise<Array<string>> {
+  return page.evaluate(async () => {
+    const images = await new Promise<Array<{ caption: string; dataUrl: string }>>((resolve) => {
+      const open = indexedDB.open('brushwork_codex_library_v1');
+      open.onsuccess = () => {
+        const all = open.result.transaction('records').objectStore('records').getAll();
+        all.onsuccess = () => {
+          const [first] = all.result as Array<{ record?: { guide?: { finishedImages?: Array<{ caption: string; dataUrl: string }> } } }>;
+          open.result.close();
+          resolve(first?.record?.guide?.finishedImages ?? []);
+        };
+      };
+    });
+    return Promise.all(
+      images
+        .filter((image) => image.caption.startsWith('Step photos|'))
+        .map(async ({ caption, dataUrl }) => {
+          const img = new Image();
+          img.src = dataUrl;
+          await img.decode();
+          return `${caption} at ${img.naturalWidth}x${img.naturalHeight}`;
+        })
+    );
+  });
+}

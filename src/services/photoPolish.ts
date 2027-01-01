@@ -26,6 +26,7 @@ import {
   isStepSheet,
   sheetGrid,
   STEP_FRAME_WIDTH,
+  stepFrameTaken,
   stepSheetImage,
 } from '../utils/stepPhotos';
 
@@ -180,7 +181,7 @@ async function buildStepSheets(frames: Array<FinishedModelImage>): Promise<Array
     await Promise.all(
       frames.map(async (frame) => ({ frame, img: await loadImage(frame.dataUrl).catch(() => null) }))
     )
-  ).flatMap(({ frame, img }) => (img && frame.timestamp ? [{ timestamp: frame.timestamp, img }] : []));
+  ).flatMap(({ frame, img }) => (img && frame.timestamp ? [{ timestamp: frame.timestamp, img, taken: stepFrameTaken(frame) }] : []));
   if (loaded.length === 0) {return [];}
   // Every frame is from the same video, so the first one's shape is everyone's.
   const cellWidth = Math.min(STEP_FRAME_WIDTH, loaded[0].img.naturalWidth);
@@ -204,6 +205,7 @@ async function buildStepSheets(frames: Array<FinishedModelImage>): Promise<Array
         cellWidth,
         cellHeight,
         timestamps: cells.map((cell) => cell.timestamp),
+        taken: cells.map((cell) => cell.taken),
       })
     );
   }

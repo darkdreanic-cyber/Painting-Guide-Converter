@@ -17,7 +17,7 @@ import {
 } from '../src/services/photoGemini.ts';
 import type { LocatedModel, PhotoInput, PhotoVerdict } from '../src/services/photoGemini.ts';
 import type { FinishedModelImage, PaintingGuide } from '../src/types/paintingGuide.ts';
-import { isStepFrame, STEP_FRAME_WIDTH, stepPhotoMoments } from '../src/utils/stepPhotos.ts';
+import { isStepFrame, STEP_FRAME_WIDTH, stepFrameImage, stepPhotoMoments } from '../src/utils/stepPhotos.ts';
 import { withMaker } from '../src/utils/guideMaker.ts';
 import { KNOWN_PAINT_NAMES } from '../src/utils/paintCatalog.ts';
 import { askLocalModel, canPoint, countPromptTokens, defaultContextFor, runsOnGraphicsCard } from './localModel.ts';
@@ -541,6 +541,32 @@ const NOT_THE_MODEL: ReadonlySet<string> = new Set(['palette or paint', 'paint p
 /** How far either side of the chosen moment to look for a better frame, nearest first. */
 const STEP_RETRY_OFFSETS = [-4, 4, -9];
 
+/** What fills a frame, in the local model's word; null when it could not be asked. */
+export async function whatFrameShows(model: LocalModel, jpeg: string, options: { baseUrl?: string; signal?: AbortSignal } = {}): Promise<string | null> {
+  try {
+    const answer = await askLocalModel({
+      baseUrl: options.baseUrl,
+      model,
+      messages: [
+        { role: 'system', content: 'You sort frames from a miniature painting tutorial by what fills the picture.' },
+        { role: 'user', content: 'What does this frame show? "miniature" if a model being painted, or painted, is in view, held in a hand or not.', images: [jpeg] },
+      ],
+      schema: STEP_PHOTO_SCHEMA,
+      contextTokens: 4096,
+      answerTokens: 40,
+      signal: options.signal,
+    });
+    const { shows } = JSON.parse(answer) as { shows?: unknown };
+    return typeof shows === 'string' ? shows : null;
+  } catch (error) {
+    if (options.signal?.aborted) {throw error;}
+    return null;
+  }
+}
+
+/** True for what a frame shows when it is plainly no use beside a step. */
+export const isNotTheModel = (shows: string): boolean => NOT_THE_MODEL.has(shows);
+
 /**
  * Looks at each step's photo. One that does not show the miniature is swapped for a
  * frame a few seconds either side that does. With nothing better nearby, a picture of
@@ -553,28 +579,7 @@ export async function checkStepFrames(
 ): Promise<Array<FinishedModelImage>> {
   const { model, filePath, duration, baseUrl, ffmpegPath, signal } = options;
   const chosen = new Map(stepPhotoMoments(steps, duration).map((moment) => [moment.timestamp, moment.seconds]));
-  /** What fills a frame, in the model's word; null when it could not be asked. */
-  const whatShows = async (jpeg: string): Promise<string | null> => {
-    try {
-      const answer = await askLocalModel({
-        baseUrl,
-        model,
-        messages: [
-          { role: 'system', content: 'You sort frames from a miniature painting tutorial by what fills the picture.' },
-          { role: 'user', content: 'What does this frame show? "miniature" if a model being painted, or painted, is in view, held in a hand or not.', images: [jpeg] },
-        ],
-        schema: STEP_PHOTO_SCHEMA,
-        contextTokens: 4096,
-        answerTokens: 40,
-        signal,
-      });
-      const { shows } = JSON.parse(answer) as { shows?: unknown };
-      return typeof shows === 'string' ? shows : null;
-    } catch (error) {
-      if (signal?.aborted) {throw error;}
-      return null;
-    }
-  };
+  const whatShows = (jpeg: string) => whatFrameShows(model, jpeg, { baseUrl, signal });
 
   const kept: Array<FinishedModelImage> = [];
   for (const image of images) {
@@ -594,7 +599,8 @@ export async function checkStepFrames(
     let better: FinishedModelImage | undefined;
     for (const other of others) {
       if ((await whatShows(other.data)) === 'miniature') {
-        better = { ...image, dataUrl: `data:image/jpeg;base64,${other.data}` };
+        // The frame taken in its place, and where from: the moment recorded with the photo is the one it shows.
+        better = { ...stepFrameImage(image.timestamp ?? '', `data:image/jpeg;base64,${other.data}`, { seconds: other.seconds, by: 'reckoned' }), id: image.id };
         break;
       }
     }

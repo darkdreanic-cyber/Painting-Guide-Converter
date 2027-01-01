@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { rememberVideo } from '../services/guideVideo';
-import { retakeStepPhotos } from '../services/retakeStepPhotos';
+import { retakeStepPhotos, stepsToRetake, unmarkedStepPhotos } from '../services/retakeStepPhotos';
 import { stepsMissingPhotos } from '../utils/missingPhotos';
 import { namedOnly } from '../utils/naming';
 import { madeBy } from '../utils/guideMaker';
@@ -28,6 +28,7 @@ import { findStepPhoto, finishedPhotos } from '../utils/stepPhotos';
 import { StepPhoto } from './StepPhoto';
 import { optionGroups, sectionLabel } from '../utils/variations';
 import { useChoices } from '../hooks/useChoices';
+import { ConfirmDialog } from './ConfirmDialog';
 import { FramePickerDialog } from './FramePickerDialog';
 import { WorkbenchView } from './WorkbenchView';
 import { flushSync } from 'react-dom';
@@ -223,26 +224,47 @@ export function GuideDetailView({
   const missingStepPhotos = stepsMissingPhotos(guide).length;
   const retakeInputRef = useRef<HTMLInputElement>(null);
   const [retaking, setRetaking] = useState<string | null>(null);
-  const retakeFrom = async (video: File) => {
+  /** Steps whose photo an earlier retake took: a better one may take its place. */
+  const retakenStepPhotos = stepsToRetake(guide, true).length - missingStepPhotos;
+  /** Step photos that do not say where they came from: replaced only when the owner says so, of this guide. */
+  const unmarked = unmarkedStepPhotos(guide);
+  const [askingAll, setAskingAll] = useState(false);
+  const wantsUnmarked = useRef(false);
+  /** The local app, with its model to choose frames, is what better photos need. */
+  const [onThisComputer, setOnThisComputer] = useState(false);
+  useEffect(() => {
+    void getServerInfo().then((info) => setOnThisComputer(info.local));
+  }, []);
+  const retakeAbort = useRef<AbortController | null>(null);
+  /** Which of the two buttons the video, once chosen, is for. */
+  const wantsBetter = useRef(false);
+  const retakeFrom = async (video: File, better = wantsBetter.current) => {
     rememberVideo(guide.id, video);
+    const abort = new AbortController();
+    retakeAbort.current = abort;
     setRetaking('Taking step photos...');
     try {
-      const result = await retakeStepPhotos(guide, video, { onStep: (done, of) => setRetaking(`Taking step photos: ${done} of ${of}`) });
+      const result = await retakeStepPhotos(guide, video, { better, unmarkedToo: better && wantsUnmarked.current, signal: abort.signal, onStep: (done, of) => setRetaking(`Taking step photos: ${done} of ${of}`) });
       if (result.taken > 0) {
-        onSetImages(guide, result.images, `Took ${result.taken} step ${result.taken === 1 ? 'photo' : 'photos'} again from the video.${result.left > 0 ? ` ${result.left} could not be taken.` : ''}`);
+        onSetImages(guide, result.images, `Took ${result.taken} step ${result.taken === 1 ? 'photo' : 'photos'} again from the video${result.chosenBy ? `, chosen by ${result.chosenBy}` : ''}.${result.left > 0 ? ` ${result.left} could not be taken.` : ''}`);
+      } else if (abort.signal.aborted) {
+        onNotice?.('success', 'Stopped. Nothing was changed.');
       } else {
         onNotice?.('error', 'No step photo could be taken from that video, so nothing was changed. Is it this guide’s video?');
       }
     } catch (error) {
-      onNotice?.('error', error instanceof Error ? error.message : 'The step photos could not be taken.');
+      if (abort.signal.aborted) {onNotice?.('success', 'Stopped. Nothing was changed.');}
+      else {onNotice?.('error', error instanceof Error ? error.message : 'The step photos could not be taken.');}
     } finally {
       setRetaking(null);
     }
   };
   /** From a remembered folder if the video is in one; otherwise the owner is asked for the file. */
-  const retakeStepPhotosNow = async () => {
+  const retakeStepPhotosNow = async (better = false, unmarkedToo = false) => {
+    wantsBetter.current = better;
+    wantsUnmarked.current = unmarkedToo;
     const video = (await findVideo?.(guide).catch(() => null)) ?? null;
-    if (video) {await retakeFrom(video);}
+    if (video) {await retakeFrom(video, better);}
     else {retakeInputRef.current?.click();}
   };
   const nextStep = guide.progress ? nextStepNumber(guide) : null;
@@ -845,7 +867,7 @@ export function GuideDetailView({
               <h2 className="text-base font-bold text-slate-900">
                 Steps
               </h2>
-              {isFromVideo && missingStepPhotos > 0 && (
+              {isFromVideo && (missingStepPhotos > 0 || (onThisComputer && retakenStepPhotos + unmarked > 0)) && (
                 <span className="no-print flex flex-wrap items-center gap-2" data-retake-step-photos>
                   <input
                     ref={retakeInputRef}
@@ -859,14 +881,37 @@ export function GuideDetailView({
                     className="hidden"
                     aria-label="Choose this guide’s video"
                   />
-                  <button
-                    type="button"
-                    disabled={retaking !== null}
-                    onClick={() => void retakeStepPhotosNow()}
-                    className="inline-flex items-center min-h-11 px-3.5 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap disabled:opacity-60"
-                  >
-                    {retaking ?? `Take ${missingStepPhotos} missing step ${missingStepPhotos === 1 ? 'photo' : 'photos'} from the video`}
-                  </button>
+                  {retaking ? (
+                    <>
+                      <span role="status" className="text-sm text-slate-800 tabular-nums">{retaking}</span>
+                      <button type="button" onClick={() => retakeAbort.current?.abort()} className="inline-flex items-center min-h-11 px-3.5 text-sm font-medium text-slate-800 border border-slate-300 bg-surface hover:bg-slate-50 rounded-md press">
+                        Stop
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {missingStepPhotos > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void retakeStepPhotosNow(false)}
+                          className="inline-flex items-center min-h-11 px-3.5 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap"
+                        >
+                          {`Take ${missingStepPhotos} missing step ${missingStepPhotos === 1 ? 'photo' : 'photos'} from the video`}
+                        </button>
+                      )}
+                      {/* Slower and better: the local model chooses each frame from several. It may replace what an earlier retake took, and nothing else. */}
+                      {onThisComputer && retakenStepPhotos + unmarked > 0 && (
+                        <button
+                          type="button"
+                          // Photos that do not say where they came from are only replaced once the owner has said so.
+                          onClick={() => (unmarked > 0 ? setAskingAll(true) : void retakeStepPhotosNow(true))}
+                          className="inline-flex items-center min-h-11 px-3.5 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap"
+                        >
+                          Take better step photos
+                        </button>
+                      )}
+                    </>
+                  )}
                 </span>
               )}
               <div className="flex items-center gap-3">
@@ -1292,6 +1337,19 @@ export function GuideDetailView({
             </div>
           </div>
         )}
+      </Presence>
+      <Presence show={askingAll}>
+        <ConfirmDialog
+          title="Take this guide’s step photos again?"
+          description={`${unmarked} of this guide’s step ${unmarked === 1 ? 'photo does' : 'photos do'} not say where ${unmarked === 1 ? 'it' : 'they'} came from. If ${unmarked === 1 ? 'it was' : 'they were'} taken again after the photos were lost, ${unmarked === 1 ? 'a better one' : 'better ones'} can take ${unmarked === 1 ? 'its' : 'their'} place: the model on this computer chooses each from several moments of its step. Photos this guide had from the start, and any you picked by hand before 1 January, are among them and would be replaced too.`}
+          confirmLabel="Replace them"
+          cancelLabel="Leave them"
+          onConfirm={() => {
+            setAskingAll(false);
+            void retakeStepPhotosNow(true, true);
+          }}
+          onCancel={() => setAskingAll(false)}
+        />
       </Presence>
       <Presence show={framePick !== null} resetOnReopen>
         {framePick && (

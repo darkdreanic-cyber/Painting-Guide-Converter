@@ -10,11 +10,17 @@ import {
   MAX_STEP_PHOTOS,
   readStepSheet,
   sheetGrid,
+  stepCandidateSeconds,
   stepFrameImage,
+  stepFrameTaken,
   stepPhotoMoments,
+  stepPhotoTaken,
   stepSheetImage,
 } from './stepPhotos';
 import type { FinishedModelImage } from '../types/paintingGuide';
+
+/** Where each step is photographed, without who chose the moment. */
+const whenTaken = (steps: unknown, duration: number | null) => stepPhotoMoments(steps, duration).map(({ timestamp, seconds }) => ({ timestamp, seconds }));
 
 test('a step is photographed at the moment picked out for it, when that falls within the step', () => {
   const steps = [
@@ -26,7 +32,7 @@ test('a step is photographed at the moment picked out for it, when that falls wi
     { timestamp: '3:00', photoTimestamp: '4:40' },
     { timestamp: '4:00', photoTimestamp: 'near the end' },
   ];
-  assert.deepEqual(stepPhotoMoments(steps, 300), [
+  assert.deepEqual(whenTaken(steps, 300), [
     { timestamp: '0:10', seconds: 42 },
     { timestamp: '1:00', seconds: 125 },
     { timestamp: '2:00', seconds: 159 },
@@ -45,7 +51,7 @@ test('with no moment picked out, a step is photographed part-way through: past t
     { timestamp: '4:00' },
     { timestamp: '9:99:99' },
   ];
-  assert.deepEqual(stepPhotoMoments(steps, 300), [
+  assert.deepEqual(whenTaken(steps, 300), [
     // 65% of the way from 0:10 to 1:00: not the last seconds, when the palette is back on screen.
     { timestamp: '0:10', seconds: 42.5 },
     // The next step starts a second later: never before this one has begun.
@@ -55,9 +61,9 @@ test('with no moment picked out, a step is photographed part-way through: past t
     { timestamp: '4:00', seconds: 278.4 },
   ]);
   // Never past the end of the video.
-  assert.deepEqual(stepPhotoMoments([{ timestamp: '0:50', photoTimestamp: '0:54' }], 55), [{ timestamp: '0:50', seconds: 54 }]);
+  assert.deepEqual(whenTaken([{ timestamp: '0:50', photoTimestamp: '0:54' }], 55), [{ timestamp: '0:50', seconds: 54 }]);
   // A length that is not known is no reason to go without.
-  assert.deepEqual(stepPhotoMoments([{ timestamp: '0:50' }], null), [{ timestamp: '0:50', seconds: 69.5 }]);
+  assert.deepEqual(whenTaken([{ timestamp: '0:50' }], null), [{ timestamp: '0:50', seconds: 69.5 }]);
   // Two steps sharing a timestamp share a photo.
   assert.equal(stepPhotoMoments([{ timestamp: '0:10' }, { timestamp: '0:10' }], 300).length, 1);
   assert.deepEqual(stepPhotoMoments('not a list', 300), []);
@@ -126,5 +132,39 @@ test('a step\'s photo is taken before whichever step is filmed next, wherever th
 
 test('the last step is photographed soon after it begins, not far into the sign-off', () => {
   // Nine minutes into a twenty-minute video: part-way to the end would be 16:09.
-  assert.deepEqual(stepPhotoMoments([{ timestamp: '9:00' }], 1200), [{ timestamp: '9:00', seconds: 598.5 }]);
+  assert.deepEqual(whenTaken([{ timestamp: '9:00' }], 1200), [{ timestamp: '9:00', seconds: 598.5 }]);
+});
+
+test('the moment a photo was taken from, and who chose it, is kept with the photo', () => {
+  // The author's choice is marked as such, and a reckoned moment as that.
+  assert.deepEqual(stepPhotoMoments([{ timestamp: '0:10', photoTimestamp: '0:20' }, { timestamp: '1:00' }], 300).map((moment) => moment.chosen), [true, false]);
+
+  const frame = stepFrameImage('0:10', 'data:image/jpeg;base64,AAAA', { seconds: 20, by: 'author' });
+  assert.deepEqual(stepFrameTaken(frame), { seconds: 20, by: 'author' });
+  assert.equal(stepFrameTaken(stepFrameImage('0:10', 'data:image/jpeg;base64,AAAA')), null);
+
+  const taken = [{ seconds: 20, by: 'author' as const }, null, { seconds: 71.5, by: 'retaken' as const }, { seconds: 90, by: 'hand' as const }];
+  const sheet = stepSheetImage('data:image/jpeg;base64,AAAA', { columns: 2, cellWidth: 640, cellHeight: 360, timestamps: ['0:10', '0:40', '1:00', '1:20'], taken });
+  assert.equal(sheet.caption, 'Step photos|2|640x360|0:10,0:40,1:00,1:20|20m,,71.5r,90h');
+  assert.ok(sheet.caption.length < 200, 'the cloud takes a caption of two hundred characters');
+  assert.deepEqual(readStepSheet(sheet)?.taken, taken);
+  assert.deepEqual(stepPhotoTaken({ finishedImages: [sheet] }, '1:00'), { seconds: 71.5, by: 'retaken' });
+  assert.equal(stepPhotoTaken({ finishedImages: [sheet] }, '0:40'), null);
+
+  // A sheet from before says nothing, reads as it always did, and is written as it always was.
+  const old = stepSheetImage('data:image/jpeg;base64,AAAA', { columns: 2, cellWidth: 640, cellHeight: 360, timestamps: ['0:10', '0:40'] });
+  assert.equal(old.caption, 'Step photos|2|640x360|0:10,0:40');
+  assert.equal(readStepSheet(old)?.taken, undefined);
+  assert.equal(stepPhotoTaken({ finishedImages: [old] }, '0:10'), null);
+});
+
+test('a step offers several moments to choose its photo from, the best guess first', () => {
+  const steps = [{ timestamp: '1:00' }, { timestamp: '3:00' }];
+  // Two minutes of step: the reckoned moment, then others across it.
+  assert.deepEqual(stepCandidateSeconds(steps, 600, '1:00'), [138, 156, 120, 170.4, 102]);
+  // The author's moment leads when there is one.
+  assert.equal(stepCandidateSeconds([{ timestamp: '1:00', photoTimestamp: '1:30' }, { timestamp: '3:00' }], 600, '1:00')[0], 90);
+  // A step of a few seconds has few moments worth telling apart.
+  assert.ok(stepCandidateSeconds([{ timestamp: '1:00' }, { timestamp: '1:04' }], 600, '1:00').length <= 3);
+  assert.deepEqual(stepCandidateSeconds(steps, 600, '9:99'), []);
 });
