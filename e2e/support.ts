@@ -340,6 +340,8 @@ export async function startLocalApp(
       // Keys typed into the app in a test are kept out of the project's own folder.
       GEMINI_KEYS_FILE: path.join(os.tmpdir(), `brushwork_e2e_keys_${ports.app}_${Date.now()}.json`),
       GEMINI_BACKUP_API_KEY: '',
+      // Backups made in a test stay out of the project's own folder.
+      BRUSHWORK_BACKUPS_DIR: path.join(os.tmpdir(), `brushwork_e2e_backups_${ports.app}_${Date.now()}`),
       ...options.env,
     },
     detached: true,
