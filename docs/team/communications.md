@@ -23,6 +23,33 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged the backup button for photos, and the plan for photos in Drive
+
+Architect's 6680064 and d9c2bf6. Checked on main: lint, typecheck, unit
+and browser tests. `src/library` unchanged since the fix.
+- Backups: "Put back photos from a backup" beside Restore. A newer guide
+  keeps its words and gains every photo the backup has and it lacks.
+- The Missing photos section says that the guides went back to how they
+  were first written, so corrections and the check may be gone too.
+- `docs/adr/0003-photos-live-in-drive.md`, proposed, nothing built:
+  Firestore keeps a guide's words and a list naming each photo's Drive
+  file; Drive keeps the files; nothing but the owner's removal deletes
+  one, and then to Drive's trash; removals are recorded, so they travel
+  between devices again; the move is five steps and deletes nothing from
+  Firestore until the owner presses the last button. About two weeks'
+  work. It needs a rules change and two settings in the Cloud console.
+  Several facts about Google's behaviour are from memory and marked to be
+  checked.
+The owner was given the steps to run the new build and to get the photos
+back (Drive first, then the videos), on the architect's answer that the
+start script rebuilds and the browser cannot serve an old page.
+
+Also asked by the owner and sent to the architect: a keys section in the
+Gemini dialog, both a second key that takes over by itself and a way to
+switch the main key by hand; and the local model taking over when Gemini
+goes on refusing.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged the tools for getting photos back
 
 Architect's 14d967d. Checked on main: lint, typecheck, 400 unit tests, 42
