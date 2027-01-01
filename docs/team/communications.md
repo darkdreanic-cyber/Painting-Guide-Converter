@@ -22,6 +22,51 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2027-01-01 · orchestrator → owner · decision
+Merged the better retake, the day's last change
+
+Architect's ea1e7fb and 37887b3. Checked on main: lint, typecheck, 430
+unit tests run twice, 52 browser tests. `src/library` untouched; no rules
+change.
+- Why the first retake's photos were worse, three causes, all ours: one
+  reckoned moment taken in the browser, where a new guide's frames are
+  taken by ffmpeg clear of the cuts at best quality; nobody looked at
+  them; and each photo added drew and saved the whole sheet again, so a
+  sheet of four was a copy of a copy of a copy.
+- "Take better step photos", in the app on the computer: up to five
+  moments across each step, and the local model takes the first that
+  shows the miniature. Gemini is asked nothing. Photos go into a sheet
+  once. One guide at a time from its page, or all from Backups, saved
+  guide by guide.
+- Every step photo now carries the moment it came from and who chose it
+  (the guide's author, the app, a retake, the owner's hand), in the
+  sheet's caption, so no new field. A retake replaces only a retake. The
+  owner's existing poor retakes are unmarked, so replacing them asks
+  first on each guide.
+- "29 guides' videos were not found" was three things: no folder
+  remembered, a folder needing the browser's leave again, or a video not
+  in any. Each is now said. Likely cause for the owner, not proved: the
+  tool made a backup before asking for the folder, by which time the tap
+  no longer counted; leave is now asked first.
+- For as long as the Drive photos setting is on and any photo is not in
+  Drive, a red line at the setting and at the head of Backups says how
+  many, that nothing is copied by itself, and offers to connect.
+- "Find the finished model in the video", local model only, for guides
+  with no finished photo.
+Not proved: that a real local model chooses well. The stand-in approves
+every frame; the owner's first try on one guide is the test.
+
+## 2027-01-01 · architect → owner · question for owner
+open: Two choices the retake left
+
+1. Should the app copy photos to Drive by itself whenever the setting is
+   on and Drive is connected? Today it happens only when "Copy N photos to
+   Drive" is tapped, which is not what the setting's name promises. It
+   would only ever add files to the owner's Drive.
+2. The owner's 29 guides need a confirm each to replace the poor retakes,
+   since those are unmarked. One button to replace every step photo in
+   guides that lost their photos on 1 January can be built, if wanted.
+
 ## 2027-01-01 · owner → orchestrator · owner
 Wrap up and stop for the day
 
