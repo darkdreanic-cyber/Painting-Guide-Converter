@@ -147,12 +147,29 @@ export function rateLimitWaitMs(info: RateLimitInfo, attempt: number): number {
 
 /**
  * Once Gemini has said "not before", nothing else should knock either: every request made
- * through here, by any job, waits for the same moment.
+ * on the same key, by any job, waits for the same moment. `until` is that moment (epoch ms).
  */
-let quietUntil = 0;
+export interface RateLimitGate {
+  until: number;
+}
+
+/** One gate for each API key: what one key is told to wait for says nothing of another. */
+const gates = new Map<string, RateLimitGate>();
+
+/** The gate every request on a key shares. `scope` names the key: '' for the main one. */
+export function rateLimitGate(scope = ''): RateLimitGate {
+  let gate = gates.get(scope);
+  if (!gate) {gates.set(scope, (gate = { until: 0 }));}
+  return gate;
+}
 
 export interface RateLimitRetryOptions {
   signal?: AbortSignal;
+  /**
+   * The gate this request waits at and sets. The main key's, shared by the whole app,
+   * when left out; a test gives its own, so that what it leaves set holds up nothing else.
+   */
+  gate?: RateLimitGate;
   /** Called before each wait, so the user can see why nothing is moving. `busy`: Gemini is overloaded, not rate limiting. */
   onWait?: (waitMs: number, attempt: number, busy: boolean) => void;
   /** Fewer for requests the job can do without (photo clean-up). */
@@ -188,12 +205,12 @@ function sleepFor(ms: number, signal?: AbortSignal): Promise<void> {
  */
 export async function withRateLimitRetry<T>(
   request: () => PromiseLike<T>,
-  { signal, onWait, maxWaits = MAX_RATE_LIMIT_WAITS, sleep = sleepFor, now = Date.now }: RateLimitRetryOptions = {}
+  { signal, onWait, maxWaits = MAX_RATE_LIMIT_WAITS, sleep = sleepFor, now = Date.now, gate = rateLimitGate() }: RateLimitRetryOptions = {}
 ): Promise<T> {
   let busyWaits = 0;
   let toldWhen = false;
   for (let attempt = 1; ; attempt += 1) {
-    const hold = quietUntil - now();
+    const hold = gate.until - now();
     if (hold > 0) {await sleep(hold, signal);}
     try {
       return await request();
@@ -216,7 +233,7 @@ export async function withRateLimitRetry<T>(
         throw new GeminiRateLimitError(attempt > maxWaits && !toldWhen && !info.daily ? { ...info, out: true } : info);
       }
       const waitMs = rateLimitWaitMs(info, attempt);
-      quietUntil = Math.max(quietUntil, now() + waitMs);
+      gate.until = Math.max(gate.until, now() + waitMs);
       onWait?.(waitMs, attempt, false);
       await sleep(waitMs, signal);
     }
@@ -225,5 +242,5 @@ export async function withRateLimitRetry<T>(
 
 /** For tests: forget any "not before" time left by an earlier request. */
 export function resetRateLimitGate(): void {
-  quietUntil = 0;
+  for (const gate of gates.values()) {gate.until = 0;}
 }

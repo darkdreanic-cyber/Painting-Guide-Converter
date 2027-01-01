@@ -35,3 +35,11 @@ export function crossesProgress(reached: number | undefined, total: number, from
   const done = reached ?? 0;
   return done > 0 && done < total && Math.min(from, to) === done - 1 && Math.abs(from - to) === 1;
 }
+
+/**
+ * Whether adding or removing a step at a place (counting from 0) changes which steps
+ * count as done: it does when the place is before the one painting has reached.
+ */
+export function changesProgress(reached: number | undefined, place: number): boolean {
+  return (reached ?? 0) > 0 && place < (reached ?? 0);
+}
