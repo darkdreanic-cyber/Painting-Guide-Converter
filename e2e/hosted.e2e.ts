@@ -200,6 +200,57 @@ test('a video still waiting when the page is closed is offered again, and carrie
   await expect(page.getByRole('region', { name: 'Left over from last time' })).toHaveCount(0);
 });
 
+test('a guide\'s menu in the library opens over the guide beneath it, not under it', async ({ page }, testInfo) => {
+  const gemini = await fakeGeminiInBrowser(page);
+  const names = ['Captain', 'Lieutenant', 'Sergeant'];
+  let made = 0;
+  gemini.respond = (ask) => {
+    if (ask.kind === 'photos') {return answer({ boxes: Array.from({ length: ask.count }, () => verdict(6)) });}
+    if (ask.secondLook) {return answer({ missed: [], merged: [], newPaints: [] });}
+    made += 1;
+    return answer({ ...GUIDE, title: `Guide ${made}`, model: { ...GUIDE.model, name: names[(made - 1) % names.length] } });
+  };
+  await openHostedSite(page, portsFor(testInfo).site);
+  // Three guides: at a phone's width the library stands two to a row, so the third is beneath the first.
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  for (let more = 0; more < 2; more += 1) {
+    await page.getByRole('button', { name: 'Clear finished' }).click();
+    await page.locator('input[aria-label="Videos on this device"]').setInputFiles(SMALL_VIDEO);
+    await page.getByRole('checkbox', { name: /already has a guide/ }).check();
+    await page.getByRole('button', { name: /^Make/ }).click();
+    await finishedRow(page);
+  }
+
+  await page.getByRole('button', { name: /Guide Library/ }).first().click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const view of ['Photo gallery', 'Compact list']) {
+    await page.getByRole('button', { name: view }).click();
+    const cards = page.locator('[data-guide]');
+    await expect(cards).toHaveCount(3);
+    const first = cards.first();
+    // As a pointer does it: over the guide, then its menu button.
+    await first.hover();
+    await first.getByRole('button', { name: /^More actions for/ }).click();
+    const items = first.getByRole('menuitem');
+    await expect(items.first()).toBeVisible();
+    // Every item must be what a tap reaches at its left end, its middle and its right end:
+    // nothing drawn over any part of it. (The guide beneath covered only the left of the menu.)
+    for (const item of await items.all()) {
+      const covered = await item.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const y = box.top + box.height / 2;
+        return [box.left + 6, box.left + box.width / 2, box.right - 6].filter((x) => {
+          const hit = document.elementFromPoint(x, y);
+          return hit === null || !(el === hit || el.contains(hit));
+        }).length;
+      });
+      expect(covered, `${view}: "${(await item.textContent())?.trim()}" is partly covered`).toBe(0);
+    }
+    await page.keyboard.press('Escape');
+  }
+});
+
 test('a guide is checked, followed step by step, and its steps found by search', async ({ page }, testInfo) => {
   const gemini = await fakeGeminiInBrowser(page);
   let guidesAsked = 0;

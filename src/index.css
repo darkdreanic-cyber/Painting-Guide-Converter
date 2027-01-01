@@ -692,6 +692,15 @@
   transition: scale 700ms var(--ease-out);
 }
 
+/*
+ * A guide whose menu is open stands above its neighbours. A plate under the pointer is
+ * lifted and turned, which makes it a layer of its own, and the plate after it on the
+ * page would otherwise be drawn over the open menu.
+ */
+[data-guide]:has([aria-haspopup='menu'][aria-expanded='true']) {
+  z-index: 30;
+}
+
 @media (hover: hover) {
   .plinth-card:hover {
     translate: 0 -4px;
