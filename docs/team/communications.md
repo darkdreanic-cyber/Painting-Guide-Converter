@@ -23,6 +23,26 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged: the bench numbers steps one way, and the backup key no longer waits on the main key's timer
+
+Architect's 3d1fd50. Checked on main: lint, typecheck, 420 unit tests run
+twice, 46 browser tests. `src/library`: tests only.
+- With a part painted two ways, the step chips and "Steps …" in All
+  paints counted every step in the guide while the page counted along the
+  way taken, so the page said 07 and the lit chip 8. All now count along
+  the way taken; at the bench, All paints leaves out steps of the ways
+  not taken. (The fault the designer found.)
+- Moving a step past the place reached in a part-painted guide warns, in
+  the editor's words; removing one before it warns too. Adding cannot
+  shift the place: a new step goes at the end.
+- **A fault in yesterday's keys work, found and fixed:** each key now has
+  its own "not before" time. The backup key had been made to wait at the
+  main key's, so it would not have taken over as quickly as intended.
+- Two facts in the README confirmed true from the code: the Drive batch
+  check keeps 2 GB spare; a model chosen in the app applies in that
+  browser only.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged an automatic backup on the owner's computer, and a test that refuses the cloud at every point
 
 Checked together on main: lint, typecheck, 418 unit tests run twice, 46
