@@ -124,7 +124,7 @@ test('a paid key refused for its spending cap hands the video to the model on th
   await makeGuidesFrom(page, SMALL_VIDEO);
 
   const row = await finishedRow(page);
-  expect(row).toContain('Gemini went on refusing this API key (it said: “Your project has exceeded its monthly spending cap.”). Made on this computer with qwen3-vl:8b-instruct');
+  expect(row).toContain('Gemini kept refusing this API key (it said: “Your project has exceeded its monthly spending cap.”). Made on this computer with qwen3-vl:8b-instruct');
   // Asked once, refused, and not asked again: nothing was waited for.
   expect(gemini.asked.filter((ask) => ask.kind === 'guide')).toHaveLength(1);
   expect(ollama.asked[0]).toBe('guide from 16 frames');
@@ -185,7 +185,7 @@ test('with both keys refused, the model on this computer writes the guide', asyn
   await makeGuidesFrom(page, SMALL_VIDEO);
 
   const row = await finishedRow(page);
-  expect(row).toContain('Gemini went on refusing this API key (it said: “Your prepayment credits are depleted.”). Made on this computer with qwen3-vl:8b-instruct');
+  expect(row).toContain('Gemini kept refusing this API key (it said: “Your prepayment credits are depleted.”). Made on this computer with qwen3-vl:8b-instruct');
   // Each key asked once, in order, and neither again.
   expect(gemini.asked.flatMap((ask) => (ask.kind === 'guide' ? [ask.key] : []))).toEqual(['test-key', 'backup-test-key']);
   expect(ollama.asked[0]).toBe('guide from 16 frames');
