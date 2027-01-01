@@ -11,6 +11,44 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**An automatic backup of the library on this computer.**
+
+- The local app writes the whole library, photos included, to a dated file in
+  `library-backups/` beside the app (in .gitignore): once a day (on opening if the last is
+  a day old, looked at each hour), as soon as a batch of guides is made, and before a
+  restore (file or Drive), "Delete all guides", and both photo-recovery buttons. "Back up
+  now" makes one on request.
+- The last seven are kept, and of older ones the newest of each week for five weeks. A
+  library identical to the last backup is not written again unless asked for by hand.
+- Written under a working name and renamed when whole, so a half-written file is never
+  taken for a backup. Refused, with words, when the disk would be left with under 1 GB or
+  is full; nothing else waits on it or fails with it. The text is taken before the risky
+  act and written behind it.
+- Backups shows when the last was made, how many, the room they take, the folder, "Back
+  up now" and "Open the folder". A backup is an ordinary library backup file: Restore from
+  File brings it back.
+- The site has no disk: Backups reminds when no backup file has been downloaded in this
+  browser, or the last was over a week ago.
+- src/library untouched. Nothing written to Drive.
+
+Honest limits: the browser holds the library, so a backup is made only while the app is
+open in a browser. It holds the library as it is: a damaged library is backed up damaged
+(the older files remain for the week and the month). "Open the folder" is not tested on
+Windows.
+
+Placeholders: "Backups on this computer"; its paragraph; "Looking for backups...";
+"No backup has been made yet."; "Last backup: <date>. 3 backups, 41 MB."; "Back up now";
+"Backing up..."; "Open the folder"; "There is not enough room on this computer's disk for
+a backup of the library."; "This computer's disk is full, so the library could not be
+backed up."; "The library could not be backed up to <folder>."; the two reminders on the
+site.
+
+Checks: lint, typecheck, 410 unit pass, 46 e2e pass.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **The typed key, under the orchestrator's three conditions.**
 
 1. The file is `.gemini-keys.secret.json`, in .gitignore (a test reads .gitignore for
