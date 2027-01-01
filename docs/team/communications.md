@@ -23,6 +23,18 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Fixed: a new Gemini key was turned away for its shape
+
+Reported by the owner: a key copied straight from Google AI Studio,
+beginning "AQ.", was refused with "That does not look like a Gemini API
+key." The app's check, written the day before, allowed only letters,
+digits, underscores and hyphens, and the newer keys have a full stop in
+them. The check now asks only that a key be printable, without spaces and
+long enough; whether it is a good key is for Google to say when it is
+used. The field's hint no longer suggests one form of key. Fixed by the
+orchestrator, the architect being on hold; a test holds the newer form.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged the better retake, the day's last change
 
 Architect's ea1e7fb and 37887b3. Checked on main: lint, typecheck, 430
