@@ -330,6 +330,13 @@ Everything the app does, by where you meet it.
   what Gemini said. After about an hour of ordinary rate limits the waiting
   videos go to it too, and Gemini is tried again once an hour. With no local
   model ready, the queue stops and waits for *Try now*; nothing is lost.
+- **Check this computer.** In the local app, *Gemini models* in the sidebar has
+  a section *This computer* for when something has gone wrong. *Check this
+  computer* tries, once each, ffmpeg, Whisper and the local model, says what
+  it found, what each is for, and how to get one that is missing; it costs
+  nothing. *Check the keys* makes one small request on the main key and the
+  backup key and says whether Gemini accepted each, in Gemini's own words
+  where it refused; a paid key is charged for that request.
 - **A backup key.** A second Gemini key, entered under *Gemini API key* in the
   sidebar (*Gemini models* in the local app), takes over by itself when the
   main key is refused or reaches its limit; a guide it made says so. Only

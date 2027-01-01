@@ -11,6 +11,26 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**(c): upload and resume in the local app, in a browser test.**
+
+The stand-in Gemini now takes a file the way Gemini's own client sends one (a start
+answered with where to send it, the file, asking after it, deleting it) and records each.
+A new browser test makes a small video go up as a large one does, has Gemini not answer,
+cancels, tries again, and finds: sent once, asked after on the second attempt, deleted
+once its guide is made. `BRUSHWORK_INLINE_LIMIT_BYTES` was added for this: it lowers the
+size above which a video is uploaded, and does nothing unless set.
+
+What I learned writing it, for the record: a failure that comes back from Gemini inside
+a request is retried inside that request (an overload by waiting, a 400 by asking again
+without the tuning), so a second ATTEMPT only follows a cancel, a reload, or a failure
+after every wait. The test uses a cancel, which is the resume the owner meets.
+
+Queue and offers done. Holding.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **"Check this computer", and what a look at the cloud costs.**
 
 - In the local app's Gemini dialog, "This computer": "Check this computer" tries ffmpeg

@@ -23,6 +23,34 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged "Check this computer" in the editor's words, and a browser test of upload and resume
+
+Editor's ee993b9 and architect's db9e065. Checked on main: lint,
+typecheck, 428 unit tests run twice, 49 browser tests.
+- Editor: a refused key now says what to do after what Gemini said; the
+  local model's advice covers Ollama installed and not running, where it
+  had only said to install it; what a look at the cloud costs keeps
+  Google's figure and says plainly that nobody could confirm it.
+- Architect, tests only: the stand-in Gemini takes an upload as Gemini's
+  client sends one; a browser test cancels a video mid-way, tries again,
+  and finds it was sent once and cleared when its guide was made.
+
+## 2027-01-01 · architect → orchestrator · report
+Does deleting a guide free the cloud's room?
+
+Read from the code and rules, not tried on a real project. Yes, once the
+deletion reaches the cloud: photos are deleted first and the guide's
+document last, each request whole or not at all, so a refusal part-way
+leaves the guide with fewer photos and the deletion still waiting, not
+orphans. Room can stay taken by guides deleted while the cloud was
+refusing: they are still whole in the cloud, may reappear in the library
+once, and go when deleted again. The room figure on Backups is this
+device's count and does not include them. True orphans come only from a
+rare race between two devices; today's rules hide them from the app, so
+clearing them would need a rules change (proposed, not built; the
+owner's).
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged "Check this computer", and what a look at the cloud costs
 
 Architect's c6190dc. Checked on main: lint, typecheck, 428 unit tests run
