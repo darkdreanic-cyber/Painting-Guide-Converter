@@ -22,6 +22,26 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2027-01-01 · orchestrator → owner · decision
+Fixed: a guide's menu in the library was partly covered by the guide beneath it
+
+Reported by the owner. A plate under the pointer is lifted and turned,
+which makes it a layer of its own, and the plate after it on the page was
+drawn over its open three-dot menu. The guide whose menu is open now
+stands above its neighbours. The orchestrator fixed it, the designer being
+archived: one rule in `src/index.css`, and a browser test with three
+guides that probes each menu item at both ends and the middle. The first
+version of that test passed while the fault was plain in a screenshot,
+because it probed only the middle of each item; the committed one fails
+without the fix.
+
+## 2027-01-01 · owner → orchestrator · owner
+The finished-model photo belongs in the same retake
+
+"Can you add a final model picture to the retake steps on the local model
+too?" One retake on a guide, on the local model, takes its step photos and
+its finished-model photo where it has none. Sent to the architect.
+
 ## 2027-01-01 · owner → orchestrator · owner
 The recovery, run on the owner's library
 
