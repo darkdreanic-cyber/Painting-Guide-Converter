@@ -4,6 +4,61 @@ Status: proposed (31 December 2026). A plan, not yet built. Revises
 [0001](0001-drive-is-a-backup.md) for photos only: the library backup file in Drive stays
 a backup, read only when its owner restores it.
 
+## For the owner: the decision in one page
+
+This summary changes nothing in the plan below; it is the plan in short, for deciding.
+
+**The proposal.** Your guides' photos would be kept as ordinary files in your own Google
+Drive, in the folder "Brushwork Codex photos", and nowhere else in the cloud. The app's
+cloud (Firestore) would keep only the words of each guide and a list saying which Drive
+file each photo is. Every device still keeps its own full copy of the photos it has.
+
+**Why.** A photo is the one part of a guide that cannot be made again from its words.
+Today photos sit in a store that is rewritten on every sync, which is how they were lost
+on 30 and 31 December. The guards added since stop that fault; this removes what made it
+possible. In Drive a file, once written, stays until someone deletes it.
+
+**What changes for you.**
+- No sync can delete a photo. Only your removing a photo from a guide does, and then the
+  file goes to Drive's trash, not straight to deletion.
+- Removing a photo would work across your devices again. Since the guards of 31 December
+  it does not: a removed photo comes back from a device that still holds it.
+- The cloud's storage limit stops mattering, because it would hold text only.
+- Every device that did not make a photo needs Google Drive connected to show it. A
+  device that never connects Drive can use guides made on it, but cannot show photos made
+  elsewhere. That is the cost of the decision.
+- Painting from a guide offline is unchanged: the device has its photos.
+
+**What you would have to do.**
+1. Publish new cloud rules once (as you have before), so the cloud accepts the photo list.
+2. In the Google Cloud console, once: add the app's two addresses to the OAuth client's
+   "Authorised JavaScript origins", set the consent screen to "In production", and give
+   the client's id to whoever looks after the code.
+3. When the copying is done, open your library on every device you use, check the photos
+   are there, and save a library backup file.
+4. Press one button to clear the old photo copies out of the cloud. This is the only step
+   that deletes anything, it is yours, and it comes last. Until you press it, the whole
+   change can be undone by ignoring the new list.
+
+**What it costs.** About two weeks of work. The plan names no new charge from Google. It
+does not say how much room the photos would take in your Drive; that should be counted
+before you decide, since Drive storage is yours.
+
+**What is not yet confirmed about Google.** Each of these is marked in the plan as from
+memory, to be checked before building:
+- that Drive sign-in can be renewed without a pop-up every hour. Today Drive signs the
+  page out hourly, and with photos in Drive that would stop photos syncing each hour. The
+  app is planned not to depend on it: if renewal fails, photos wait and the app says so.
+- whether Google will ask for the app to be verified because it reads your Drive videos.
+  If it does, the choice is to live with Google's "unverified app" warning, or to give up
+  reading videos straight from Drive.
+- that Drive empties its trash after thirty days.
+
+**The decision asked of you.** Whether to build this. Nothing has been built, and your
+photos today are protected by the guards already in place.
+
+## The plan
+
 A guide's photos are kept as files in the owner's Google Drive. Firestore keeps the small
 text of a guide and, for each photo, a line saying which Drive file it is. A photo file is
 never deleted by the app except when the owner removes that photo, on purpose, from a
