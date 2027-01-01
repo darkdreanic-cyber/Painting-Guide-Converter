@@ -22,6 +22,51 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2027-01-01 · owner → orchestrator · owner
+Wrap up and stop for the day
+
+"Wrap these last changes up then we'll call it a wrap". The menu fix is
+merged (PR #80). The editor is on hold again. The architect finishes the
+retake it was given an hour before (step photos and the finished-model
+photo on the local model, the stored photo moment, the folder message, the
+Drive warning) and then holds; the orchestrator merges that when it
+arrives and sends nothing new. The designer stays archived.
+
+Where the day ends:
+- On main since the photo loss was reported: PRs #67 to #80. The five
+  guards; the recovery tools; the local model taking over when Gemini
+  keeps refusing; a backup key and changing keys in the app; a daily
+  backup on the owner's computer; backups of any size; "Check this
+  computer"; the bench numbered one way; every request to Gemini under one
+  rule; and the wording for all of it.
+- The owner's library: 29 guides lost photos (351 step photos; 4 guides
+  with no finished photo). Nothing could come back from Drive, which had
+  never been connected. A first retake from the videos worked but gave
+  poorer frames than the originals; the better retake is in hand.
+  Corrections and checks on those guides are gone for good.
+
+For the owner to do:
+1. Run the better retake when it lands, on one guide first.
+2. Connect Google Drive, so the photos setting really copies.
+3. "Check the keys" in the Gemini dialog, to learn what the key's refusal
+   says.
+4. Firebase console, Firestore, Usage: reads, writes or storage.
+5. Read the one-page summary at the head of
+   `docs/adr/0003-photos-live-in-drive.md` and decide.
+6. Still from before: save answer keys and run Accuracy; the App Check
+   steps; restrict the Firebase web key.
+
+For the weekly meeting: the index document for cheaper syncs and a rule
+to clear orphaned photos (both rules changes); per-step ticks and keeping
+a place when a guide is made again; the Backups page's Advanced section;
+bringing the designer back for everything built plainly since it was
+archived.
+
+Left undone: carrying a place across a guide made again and a debounce on
+bench ticks (both in `src/library`); restoring one guide's words from a
+backup on purpose; pinning the workflow actions; the designer's three
+proposals for the bench, the empty library and Add Videos.
+
 ## 2027-01-01 · orchestrator → owner · decision
 Fixed: a guide's menu in the library was partly covered by the guide beneath it
 
