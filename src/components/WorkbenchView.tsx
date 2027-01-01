@@ -504,12 +504,13 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
         {guide.steps.length > 1 && view === 'one' && (
           <nav aria-label="Jump to a step" className="flex gap-1 overflow-x-auto px-3 pb-2 sm:px-4">
             {/* The steps of the ways not taken are left out; the one on show always has its place. */}
-            {guide.steps.flatMap((each, i) => (path.includes(i) || i === index ? [{ each, i }] : [])).map(({ each, i }) => (
+            {guide.steps.flatMap((each, i) => (path.includes(i) || i === index ? [{ each, i }] : [])).map(({ each, i }, order) => (
               <button
                 key={each.stepNumber}
                 ref={i === index ? (el) => el?.scrollIntoView({ inline: 'center', block: 'nearest' }) : undefined}
                 type="button"
-                aria-label={`Step ${i + 1}: ${each.title}`}
+                // Numbered along the way taken, as the step's own numeral and "Step 3 of 9" are.
+                aria-label={`Step ${order + 1}: ${each.title}`}
                 aria-current={i === index ? 'step' : undefined}
                 onClick={() => setIndex(i)}
                 className={`flex size-11 shrink-0 items-center justify-center rounded-md text-sm font-semibold tabular-nums press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link ${
@@ -520,7 +521,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
                       : 'text-slate-500 hover:bg-slate-100'
                 }`}
               >
-                {i + 1}
+                {order + 1}
               </button>
             ))}
           </nav>
@@ -554,7 +555,7 @@ export function WorkbenchView({ guide, startAt, onPlace, onFinished, findVideo, 
       )}
 
       <Presence show={paintsOpen}>
-        <PaintsSheet guide={guide} onClose={() => setPaintsOpen(false)} />
+        <PaintsSheet guide={guide} path={path} onClose={() => setPaintsOpen(false)} />
       </Presence>
 
       <BenchTools

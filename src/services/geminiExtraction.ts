@@ -17,7 +17,7 @@ import {
   isModelNotFoundError,
 } from './guideExtraction.ts';
 import type { GeneratedGuideJson, GuideSourceParams } from './guideExtraction.ts';
-import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
+import { parseRateLimit, rateLimitGate, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from './geminiRetry.ts';
 import { askFirstAvailable, extractionModels, nobodyTookOverNote, standInNote, unavailableNote } from './geminiModels.ts';
 import { HeldWork, isResumableFailure } from './heldWork.ts';
 import type { HeldStorage } from './heldWork.ts';
@@ -370,6 +370,7 @@ export async function extractGuideWithGemini({
     // and everything before it stay done.
     const ask = () =>
       withRateLimitRetry(send, {
+        gate: rateLimitGate(keyScope),
         signal,
         onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
       });

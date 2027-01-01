@@ -651,6 +651,14 @@ test('a part shown painted two ways stays two ways, in the guide, at the workben
   await bench.getByRole('group', { name: 'Ways to paint: Skin' }).getByRole('button', { name: 'Light skin' }).click();
   await expect(bench.getByRole('heading', { name: 'Light basecoat' })).toBeVisible();
   await expect(bench).toContainText('Step 2 of 4');
+  // Everything is numbered along the way taken: the chips run 1 to 4, and the trim is step 4, not 5.
+  await bench.getByRole('button', { name: 'One step' }).click();
+  await expect(bench.getByRole('navigation', { name: 'Jump to a step' }).getByRole('button')).toHaveText(['1', '2', '3', '4']);
+  await expect(bench.getByRole('button', { name: 'Step 4: Gold trim' })).toBeVisible();
+  await bench.getByRole('button', { name: 'All paints' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Retributor Armour' }).last()).toContainText('Step 4');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Reikland Fleshshade' }).last()).toContainText('Step 3');
+  await page.keyboard.press('Escape');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(bench.getByRole('heading', { name: 'Gold trim' })).toBeVisible();

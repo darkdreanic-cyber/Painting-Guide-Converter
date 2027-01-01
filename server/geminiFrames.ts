@@ -13,7 +13,7 @@ import type { GeneratedGuideJson, GuideSourceParams } from '../src/services/guid
 import type { AnalysisCallbacks, CapturedStills } from '../src/services/geminiExtraction.ts';
 import { askFirstAvailable, extractionModels, standInNote, unavailableNote } from '../src/services/geminiModels.ts';
 import { HeldWork, isResumableFailure } from '../src/services/heldWork.ts';
-import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry } from '../src/services/geminiRetry.ts';
+import { parseRateLimit, SDK_RETRY_CODES, waitMessage, withRateLimitRetry, rateLimitGate } from '../src/services/geminiRetry.ts';
 import { CAREFUL, QUICK, withTuning } from '../src/services/geminiTuning.ts';
 import type { GenerationTuning } from '../src/services/geminiTuning.ts';
 import type { PaintingGuide } from '../src/types/paintingGuide.ts';
@@ -202,6 +202,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
       const choice = await askFirstAvailable(extractionModels(model, options.standIns), (candidate) => {
         usedModel = candidate;
         return withRateLimitRetry(send, {
+          gate: rateLimitGate(options.keyScope ?? ''),
           signal,
           onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
         });
@@ -239,6 +240,7 @@ export async function extractGuideFromFramesWithGemini(options: FramesExtraction
         const checked = await askFirstAvailable(own && own !== writer ? [own, writer] : [writer], (candidate) => {
           usedModel = candidate;
           return withRateLimitRetry(again, {
+            gate: rateLimitGate(options.keyScope ?? ''),
             signal,
             onWait: (waitMs, attempt, busy) => onProgress?.(waitMessage(waitMs, attempt, busy)),
           });
