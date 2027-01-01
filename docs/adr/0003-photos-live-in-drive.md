@@ -40,9 +40,12 @@ possible. In Drive a file, once written, stays until someone deletes it.
    that deletes anything, it is yours, and it comes last. Until you press it, the whole
    change can be undone by ignoring the new list.
 
-**What it costs.** About two weeks of work. The plan names no new charge from Google. It
-does not say how much room the photos would take in your Drive; that should be counted
-before you decide, since Drive storage is yours.
+**What it costs.** About two weeks of work. The plan names no new charge from Google. The
+photos would take room in your own Drive: about 2.5 MB for a typical guide, so 100 guides
+about 250 MB and 400 about 1 GB, out of the 15 GB a free Google account shares with Gmail
+and Google Photos. Those are estimates, not measured on your library. The Backups page
+now shows what your photos take on this device, which is what Drive would be asked to
+hold.
 
 **What is not yet confirmed about Google.** Each of these is marked in the plan as from
 memory, to be checked before building:
