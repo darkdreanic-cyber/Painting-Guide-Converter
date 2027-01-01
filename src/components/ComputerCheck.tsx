@@ -33,11 +33,11 @@ export function ComputerCheck() {
     try {
       const res = await fetch(what === 'computer' ? '/api/check-computer' : '/api/check-keys', { method: what === 'computer' ? 'GET' : 'POST' });
       const data = (await res.json()) as { checks?: Array<Check>; keys?: Array<KeyCheck>; error?: string };
-      if (!res.ok) {throw new Error(data.error ?? 'The check could not be made.');}
+      if (!res.ok) {throw new Error(data.error ?? 'The check could not be made. Make sure the app is still running on this computer, then try again.');}
       if (data.checks) {setChecks(data.checks);}
       if (data.keys) {setKeys(data.keys);}
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'The check could not be made.');
+      setProblem(error instanceof Error ? error.message : 'The check could not be made. Make sure the app is still running on this computer, then try again.');
     } finally {
       setBusy(null);
     }
@@ -47,8 +47,8 @@ export function ComputerCheck() {
     <fieldset className="mt-5" data-computer-check>
       <legend className="text-sm font-semibold text-slate-900">This computer</legend>
       <p className="mt-1.5 text-xs text-slate-600">
-        Checks that what the app leans on is installed and working: each is tried once, and it costs nothing. Checking the keys makes one small
-        request on each, which a paid key is charged for.
+        Two checks for when something has gone wrong. Check this computer tries, once each, the programs the app leans on, and costs nothing.
+        Check the keys makes one small request on each key; a paid key is charged for that request.
       </p>
       <div className="mt-2 flex flex-wrap gap-3">
         <button type="button" disabled={busy !== null} onClick={() => void ask('computer')} className={plainButton}>
@@ -75,14 +75,14 @@ export function ComputerCheck() {
       )}
       {keys && (
         <ul className="mt-3 divide-y divide-slate-200 text-sm" aria-label="What Gemini said of each key">
-          {keys.length === 0 && <li className="py-2 text-slate-800">There is no Gemini key to check.</li>}
+          {keys.length === 0 && <li className="py-2 text-slate-800">There is no Gemini key to check. Add one under Keys, above.</li>}
           {keys.map((key) => (
             <li key={key.key} className="py-2" data-key-check={key.key} data-ok={key.accepted}>
               <p className="font-medium text-slate-900">
                 {key.key === 'main' ? 'Main key' : 'Backup key'}, ending …{key.ends}:{' '}
                 <span className={key.accepted ? 'text-emerald-800' : 'text-red-700'}>{key.accepted ? 'accepted' : 'refused'}</span>
               </p>
-              <p className="text-slate-800">{key.accepted ? key.said : `Gemini said: “${key.said}”`}</p>
+              <p className="text-slate-800">{key.accepted ? key.said : `Gemini said: “${key.said}” If the key itself is wrong, change it under Keys, above. A limit or a matter of payment is put right in Google AI Studio.`}</p>
             </li>
           ))}
         </ul>

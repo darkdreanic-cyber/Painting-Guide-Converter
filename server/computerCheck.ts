@@ -57,7 +57,7 @@ async function checkWhisper(): Promise<ComputerCheck> {
 /** The local model: is one ready, and does it answer a question. */
 async function checkLocalModel(signal?: AbortSignal): Promise<ComputerCheck> {
   const base = { name: 'Local model (Ollama)', forWhat: 'Writes guides on this computer when Gemini cannot be used, at no cost, and answers questions about the library.' };
-  const toGet = 'Install Ollama from ollama.com, then run “ollama pull qwen3-vl:8b-instruct”.';
+  const toGet = 'If Ollama is installed, start it and check again. If it is not, install it from ollama.com, then run “ollama pull qwen3-vl:8b-instruct”.';
   if (LOCAL_MODEL_MODE === 'off') {
     return { ...base, ok: false, found: 'Switched off in the settings file (LOCAL_MODEL=off), so it is never asked.', toGet: 'Remove LOCAL_MODEL=off from the .env file and start the app again.' };
   }
