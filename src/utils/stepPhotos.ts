@@ -31,6 +31,37 @@ export interface StepMoment {
   timestamp: string;
   /** When to take the picture. */
   seconds: number;
+  /** True when that moment is the one the guide's author picked out, not one reckoned part-way through the step. */
+  chosen: boolean;
+}
+
+/**
+ * Who settled the moment a step's photo was taken from. Kept with the photo, because the
+ * author's choice is made once, while the guide is written, and was lost with the photo:
+ * a photo taken again could then only guess.
+ */
+export type TakenBy =
+  /** The model that wrote the guide picked the moment. */
+  | 'author'
+  /** The app reckoned it, part-way through the step. */
+  | 'reckoned'
+  /** Taken again by the app after the photo was lost. Such a photo may be replaced by a better retake. */
+  | 'retaken'
+  /** The owner picked the frame by hand. */
+  | 'hand';
+
+export interface Taken {
+  /** Seconds into the video. */
+  seconds: number;
+  by: TakenBy;
+}
+
+const TAKEN_LETTERS: Record<TakenBy, string> = { author: 'm', reckoned: 'a', retaken: 'r', hand: 'h' };
+const writeTaken = (taken: Taken | null | undefined) => (taken ? `${Math.round(taken.seconds * 10) / 10}${TAKEN_LETTERS[taken.by]}` : '');
+function readTaken(text: string | undefined): Taken | null {
+  const [, seconds, letter] = /^(\d+(?:\.\d+)?)([marh])$/.exec(text?.trim() ?? '') ?? [];
+  const by = (Object.keys(TAKEN_LETTERS) as Array<TakenBy>).find((each) => TAKEN_LETTERS[each] === letter);
+  return seconds !== undefined && by ? { seconds: Number(seconds), by } : null;
 }
 
 /** How far through a step to take its picture when nobody has said: past the mixing, before the next paint is picked up. */
@@ -72,7 +103,7 @@ export function stepPhotoMoments(steps: unknown, duration: number | null): Array
     const withinStep = chosen !== null && chosen >= start && chosen <= until + (next === undefined ? 0 : AFTER_NEXT_SECONDS);
     const span = next === undefined ? Math.min(until - start, LAST_STEP_SECONDS) : until - start;
     const wanted = withinStep ? chosen : Math.max(start + 1, start + span * PART_WAY);
-    return { timestamp, seconds: Math.round((end === null ? wanted : Math.min(wanted, end)) * 10) / 10 };
+    return { timestamp, seconds: Math.round((end === null ? wanted : Math.min(wanted, end)) * 10) / 10, chosen: withinStep };
   });
   if (moments.length <= MAX_STEP_PHOTOS) {return moments;}
   // Too many to keep: an even spread, always with the first and the last.
@@ -82,16 +113,20 @@ export function stepPhotoMoments(steps: unknown, duration: number | null): Array
 }
 
 /** A frame for one step, as captured. Photo clean-up gathers these into sheets. */
-export function stepFrameImage(timestamp: string, dataUrl: string): FinishedModelImage {
+export function stepFrameImage(timestamp: string, dataUrl: string, taken?: Taken): FinishedModelImage {
   return {
     id: generateId(STEP_FRAME_PREFIX),
     dataUrl,
-    caption: 'Step frame',
+    // With the moment it was taken from, which its sheet then keeps.
+    caption: taken ? `Step frame|${writeTaken(taken)}` : 'Step frame',
     angle: 'Step',
     timestamp,
     source: 'video-frame',
   };
 }
+
+/** The moment a captured step frame was taken from, where it says. */
+export const stepFrameTaken = (image: FinishedModelImage): Taken | null => readTaken(image.caption.split('|')[1]);
 
 export function isStepFrame(image: FinishedModelImage): boolean {
   return image.id.startsWith(`${STEP_FRAME_PREFIX}_`);
@@ -104,6 +139,11 @@ export interface SheetLayout {
   cellHeight: number;
   /** The step each cell belongs to, row by row. */
   timestamps: Array<string>;
+  /**
+   * For each cell, the moment it was taken from and who settled it. Null for a cell that
+   * does not say: every photo from before this was kept, which is never replaced by a retake.
+   */
+  taken?: Array<Taken | null>;
 }
 
 /** A sheet of step photos, as a guide image. */
@@ -111,7 +151,10 @@ export function stepSheetImage(dataUrl: string, layout: SheetLayout): FinishedMo
   return {
     id: generateId(SHEET_PREFIX),
     dataUrl,
-    caption: `${SHEET_MARK}|${layout.columns}|${layout.cellWidth}x${layout.cellHeight}|${layout.timestamps.join(',')}`,
+    // The fifth part is left off where no cell has a moment to record, as sheets always were.
+    caption: `${SHEET_MARK}|${layout.columns}|${layout.cellWidth}x${layout.cellHeight}|${layout.timestamps.join(',')}${
+      layout.taken?.some(Boolean) ? `|${layout.timestamps.map((_, i) => writeTaken(layout.taken?.[i])).join(',')}` : ''
+    }`,
     angle: SHEET_MARK,
     source: 'video-frame',
   };
@@ -119,14 +162,16 @@ export function stepSheetImage(dataUrl: string, layout: SheetLayout): FinishedMo
 
 /** How a sheet is laid out, or null if this image is not one. */
 export function readStepSheet(image: FinishedModelImage): SheetLayout | null {
-  const [mark, columns, size, timestamps] = image.caption.split('|');
+  const [mark, columns, size, timestamps, taken] = image.caption.split('|');
   const cell = /^(\d+)x(\d+)$/.exec(size ?? '');
   if (mark !== SHEET_MARK || !cell || !timestamps || !(Number(columns) >= 1)) {return null;}
+  const each = timestamps.split(',');
   return {
     columns: Number(columns),
     cellWidth: Number(cell[1]),
     cellHeight: Number(cell[2]),
-    timestamps: timestamps.split(','),
+    timestamps: each,
+    ...(taken ? { taken: each.map((_, i) => readTaken(taken.split(',')[i])) } : null),
   };
 }
 
@@ -178,4 +223,40 @@ export function findStepPhoto(
     }
   }
   return null;
+}
+
+/** The moment a step's photo was taken from and who settled it, where its sheet says. */
+export function stepPhotoTaken(guide: Pick<PaintingGuide, 'finishedImages'>, timestamp: string): Taken | null {
+  for (const image of guide.finishedImages || []) {
+    const layout = readStepSheet(image);
+    const index = layout ? layout.timestamps.indexOf(timestamp) : -1;
+    if (layout && index !== -1) {return layout.taken?.[index] ?? null;}
+  }
+  return null;
+}
+
+/**
+ * The moments worth trying for a step's photo, best guess first: where the author chose
+ * or the app would reckon, then others across the step's stretch of the video. A retake
+ * has several to choose between, where a single moment is often the palette or a hand.
+ */
+export function stepCandidateSeconds(steps: unknown, duration: number | null, timestamp: string): Array<number> {
+  const moment = stepPhotoMoments(steps, duration).find((each) => each.timestamp === timestamp);
+  const start = parseTimestampToSeconds(timestamp);
+  if (!moment || start === null) {return [];}
+  const later = (Array.isArray(steps) ? (steps as Array<Partial<GuideStep> | null>) : []).flatMap((step) => {
+    const at = parseTimestampToSeconds(typeof step?.timestamp === 'string' ? step.timestamp : undefined);
+    return at !== null && at > start ? [at] : [];
+  });
+  const end = duration === null ? null : Math.max(0, duration - 1);
+  const until = later.length > 0 ? Math.min(...later) : Math.min(end ?? start + 30, start + LAST_STEP_SECONDS);
+  const span = Math.max(0, until - start);
+  const across = [0.8, 0.5, 0.92, 0.35].map((share) => start + span * share);
+  const all: Array<number> = [];
+  for (const seconds of [moment.seconds, ...across]) {
+    const at = Math.round(Math.max(0, end === null ? seconds : Math.min(seconds, end)) * 10) / 10;
+    // Two moments a second apart are the same picture.
+    if (!all.some((each) => Math.abs(each - at) < 1.5)) {all.push(at);}
+  }
+  return all;
 }

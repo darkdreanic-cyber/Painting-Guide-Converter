@@ -11,6 +11,95 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**Faults 3 and 4: the Drive setting that read as protection, and finished-model photos again.**
+
+3. "Keep full-size photos in Google Drive" was on, Drive was not connected, and nothing
+   had been copied. What the code did: the setting only changes what goes to the app's
+   cloud; photos reach Drive when "Copy N photos to Drive" is tapped, and only then. With
+   Drive not connected the page showed one grey line. Now, for as long as the setting is
+   on and any photo is not in Drive: a red line at the setting and another at the head of
+   Backups, with the count, saying that a photo is kept there only once it has been
+   copied and that nothing is copied by itself; and "Connect Google Drive" as a button
+   there, where it was an instruction to go elsewhere.
+   Not changed, for the orchestrator to decide: copying is still by hand. Copying by
+   itself whenever the setting is on and Drive is connected is what the setting's name
+   promises; it writes to the owner's Drive, so it was not mine to switch on.
+4. A guide with no photo of the finished model: "Find the finished model in the video",
+   on the guide's page and for all such guides on Backups, in the app on this computer.
+   Frames are taken across the last quarter of the video, the local model finds the
+   model in them (never Gemini: asked for as local only, and refused rather than passed
+   on when there is no local model), and the usual clean-up crops to it. Only adds.
+   "Pick from Video" stays for choosing by hand.
+
+Not proved: that a real local model finds a finished model at the close of a real
+tutorial; the stand-in approves every frame.
+
+Placeholders: the two red lines; "Connect Google Drive"; "Find the finished model in the
+video" / "in its video" / "in the videos"; "Looking for the finished model..."; "Taking
+frames from the close of the video..."; "Added 3 photos of the finished model from the
+video."; "The finished model was not found in the close of that video. Use Pick from
+Video to choose a frame by hand."; "No local model is ready to look at the photos. Under
+Gemini models, “Check this computer” says what is missing."; the bulk result lines.
+
+Checks: lint, typecheck, 430 unit pass (twice), 51 e2e pass. src/library untouched.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
+**The owner ran the recovery. Faults 1 and 2: better step photos, and the true reason a video could not be opened.**
+
+Why the retaken photos were worse than the originals (found in the code, three causes):
+- taken in the browser from one reckoned moment, where a new guide's frames are taken by
+  ffmpeg, moved clear of the cuts between shots, at best quality;
+- nobody looked at them: no check that the frame shows the miniature;
+- put into the sheet one at a time, each addition drawing and saving the whole sheet
+  again, so a sheet of four was a copy of a copy of a copy.
+
+Now, in the app on this computer:
+- the video goes to the app, which takes up to five moments across each step, clear of
+  cuts, at a new guide's quality, and the local model picks the first that shows the
+  miniature (a doubtful one if none; none at all if every frame is the palette, a pot or
+  a title). What it chose between goes to the terminal. Nothing is asked of Gemini.
+- the photos go into the guide all at once, each sheet drawn once.
+- with no local model ready, missing photos are still taken (the app's frames, unlooked
+  at); "Take better step photos" says no model is ready and points to Check this computer.
+  Gemini as a costed choice is not built.
+- every step photo now carries the moment it was taken from and who chose it (the
+  guide's author, the app's reckoning, a retake, the owner's hand), in the sheet's
+  caption. No rules change, nothing in src/library: a caption is text the cloud already
+  takes. Sheets from before say nothing and read as before.
+- a retake may replace what a retake took, and never a photo picked by hand or one that
+  says it is the guide's own. Photos from before today say nothing, the owner's poor
+  retakes among them: those are replaced only when the owner says so, guide by guide,
+  after a confirm that names what would be replaced.
+- the guide's page has "Take better step photos", progress and Stop; Backups has the
+  same for all, saved guide by guide so that stopping or closing keeps what is done.
+
+"29 guides' videos were not found": three different things were being called that. Now
+told apart: no folder remembered in this browser (with a button to choose one); a folder
+the browser wants asking about again (named, and asked in the same tap); the video not in
+any remembered folder. The likely cause of the owner's case: the tool began by building a
+backup of the whole library, and by the time it asked the browser for leave to read the
+folder, the tap no longer counted. Leave is now asked for first.
+
+Not proved: which of the three the owner met; that a real local model chooses well (the
+stand-in says "miniature" to everything).
+
+Placeholders: "Take better step photos"; "Stop"; "Taking step photos: 3 of 12"; "Took 12
+step photos again from the video, chosen by <model>."; "Stopped. Nothing was changed.";
+the confirm ("Take this guide's step photos again?", its paragraph, "Replace them",
+"Leave them"); "No local model is ready to choose the frames. Under Gemini models, “Check
+this computer” says what is missing."; "No folder of videos is remembered in this
+browser, so no video could be opened. Choose the folder your videos are in, then tap the
+button again."; "Choose the videos' folder"; "Brushwork Codex needs leave to read “X”
+again. Tap the button again and choose Allow when the browser asks."; "Take better step
+photos (N)"; "Stopped there: the guides done are saved."
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **(c): upload and resume in the local app, in a browser test.**
 
 The stand-in Gemini now takes a file the way Gemini's own client sends one (a start

@@ -11,6 +11,7 @@ import { backupRoutes } from './server/routes/backups.ts';
 import { computerRoutes } from './server/routes/computer.ts';
 import { pdfRoutes } from './server/routes/pdfs.ts';
 import { photoRoutes } from './server/routes/photos.ts';
+import { retakeRoutes } from './server/routes/retake.ts';
 import { videoRoutes } from './server/routes/videos.ts';
 import { workbenchRoutes } from './server/routes/workbench.ts';
 import { safeHeaders, serveApp, serveAppPages } from './server/staticApp.ts';
@@ -25,6 +26,7 @@ async function startServer() {
   // Each kind of work has its routes in a file of its own, under server/routes.
   workbenchRoutes(app);
   videoRoutes(app);
+  retakeRoutes(app);
   photoRoutes(app);
   pdfRoutes(app);
   accuracyRoutes(app);

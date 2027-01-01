@@ -22,7 +22,7 @@ export function photoRoutes(app: Express): void {
   const whereToFixKey = 'Check GEMINI_API_KEY in your .env file and restart the app.';
 
   app.post('/api/locate-models', photoJson, asyncHandler(async (req, res) => {
-    const body = (req.body ?? {}) as { photos?: unknown; subject?: unknown };
+    const body = (req.body ?? {}) as { photos?: unknown; subject?: unknown; localOnly?: unknown };
     const photos = Array.isArray(body.photos) ? body.photos.map(asPhotoInput) : [];
     if (photos.length === 0 || photos.length > 24 || photos.includes(null)) {
       res.status(400).json({ error: 'Send between one and 24 photos.' });
@@ -36,7 +36,13 @@ export function photoRoutes(app: Express): void {
       );
     try {
       const geminiOut = geminiIsOut(photoModels(activeGemini.model));
-      const local = LOCAL_MODEL_MODE === 'always' || geminiOut ? photoJudge(await getLocalModelStatus()) : null;
+      // Asked to be done on this computer alone, at no cost to the key: never passed to Gemini.
+      const localOnly = body.localOnly === true;
+      const local = LOCAL_MODEL_MODE === 'always' || geminiOut || localOnly ? photoJudge(await getLocalModelStatus()) : null;
+      if (localOnly && !local) {
+        res.status(409).json({ error: 'No local model is ready to look at the photos. Under Gemini models, “Check this computer” says what is missing.' });
+        return;
+      }
       if (local) {
         res.json({ located: await locally(local) });
         return;
