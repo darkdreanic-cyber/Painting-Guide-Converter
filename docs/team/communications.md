@@ -23,6 +23,25 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+Merged "Check this computer", and what a look at the cloud costs
+
+Architect's c6190dc. Checked on main: lint, typecheck, 428 unit tests run
+twice, 48 browser tests. `src/library` untouched.
+- In the local app's Gemini dialog, a section "This computer". "Check this
+  computer" costs nothing: ffmpeg is made to produce a test picture,
+  Whisper is looked for (found, not run: its speech model is a 550 MB
+  download a check must not start), and the local model is asked a test
+  question and timed. Each line says working or not, what it is for, and
+  how to get it when missing.
+- "Check the keys": one small request on each key, on a tap only, with
+  Gemini's own words when refused. The section says a paid key is charged.
+- On Backups when signed in: what each look at the cloud reads for this
+  library, when the app looks, and about how many looks a day the free
+  plan covers. The 50,000 reads a day is Google's figure as the architect
+  remembers it, unchecked.
+All wording is the architect's placeholder, for the editor.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged: a backup no longer has to fit in one piece of the browser's memory
 
 Architect's bd8624c and the editor's 41e54c2. Checked on main: lint,
