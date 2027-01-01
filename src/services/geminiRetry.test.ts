@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BUSY_WAITS_MS,
@@ -10,6 +10,10 @@ import {
   resetRateLimitGate,
   withRateLimitRetry,
 } from './geminiRetry';
+
+// A request told to wait leaves a "not before" time behind. Tests that use the real clock
+// would otherwise hold up whichever test file runs next.
+afterEach(() => resetRateLimitGate());
 
 const QUOTA_BODY = (quotaId: string, delay = '34s') =>
   JSON.stringify({
