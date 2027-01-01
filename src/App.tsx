@@ -1036,10 +1036,11 @@ export default function App() {
     if (redoDue > 0) {void redoBackups.current();}
   }, [redoDue, redoBackups]);
 
-  const handleRestoreFromFile = async (file: File) => {
+  const handleRestoreFromFile = async (file: File, lostPhotos = false) => {
     try {
       const backup: unknown = JSON.parse(await file.text());
-      showToast('success', describeRestore(library.restore(backup)));
+      const result = library.restore(backup, { lostPhotos });
+      showToast('success', lostPhotos ? `Photos put back in ${result.updated} ${result.updated === 1 ? 'guide' : 'guides'}; ${result.added} added.` : describeRestore(result));
     } catch (error) {
       showToast(
         'error',
