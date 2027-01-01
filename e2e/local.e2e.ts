@@ -232,6 +232,39 @@ test('the local app keeps backups of the library on this computer, and makes one
   expect((JSON.parse(fs.readFileSync(path.join(folder, last), 'utf8')) as { guides: Array<unknown> }).guides).toHaveLength(1);
 });
 
+test('the local app checks this computer and its keys, and says in Gemini\'s words why a key is refused', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  const ollama = await fakeOllama(ports.ollama);
+  stops.push(gemini.close, ollama.close);
+  const usual = gemini.respond;
+  gemini.respond = (ask) =>
+    ask.kind === 'guide' && ask.key === 'test-key'
+      ? { status: 429, error: { code: 429, message: 'Your project has exceeded its monthly spending cap.', status: 'RESOURCE_EXHAUSTED' } }
+      : usual(ask);
+  const app = await startLocalApp(ports, { ollama: true, env: { GEMINI_BACKUP_API_KEY: 'backup-test-key' } });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+
+  await page.getByRole('button', { name: /Gemini models/ }).first().click();
+  const check = page.getByRole('dialog').locator('[data-computer-check]');
+  // Nothing is asked of Gemini until the owner says: a paid key is charged for a request.
+  await check.getByRole('button', { name: 'Check this computer' }).click();
+  await expect(check.locator('[data-check="ffmpeg"]')).toContainText('ffmpeg: working');
+  await expect(check.locator('[data-check="ffmpeg"]')).toContainText('It made a test picture.');
+  await expect(check.locator('[data-check="Local model (Ollama)"]')).toContainText(/qwen3-vl:8b-instruct answered a test question in \d+ seconds?\. It takes over when Gemini is refused\./);
+  await expect(check.locator('[data-check="Whisper (speech-to-text)"]')).toBeVisible();
+  expect(ollama.asked).toContain('test question');
+  expect(gemini.asked).toEqual([]);
+
+  await check.getByRole('button', { name: 'Check the keys' }).click();
+  await expect(check.locator('[data-key-check="main"]')).toContainText('Main key, ending …-key: refused');
+  await expect(check.locator('[data-key-check="main"]')).toContainText('Gemini said: “Your project has exceeded its monthly spending cap.”');
+  await expect(check.locator('[data-key-check="backup"]')).toContainText('Backup key, ending …-key: accepted');
+  // One request each, and no more.
+  expect(gemini.asked).toHaveLength(2);
+});
+
 test('with Gemini spent for the day, a PDF is read by the model on this computer from pages the browser draws', async ({ page }, testInfo) => {
   const ports = portsFor(testInfo);
   const gemini = await fakeGeminiServer(ports.gemini);
