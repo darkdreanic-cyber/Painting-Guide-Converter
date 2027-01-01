@@ -11,6 +11,42 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**Faults 3 and 4: the Drive setting that read as protection, and finished-model photos again.**
+
+3. "Keep full-size photos in Google Drive" was on, Drive was not connected, and nothing
+   had been copied. What the code did: the setting only changes what goes to the app's
+   cloud; photos reach Drive when "Copy N photos to Drive" is tapped, and only then. With
+   Drive not connected the page showed one grey line. Now, for as long as the setting is
+   on and any photo is not in Drive: a red line at the setting and another at the head of
+   Backups, with the count, saying that a photo is kept there only once it has been
+   copied and that nothing is copied by itself; and "Connect Google Drive" as a button
+   there, where it was an instruction to go elsewhere.
+   Not changed, for the orchestrator to decide: copying is still by hand. Copying by
+   itself whenever the setting is on and Drive is connected is what the setting's name
+   promises; it writes to the owner's Drive, so it was not mine to switch on.
+4. A guide with no photo of the finished model: "Find the finished model in the video",
+   on the guide's page and for all such guides on Backups, in the app on this computer.
+   Frames are taken across the last quarter of the video, the local model finds the
+   model in them (never Gemini: asked for as local only, and refused rather than passed
+   on when there is no local model), and the usual clean-up crops to it. Only adds.
+   "Pick from Video" stays for choosing by hand.
+
+Not proved: that a real local model finds a finished model at the close of a real
+tutorial; the stand-in approves every frame.
+
+Placeholders: the two red lines; "Connect Google Drive"; "Find the finished model in the
+video" / "in its video" / "in the videos"; "Looking for the finished model..."; "Taking
+frames from the close of the video..."; "Added 3 photos of the finished model from the
+video."; "The finished model was not found in the close of that video. Use Pick from
+Video to choose a frame by hand."; "No local model is ready to look at the photos. Under
+Gemini models, “Check this computer” says what is missing."; the bulk result lines.
+
+Checks: lint, typecheck, 430 unit pass (twice), 51 e2e pass. src/library untouched.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **The owner ran the recovery. Faults 1 and 2: better step photos, and the true reason a video could not be opened.**
 
 Why the retaken photos were worse than the originals (found in the code, three causes):

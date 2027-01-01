@@ -1012,6 +1012,57 @@ export default function App() {
     }
   };
 
+  /** Finds the finished model at the close of the video, for every guide with no photo of it. The local model looks; only adds. */
+  const handleRetakeFinished = async () => {
+    const abort = new AbortController();
+    mendAbort.current = abort;
+    setMendProblem(null);
+    setMended(null);
+    setMendNeedsFolder(false);
+    for (const folder of device.folders) {
+      if (folder.handle && !(await canReadNow(folder))) {await device.recheck(folder.id);}
+    }
+    void backUpHere(true);
+    const wanting = guidesMissingPhotos(guides).flatMap((each) => (each.noFinishedPhoto ? [each.guide] : []));
+    let [added, done, unopened, notFound] = [0, 0, 0, 0];
+    try {
+      const { retakeFinishedPhotos } = await import('./services/retakeFinishedPhotos');
+      for (const [i, guide] of wanting.entries()) {
+        if (abort.signal.aborted) {break;}
+        setMending(`Guide ${i + 1} of ${wanting.length}: ${guide.title}`);
+        const found = await locateGuideVideo(guide, device.folders);
+        const now = guideNow(guide.id);
+        if (!('file' in found) || !now) {
+          unopened += 1;
+          if ('why' in found && found.why === 'no-folders') {setMendNeedsFolder(true);}
+          continue;
+        }
+        const result = await retakeFinishedPhotos(now, found.file, { signal: abort.signal }).catch((error: unknown) => {
+          // No local model: the same for every guide, so said once and stopped.
+          if (error instanceof Error && /No local model/.test(error.message)) {throw error;}
+          return null;
+        });
+        const latest = guideNow(guide.id);
+        if (!result) {notFound += 1;}
+        if (!result || !latest || latest.finishedImages !== now.finishedImages) {continue;}
+        library.save({ ...latest, finishedImages: result.images });
+        added += result.added;
+        done += 1;
+      }
+      setMended(
+        [
+          `Added ${added} ${added === 1 ? 'photo' : 'photos'} of the finished model in ${done} ${done === 1 ? 'guide' : 'guides'}.`,
+          notFound > 0 ? `In ${notFound} ${notFound === 1 ? 'video' : 'videos'} the finished model was not found: open ${notFound === 1 ? 'that guide' : 'those guides'} and use Pick from Video.` : '',
+          unopened > 0 ? `${unopened} ${unopened === 1 ? 'guide’s video' : 'guides’ videos'} could not be opened from the folders the app remembers.` : '',
+        ].filter(Boolean).join(' ')
+      );
+    } catch (error) {
+      setMendProblem(error instanceof Error ? error.message : 'The finished model’s photos could not be taken again. Nothing was changed; try again.');
+    } finally {
+      setMending(null);
+    }
+  };
+
   /** Puts back, from the Drive folder, the finished and added photos of guides that have lost photos. */
   const handlePutBackFromDrive = async () => {
     if (!token) {
@@ -1695,6 +1746,7 @@ export default function App() {
                 },
                 onCopy: () => void handleCopyPhotosToDrive(),
                 onStop: () => photoCopyAbort.current?.abort(),
+                onConnect: () => void handleLogin(false),
               }}
               mend={{
                 damaged: guidesMissingPhotos(guides),
@@ -1705,6 +1757,8 @@ export default function App() {
                 // Only the app on this computer has a model to choose frames with.
                 better: isLocalApp ? guides.reduce((sum, guide) => sum + (isFromVideo(guide) ? stepsToRetake(guide, true).length - stepsToRetake(guide).length : 0), 0) : 0,
                 onRetakeBetter: () => void handleRetakeStepPhotos(true),
+                // The local model looks for the finished model: only in the app on this computer.
+                onRetakeFinished: isLocalApp ? () => void handleRetakeFinished() : null,
                 needsFolder: mendNeedsFolder,
                 onChooseFolder: () => void device.choose().then(() => setMendNeedsFolder(false)),
                 onFromDrive: () => void handlePutBackFromDrive(),

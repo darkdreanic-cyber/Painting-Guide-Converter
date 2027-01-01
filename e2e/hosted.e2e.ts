@@ -539,6 +539,23 @@ function storedPhotoColours(page: Page): Promise<Array<{ caption: string; colour
   });
 }
 
+test('the Drive setting being on is not said to keep photos safe while they are not in Drive', async ({ page }, testInfo) => {
+  await fakeGeminiInBrowser(page);
+  await openHostedSite(page, portsFor(testInfo).site);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+  await finishedRow(page);
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  await expect(page.locator('[data-drive-not-copied]')).toHaveCount(0);
+  await page.getByLabel('Keep full-size photos in Google Drive').check();
+  // On, with Drive not connected and nothing copied: said at the setting and at the head of the page, for as long as it is so.
+  await expect(page.locator('[data-drive-not-copied]')).toContainText(/\d+ photos are not in Google Drive\. This setting keeps a photo there only once it has been copied, and nothing is copied by itself\. Google Drive is not connected on this device, so none can be copied until it is\./);
+  await expect(page.locator('[data-drive-not-copied-top]')).toContainText('“Keep full-size photos in Google Drive” is on, and');
+  await expect(page.getByRole('button', { name: 'Connect Google Drive' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Backups/ }).first().click();
+  await expect(page.locator('[data-drive-not-copied]')).toBeVisible();
+});
+
 test('a guide that has lost its photos has its step photos taken again from the video', async ({ page }, testInfo) => {
   await fakeGeminiInBrowser(page);
   await openHostedSite(page, portsFor(testInfo).site);

@@ -259,6 +259,27 @@ export function GuideDetailView({
       setRetaking(null);
     }
   };
+  const finishedInputRef = useRef<HTMLInputElement>(null);
+  const [findingFinished, setFindingFinished] = useState<string | null>(null);
+  /** Photos of the finished model taken again from the close of the video, found by the local model. Only adds. */
+  const retakeFinishedFrom = async (video: File) => {
+    rememberVideo(guide.id, video);
+    setFindingFinished('Looking for the finished model...');
+    try {
+      const { retakeFinishedPhotos } = await import('../services/retakeFinishedPhotos');
+      const result = await retakeFinishedPhotos(guide, video, { onProgress: (message) => setFindingFinished(message) });
+      onSetImages(guide, result.images, `Added ${result.added} ${result.added === 1 ? 'photo' : 'photos'} of the finished model from the video.`);
+    } catch (error) {
+      onNotice?.('error', error instanceof Error ? error.message : 'The finished model could not be found in that video.');
+    } finally {
+      setFindingFinished(null);
+    }
+  };
+  const retakeFinishedNow = async () => {
+    const video = (await findVideo?.(guide).catch(() => null)) ?? null;
+    if (video) {await retakeFinishedFrom(video);}
+    else {finishedInputRef.current?.click();}
+  };
   /** From a remembered folder if the video is in one; otherwise the owner is asked for the file. */
   const retakeStepPhotosNow = async (better = false, unmarkedToo = false) => {
     wantsBetter.current = better;
@@ -746,6 +767,32 @@ export function GuideDetailView({
                 <Film className="w-3.5 h-3.5" />
                 Pick from Video
               </button>
+            )}
+            {/* A guide with no photo of the finished model at all: the app on this computer looks for it at the close of the video. */}
+            {isFromVideo && onThisComputer && images.length === 0 && (
+              <>
+                <input
+                  ref={finishedInputRef}
+                  type="file"
+                  accept="video/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {void retakeFinishedFrom(file);}
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                  aria-label="Choose this guide’s video, to find the finished model in"
+                />
+                <button
+                  type="button"
+                  disabled={findingFinished !== null}
+                  onClick={() => void retakeFinishedNow()}
+                  className="inline-flex items-center gap-2 min-h-11 px-3.5 text-sm font-semibold text-link bg-blue-50 hover:bg-blue-100 rounded-md press whitespace-nowrap disabled:opacity-60"
+                  data-retake-finished
+                >
+                  {findingFinished ?? 'Find the finished model in the video'}
+                </button>
+              </>
             )}
           </div>
         </div>
