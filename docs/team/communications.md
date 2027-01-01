@@ -23,6 +23,20 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 ---
 
 ## 2027-01-01 · orchestrator → owner · decision
+A browser test that pressed Escape too soon
+
+PR #83 failed in CI on one test, "a question is answered from the
+guides", in a part the merge does not touch. The test opens a step and
+presses Escape the instant the step's heading appears; the step view
+starts listening for keys a moment after it is drawn, and on the slower CI
+machine the press sometimes lands first, leaving the view open and the
+next click blocked. It passed six times running on the orchestrator's
+machine. The test now presses Escape until the view has closed, and still
+asserts that Escape closes it. For the architect when work resumes: have
+the step view listen for Escape from the moment it is drawn, so a very
+quick press is not lost.
+
+## 2027-01-01 · orchestrator → owner · decision
 Merged: one retake takes the step photos and the finished-model photo together
 
 Architect's 8611956, which arrived after PR #81 was cut. Checked on main:
