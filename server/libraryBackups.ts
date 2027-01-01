@@ -12,8 +12,14 @@ import { freeRoom } from './driveFetch.ts';
 export const BACKUPS_FOLDER_NAME = 'library-backups';
 export const backupsFolder = (): string => path.resolve(process.cwd(), process.env.BRUSHWORK_BACKUPS_DIR || BACKUPS_FOLDER_NAME);
 
-/** The most one backup may be: a library is guides and their photos, and this is far past any. */
-const MOST_BYTES = 4 * 1024 ** 3;
+/**
+ * The most one backup may be. It is written to the disk as it arrives and the browser
+ * builds it a guide at a time, so nothing about the app limits its size: this is only a
+ * stop against something that is not a library being sent without end. A guide's photos
+ * are a few megabytes, so this is some ten thousand guides.
+ */
+const MOST_GB = 32;
+const MOST_BYTES = MOST_GB * 1024 ** 3;
 /** Room left on the disk after a backup is written, so the app never fills it. */
 const ROOM_TO_SPARE_BYTES = 1024 ** 3;
 const NAME = /^brushwork-library-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.json$/;
@@ -109,8 +115,13 @@ export async function writeBackup(
     transform(chunk: Buffer, _encoding, done) {
       bytes += chunk.length;
       hash.update(chunk);
-      const tooMuch = bytes > MOST_BYTES || (free !== null && bytes + ROOM_TO_SPARE_BYTES > free);
-      done(tooMuch ? new BackupProblem('This backup was not made: it would leave this computer’s disk with under 1 GB free. Free some space, then tap Back up now.') : null, chunk);
+      const problem =
+        bytes > MOST_BYTES
+          ? `This backup was not made: the library is larger than the ${MOST_GB} GB one backup may be.`
+          : free !== null && bytes + ROOM_TO_SPARE_BYTES > free
+            ? 'This backup was not made: it would leave this computer’s disk with under 1 GB free. Free some space, then tap Back up now.'
+            : null;
+      done(problem ? new BackupProblem(problem) : null, chunk);
     },
   });
   try {

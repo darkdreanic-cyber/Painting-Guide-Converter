@@ -11,6 +11,32 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**A backup of any size; the backup key on the site for everything.**
+
+- The editor was right about the sentence, and the question behind it had a worse answer
+  than the ceiling: a backup was one text built in the browser, which a browser limits to
+  about half a gigabyte, so a large library could not be backed up or downloaded at all,
+  and a file that large could not be restored. Now a backup is built a guide at a time
+  (local backups and Download Backup), written to disk as it arrives, and a file over
+  150 MB is read back a line at a time. It is still one ordinary JSON backup file.
+- The real limits now: one guide must fit in memory (tens of megabytes at most); the
+  disk must keep 1 GB free; 32 GB a backup, as a stop against something that is not a
+  library. Each has its own sentence.
+- A backup is dated by its newest guide, not the clock, so the same library is the same
+  file: "not written twice" never held before, because every backup carried the time.
+- The site: PDFs, photo checks, questions of the library and the shelf photo use the
+  backup key too. On the way: the site's PDF path would have saved the BACKUP key over
+  the main key when a model was replaced; it keeps the main key now.
+- Not tested with a real library of that size: the reading by the line is unit-tested on
+  a small file made to be read that way.
+
+Checks: lint, typecheck, 428 unit pass, 47 e2e pass before the last small change, hosted
+28 after. src/library untouched.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **What the recovery screen and the README say, checked; the room photos take.**
 
 - Restore: confirmed. A guide missing here is added; a guide here that is older than the

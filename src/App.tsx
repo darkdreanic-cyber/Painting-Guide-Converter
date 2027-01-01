@@ -25,6 +25,7 @@ import type {
 } from './types/paintingGuide';
 import {
   DRIVE_DATABASE_FILENAME,
+  DATABASE_SCHEMA_VERSION,
   buildFacetSummary,
   extractPaintCatalog,
   filterGuides,
@@ -73,7 +74,7 @@ import { useExtractionQueue } from './hooks/useExtractionQueue';
 import { useDeviceFolders } from './hooks/useDeviceFolders';
 import { openDeviceFile } from './services/deviceFolders';
 import { findGuideVideo } from './services/guideVideo';
-import { backupDownloadedAt, backupIsDue, getLocalBackups, noteBackupDownloaded, openLocalBackups, writeLocalBackup } from './services/localBackups';
+import { backupBlob, backupDownloadedAt, backupIsDue, readBackupFile, getLocalBackups, noteBackupDownloaded, openLocalBackups, writeLocalBackup } from './services/localBackups';
 import type { BackupsStanding } from './services/localBackups';
 import { retakeStepPhotos } from './services/retakeStepPhotos';
 import { guidesMissingPhotos } from './utils/missingPhotos';
@@ -386,9 +387,10 @@ export default function App() {
   const backUpHere = useCallback(
     async (always: boolean) => {
       if (!isLocalApp || library.getState().guides.length === 0) {return;}
-      const text = library.makeBackup();
+      // Built a guide at a time: as one text a large library would not fit in the browser's memory.
+      const backup = backupBlob(library.getState().guides, DATABASE_SCHEMA_VERSION);
       setBackingUp(true);
-      const standing = await writeLocalBackup(text, always);
+      const standing = await writeLocalBackup(backup, always);
       if (standing) {setLocalBackups(standing);}
       setBackingUp(false);
     },
@@ -1085,17 +1087,22 @@ export default function App() {
 
   const handleRestoreFromFile = async (file: File, lostPhotos = false) => {
     try {
-      const backup: unknown = JSON.parse(await file.text());
       // The library as it stands is kept first, on this computer.
       void backUpHere(true);
-      const result = library.restore(backup, { lostPhotos });
+      const result: RestoreResult = { added: 0, updated: 0, kept: 0, skipped: 0 };
+      // A large backup comes a batch of guides at a time.
+      await readBackupFile(file, (backup) => {
+        const part = library.restore(backup, { lostPhotos });
+        result.added += part.added;
+        result.updated += part.updated;
+        result.kept += part.kept;
+        result.skipped += part.skipped;
+      });
       showToast('success', lostPhotos ? `Photos put back in ${result.updated} ${result.updated === 1 ? 'guide' : 'guides'}. ${result.added} ${result.added === 1 ? 'guide that was missing was' : 'guides that were missing were'} added too.` : describeRestore(result));
     } catch (error) {
       showToast(
         'error',
-        error instanceof SyntaxError
-          ? 'This file is not a library backup. Choose one saved with Download Backup.'
-          : error instanceof Error
+        error instanceof Error
             ? error.message
             : 'Could not restore the selected backup.'
       );
@@ -1103,9 +1110,8 @@ export default function App() {
   };
 
   const handleDownloadBackup = () => {
-    const url = URL.createObjectURL(
-      new Blob([library.makeBackup()], { type: 'application/json' })
-    );
+    // Built a guide at a time, as the backups on this computer are: a large library does not fit in one text.
+    const url = URL.createObjectURL(backupBlob(library.getState().guides, DATABASE_SCHEMA_VERSION));
     const a = document.createElement('a');
     a.href = url;
     a.download = DRIVE_DATABASE_FILENAME;

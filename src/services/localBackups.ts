@@ -33,12 +33,12 @@ export async function getLocalBackups(): Promise<BackupsStanding | null> {
  * same as the last. Returns how things stand afterwards, with `error` when it could not
  * be written; null when the app could not be reached at all.
  */
-export async function writeLocalBackup(backupText: string, always = false, signal?: AbortSignal): Promise<BackupsStanding | null> {
+export async function writeLocalBackup(backup: Blob | string, always = false, signal?: AbortSignal): Promise<BackupsStanding | null> {
   try {
     const res = await fetch(`/api/library-backups${always ? '?always=1' : ''}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
-      body: backupText,
+      body: backup,
       signal,
     });
     return await read(res);
@@ -84,4 +84,84 @@ export function roomTaken(bytes: number): string {
   if (bytes >= 1024 ** 3) {return `${(bytes / 1024 ** 3).toFixed(1)} GB`;}
   if (bytes >= 1024 ** 2) {return `${(bytes / 1024 ** 2).toFixed(bytes >= 10 * 1024 ** 2 ? 0 : 1)} MB`;}
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/**
+ * A library backup as a file's contents, built a guide at a time. Written out as one text
+ * the whole library had to fit in a single string, which a browser limits to about half a
+ * gigabyte: a large library could not be backed up at all. Each guide is on a line of its
+ * own, so a backup too large to read in one piece can be read back a line at a time. It
+ * is still an ordinary backup file: one JSON object with a list of guides.
+ */
+export function backupBlob(guides: Array<{ updatedAt: string }>, schemaVersion: string | number): Blob {
+  // Dated by its newest guide, not by the clock: the same library is then the same file.
+  const updatedAt = guides.reduce((latest, guide) => (guide.updatedAt > latest ? guide.updatedAt : latest), '');
+  const parts: Array<string> = [`{"schemaVersion":${JSON.stringify(schemaVersion)},"updatedAt":${JSON.stringify(updatedAt)},"guides":[\n`];
+  guides.forEach((guide, i) => parts.push(`${i > 0 ? ',' : ''}${JSON.stringify(guide)}\n`));
+  parts.push(']}\n');
+  return new Blob(parts, { type: 'application/json' });
+}
+
+/** A backup file larger than this is read a line at a time and not as one text. */
+export const READ_WHOLE_UP_TO_BYTES = 150 * 1024 * 1024;
+/** How many guides are handed on at a time from a backup read by the line. */
+const GUIDES_AT_A_TIME = 20;
+
+/** Thrown for a file that is not a library backup. */
+export class NotABackupError extends Error {
+  constructor() {
+    super('This file is not a library backup. Choose one saved with Download Backup.');
+    this.name = 'NotABackupError';
+  }
+}
+
+/**
+ * Reads a library backup file and hands its guides on, a batch at a time, as the objects
+ * `restore` takes. A small file is read whole, whatever shape its JSON has. A large one
+ * must be one the app wrote a guide to a line, and is read by the line, so that no more
+ * than a batch is ever in memory as text.
+ */
+export async function readBackupFile(
+  file: Blob,
+  onGuides: (backup: { guides: Array<unknown> }) => void,
+  readWholeUpTo = READ_WHOLE_UP_TO_BYTES
+): Promise<void> {
+  if (file.size <= readWholeUpTo) {
+    let whole: unknown;
+    try {
+      whole = JSON.parse(await file.text());
+    } catch {
+      throw new NotABackupError();
+    }
+    const guides = (whole as { guides?: unknown } | null)?.guides;
+    if (!Array.isArray(guides)) {throw new NotABackupError();}
+    onGuides({ guides: guides as Array<unknown> });
+    return;
+  }
+  const lines = file.stream().pipeThrough(new TextDecoderStream()).getReader();
+  let [rest, found, batch]: [string, number, Array<unknown>] = ['', 0, []];
+  const take = (line: string) => {
+    const text = line.trim().replace(/^,/, '').replace(/,$/, '');
+    if (!text.startsWith('{') || !text.endsWith('}')) {return;}
+    try {
+      batch.push(JSON.parse(text) as unknown);
+      found += 1;
+    } catch {
+      // The first line opens the file and is not a guide; anything else unreadable is passed over.
+    }
+    if (batch.length >= GUIDES_AT_A_TIME) {
+      onGuides({ guides: batch });
+      batch = [];
+    }
+  };
+  for (;;) {
+    const { value, done } = await lines.read();
+    if (done) {break;}
+    const pieces = (rest + value).split('\n');
+    rest = pieces.pop() ?? '';
+    for (const line of pieces) {take(line);}
+  }
+  take(rest);
+  if (batch.length > 0) {onGuides({ guides: batch });}
+  if (found === 0) {throw new NotABackupError();}
 }

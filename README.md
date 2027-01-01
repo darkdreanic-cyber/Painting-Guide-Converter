@@ -534,9 +534,9 @@ One night, with the local app left open, several checked guides lost all their
 photos and went back to *Not checked*. What happened: the cloud was at its limit and
 refused the app's saves. Firebase's own code in the open page kept those refused
 saves and sent them hours later, after the limit reset. Among them was the first
-save of each guide, from before its photos were added and before it was checked.
-The app took that old copy, arriving late, for a newer edit and replaced the guide
-with it.
+save of each guide. A first save never carries photos (they follow in a second
+step), and these were from before the guide was checked. The app took that old
+copy, arriving late, for a newer edit and replaced the guide with it.
 
 What prevents it now:
 

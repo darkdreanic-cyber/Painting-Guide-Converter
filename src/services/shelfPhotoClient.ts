@@ -1,7 +1,7 @@
 // Reads a photo of the paint shelf from the browser: through the app's server when there
 // is one (the local model reads it when one is installed), otherwise with Gemini directly.
 import { compressImageFileToDataUrl } from '../utils/imageUtils';
-import { GeminiKeyMissingError, getStoredGeminiKey, getStoredGeminiModel, hasAnalysisServer } from './analysisMode';
+import { getStoredGeminiModel, hasAnalysisServer } from './analysisMode';
 import { matchShelf, SHELF_MESSAGE, SHELF_SCHEMA, SHELF_SYSTEM } from './shelfPhoto';
 import type { ShelfFind } from './shelfPhoto';
 
@@ -26,17 +26,15 @@ export async function readShelfPhoto(file: File, signal?: AbortSignal): Promise<
     if (!res.ok || !data.read) {throw new Error(data.error || `The photo could not be read (${res.status}).`);}
     return { finds: matchShelf(data.read), by: data.by };
   }
-  const apiKey = getStoredGeminiKey();
-  if (!apiKey) {throw new GeminiKeyMissingError();}
-  const [{ GoogleGenAI }, { askGeminiJson }] = await Promise.all([import('@google/genai'), import('./smallAsk')]);
-  const read = await askGeminiJson({
-    ai: new GoogleGenAI({ apiKey }),
+  const [{ onEachBrowserKey }, { askGeminiJson }] = await Promise.all([import('./browserKeys'), import('./smallAsk')]);
+  const read = await onEachBrowserKey((ai) => askGeminiJson({
+    ai,
     model: getStoredGeminiModel(),
     whereToFixKey: 'Check it under "Gemini API key" in the sidebar.',
     system: SHELF_SYSTEM,
     parts: [{ type: 'image', mime_type: photo.mimeType, data: photo.data }, { type: 'text', text: SHELF_MESSAGE }],
     schema: SHELF_SCHEMA,
     signal,
-  });
+  }), signal);
   return { finds: matchShelf(read), by: 'Gemini' };
 }

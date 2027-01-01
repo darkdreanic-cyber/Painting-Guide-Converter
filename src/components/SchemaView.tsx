@@ -282,9 +282,9 @@ export function SchemaView({
         </p>
         {room.photos > 0 && (
           <p className="text-sm text-slate-700 tabular-nums" data-photo-room>
-            The photos take {roomTaken(room.deviceBytes)} on this device.
+            Your library’s photos take {roomTaken(room.deviceBytes)} on this device.
             {cloud.library.usesCloud
-              ? ` In the app’s cloud they take about ${roomTaken(room.cloudBytes)}, which is ${Math.max(1, Math.round((room.cloudBytes / CLOUD_ROOM_BYTES) * 100))}% of the 1 GB its free plan allows. That is an estimate: the cloud may also hold photos of guides deleted while it was refusing.`
+              ? ` In the app’s cloud they take about ${roomTaken(room.cloudBytes)}, which is ${Math.max(1, Math.round((room.cloudBytes / CLOUD_ROOM_BYTES) * 100))}% of the 1 GB its free plan allows. This is an estimate and may be low: the cloud can also hold photos of guides deleted while it was refusing.${room.cloudBytes / CLOUD_ROOM_BYTES > 0.8 ? ' That is nearly full. Once it is full the cloud refuses new photos every day, not only today, so waiting does not help. The ways out are Firebase’s paid plan, or deleting guides you no longer need.' : ''}`
               : ''}
           </p>
         )}
