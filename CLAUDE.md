@@ -91,6 +91,25 @@ the owner to approve what is yours to decide. Bold means real improvements
 to the app, built and tested, not bigger diffs for their own sake; the list
 of things that wait for the owner, below, still holds, and so do the checks.
 
+## What went wrong on 1 January 2027, and the rules it left
+
+Guides the owner had checked lost every photo overnight. The cloud was at
+its limit; Firebase's client kept refused writes in the open tab and sent
+them hours later; the app took its own stale first save of a guide, without
+photos, as a newer edit and dropped the photos it held. Part of it was made
+possible by a change merged the day before to save reads.
+
+- A photo is the one thing that exists nowhere else. No change may let a
+  device drop a photo it holds, or delete one from the cloud, unless the
+  owner removed it. When a removal cannot be told from an absence, keep it.
+- Before merging anything that changes how `src/library` behaves: the
+  emulator tests under both rule sets, and a test of what happens when the
+  cloud refuses part-way.
+- Run the unit tests twice before merging; CI orders test files differently.
+- The owner's library has never been seen by any session. Say what was
+  proved and what was only read from the code.
+- Anything that retries must be bounded, and must say so once when it stops.
+
 ## The communications log
 
 Every brief you send, every report that comes back, every decision and every

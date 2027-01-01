@@ -22,6 +22,34 @@ later entry settles it, then that entry says `closes: <date and subject>`.
 
 ---
 
+## 2027-01-01 · owner → orchestrator · owner
+The architect and the editor are to work on improvements meanwhile
+
+"I'm out and haven't had the chance to run the recovery yet. I will let
+you know. Have the architect and editor work on improvements in the
+meantime". The hold is lifted for those two; the designer stays archived.
+The editor was unarchived.
+
+## 2027-01-01 · orchestrator → architect, editor · brief
+What each does until the owner has run the recovery
+
+One rule for both: nothing changes in how `src/library` behaves, and
+nothing writes to or deletes from Drive, until the owner has run the
+recovery and said what it did. ADR 0003 is not built.
+- Architect: an automatic backup on the owner's computer (daily, and
+  before anything risky; the last seven and one a week for a month;
+  shown on Backups), approved by the orchestrator as an added copy that
+  moves nothing; a fault-injecting cloud for the library's tests that
+  refuses every read and write in turn and asserts no held photo is ever
+  lost; the bench's step numbering when a part is painted two ways; the
+  move warning's words and the same warning on adding or removing a step;
+  the same "out" handling and backup key for PDFs and photo checks; the
+  audit's test gaps.
+- Editor: the recovery screen's words first, since the owner uses it
+  within a day; the keys section; the queue's new notices; the README
+  brought up to date with an honest account of the photo loss; a plain
+  one-page summary at the head of ADR 0003 for the owner to decide on.
+
 ## 2027-01-01 · orchestrator → owner · decision
 Merged a keys section: a backup Gemini key, and changing the main key from the app
 
