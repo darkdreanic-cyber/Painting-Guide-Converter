@@ -220,10 +220,11 @@ export async function fakeGeminiInBrowser(page: Page): Promise<FakeGemini> {
 }
 
 /** For the local app: a server it is pointed at in place of Gemini. */
-export async function fakeGeminiServer(port: number): Promise<FakeGemini & { close: () => Promise<void> }> {
+export async function fakeGeminiServer(port: number): Promise<FakeGemini & { /** What was done with files sent ahead of a request: start, get, delete. */ uploads: Array<string>; close: () => Promise<void> }> {
   const hanging: Array<() => void> = [];
-  const fake: FakeGemini = {
+  const fake: FakeGemini & { uploads: Array<string> } = {
     asked: [],
+    uploads: [],
     respond: agreeableGemini(),
     release: () => {
       for (const letGo of hanging.splice(0)) {letGo();}
@@ -236,6 +237,27 @@ export async function fakeGeminiServer(port: number): Promise<FakeGemini & { clo
     });
     req.on('end', () => {
       if (!req.url?.includes('interactions')) {
+        // A file sent ahead of a request, in the steps Gemini's own client takes: a start
+        // that is answered with where to send it, the file itself, then asking after it.
+        const command = String(req.headers['x-goog-upload-command'] ?? '');
+        if (command === 'start') {
+          fake.uploads.push('start');
+          res.writeHead(200, { 'Content-Type': 'application/json', 'x-goog-upload-url': `http://127.0.0.1:${port}/upload-session/${fake.uploads.length}` });
+          res.end('{}');
+          return;
+        }
+        const file = { name: 'files/stand-in', uri: `http://127.0.0.1:${port}/files/stand-in`, mimeType: 'video/mp4', state: 'ACTIVE' };
+        if (command.includes('upload')) {
+          const final = command.includes('finalize');
+          res.writeHead(200, { 'Content-Type': 'application/json', 'x-goog-upload-status': final ? 'final' : 'active' });
+          res.end(JSON.stringify(final ? { file } : {}));
+          return;
+        }
+        if (req.url?.includes('/files/')) {
+          fake.uploads.push(req.method === 'DELETE' ? 'delete' : 'get');
+          sendJson(res, req.method === 'DELETE' ? {} : file, 200);
+          return;
+        }
         sendJson(res, {}, 200);
         return;
       }

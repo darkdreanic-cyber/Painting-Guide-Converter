@@ -265,6 +265,37 @@ test('the local app checks this computer and its keys, and says in Gemini\'s wor
   expect(gemini.asked).toHaveLength(2);
 });
 
+test('a video too large to send inside a request is uploaded once, and a second attempt carries on from that upload', async ({ page }, testInfo) => {
+  const ports = portsFor(testInfo);
+  const gemini = await fakeGeminiServer(ports.gemini);
+  stops.push(gemini.close);
+  const usual = gemini.respond;
+  // The first time the guide is asked for, Gemini does not answer.
+  let silent = true;
+  gemini.respond = (ask) => (ask.kind === 'guide' && silent ? { hang: true } : usual(ask));
+  // So that a small video is uploaded as a large one is.
+  const app = await startLocalApp(ports, { env: { BRUSHWORK_INLINE_LIMIT_BYTES: '1000' } });
+  stops.push(app.stop);
+  await openLocalApp(page, app);
+  await makeGuidesFrom(page, SMALL_VIDEO);
+
+  // The video has gone up and the guide is being waited for: the owner gives up on it.
+  await expect.poll(() => gemini.asked.filter((ask) => ask.kind === 'guide').length, { timeout: 60_000 }).toBe(1);
+  expect(gemini.uploads).toEqual(['start']);
+  await page.getByRole('button', { name: 'Cancel Painting a Captain' }).click();
+  silent = false;
+  gemini.release();
+
+  // Tried again: the app asks after the upload it made, and sends nothing a second time.
+  await page.getByRole('button', { name: 'Retry Painting a Captain' }).click();
+  const row = await finishedRow(page);
+  expect(row).toContain('Primaris Captain');
+  expect(gemini.uploads.filter((each) => each === 'start')).toHaveLength(1);
+  expect(gemini.uploads).toContain('get');
+  // Its guide made, the upload is cleared away.
+  expect(gemini.uploads.at(-1)).toBe('delete');
+});
+
 test('with Gemini spent for the day, a PDF is read by the model on this computer from pages the browser draws', async ({ page }, testInfo) => {
   const ports = portsFor(testInfo);
   const gemini = await fakeGeminiServer(ports.gemini);
