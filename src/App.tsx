@@ -960,7 +960,7 @@ export default function App() {
       }
       setMended(
         `Took ${taken} step ${taken === 1 ? 'photo' : 'photos'} again in ${mendedGuides} ${mendedGuides === 1 ? 'guide' : 'guides'}.${
-          unfound > 0 ? ` ${unfound} ${unfound === 1 ? 'guide’s video was' : 'guides’ videos were'} not found in the folders the app remembers. Open each of those guides and tap “Take missing step photos from the video” to choose its video yourself.` : ''
+          unfound > 0 ? ` ${unfound} ${unfound === 1 ? 'guide’s video was' : 'guides’ videos were'} not found in the folders the app remembers. Open each of those guides and use the button there that takes its missing step photos from the video: it asks you for the video.` : ''
         }`
       );
     } catch (error) {

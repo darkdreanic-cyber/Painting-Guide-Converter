@@ -112,7 +112,7 @@ export function StepsSection({ draft, setDraft, errors }: EditorSectionProps) {
 
       {crossedProgress && (
         <p role="status" className="text-sm text-slate-800" data-step-crossed-progress>
-          This guide is part-painted. Moving a step across the place you have reached changes which steps count as done.
+          You have started painting this guide. Moving a step past the one you have reached changes which steps count as done.
         </p>
       )}
 
