@@ -217,7 +217,7 @@ export function SchemaView({
           <p role="status" className="border-t border-slate-200 pt-4 text-sm text-amber-900" data-backup-reminder>
             {downloadedAt === null
               ? 'No backup file has been downloaded in this browser. Download one now and keep it somewhere safe: it is the only copy that does not depend on this browser or the cloud.'
-              : `The last backup file was downloaded ${Math.floor((openedAt - downloadedAt) / (24 * 60 * 60 * 1000))} days ago. Download a new one.`}
+              : `The last backup file was downloaded ${Math.floor((openedAt - downloadedAt) / (24 * 60 * 60 * 1000))} days ago. Download a new one, so there is a copy that depends on neither this browser nor the cloud.`}
           </p>
         )}
 
@@ -225,8 +225,10 @@ export function SchemaView({
           <div role="group" aria-labelledby="local-backups-title" className="border-t border-slate-200 pt-4" data-local-backups>
             <h3 id="local-backups-title" className="text-sm font-semibold text-slate-900">Backups on this computer</h3>
             <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-slate-600">
-              The whole library, photos included, is written to a file on this computer once a day, and before a restore, before guides are deleted
-              and before photos are put back. The last seven are kept, and one a week for a month. Restore from File brings one back.
+              The whole library, photos included, is written to a file on this computer once a day while the app is open in a browser tab,
+              and again before a restore, before guides are deleted and before photos are put back. The last seven are kept, and one a week
+              for five weeks. They are ordinary backup files: Restore from File, or Put photos back from a backup file, reads one. They are
+              on this computer only, so they would be lost with it: now and then use Download Backup and keep that file somewhere else.
             </p>
             <p className="mt-2 text-sm text-slate-800 tabular-nums" data-local-backups-standing>
               {kept === null
