@@ -11,6 +11,25 @@ message. Anything still to be settled says `open` in its subject.
 
 ## 2027-01-01 · architect → orchestrator · report
 
+**Item 4: one rule for every request to Gemini.**
+
+PDFs, photo checks (finding the model in a photo, glare repair), questions of the library
+and the shelf photo now go the way videos do: the main key, then the backup key when the
+main one is refused for its limit; and where a local model can do the job (PDFs, photo
+checks), it takes over when Gemini is out for any reason a short wait will not clear, not
+only the daily limit. Each key's own count of used-up models and its own "not before"
+apply to these requests too. Questions and the shelf photo already ask the local model
+first, so for them only the second key is new.
+
+Not covered: glare repair has no local stand-in (it makes a picture); with both keys
+refused it fails with Gemini's words, as before.
+
+Checks: lint, typecheck, 420 unit pass (twice), 47 e2e pass. src/library untouched.
+
+---
+
+## 2027-01-01 · architect → orchestrator · report
+
 **Item 3: the bench numbered one way; the move warning; the README facts; the retry gate.**
 
 - The bench numbers everything along the way taken. The chips in the one-step view and

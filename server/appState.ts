@@ -5,6 +5,7 @@ import type { ModelPlan } from '../src/services/geminiModels.ts';
 import { GoogleGenAI } from '@google/genai';
 import { DEFAULT_GEMINI_MODEL } from '../src/services/guideExtraction.ts';
 import { GeminiRateLimitError } from '../src/services/geminiRetry.ts';
+import { markClient } from '../src/services/geminiKeys.ts';
 import type { KeyName } from '../src/services/geminiKeys.ts';
 import { geminiKey } from './geminiKeys.ts';
 import { findLocalModel } from './localModel.ts';
@@ -22,7 +23,7 @@ export function createGeminiClient(key: KeyName = 'main'): GoogleGenAI {
       'No Gemini key is set up on this computer. Add GEMINI_API_KEY to the .env file in the app’s folder and start the app again.'
     );
   }
-  return new GoogleGenAI({ apiKey });
+  return markClient(new GoogleGenAI({ apiKey }), key);
 }
 
 
